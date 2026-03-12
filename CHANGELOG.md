@@ -1,3 +1,20 @@
+# 1.0.0 (2026-03-12)
+
+
+### Bug Fixes
+
+* add privileged flag for buildah containers ([4d6348e](https://forgejo.metapatrol.local/platform/platform-operator/commit/4d6348edf3efca9db8cf78c82632b6526ad0bd20))
+* set API group to metapatrol.local/v1alpha1 ([#1](https://forgejo.metapatrol.local/platform/platform-operator/issues/1)) ([a269fac](https://forgejo.metapatrol.local/platform/platform-operator/commit/a269fac0dc029e37579274d1efb389a009fbe2ac))
+* update MetricsBindAddress to Metrics.BindAddress for controller-runtime v0.19 ([a50f250](https://forgejo.metapatrol.local/platform/platform-operator/commit/a50f250e1e8100350fd67b1000bd418321d414f5))
+* upgrade golangci-lint to v2 for Go 1.25 compatibility ([9bc9615](https://forgejo.metapatrol.local/platform/platform-operator/commit/9bc96153e88203440af4ae5afccd31f57afdfde0))
+
+
+### Features
+
+* add Cobra CLI to platformctl with version, status, completion commands ([#3](https://forgejo.metapatrol.local/platform/platform-operator/issues/3)) ([903a4e9](https://forgejo.metapatrol.local/platform/platform-operator/commit/903a4e9d34a16a96676ed9486f8d8bf1260d0868))
+* initial platform-operator scaffold ([f84315f](https://forgejo.metapatrol.local/platform/platform-operator/commit/f84315f70e99251b11ce8cef48f784f5a8de8978))
+* migrate from Kaniko to Buildah for OCI image builds ([0626a6d](https://forgejo.metapatrol.local/platform/platform-operator/commit/0626a6daaa09004bddacca988bfe0644a75d9d32))
+
 # Changelog
 
 All notable changes to this project will be documented in this file.
