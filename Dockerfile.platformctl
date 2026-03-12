@@ -10,7 +10,7 @@ RUN go mod download
 
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
-    -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.builtAt=${BUILT_AT}" \
+    -ldflags="-s -w -X forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/cmd.version=${VERSION} -X forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/cmd.commit=${COMMIT} -X forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/cmd.builtAt=${BUILT_AT}" \
     -o /platformctl ./cmd/platformctl
 
 FROM gcr.io/distroless/static:nonroot

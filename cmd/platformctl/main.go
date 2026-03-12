@@ -1,22 +1,13 @@
 package main
 
 import (
-	"fmt"
 	"os"
-)
 
-var (
-	version = "dev"
-	commit  = "unknown"
-	builtAt = "unknown"
+	"forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/cmd"
 )
 
 func main() {
-	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version" || os.Args[1] == "-v") {
-		fmt.Printf("platformctl %s (commit: %s, built: %s)\n", version, commit, builtAt)
-		return
+	if err := cmd.Execute(); err != nil {
+		os.Exit(1)
 	}
-
-	fmt.Fprintf(os.Stderr, "platformctl %s\n\nUsage:\n  platformctl version\n\nMore commands coming soon.\n", version)
-	os.Exit(1)
 }
