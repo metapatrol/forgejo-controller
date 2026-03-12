@@ -86,6 +86,7 @@ steps:
 
   build-and-push:
     image: quay.io/buildah/stable
+    privileged: true
     environment:
       ZOT_USERNAME:
         from_secret: zot_username
@@ -115,6 +116,7 @@ steps:
 
   build-and-push-platformctl:
     image: quay.io/buildah/stable
+    privileged: true
     environment:
       ZOT_USERNAME:
         from_secret: zot_username
@@ -244,6 +246,7 @@ steps:
 
   release-build-platformd-image:
     image: quay.io/buildah/stable
+    privileged: true
     environment:
       ZOT_URL:
         from_secret: zot_url
@@ -272,6 +275,7 @@ steps:
 
   release-build-platformctl-image:
     image: quay.io/buildah/stable
+    privileged: true
     environment:
       ZOT_URL:
         from_secret: zot_url
