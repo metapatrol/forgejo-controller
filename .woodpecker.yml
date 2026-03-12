@@ -73,7 +73,7 @@ steps:
       - golangci-lint run ./...
 
   test:
-    image: golang:1.23-alpine
+    image: golang:1.25-alpine
     environment:
       CGO_ENABLED: "0"
       GOFLAGS: "-mod=mod"
@@ -241,7 +241,7 @@ steps:
         echo "Tag format OK"
 
   release-test:
-    image: golang:1.23-alpine
+    image: golang:1.25-alpine
     environment:
       GOPATH: /tmp/go
       GOCACHE: /tmp/go-cache
@@ -315,7 +315,7 @@ steps:
           --skip-tls-verify
 
   release-build-binaries:
-    image: golang:1.23-alpine
+    image: golang:1.25-alpine
     environment:
       GOPATH: /tmp/go
       GOCACHE: /tmp/go-cache
