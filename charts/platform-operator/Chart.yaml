@@ -1,0 +1,18 @@
+apiVersion: v2
+name: platform-operator
+description: Kubernetes operator for managing platform-level resources as CRDs
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - platform
+  - operator
+  - kubernetes
+  - crd
+  - openclaw
+home: https://forgejo.metapatrol.local/platform/platform-operator
+sources:
+  - https://forgejo.metapatrol.local/platform/platform-operator
+maintainers:
+  - name: magnus
+    url: https://forgejo.metapatrol.local/magnus

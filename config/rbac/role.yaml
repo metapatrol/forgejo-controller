@@ -1,0 +1,9 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: platform-operator-role
+rules:
+  # Add rules here as controllers are implemented
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]

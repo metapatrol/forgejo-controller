@@ -1,0 +1,22 @@
+# oapi-codegen configuration
+# Generates server interface + types from openapi.yaml
+# Docs: https://github.com/oapi-codegen/oapi-codegen
+
+package: api
+generate:
+  # Generate strict server interface (StrictServerInterface)
+  # Handlers receive typed request structs, return typed response structs.
+  # No direct http.ResponseWriter access — cleaner, testable.
+  strict-server: true
+
+  # Generate request/response types from OpenAPI schemas
+  models: true
+
+  # Generate embedded spec for runtime validation (optional)
+  embedded-spec: true
+
+output: gen.go
+output-options:
+  skip-prune: false
+
+import-mapping: {}

@@ -1,0 +1,56 @@
+openapi: "3.0.3"
+
+info:
+  title: Platform Operator API
+  description: |
+    Management API for the platform-operator daemon.
+    Exposes platform state and operator health endpoints.
+  version: "0.1.0"
+  contact:
+    name: platform
+    url: https://forgejo.metapatrol.local/platform/platform-operator
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+
+paths:
+  /healthz:
+    get:
+      summary: Health check
+      operationId: healthz
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /version:
+    get:
+      summary: Version info
+      operationId: version
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionInfo"
+
+components:
+  schemas:
+    VersionInfo:
+      type: object
+      properties:
+        version:
+          type: string
+        commit:
+          type: string
+        built_at:
+          type: string

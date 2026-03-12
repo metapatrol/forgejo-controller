@@ -1,0 +1,13 @@
+Platform Operator has been deployed.
+
+  Release:   {{ .Release.Name }}
+  Namespace: {{ .Release.Namespace }}
+  Version:   {{ .Chart.AppVersion }}
+
+The operator is now watching for PlatformProject CRDs.
+
+To check the operator status:
+  kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "platform-operator.name" . }}
+
+To view operator logs:
+  kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "platform-operator.name" . }} -f

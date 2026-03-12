@@ -1,0 +1,70 @@
+# Default values for platform-operator.
+# Override with -f myvalues.yaml or --set key=value
+
+# -- Number of replicas
+replicaCount: 1
+
+image:
+  # -- Container image repository
+  repository: zot.metapatrol.local/platform/platformd
+  # -- Image pull policy
+  pullPolicy: IfNotPresent
+  # -- Overrides the image tag; defaults to Chart.appVersion
+  tag: ""
+
+# -- Image pull secrets (e.g. for private registries)
+imagePullSecrets: []
+
+# -- Override the chart name
+nameOverride: ""
+# -- Override the full resource name prefix
+fullnameOverride: ""
+
+serviceAccount:
+  # -- Create a dedicated ServiceAccount
+  create: true
+  # -- Annotations to add to the ServiceAccount
+  annotations: {}
+  # -- Name override; defaults to the full name
+  name: ""
+
+# -- Annotations for the Pod
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/path: "/metrics"
+  prometheus.io/port: "8080"
+
+# -- Security context for the Pod
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  fsGroup: 65532
+
+# -- Security context for the container
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# -- Resource requests and limits
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
+
+# -- Enable leader election (recommended for multi-replica deployments)
+leaderElection:
+  enabled: true
+
+# -- Node selector
+nodeSelector: {}
+
+# -- Tolerations
+tolerations: []
+
+# -- Affinity rules
+affinity: {}

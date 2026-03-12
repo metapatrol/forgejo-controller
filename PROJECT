@@ -1,0 +1,6 @@
+domain: metapatrol.local
+layout:
+- go.kubebuilder.io/v4
+projectName: platform-operator
+repo: forgejo.metapatrol.local/platform/platform-operator
+version: "3"

@@ -1,0 +1,17 @@
+apiVersion: v2
+name: platform-operator-grafana-dashboard
+description: Grafana dashboard for the platform-operator (deployed as a ConfigMap for the Grafana sidecar)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - platform-operator
+  - grafana
+  - dashboard
+  - openclaw
+home: https://forgejo.metapatrol.local/platform/platform-operator
+sources:
+  - https://forgejo.metapatrol.local/platform/platform-operator
+maintainers:
+  - name: magnus
+    url: https://forgejo.metapatrol.local/magnus
