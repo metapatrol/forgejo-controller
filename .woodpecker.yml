@@ -85,9 +85,8 @@ steps:
       - go test -v -count=1 ./...
 
   build-and-push:
-    image: gcr.io/kaniko-project/executor:debug
+    image: quay.io/buildah/stable
     environment:
-      HOME: /workspace
       ZOT_USERNAME:
         from_secret: zot_username
       ZOT_PASSWORD:
@@ -100,27 +99,23 @@ steps:
     commands:
       - |
         REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
-        AUTH=$(printf '%s:%s' "$ZOT_USERNAME" "$ZOT_PASSWORD" | base64 | tr -d '\n')
-        printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$REGISTRY" "$AUTH" > /kaniko/.docker/config.json
-      - |
-        REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
-        COMMIT="${CI_COMMIT_SHA:0:7}"
+        COMMIT=$(echo "$CI_COMMIT_SHA" | cut -c1-7)
         VERSION="${CI_COMMIT_TAG:-$COMMIT}"
         BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-        /kaniko/executor \
-          --context=dir://${CI_WORKSPACE} \
-          --dockerfile=${CI_WORKSPACE}/Dockerfile \
+        buildah bud \
           --build-arg VERSION="$VERSION" \
           --build-arg COMMIT="$COMMIT" \
           --build-arg BUILT_AT="$BUILD_TIME" \
-          --destination="$REGISTRY/platform/platformd:latest" \
-          --destination="$REGISTRY/platform/platformd:$CI_COMMIT_SHA" \
-          --skip-tls-verify
+          -t "$REGISTRY/platform/platformd:latest" \
+          -t "$REGISTRY/platform/platformd:$CI_COMMIT_SHA" \
+          -f Dockerfile .
+        buildah login --username "$ZOT_USERNAME" --password "$ZOT_PASSWORD" --tls-verify=false "$REGISTRY"
+        buildah push --tls-verify=false "$REGISTRY/platform/platformd:latest"
+        buildah push --tls-verify=false "$REGISTRY/platform/platformd:$CI_COMMIT_SHA"
 
   build-and-push-platformctl:
-    image: gcr.io/kaniko-project/executor:debug
+    image: quay.io/buildah/stable
     environment:
-      HOME: /workspace
       ZOT_USERNAME:
         from_secret: zot_username
       ZOT_PASSWORD:
@@ -133,22 +128,19 @@ steps:
     commands:
       - |
         REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
-        AUTH=$(printf '%s:%s' "$ZOT_USERNAME" "$ZOT_PASSWORD" | base64 | tr -d '\n')
-        printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$REGISTRY" "$AUTH" > /kaniko/.docker/config.json
-      - |
-        REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
-        COMMIT="${CI_COMMIT_SHA:0:7}"
+        COMMIT=$(echo "$CI_COMMIT_SHA" | cut -c1-7)
         VERSION="${CI_COMMIT_TAG:-$COMMIT}"
         BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-        /kaniko/executor \
-          --context=dir://${CI_WORKSPACE} \
-          --dockerfile=${CI_WORKSPACE}/Dockerfile.platformctl \
+        buildah bud \
           --build-arg VERSION="$VERSION" \
           --build-arg COMMIT="$COMMIT" \
           --build-arg BUILT_AT="$BUILD_TIME" \
-          --destination="$REGISTRY/platform/platformctl:latest" \
-          --destination="$REGISTRY/platform/platformctl:$CI_COMMIT_SHA" \
-          --skip-tls-verify
+          -t "$REGISTRY/platform/platformctl:latest" \
+          -t "$REGISTRY/platform/platformctl:$CI_COMMIT_SHA" \
+          -f Dockerfile.platformctl .
+        buildah login --username "$ZOT_USERNAME" --password "$ZOT_PASSWORD" --tls-verify=false "$REGISTRY"
+        buildah push --tls-verify=false "$REGISTRY/platform/platformctl:latest"
+        buildah push --tls-verify=false "$REGISTRY/platform/platformctl:$CI_COMMIT_SHA"
 
   # ─── Helm Docs (main push only) ─────────────────────────────────
 
@@ -251,7 +243,7 @@ steps:
       - go test ./...
 
   release-build-platformd-image:
-    image: gcr.io/kaniko-project/executor:debug
+    image: quay.io/buildah/stable
     environment:
       ZOT_URL:
         from_secret: zot_url
@@ -259,31 +251,27 @@ steps:
         from_secret: zot_username
       ZOT_TOKEN:
         from_secret: zot_token
-      HOME: /workspace
     when:
       - event: tag
     commands:
       - |
         REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
-        AUTH=$(printf '%s:%s' "$ZOT_USERNAME" "$ZOT_TOKEN" | base64 | tr -d '\n')
-        printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$REGISTRY" "$AUTH" > /kaniko/.docker/config.json
-      - |
-        REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
-        COMMIT="${CI_COMMIT_SHA:0:7}"
-        VERSION="${CI_COMMIT_TAG:-$COMMIT}"
+        COMMIT=$(echo "$CI_COMMIT_SHA" | cut -c1-7)
+        VERSION="$CI_COMMIT_TAG"
         BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-        /kaniko/executor \
-          --context="${CI_WORKSPACE}" \
-          --dockerfile="${CI_WORKSPACE}/Dockerfile" \
+        buildah bud \
           --build-arg VERSION="$VERSION" \
           --build-arg COMMIT="$COMMIT" \
           --build-arg BUILT_AT="$BUILD_TIME" \
-          --destination="$REGISTRY/platform/platformd:${CI_COMMIT_TAG}" \
-          --destination="$REGISTRY/platform/platformd:latest" \
-          --skip-tls-verify
+          -t "$REGISTRY/platform/platformd:$CI_COMMIT_TAG" \
+          -t "$REGISTRY/platform/platformd:latest" \
+          -f Dockerfile .
+        buildah login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
+        buildah push --tls-verify=false "$REGISTRY/platform/platformd:$CI_COMMIT_TAG"
+        buildah push --tls-verify=false "$REGISTRY/platform/platformd:latest"
 
   release-build-platformctl-image:
-    image: gcr.io/kaniko-project/executor:debug
+    image: quay.io/buildah/stable
     environment:
       ZOT_URL:
         from_secret: zot_url
@@ -291,28 +279,24 @@ steps:
         from_secret: zot_username
       ZOT_TOKEN:
         from_secret: zot_token
-      HOME: /workspace
     when:
       - event: tag
     commands:
       - |
         REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
-        AUTH=$(printf '%s:%s' "$ZOT_USERNAME" "$ZOT_TOKEN" | base64 | tr -d '\n')
-        printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$REGISTRY" "$AUTH" > /kaniko/.docker/config.json
-      - |
-        REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
-        COMMIT="${CI_COMMIT_SHA:0:7}"
-        VERSION="${CI_COMMIT_TAG:-$COMMIT}"
+        COMMIT=$(echo "$CI_COMMIT_SHA" | cut -c1-7)
+        VERSION="$CI_COMMIT_TAG"
         BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-        /kaniko/executor \
-          --context="${CI_WORKSPACE}" \
-          --dockerfile="${CI_WORKSPACE}/Dockerfile.platformctl" \
+        buildah bud \
           --build-arg VERSION="$VERSION" \
           --build-arg COMMIT="$COMMIT" \
           --build-arg BUILT_AT="$BUILD_TIME" \
-          --destination="$REGISTRY/platform/platformctl:${CI_COMMIT_TAG}" \
-          --destination="$REGISTRY/platform/platformctl:latest" \
-          --skip-tls-verify
+          -t "$REGISTRY/platform/platformctl:$CI_COMMIT_TAG" \
+          -t "$REGISTRY/platform/platformctl:latest" \
+          -f Dockerfile.platformctl .
+        buildah login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
+        buildah push --tls-verify=false "$REGISTRY/platform/platformctl:$CI_COMMIT_TAG"
+        buildah push --tls-verify=false "$REGISTRY/platform/platformctl:latest"
 
   release-build-binaries:
     image: golang:1.25-alpine
