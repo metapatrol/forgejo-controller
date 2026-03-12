@@ -1,3 +1,10 @@
+## [1.0.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.0.0...v1.0.1) (2026-03-12)
+
+
+### Bug Fixes
+
+* use valid golangci-lint v2.11 image tag ([680ae34](https://forgejo.metapatrol.local/platform/platform-operator/commit/680ae3421275fa618d1fa1571fe8d06523429917))
+
 # 1.0.0 (2026-03-12)
 
 
