@@ -6,8 +6,8 @@ Kubernetes operator for managing platform-level resources as CRDs
 
 | Field | Value |
 |---|---|
-| Version | `0.1.0` |
-| App Version | `0.1.0` |
+| Version | `1.0.0` |
+| App Version | `1.0.0` |
 | Type | `application` |
 
 ## Values
