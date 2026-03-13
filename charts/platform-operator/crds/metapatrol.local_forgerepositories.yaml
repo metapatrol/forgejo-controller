@@ -64,6 +64,14 @@ spec:
                 required:
                 - enabled
                 type: object
+              deletionPolicy:
+                description: |-
+                  DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
+                  Defaults to Retain.
+                enum:
+                - Retain
+                - Delete
+                type: string
               description:
                 description: Description is an optional short description of the repository.
                 type: string

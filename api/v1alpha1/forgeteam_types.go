@@ -18,6 +18,11 @@ type ForgeTeamSpec struct {
 	// Members is the list of Forgejo usernames that should be in this team.
 	// +optional
 	Members []string `json:"members,omitempty"`
+
+	// DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
+	// Defaults to Retain.
+	// +optional
+	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
 }
 
 // ForgeTeamStatus defines the observed state of ForgeTeam.

@@ -77,6 +77,17 @@ type Client interface {
 
 	// ArchiveRepo archives a Forgejo repository (soft delete on removal).
 	ArchiveRepo(ctx context.Context, owner, name string) error
+
+	// --- Deletion ---
+
+	// DeleteOrg deletes a Forgejo organization by name.
+	DeleteOrg(ctx context.Context, name string) error
+
+	// DeleteTeam deletes a named team from a Forgejo organization.
+	DeleteTeam(ctx context.Context, orgName, teamName string) error
+
+	// DeleteRepo deletes a Forgejo repository from an organization.
+	DeleteRepo(ctx context.Context, orgName, repoName string) error
 }
 
 // UserSpec holds the parameters for creating a Forgejo user.

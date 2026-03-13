@@ -21,6 +21,11 @@ type ForgeRepositorySpec struct {
 	// CI controls whether Woodpecker CI is activated for this repository.
 	// +optional
 	CI *ForgeRepositoryCISpec `json:"ci,omitempty"`
+
+	// DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
+	// Defaults to Retain.
+	// +optional
+	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
 }
 
 // ForgeRepositoryCISpec configures Woodpecker CI activation for the repository.

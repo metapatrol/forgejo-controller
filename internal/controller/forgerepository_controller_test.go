@@ -4,18 +4,30 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mocks"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 )
+
+// reconcileRepoTwice calls Reconcile twice: first to add the finalizer, then to do real work.
+func reconcileRepoTwice(t *testing.T, r *ForgeRepositoryReconciler, name string) (ctrl.Result, error) {
+	t.Helper()
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Name: name}}
+	_, err := r.Reconcile(context.Background(), req)
+	require.NoError(t, err, "first reconcile (add finalizer) should not error")
+	return r.Reconcile(context.Background(), req)
+}
 
 func TestForgeRepositoryReconciler_NoCIHappy(t *testing.T) {
 	repo := &platformv1alpha1.ForgeRepository{
@@ -40,9 +52,7 @@ func TestForgeRepositoryReconciler_NoCIHappy(t *testing.T) {
 		Scheme:  fakeClient.Scheme(),
 		Clients: store,
 	}
-	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "my-repo"},
-	})
+	result, err := reconcileRepoTwice(t, r, "my-repo")
 
 	assert.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
@@ -53,6 +63,7 @@ func TestForgeRepositoryReconciler_NoCIHappy(t *testing.T) {
 	var updated platformv1alpha1.ForgeRepository
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
+	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
 }
 
 func TestForgeRepositoryReconciler_WithCIHappy(t *testing.T) {
@@ -77,9 +88,7 @@ func TestForgeRepositoryReconciler_WithCIHappy(t *testing.T) {
 		Scheme:  fakeClient.Scheme(),
 		Clients: store,
 	}
-	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "ci-repo"},
-	})
+	result, err := reconcileRepoTwice(t, r, "ci-repo")
 
 	assert.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
@@ -89,6 +98,108 @@ func TestForgeRepositoryReconciler_WithCIHappy(t *testing.T) {
 	var updated platformv1alpha1.ForgeRepository
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "ci-repo"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
+}
+
+func TestForgeRepositoryReconciler_FinalizerAdded(t *testing.T) {
+	repo := &platformv1alpha1.ForgeRepository{
+		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
+		Spec: platformv1alpha1.ForgeRepositorySpec{
+			Organization: "test-org",
+		},
+	}
+	fakeClient := newFakeClient(repo)
+	fj := &mocks.ForgejoMock{}
+	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+
+	r := &ForgeRepositoryReconciler{
+		Client:  fakeClient,
+		Scheme:  fakeClient.Scheme(),
+		Clients: store,
+	}
+	result, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Name: "my-repo"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, ctrl.Result{}, result)
+	assert.False(t, fj.Called.EnsureRepoCalled, "EnsureRepo should not be called on first reconcile")
+
+	var updated platformv1alpha1.ForgeRepository
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated))
+	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
+}
+
+func TestForgeRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
+	repo := &platformv1alpha1.ForgeRepository{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:       "my-repo",
+			Finalizers: []string{forgeFinalizerName},
+			DeletionTimestamp: &metav1.Time{
+				Time: time.Now(),
+			},
+		},
+		Spec: platformv1alpha1.ForgeRepositorySpec{
+			Organization:   "test-org",
+			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
+		},
+	}
+	fakeClient := newFakeClient(repo)
+	fj := &mocks.ForgejoMock{}
+	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+
+	r := &ForgeRepositoryReconciler{
+		Client:  fakeClient,
+		Scheme:  fakeClient.Scheme(),
+		Clients: store,
+	}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Name: "my-repo"},
+	})
+	require.NoError(t, err)
+
+	require.Len(t, fj.Called.DeleteRepoCalled, 1)
+	assert.Equal(t, "test-org", fj.Called.DeleteRepoCalled[0].Org)
+	assert.Equal(t, "my-repo", fj.Called.DeleteRepoCalled[0].Repo)
+
+	var updated platformv1alpha1.ForgeRepository
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated)
+	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
+		"finalizer should be removed after deletion")
+}
+
+func TestForgeRepositoryReconciler_DeletionPolicyRetain(t *testing.T) {
+	repo := &platformv1alpha1.ForgeRepository{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:       "my-repo",
+			Finalizers: []string{forgeFinalizerName},
+			DeletionTimestamp: &metav1.Time{
+				Time: time.Now(),
+			},
+		},
+		Spec: platformv1alpha1.ForgeRepositorySpec{
+			Organization:   "test-org",
+			DeletionPolicy: platformv1alpha1.DeletionPolicyRetain,
+		},
+	}
+	fakeClient := newFakeClient(repo)
+	fj := &mocks.ForgejoMock{}
+	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+
+	r := &ForgeRepositoryReconciler{
+		Client:  fakeClient,
+		Scheme:  fakeClient.Scheme(),
+		Clients: store,
+	}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Name: "my-repo"},
+	})
+	require.NoError(t, err)
+
+	assert.Empty(t, fj.Called.DeleteRepoCalled, "DeleteRepo should not be called when DeletionPolicy=Retain")
+
+	var updated platformv1alpha1.ForgeRepository
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated)
+	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
+		"finalizer should be removed after deletion")
 }
 
 func TestForgeRepositoryReconciler_ForgejoError(t *testing.T) {
@@ -109,9 +220,7 @@ func TestForgeRepositoryReconciler_ForgejoError(t *testing.T) {
 		Scheme:  fakeClient.Scheme(),
 		Clients: store,
 	}
-	_, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "err-repo"},
-	})
+	_, err := reconcileRepoTwice(t, r, "err-repo")
 
 	assert.Error(t, err)
 
@@ -135,9 +244,7 @@ func TestForgeRepositoryReconciler_ClientsNotReady(t *testing.T) {
 		Scheme:  fakeClient.Scheme(),
 		Clients: store,
 	}
-	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "pending-repo"},
-	})
+	result, err := reconcileRepoTwice(t, r, "pending-repo")
 
 	assert.NoError(t, err)
 	assert.Equal(t, requeueNotReady, result.RequeueAfter)

@@ -11,6 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
@@ -41,6 +42,20 @@ func (r *ForgeTeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		return ctrl.Result{}, err
 	}
 
+	// Handle deletion
+	if !team.DeletionTimestamp.IsZero() {
+		return r.handleTeamDeletion(ctx, &team)
+	}
+
+	// Add finalizer if not present
+	if !controllerutil.ContainsFinalizer(&team, forgeFinalizerName) {
+		controllerutil.AddFinalizer(&team, forgeFinalizerName)
+		if err := r.Update(ctx, &team); err != nil {
+			return ctrl.Result{}, err
+		}
+		return ctrl.Result{}, nil
+	}
+
 	forgeClient, err := r.Clients.Forgejo()
 	if err != nil {
 		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
@@ -69,6 +84,28 @@ func (r *ForgeTeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 
 	if err := r.setTeamStatus(ctx, &team, phaseReady, "Team synced successfully"); err != nil {
 		return ctrl.Result{}, err
+	}
+	return ctrl.Result{}, nil
+}
+
+func (r *ForgeTeamReconciler) handleTeamDeletion(ctx context.Context, team *platformv1alpha1.ForgeTeam) (ctrl.Result, error) {
+	logger := log.FromContext(ctx)
+
+	if controllerutil.ContainsFinalizer(team, forgeFinalizerName) {
+		if team.Spec.DeletionPolicy == platformv1alpha1.DeletionPolicyDelete {
+			fc, err := r.Clients.Forgejo()
+			if err == nil {
+				if delErr := fc.DeleteTeam(ctx, team.Spec.Organization, team.Name); delErr != nil {
+					logger.Error(delErr, "failed to delete Forgejo team, continuing with finalizer removal", "team", team.Name, "org", team.Spec.Organization)
+				}
+			} else {
+				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal", "team", team.Name)
+			}
+		}
+		controllerutil.RemoveFinalizer(team, forgeFinalizerName)
+		if err := r.Update(ctx, team); err != nil {
+			return ctrl.Result{}, err
+		}
 	}
 	return ctrl.Result{}, nil
 }

@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -14,6 +16,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mocks"
@@ -37,6 +40,17 @@ func newStore(fg *mocks.ForgejoMock, wp *mocks.WoodpeckerMock, mm *mocks.Matterm
 	return s
 }
 
+// reconcileTwice calls Reconcile twice: first to add the finalizer, then to do real work.
+func reconcileOrgTwice(t *testing.T, r *ForgeOrganizationReconciler, name string) (ctrl.Result, error) {
+	t.Helper()
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Name: name}}
+	// First call: adds finalizer
+	_, err := r.Reconcile(context.Background(), req)
+	require.NoError(t, err, "first reconcile (add finalizer) should not error")
+	// Second call: actual reconciliation
+	return r.Reconcile(context.Background(), req)
+}
+
 func TestForgeOrganizationReconciler_Happy(t *testing.T) {
 	org := &platformv1alpha1.ForgeOrganization{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-org"},
@@ -54,9 +68,7 @@ func TestForgeOrganizationReconciler_Happy(t *testing.T) {
 		Scheme:  fakeClient.Scheme(),
 		Clients: store,
 	}
-	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "test-org"},
-	})
+	result, err := reconcileOrgTwice(t, r, "test-org")
 
 	assert.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
@@ -67,6 +79,112 @@ func TestForgeOrganizationReconciler_Happy(t *testing.T) {
 	var updated platformv1alpha1.ForgeOrganization
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-org"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
+	// Finalizer should be present
+	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
+}
+
+func TestForgeOrganizationReconciler_FinalizerAdded(t *testing.T) {
+	org := &platformv1alpha1.ForgeOrganization{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-org"},
+		Spec:       platformv1alpha1.ForgeOrganizationSpec{DisplayName: "Test Org"},
+	}
+	fakeClient := newFakeClient(org)
+	fj := &mocks.ForgejoMock{}
+	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+
+	r := &ForgeOrganizationReconciler{
+		Client:  fakeClient,
+		Scheme:  fakeClient.Scheme(),
+		Clients: store,
+	}
+
+	// First call should add the finalizer and return early
+	result, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Name: "test-org"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, ctrl.Result{}, result)
+	assert.False(t, fj.Called.EnsureOrgCalled, "EnsureOrg should not be called on first reconcile")
+
+	var updated platformv1alpha1.ForgeOrganization
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-org"}, &updated))
+	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
+}
+
+func TestForgeOrganizationReconciler_DeletionPolicyDelete(t *testing.T) {
+	org := &platformv1alpha1.ForgeOrganization{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:       "test-org",
+			Finalizers: []string{forgeFinalizerName},
+			DeletionTimestamp: &metav1.Time{
+				Time: time.Now(),
+			},
+		},
+		Spec: platformv1alpha1.ForgeOrganizationSpec{
+			DisplayName:    "Test Org",
+			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
+		},
+	}
+	fakeClient := newFakeClient(org)
+	fj := &mocks.ForgejoMock{}
+	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+
+	r := &ForgeOrganizationReconciler{
+		Client:  fakeClient,
+		Scheme:  fakeClient.Scheme(),
+		Clients: store,
+	}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Name: "test-org"},
+	})
+	require.NoError(t, err)
+
+	// DeleteOrg should have been called
+	assert.Equal(t, []string{"test-org"}, fj.Called.DeleteOrgCalled)
+
+	// Object is deleted by the fake client once all finalizers are removed
+	var updated platformv1alpha1.ForgeOrganization
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-org"}, &updated)
+	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
+		"finalizer should be removed after deletion")
+}
+
+func TestForgeOrganizationReconciler_DeletionPolicyRetain(t *testing.T) {
+	org := &platformv1alpha1.ForgeOrganization{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:       "test-org",
+			Finalizers: []string{forgeFinalizerName},
+			DeletionTimestamp: &metav1.Time{
+				Time: time.Now(),
+			},
+		},
+		Spec: platformv1alpha1.ForgeOrganizationSpec{
+			DisplayName:    "Test Org",
+			DeletionPolicy: platformv1alpha1.DeletionPolicyRetain,
+		},
+	}
+	fakeClient := newFakeClient(org)
+	fj := &mocks.ForgejoMock{}
+	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+
+	r := &ForgeOrganizationReconciler{
+		Client:  fakeClient,
+		Scheme:  fakeClient.Scheme(),
+		Clients: store,
+	}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Name: "test-org"},
+	})
+	require.NoError(t, err)
+
+	// DeleteOrg should NOT have been called
+	assert.Empty(t, fj.Called.DeleteOrgCalled, "DeleteOrg should not be called when DeletionPolicy=Retain")
+
+	// Object is deleted by the fake client once all finalizers are removed
+	var updated platformv1alpha1.ForgeOrganization
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-org"}, &updated)
+	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
+		"finalizer should be removed after deletion")
 }
 
 func TestForgeOrganizationReconciler_ForgejoError(t *testing.T) {
@@ -88,9 +206,7 @@ func TestForgeOrganizationReconciler_ForgejoError(t *testing.T) {
 		Scheme:  fakeClient.Scheme(),
 		Clients: store,
 	}
-	_, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "test-org"},
-	})
+	_, err := reconcileOrgTwice(t, r, "test-org")
 
 	assert.Error(t, err)
 
@@ -113,9 +229,7 @@ func TestForgeOrganizationReconciler_ClientsNotReady(t *testing.T) {
 		Scheme:  fakeClient.Scheme(),
 		Clients: store,
 	}
-	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "test-org"},
-	})
+	result, err := reconcileOrgTwice(t, r, "test-org")
 
 	assert.NoError(t, err)
 	assert.Equal(t, requeueNotReady, result.RequeueAfter)

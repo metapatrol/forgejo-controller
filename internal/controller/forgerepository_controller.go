@@ -10,6 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
@@ -37,6 +38,20 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 			return ctrl.Result{}, nil
 		}
 		return ctrl.Result{}, err
+	}
+
+	// Handle deletion
+	if !repo.DeletionTimestamp.IsZero() {
+		return r.handleRepoDeletion(ctx, &repo)
+	}
+
+	// Add finalizer if not present
+	if !controllerutil.ContainsFinalizer(&repo, forgeFinalizerName) {
+		controllerutil.AddFinalizer(&repo, forgeFinalizerName)
+		if err := r.Update(ctx, &repo); err != nil {
+			return ctrl.Result{}, err
+		}
+		return ctrl.Result{}, nil
 	}
 
 	forgeClient, err := r.Clients.Forgejo()
@@ -88,6 +103,28 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 
 	if err := r.setRepoStatus(ctx, &repo, phaseReady, "Repository synced successfully", result.ID, result.HTMLURL); err != nil {
 		return ctrl.Result{}, err
+	}
+	return ctrl.Result{}, nil
+}
+
+func (r *ForgeRepositoryReconciler) handleRepoDeletion(ctx context.Context, repo *platformv1alpha1.ForgeRepository) (ctrl.Result, error) {
+	logger := log.FromContext(ctx)
+
+	if controllerutil.ContainsFinalizer(repo, forgeFinalizerName) {
+		if repo.Spec.DeletionPolicy == platformv1alpha1.DeletionPolicyDelete {
+			fc, err := r.Clients.Forgejo()
+			if err == nil {
+				if delErr := fc.DeleteRepo(ctx, repo.Spec.Organization, repo.Name); delErr != nil {
+					logger.Error(delErr, "failed to delete Forgejo repository, continuing with finalizer removal", "repo", repo.Name, "org", repo.Spec.Organization)
+				}
+			} else {
+				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal", "repo", repo.Name)
+			}
+		}
+		controllerutil.RemoveFinalizer(repo, forgeFinalizerName)
+		if err := r.Update(ctx, repo); err != nil {
+			return ctrl.Result{}, err
+		}
 	}
 	return ctrl.Result{}, nil
 }

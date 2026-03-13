@@ -53,6 +53,14 @@ spec:
             description: ForgeTeamSpec defines the desired state of a Forgejo organization
               team.
             properties:
+              deletionPolicy:
+                description: |-
+                  DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
+                  Defaults to Retain.
+                enum:
+                - Retain
+                - Delete
+                type: string
               members:
                 description: Members is the list of Forgejo usernames that should
                   be in this team.

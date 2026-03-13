@@ -10,12 +10,15 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 )
+
+const forgeFinalizerName = "metapatrol.local/forge-cleanup"
 
 // ForgeOrganizationReconciler reconciles a ForgeOrganization object.
 type ForgeOrganizationReconciler struct {
@@ -37,6 +40,20 @@ func (r *ForgeOrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Re
 			return ctrl.Result{}, nil
 		}
 		return ctrl.Result{}, err
+	}
+
+	// Handle deletion
+	if !org.DeletionTimestamp.IsZero() {
+		return r.handleOrgDeletion(ctx, &org)
+	}
+
+	// Add finalizer if not present
+	if !controllerutil.ContainsFinalizer(&org, forgeFinalizerName) {
+		controllerutil.AddFinalizer(&org, forgeFinalizerName)
+		if err := r.Update(ctx, &org); err != nil {
+			return ctrl.Result{}, err
+		}
+		return ctrl.Result{}, nil
 	}
 
 	forgeClient, err := r.Clients.Forgejo()
@@ -63,6 +80,28 @@ func (r *ForgeOrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Re
 
 	if err := r.setOrgStatus(ctx, &org, phaseReady, "Organization synced successfully"); err != nil {
 		return ctrl.Result{}, err
+	}
+	return ctrl.Result{}, nil
+}
+
+func (r *ForgeOrganizationReconciler) handleOrgDeletion(ctx context.Context, org *platformv1alpha1.ForgeOrganization) (ctrl.Result, error) {
+	logger := log.FromContext(ctx)
+
+	if controllerutil.ContainsFinalizer(org, forgeFinalizerName) {
+		if org.Spec.DeletionPolicy == platformv1alpha1.DeletionPolicyDelete {
+			fc, err := r.Clients.Forgejo()
+			if err == nil {
+				if delErr := fc.DeleteOrg(ctx, org.Name); delErr != nil {
+					logger.Error(delErr, "failed to delete Forgejo organization, continuing with finalizer removal", "org", org.Name)
+				}
+			} else {
+				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal", "org", org.Name)
+			}
+		}
+		controllerutil.RemoveFinalizer(org, forgeFinalizerName)
+		if err := r.Update(ctx, org); err != nil {
+			return ctrl.Result{}, err
+		}
 	}
 	return ctrl.Result{}, nil
 }

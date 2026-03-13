@@ -21,6 +21,9 @@ type ForgejoCalled struct {
 	EnsureOrgMembershipCalled  bool
 	EnsureSSHKeyCalled         bool
 	Error                      error
+	DeleteOrgCalled            []string
+	DeleteTeamCalled           []struct{ Org, Team string }
+	DeleteRepoCalled           []struct{ Org, Repo string }
 }
 
 // ForgejoMock implements forgejo.Client for testing.
@@ -76,6 +79,21 @@ func (m *ForgejoMock) EnsureRepo(_ context.Context, spec forgejo.RepoSpec) (forg
 }
 
 func (m *ForgejoMock) ArchiveRepo(_ context.Context, _, _ string) error {
+	return m.Called.Error
+}
+
+func (m *ForgejoMock) DeleteOrg(_ context.Context, name string) error {
+	m.Called.DeleteOrgCalled = append(m.Called.DeleteOrgCalled, name)
+	return m.Called.Error
+}
+
+func (m *ForgejoMock) DeleteTeam(_ context.Context, orgName, teamName string) error {
+	m.Called.DeleteTeamCalled = append(m.Called.DeleteTeamCalled, struct{ Org, Team string }{orgName, teamName})
+	return m.Called.Error
+}
+
+func (m *ForgejoMock) DeleteRepo(_ context.Context, orgName, repoName string) error {
+	m.Called.DeleteRepoCalled = append(m.Called.DeleteRepoCalled, struct{ Org, Repo string }{orgName, repoName})
 	return m.Called.Error
 }
 

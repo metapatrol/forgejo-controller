@@ -174,6 +174,43 @@ func (c *GiteaClient) SyncNamedTeamMembers(ctx context.Context, orgName, teamNam
 	return c.syncTeamMembers(ctx, teamID, desired)
 }
 
+// DeleteOrg deletes a Forgejo organization by name.
+func (c *GiteaClient) DeleteOrg(_ context.Context, name string) error {
+	_, err := c.inner.DeleteOrg(name)
+	if err != nil {
+		return fmt.Errorf("deleting org %s: %w", name, err)
+	}
+	return nil
+}
+
+// DeleteTeam finds a named team in the given org and deletes it.
+func (c *GiteaClient) DeleteTeam(_ context.Context, orgName, teamName string) error {
+	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{})
+	if err != nil {
+		return fmt.Errorf("listing teams for org %s: %w", orgName, err)
+	}
+
+	for _, t := range teams {
+		if t.Name == teamName {
+			if _, err := c.inner.DeleteTeam(t.ID); err != nil {
+				return fmt.Errorf("deleting team %s in org %s: %w", teamName, orgName, err)
+			}
+			return nil
+		}
+	}
+	// Team not found — nothing to delete
+	return nil
+}
+
+// DeleteRepo deletes a Forgejo repository from an organization.
+func (c *GiteaClient) DeleteRepo(_ context.Context, orgName, repoName string) error {
+	_, err := c.inner.DeleteRepo(orgName, repoName)
+	if err != nil {
+		return fmt.Errorf("deleting repo %s/%s: %w", orgName, repoName, err)
+	}
+	return nil
+}
+
 // syncTeamMembers ensures a specific team has exactly the desired members.
 func (c *GiteaClient) syncTeamMembers(_ context.Context, teamID int64, desired map[string]bool) error {
 	current, _, err := c.inner.ListTeamMembers(teamID, gitea.ListTeamMembersOptions{})

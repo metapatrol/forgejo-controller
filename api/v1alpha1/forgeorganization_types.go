@@ -4,6 +4,18 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
+// DeletionPolicy defines what happens to the external resource when the CR is deleted.
+// +kubebuilder:validation:Enum=Retain;Delete
+// +kubebuilder:default=Retain
+type DeletionPolicy string
+
+const (
+	// DeletionPolicyRetain keeps the external resource after the CR is deleted.
+	DeletionPolicyRetain DeletionPolicy = "Retain"
+	// DeletionPolicyDelete removes the external resource when the CR is deleted.
+	DeletionPolicyDelete DeletionPolicy = "Delete"
+)
+
 // ForgeOrganizationSpec defines the desired state of a Forgejo organization.
 type ForgeOrganizationSpec struct {
 	// DisplayName is the human-readable name of the organization.
@@ -14,6 +26,11 @@ type ForgeOrganizationSpec struct {
 	// +kubebuilder:validation:Enum=public;limited;private
 	// +kubebuilder:default=public
 	Visibility string `json:"visibility,omitempty"`
+
+	// DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
+	// Defaults to Retain.
+	// +optional
+	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
 }
 
 // ForgeOrganizationStatus defines the observed state of ForgeOrganization.

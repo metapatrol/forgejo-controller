@@ -50,6 +50,14 @@ spec:
             description: ForgeOrganizationSpec defines the desired state of a Forgejo
               organization.
             properties:
+              deletionPolicy:
+                description: |-
+                  DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
+                  Defaults to Retain.
+                enum:
+                - Retain
+                - Delete
+                type: string
               displayName:
                 description: DisplayName is the human-readable name of the organization.
                 type: string
