@@ -63,6 +63,38 @@ steps:
         fi
         [ $FAIL -eq 0 ] || exit 1
 
+  crd-check:
+    image: golang:1.25-alpine
+    environment:
+      GOPATH: /tmp/go
+      GOCACHE: /tmp/go-cache
+    when:
+      - event: [push, pull_request]
+        path:
+          include: ["api/v1alpha1/**", "charts/platform-operator/crds/**"]
+    commands:
+      - apk add --no-cache git curl
+      - |
+        GOBIN=/usr/local/bin go install sigs.k8s.io/controller-tools/cmd/controller-gen@latest
+      - controller-gen crd:generateEmbeddedObjectMeta=true paths="./api/v1alpha1/..." output:crd:artifacts:config=/tmp/crd-check
+      - |
+        FAIL=0
+        for f in /tmp/crd-check/*.yaml; do
+          name=$(basename "$f")
+          target="charts/platform-operator/crds/$name"
+          if [ ! -f "$target" ]; then
+            echo "ERROR: $name missing from charts/platform-operator/crds/"
+            FAIL=1
+          elif ! diff -q "$f" "$target" > /dev/null 2>&1; then
+            echo "ERROR: $name is out of date. Run: make generate-crds"
+            diff "$f" "$target" || true
+            FAIL=1
+          else
+            echo "OK: $name"
+          fi
+        done
+        [ $FAIL -eq 0 ] || exit 1
+
   lint:
     image: golangci/golangci-lint:v2.11
     environment:
