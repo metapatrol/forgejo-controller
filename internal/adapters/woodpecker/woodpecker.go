@@ -10,6 +10,15 @@ import (
 	wp "go.woodpecker-ci.org/woodpecker/v3/woodpecker-go/woodpecker"
 )
 
+// Interface defines the Woodpecker CI operations used by controllers.
+type Interface interface {
+	EnsureRepoActive(ctx context.Context, fullName string, forgeRepoID int64) error
+	EnsureRepoInactive(ctx context.Context, owner, name string) error
+}
+
+// compile-time interface check
+var _ Interface = (*Client)(nil)
+
 // Client wraps the Woodpecker API client for forge-operator operations.
 type Client struct {
 	inner wp.Client

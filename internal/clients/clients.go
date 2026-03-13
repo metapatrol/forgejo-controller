@@ -20,7 +20,7 @@ import (
 type Store struct {
 	mu         sync.RWMutex
 	forgejo    forgejo.Client
-	woodpecker *woodpecker.Client
+	woodpecker woodpecker.Interface
 	mattermost mattermost.Client
 	ready      bool
 }
@@ -50,13 +50,23 @@ func (s *Store) Forgejo() (forgejo.Client, error) {
 
 // Woodpecker returns the Woodpecker adapter client.
 // Returns an error if the store is not ready.
-func (s *Store) Woodpecker() (*woodpecker.Client, error) {
+func (s *Store) Woodpecker() (woodpecker.Interface, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if !s.ready {
 		return nil, fmt.Errorf("platform not ready: clients not initialized")
 	}
 	return s.woodpecker, nil
+}
+
+// SetForTest injects mock clients directly (for use in unit tests only).
+func (s *Store) SetForTest(fg forgejo.Client, wp woodpecker.Interface, mm mattermost.Client) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.forgejo = fg
+	s.woodpecker = wp
+	s.mattermost = mm
+	s.ready = true
 }
 
 // Mattermost returns the Mattermost adapter client.
