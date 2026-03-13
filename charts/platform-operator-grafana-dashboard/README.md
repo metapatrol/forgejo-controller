@@ -35,7 +35,7 @@ grafana:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | grafana.dashboard.enabled | bool | `true` | Enable the Grafana dashboard ConfigMap |
-| grafana.dashboard.folder | string | `""` | Grafana folder name. Leave empty to use the default folder (no annotation set) |
+| grafana.dashboard.folder | string | `"Platform"` | Grafana folder name. Leave empty to use the default folder (no annotation set) |
 | grafana.dashboard.folderAnnotation | string | `"grafana_folder"` | Annotation key used to specify the Grafana folder |
 | grafana.dashboard.label | string | `"grafana_dashboard"` | Label key used by the Grafana sidecar to discover dashboards |
 | grafana.dashboard.labelValue | string | `"1"` | Label value used by the Grafana sidecar |
