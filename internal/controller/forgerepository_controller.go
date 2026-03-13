@@ -2,13 +2,18 @@ package controller
 
 import (
 	"context"
+	"fmt"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 )
 
@@ -24,9 +29,103 @@ type ForgeRepositoryReconciler struct {
 // +kubebuilder:rbac:groups=metapatrol.local,resources=forgerepositories/finalizers,verbs=update
 
 func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	_ = log.FromContext(ctx)
-	_ = r.Clients // TODO: implement (#21)
+	logger := log.FromContext(ctx)
+
+	var repo platformv1alpha1.ForgeRepository
+	if err := r.Get(ctx, req.NamespacedName, &repo); err != nil {
+		if apierrors.IsNotFound(err) {
+			return ctrl.Result{}, nil
+		}
+		return ctrl.Result{}, err
+	}
+
+	forgeClient, err := r.Clients.Forgejo()
+	if err != nil {
+		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
+		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+	}
+
+	// Ensure the repository exists in Forgejo.
+	result, err := forgeClient.EnsureRepo(ctx, forgejoAdapter.RepoSpec{
+		Owner:       repo.Spec.Organization,
+		Name:        repo.Name,
+		Description: repo.Spec.Description,
+		Private:     repo.Spec.Private,
+	})
+	if err != nil {
+		logger.Error(err, "failed to ensure ForgeRepository", "repo", repo.Name, "org", repo.Spec.Organization)
+		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("EnsureRepo failed: %v", err), 0, ""); statusErr != nil {
+			logger.Error(statusErr, "failed to update ForgeRepository status")
+		}
+		return ctrl.Result{}, fmt.Errorf("ensuring repo %s: %w", repo.Name, err)
+	}
+
+	// Persist repo ID and URL early so other controllers can reference them.
+	if err := r.setRepoStatus(ctx, &repo, "Syncing", "Repository created/updated in Forgejo", result.ID, result.HTMLURL); err != nil {
+		return ctrl.Result{}, err
+	}
+
+	// Handle Woodpecker CI activation if requested.
+	if repo.Spec.CI != nil && repo.Spec.CI.Enabled {
+		wpClient, err := r.Clients.Woodpecker()
+		if err != nil {
+			logger.Info("Woodpecker client not ready, requeuing", "reason", err.Error())
+			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		}
+
+		fullName := fmt.Sprintf("%s/%s", repo.Spec.Organization, repo.Name)
+		if err := wpClient.EnsureRepoActive(ctx, fullName, result.ID); err != nil {
+			logger.Error(err, "failed to activate repo in Woodpecker", "repo", fullName)
+			if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("Woodpecker activation failed: %v", err), result.ID, result.HTMLURL); statusErr != nil {
+				logger.Error(statusErr, "failed to update ForgeRepository status")
+			}
+			return ctrl.Result{}, fmt.Errorf("activating repo in Woodpecker %s: %w", fullName, err)
+		}
+		logger.Info("Woodpecker CI activated", "repo", fullName)
+	}
+
+	logger.Info("ForgeRepository synced", "name", repo.Name, "org", repo.Spec.Organization, "htmlURL", result.HTMLURL)
+
+	if err := r.setRepoStatus(ctx, &repo, phaseReady, "Repository synced successfully", result.ID, result.HTMLURL); err != nil {
+		return ctrl.Result{}, err
+	}
 	return ctrl.Result{}, nil
+}
+
+func (r *ForgeRepositoryReconciler) setRepoStatus(
+	ctx context.Context,
+	repo *platformv1alpha1.ForgeRepository,
+	phase, message string,
+	forgeRepoID int64,
+	htmlURL string,
+) error {
+	now := metav1.Now()
+	repo.Status.Phase = phase
+	repo.Status.LastSyncedAt = &now
+	if forgeRepoID != 0 {
+		repo.Status.ForgeRepoID = forgeRepoID
+	}
+	if htmlURL != "" {
+		repo.Status.HTMLURL = htmlURL
+	}
+
+	condition := metav1.Condition{
+		Type:               conditionTypeSynced,
+		ObservedGeneration: repo.Generation,
+		LastTransitionTime: now,
+	}
+	if phase == phaseReady {
+		condition.Status = metav1.ConditionTrue
+		condition.Reason = "Synced"
+		condition.Message = message
+	} else {
+		condition.Status = metav1.ConditionFalse
+		condition.Reason = "SyncFailed"
+		condition.Message = message
+	}
+	meta.SetStatusCondition(&repo.Status.Conditions, condition)
+
+	return r.Status().Update(ctx, repo)
 }
 
 func (r *ForgeRepositoryReconciler) SetupWithManager(mgr ctrl.Manager) error {
