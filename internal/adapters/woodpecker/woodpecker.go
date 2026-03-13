@@ -14,6 +14,15 @@ import (
 type Interface interface {
 	EnsureRepoActive(ctx context.Context, fullName string, forgeRepoID int64) error
 	EnsureRepoInactive(ctx context.Context, owner, name string) error
+
+	// EnsureSecret creates or updates a secret at repo or org level.
+	EnsureSecret(target SecretTarget, name, value string) error
+
+	// OrgIDByName resolves a Woodpecker org ID by organization name.
+	OrgIDByName(name string) (int64, error)
+
+	// RepoIDByName resolves a Woodpecker repo ID by full name (owner/repo).
+	RepoIDByName(fullName string) (int64, error)
 }
 
 // compile-time interface check

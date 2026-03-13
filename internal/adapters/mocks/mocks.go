@@ -81,8 +81,14 @@ func (m *ForgejoMock) ArchiveRepo(_ context.Context, _, _ string) error {
 
 // WoodpeckerMock implements woodpecker.Interface for testing.
 type WoodpeckerMock struct {
-	EnsureActiveError  error
-	EnsureActiveCalled bool
+	EnsureActiveError    error
+	EnsureActiveCalled   bool
+	EnsureSecretCalled   bool
+	EnsureSecretError    error
+	SecretName           string
+	SecretValue          string
+	OrgID                int64
+	RepoID               int64
 }
 
 var _ woodpecker.Interface = (*WoodpeckerMock)(nil)
@@ -94,6 +100,21 @@ func (m *WoodpeckerMock) EnsureRepoActive(_ context.Context, _ string, _ int64) 
 
 func (m *WoodpeckerMock) EnsureRepoInactive(_ context.Context, _, _ string) error {
 	return nil
+}
+
+func (m *WoodpeckerMock) EnsureSecret(target woodpecker.SecretTarget, name, value string) error {
+	m.EnsureSecretCalled = true
+	m.SecretName = name
+	m.SecretValue = value
+	return m.EnsureSecretError
+}
+
+func (m *WoodpeckerMock) OrgIDByName(_ string) (int64, error) {
+	return m.OrgID, nil
+}
+
+func (m *WoodpeckerMock) RepoIDByName(_ string) (int64, error) {
+	return m.RepoID, nil
 }
 
 // MattermostMock implements mattermost.Client for testing.
