@@ -1,0 +1,23 @@
+apiVersion: metapatrol.local/v1alpha1
+kind: Platform
+metadata:
+  name: default
+spec:
+  forgejo:
+    url: https://forgejo.metapatrol.local
+    insecure: true
+    tokenSecretRef:
+      name: platform-forgejo-token
+      key: token
+  woodpecker:
+    url: https://woodpecker.metapatrol.local
+    insecure: true
+    tokenSecretRef:
+      name: platform-woodpecker-token
+      key: token
+  mattermost:
+    url: https://mattermost.metapatrol.local
+    insecure: true
+    tokenSecretRef:
+      name: platform-mattermost-token
+      key: token

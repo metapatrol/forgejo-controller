@@ -1,0 +1,10 @@
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeRepository
+metadata:
+  name: platform-my-service
+spec:
+  organization: platform
+  description: My service repository
+  private: false
+  ci:
+    enabled: true

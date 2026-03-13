@@ -1,0 +1,10 @@
+apiVersion: metapatrol.local/v1alpha1
+kind: TeamMember
+metadata:
+  name: alice
+spec:
+  username: alice
+  email: alice@metapatrol.local
+  fullName: Alice Example
+  forgeOrganization: platform
+  mattermostTeam: platform

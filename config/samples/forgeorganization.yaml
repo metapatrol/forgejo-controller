@@ -1,0 +1,7 @@
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeOrganization
+metadata:
+  name: platform
+spec:
+  displayName: Platform Team
+  visibility: public

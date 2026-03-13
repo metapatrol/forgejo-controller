@@ -1,0 +1,10 @@
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeTeam
+metadata:
+  name: platform-developers
+spec:
+  organization: platform
+  permission: write
+  members:
+    - alice
+    - bob
