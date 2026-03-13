@@ -80,12 +80,12 @@ func main() {
 		SetupWithManager(ctrl.Manager) error
 	}{
 		&controller.PlatformReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
-		&controller.ForgeOrganizationReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
-		&controller.ForgeRepositoryReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
-		&controller.ForgeTeamReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
-		&controller.TeamMemberReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
-		&controller.CIOrganizationSecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
-		&controller.CIRepositorySecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
+		&controller.ForgeOrganizationReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.ForgeRepositoryReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.ForgeTeamReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.TeamMemberReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.CIOrganizationSecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.CIRepositorySecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 	}
 	for _, c := range controllers {
 		if err := c.SetupWithManager(mgr); err != nil {

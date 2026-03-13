@@ -2,19 +2,28 @@ package controller
 
 import (
 	"context"
+	"fmt"
+	"time"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 )
+
+const requeueNotReady = 10 * time.Second
 
 // ForgeTeamReconciler reconciles a ForgeTeam object.
 type ForgeTeamReconciler struct {
 	client.Client
-	Scheme *runtime.Scheme
+	Scheme  *runtime.Scheme
+	Clients *clients.Store
 }
 
 // +kubebuilder:rbac:groups=metapatrol.local,resources=forgeteams,verbs=get;list;watch;create;update;patch;delete
@@ -22,9 +31,70 @@ type ForgeTeamReconciler struct {
 // +kubebuilder:rbac:groups=metapatrol.local,resources=forgeteams/finalizers,verbs=update
 
 func (r *ForgeTeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	_ = log.FromContext(ctx)
-	// TODO: implement reconciliation
+	logger := log.FromContext(ctx)
+
+	var team platformv1alpha1.ForgeTeam
+	if err := r.Get(ctx, req.NamespacedName, &team); err != nil {
+		if apierrors.IsNotFound(err) {
+			return ctrl.Result{}, nil
+		}
+		return ctrl.Result{}, err
+	}
+
+	forgeClient, err := r.Clients.Forgejo()
+	if err != nil {
+		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
+		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+	}
+
+	// Ensure the named team exists with the right permission.
+	if _, err := forgeClient.EnsureTeam(ctx, team.Spec.Organization, team.Name, team.Spec.Permission); err != nil {
+		logger.Error(err, "failed to ensure ForgeTeam", "team", team.Name, "org", team.Spec.Organization)
+		if statusErr := r.setTeamStatus(ctx, &team, phaseError, fmt.Sprintf("EnsureTeam failed: %v", err)); statusErr != nil {
+			logger.Error(statusErr, "failed to update ForgeTeam status")
+		}
+		return ctrl.Result{}, fmt.Errorf("ensuring team %s: %w", team.Name, err)
+	}
+
+	// Sync team members.
+	if err := forgeClient.SyncNamedTeamMembers(ctx, team.Spec.Organization, team.Name, team.Spec.Members); err != nil {
+		logger.Error(err, "failed to sync ForgeTeam members", "team", team.Name)
+		if statusErr := r.setTeamStatus(ctx, &team, phaseError, fmt.Sprintf("SyncNamedTeamMembers failed: %v", err)); statusErr != nil {
+			logger.Error(statusErr, "failed to update ForgeTeam status")
+		}
+		return ctrl.Result{}, fmt.Errorf("syncing team members %s: %w", team.Name, err)
+	}
+
+	logger.Info("ForgeTeam synced", "name", team.Name, "org", team.Spec.Organization, "members", len(team.Spec.Members))
+
+	if err := r.setTeamStatus(ctx, &team, phaseReady, "Team synced successfully"); err != nil {
+		return ctrl.Result{}, err
+	}
 	return ctrl.Result{}, nil
+}
+
+func (r *ForgeTeamReconciler) setTeamStatus(ctx context.Context, team *platformv1alpha1.ForgeTeam, phase, message string) error {
+	now := metav1.Now()
+	team.Status.Phase = phase
+	team.Status.LastSyncedAt = &now
+
+	condition := metav1.Condition{
+		Type:               conditionTypeSynced,
+		ObservedGeneration: team.Generation,
+		LastTransitionTime: now,
+	}
+	if phase == phaseReady {
+		condition.Status = metav1.ConditionTrue
+		condition.Reason = "Synced"
+		condition.Message = message
+	} else {
+		condition.Status = metav1.ConditionFalse
+		condition.Reason = "SyncFailed"
+		condition.Message = message
+	}
+	meta.SetStatusCondition(&team.Status.Conditions, condition)
+
+	return r.Status().Update(ctx, team)
 }
 
 func (r *ForgeTeamReconciler) SetupWithManager(mgr ctrl.Manager) error {

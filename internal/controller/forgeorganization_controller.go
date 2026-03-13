@@ -2,19 +2,26 @@ package controller
 
 import (
 	"context"
+	"fmt"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 )
 
 // ForgeOrganizationReconciler reconciles a ForgeOrganization object.
 type ForgeOrganizationReconciler struct {
 	client.Client
-	Scheme *runtime.Scheme
+	Scheme  *runtime.Scheme
+	Clients *clients.Store
 }
 
 // +kubebuilder:rbac:groups=metapatrol.local,resources=forgeorganizations,verbs=get;list;watch;create;update;patch;delete
@@ -22,9 +29,66 @@ type ForgeOrganizationReconciler struct {
 // +kubebuilder:rbac:groups=metapatrol.local,resources=forgeorganizations/finalizers,verbs=update
 
 func (r *ForgeOrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	_ = log.FromContext(ctx)
-	// TODO: implement reconciliation
+	logger := log.FromContext(ctx)
+
+	var org platformv1alpha1.ForgeOrganization
+	if err := r.Get(ctx, req.NamespacedName, &org); err != nil {
+		if apierrors.IsNotFound(err) {
+			return ctrl.Result{}, nil
+		}
+		return ctrl.Result{}, err
+	}
+
+	forgeClient, err := r.Clients.Forgejo()
+	if err != nil {
+		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
+		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+	}
+
+	spec := forgejoAdapter.OrgSpec{
+		Name:        org.Name,
+		DisplayName: org.Spec.DisplayName,
+		Visibility:  org.Spec.Visibility,
+	}
+
+	if err := forgeClient.EnsureOrg(ctx, spec); err != nil {
+		logger.Error(err, "failed to ensure Forgejo organization", "org", org.Name)
+		if statusErr := r.setOrgStatus(ctx, &org, phaseError, fmt.Sprintf("EnsureOrg failed: %v", err)); statusErr != nil {
+			logger.Error(statusErr, "failed to update ForgeOrganization status")
+		}
+		return ctrl.Result{}, fmt.Errorf("ensuring org %s: %w", org.Name, err)
+	}
+
+	logger.Info("ForgeOrganization synced", "name", org.Name)
+
+	if err := r.setOrgStatus(ctx, &org, phaseReady, "Organization synced successfully"); err != nil {
+		return ctrl.Result{}, err
+	}
 	return ctrl.Result{}, nil
+}
+
+func (r *ForgeOrganizationReconciler) setOrgStatus(ctx context.Context, org *platformv1alpha1.ForgeOrganization, phase, message string) error {
+	now := metav1.Now()
+	org.Status.Phase = phase
+	org.Status.LastSyncedAt = &now
+
+	condition := metav1.Condition{
+		Type:               conditionTypeSynced,
+		ObservedGeneration: org.Generation,
+		LastTransitionTime: now,
+	}
+	if phase == phaseReady {
+		condition.Status = metav1.ConditionTrue
+		condition.Reason = "Synced"
+		condition.Message = message
+	} else {
+		condition.Status = metav1.ConditionFalse
+		condition.Reason = "SyncFailed"
+		condition.Message = message
+	}
+	meta.SetStatusCondition(&org.Status.Conditions, condition)
+
+	return r.Status().Update(ctx, org)
 }
 
 func (r *ForgeOrganizationReconciler) SetupWithManager(mgr ctrl.Manager) error {

@@ -63,6 +63,13 @@ type Client interface {
 	// SyncOrgMembers ensures org membership matches the desired list.
 	SyncOrgMembers(ctx context.Context, orgName string, desired []OrgMember) error
 
+	// EnsureTeam ensures a named team exists in the org with the given permission.
+	// Returns the team ID.
+	EnsureTeam(ctx context.Context, orgName, teamName, permission string) (int64, error)
+
+	// SyncNamedTeamMembers ensures the named team has exactly the desired members.
+	SyncNamedTeamMembers(ctx context.Context, orgName, teamName string, members []string) error
+
 	// --- Repository management ---
 
 	// EnsureRepo creates or updates a Forgejo repository to match the desired spec.

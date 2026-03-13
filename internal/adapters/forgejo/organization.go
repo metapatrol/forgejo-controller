@@ -100,6 +100,80 @@ func (c *GiteaClient) SyncOrgMembers(ctx context.Context, orgName string, desire
 	return nil
 }
 
+// permissionToAccessMode maps a ForgeTeam permission string to the Gitea AccessMode.
+func permissionToAccessMode(perm string) gitea.AccessMode {
+	switch perm {
+	case "write":
+		return gitea.AccessModeWrite
+	case "admin":
+		return gitea.AccessModeAdmin
+	case "owner":
+		return gitea.AccessModeOwner
+	default:
+		return gitea.AccessModeRead
+	}
+}
+
+// EnsureTeam ensures a named team exists in the given org with the given permission.
+// Returns the team ID.
+func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permission string) (int64, error) {
+	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{})
+	if err != nil {
+		return 0, fmt.Errorf("listing teams for org %s: %w", orgName, err)
+	}
+
+	access := permissionToAccessMode(permission)
+	for _, t := range teams {
+		if t.Name == teamName {
+			// Team exists — sync permission if changed
+			if t.Permission != access {
+				if _, err := c.inner.EditTeam(t.ID, gitea.EditTeamOption{
+					Name:       teamName,
+					Permission: access,
+				}); err != nil {
+					return 0, fmt.Errorf("updating team %s permission: %w", teamName, err)
+				}
+			}
+			return t.ID, nil
+		}
+	}
+
+	// Create team
+	team, _, err := c.inner.CreateTeam(orgName, gitea.CreateTeamOption{
+		Name:       teamName,
+		Permission: access,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("creating team %s in org %s: %w", teamName, orgName, err)
+	}
+	return team.ID, nil
+}
+
+// SyncNamedTeamMembers ensures a named team in the given org has exactly the desired members.
+func (c *GiteaClient) SyncNamedTeamMembers(ctx context.Context, orgName, teamName string, members []string) error {
+	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{})
+	if err != nil {
+		return fmt.Errorf("listing teams for org %s: %w", orgName, err)
+	}
+
+	var teamID int64
+	for _, t := range teams {
+		if t.Name == teamName {
+			teamID = t.ID
+			break
+		}
+	}
+	if teamID == 0 {
+		return fmt.Errorf("team %s not found in org %s", teamName, orgName)
+	}
+
+	desired := make(map[string]bool, len(members))
+	for _, m := range members {
+		desired[m] = true
+	}
+	return c.syncTeamMembers(ctx, teamID, desired)
+}
+
 // syncTeamMembers ensures a specific team has exactly the desired members.
 func (c *GiteaClient) syncTeamMembers(_ context.Context, teamID int64, desired map[string]bool) error {
 	current, _, err := c.inner.ListTeamMembers(teamID, gitea.ListTeamMembersOptions{})

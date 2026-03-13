@@ -9,12 +9,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 )
 
 // CIOrganizationSecretReconciler reconciles a CIOrganizationSecret object.
 type CIOrganizationSecretReconciler struct {
 	client.Client
-	Scheme *runtime.Scheme
+	Scheme  *runtime.Scheme
+	Clients *clients.Store
 }
 
 // +kubebuilder:rbac:groups=metapatrol.local,resources=ciorganizationsecrets,verbs=get;list;watch;create;update;patch;delete
@@ -23,7 +25,7 @@ type CIOrganizationSecretReconciler struct {
 
 func (r *CIOrganizationSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	_ = log.FromContext(ctx)
-	// TODO: implement reconciliation
+	_ = r.Clients // TODO: implement (#23)
 	return ctrl.Result{}, nil
 }
 
