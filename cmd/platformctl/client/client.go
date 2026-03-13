@@ -1,0 +1,188 @@
+// Package client provides an HTTP client for the platform-operator API.
+package client
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+
+	api "forgejo.metapatrol.local/platform/platform-operator/api"
+)
+
+// Client is an HTTP client for the platform-operator API.
+type Client struct {
+	BaseURL    string
+	HTTPClient *http.Client
+}
+
+// NewClient creates a new Client with the given base URL.
+func NewClient(baseURL string) *Client {
+	return &Client{
+		BaseURL:    baseURL,
+		HTTPClient: &http.Client{},
+	}
+}
+
+// doGet performs a GET request to path and decodes the JSON response into dest.
+func (c *Client) doGet(ctx context.Context, path string, dest interface{}) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+path, nil)
+	if err != nil {
+		return fmt.Errorf("creating request: %w", err)
+	}
+	resp, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("performing request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("reading response body: %w", err)
+	}
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("API error %d: %s", resp.StatusCode, string(body))
+	}
+
+	if err := json.Unmarshal(body, dest); err != nil {
+		return fmt.Errorf("decoding response: %w", err)
+	}
+	return nil
+}
+
+// listPath builds a paginated path with an optional cursor query param.
+func listPath(base, cursor string) string {
+	if cursor == "" {
+		return base
+	}
+	return base + "?cursor=" + url.QueryEscape(cursor)
+}
+
+// ListPlatforms returns all Platform resources, following pagination.
+func (c *Client) ListPlatforms(ctx context.Context) ([]api.Platform, error) {
+	var all []api.Platform
+	cursor := ""
+	for {
+		var page api.PlatformList
+		if err := c.doGet(ctx, listPath("/api/v1/platforms", cursor), &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page.Items...)
+		if page.Meta.NextCursor == nil || *page.Meta.NextCursor == "" {
+			break
+		}
+		cursor = *page.Meta.NextCursor
+	}
+	return all, nil
+}
+
+// ListForgeOrganizations returns all ForgeOrganization resources, following pagination.
+func (c *Client) ListForgeOrganizations(ctx context.Context) ([]api.ForgeOrganization, error) {
+	var all []api.ForgeOrganization
+	cursor := ""
+	for {
+		var page api.ForgeOrganizationList
+		if err := c.doGet(ctx, listPath("/api/v1/forgeorganizations", cursor), &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page.Items...)
+		if page.Meta.NextCursor == nil || *page.Meta.NextCursor == "" {
+			break
+		}
+		cursor = *page.Meta.NextCursor
+	}
+	return all, nil
+}
+
+// ListForgeTeams returns all ForgeTeam resources, following pagination.
+func (c *Client) ListForgeTeams(ctx context.Context) ([]api.ForgeTeam, error) {
+	var all []api.ForgeTeam
+	cursor := ""
+	for {
+		var page api.ForgeTeamList
+		if err := c.doGet(ctx, listPath("/api/v1/forgeteams", cursor), &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page.Items...)
+		if page.Meta.NextCursor == nil || *page.Meta.NextCursor == "" {
+			break
+		}
+		cursor = *page.Meta.NextCursor
+	}
+	return all, nil
+}
+
+// ListForgeRepositories returns all ForgeRepository resources, following pagination.
+func (c *Client) ListForgeRepositories(ctx context.Context) ([]api.ForgeRepository, error) {
+	var all []api.ForgeRepository
+	cursor := ""
+	for {
+		var page api.ForgeRepositoryList
+		if err := c.doGet(ctx, listPath("/api/v1/forgerepositories", cursor), &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page.Items...)
+		if page.Meta.NextCursor == nil || *page.Meta.NextCursor == "" {
+			break
+		}
+		cursor = *page.Meta.NextCursor
+	}
+	return all, nil
+}
+
+// ListTeamMembers returns all TeamMember resources, following pagination.
+func (c *Client) ListTeamMembers(ctx context.Context) ([]api.TeamMember, error) {
+	var all []api.TeamMember
+	cursor := ""
+	for {
+		var page api.TeamMemberList
+		if err := c.doGet(ctx, listPath("/api/v1/teammembers", cursor), &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page.Items...)
+		if page.Meta.NextCursor == nil || *page.Meta.NextCursor == "" {
+			break
+		}
+		cursor = *page.Meta.NextCursor
+	}
+	return all, nil
+}
+
+// ListCIOrgSecrets returns all CIOrganizationSecret resources, following pagination.
+func (c *Client) ListCIOrgSecrets(ctx context.Context) ([]api.CIOrganizationSecret, error) {
+	var all []api.CIOrganizationSecret
+	cursor := ""
+	for {
+		var page api.CIOrganizationSecretList
+		if err := c.doGet(ctx, listPath("/api/v1/ciorganizationsecrets", cursor), &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page.Items...)
+		if page.Meta.NextCursor == nil || *page.Meta.NextCursor == "" {
+			break
+		}
+		cursor = *page.Meta.NextCursor
+	}
+	return all, nil
+}
+
+// ListCIRepoSecrets returns all CIRepositorySecret resources, following pagination.
+func (c *Client) ListCIRepoSecrets(ctx context.Context) ([]api.CIRepositorySecret, error) {
+	var all []api.CIRepositorySecret
+	cursor := ""
+	for {
+		var page api.CIRepositorySecretList
+		if err := c.doGet(ctx, listPath("/api/v1/cirepositorysecrets", cursor), &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page.Items...)
+		if page.Meta.NextCursor == nil || *page.Meta.NextCursor == "" {
+			break
+		}
+		cursor = *page.Meta.NextCursor
+	}
+	return all, nil
+}
