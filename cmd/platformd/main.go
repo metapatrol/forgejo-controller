@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
 	"flag"
+	"net/http"
 	"os"
+	"time"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -11,7 +16,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
+	openapi "forgejo.metapatrol.local/platform/platform-operator/api"
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	internalapi "forgejo.metapatrol.local/platform/platform-operator/internal/api"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/controller"
 )
 
@@ -32,10 +39,12 @@ func init() {
 func main() {
 	var metricsAddr string
 	var probeAddr string
+	var apiAddr string
 	var enableLeaderElection bool
 
-	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "The address the metric endpoint binds to.")
-	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
+	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "The address the metrics endpoint binds to.")
+	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the health probe endpoint binds to.")
+	flag.StringVar(&apiAddr, "api-bind-address", ":8090", "The address the REST API endpoint binds to.")
 	flag.BoolVar(&enableLeaderElection, "leader-elect", false, "Enable leader election for controller manager.")
 
 	opts := zap.Options{Development: true}
@@ -62,6 +71,7 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Register controllers.
 	controllers := []interface {
 		SetupWithManager(ctrl.Manager) error
 	}{
@@ -73,7 +83,6 @@ func main() {
 		&controller.CIOrganizationSecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
 		&controller.CIRepositorySecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
 	}
-
 	for _, c := range controllers {
 		if err := c.SetupWithManager(mgr); err != nil {
 			setupLog.Error(err, "unable to create controller")
@@ -90,9 +99,45 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Start REST API server.
+	handler := internalapi.NewHandler(mgr.GetClient())
+	router := chi.NewRouter()
+	router.Use(middleware.Logger)
+	router.Use(middleware.Recoverer)
+	openapi.HandlerFromMux(handler, router)
+
+	apiServer := &http.Server{
+		Addr:         apiAddr,
+		Handler:      router,
+		ReadTimeout:  10 * time.Second,
+		WriteTimeout: 10 * time.Second,
+	}
+
+	if err := mgr.Add(runnableFunc(func(ctx context.Context) error {
+		setupLog.Info("starting REST API server", "addr", apiAddr)
+		errCh := make(chan error, 1)
+		go func() { errCh <- apiServer.ListenAndServe() }()
+		select {
+		case <-ctx.Done():
+			shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			return apiServer.Shutdown(shutCtx)
+		case err := <-errCh:
+			return err
+		}
+	})); err != nil {
+		setupLog.Error(err, "unable to add API server runnable")
+		os.Exit(1)
+	}
+
 	setupLog.Info("starting manager")
 	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
 		setupLog.Error(err, "problem running manager")
 		os.Exit(1)
 	}
 }
+
+// runnableFunc adapts a func to manager.Runnable.
+type runnableFunc func(ctx context.Context) error
+
+func (f runnableFunc) Start(ctx context.Context) error { return f(ctx) }
