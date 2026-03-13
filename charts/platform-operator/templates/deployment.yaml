@@ -34,6 +34,7 @@ spec:
             {{- if .Values.manager.leaderElect }}
             - --leader-elect
             {{- end }}
+            - --log-format={{ .Values.logging.format }}
           ports:
             - name: metrics
               containerPort: 8080

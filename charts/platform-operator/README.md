@@ -24,6 +24,7 @@ Kubernetes operator for managing Forgejo, Woodpecker CI, and Mattermost platform
 | image.repository | string | `"zot.metapatrol.local/platform/platform-operator"` |  |
 | image.tag | string | `""` |  |
 | imagePullSecrets | list | `[]` |  |
+| logging.format | string | `"json"` |  |
 | manager.apiBindAddress | string | `":8090"` |  |
 | manager.healthProbeBindAddress | string | `":8081"` |  |
 | manager.leaderElect | bool | `false` |  |

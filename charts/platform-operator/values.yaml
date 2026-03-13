@@ -36,6 +36,11 @@ manager:
   apiBindAddress: ":8090"
   leaderElect: false
 
+# Logging configuration
+logging:
+  # Log format: text (human-readable) or json (structured, recommended for production)
+  format: json
+
 # Env vars (e.g. for secrets passed via envFrom)
 env: []
 

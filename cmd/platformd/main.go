@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"net/http"
 	"os"
 	"time"
@@ -43,16 +44,23 @@ func main() {
 	var probeAddr string
 	var apiAddr string
 	var enableLeaderElection bool
+	var logFormat string
 
 	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "The address the metrics endpoint binds to.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the health probe endpoint binds to.")
 	flag.StringVar(&apiAddr, "api-bind-address", ":8090", "The address the REST API endpoint binds to.")
 	flag.BoolVar(&enableLeaderElection, "leader-elect", false, "Enable leader election for controller manager.")
-
-	opts := zap.Options{Development: true}
-	opts.BindFlags(flag.CommandLine)
+	flag.StringVar(&logFormat, "log-format", "json", "Log format: text or json")
 	flag.Parse()
 
+	if logFormat != "text" && logFormat != "json" {
+		fmt.Fprintf(os.Stderr, "invalid --log-format %q: must be text or json\n", logFormat)
+		os.Exit(1)
+	}
+
+	opts := zap.Options{
+		Development: logFormat == "text",
+	}
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
 
 	setupLog.Info("starting platform-operator",
