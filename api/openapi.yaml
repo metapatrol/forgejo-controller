@@ -4,7 +4,7 @@ info:
   title: Platform Operator API
   description: |
     Management API for the platform-operator daemon.
-    Exposes platform state and operator health endpoints.
+    Provides read access to all platform resources and operator health endpoints.
   version: "0.1.0"
   contact:
     name: platform
@@ -15,26 +15,26 @@ servers:
     description: Local development
 
 paths:
+  # ─── Health / Meta ────────────────────────────────────────────────────────────
+
   /healthz:
     get:
       summary: Health check
       operationId: healthz
+      tags: [meta]
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: ok
+                $ref: "#/components/schemas/HealthResponse"
 
   /version:
     get:
       summary: Version info
       operationId: version
+      tags: [meta]
       responses:
         "200":
           description: OK
@@ -43,8 +43,301 @@ paths:
               schema:
                 $ref: "#/components/schemas/VersionInfo"
 
+  # ─── Platform ─────────────────────────────────────────────────────────────────
+
+  /api/v1/platforms:
+    get:
+      summary: List Platform resources
+      operationId: listPlatforms
+      tags: [platforms]
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformList"
+
+  /api/v1/platforms/{name}:
+    get:
+      summary: Get a Platform resource by name
+      operationId: getPlatform
+      tags: [platforms]
+      parameters:
+        - $ref: "#/components/parameters/name"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Platform"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ─── ForgeOrganization ────────────────────────────────────────────────────────
+
+  /api/v1/forgeorganizations:
+    get:
+      summary: List ForgeOrganization resources
+      operationId: listForgeOrganizations
+      tags: [forgeorganizations]
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgeOrganizationList"
+
+  /api/v1/forgeorganizations/{name}:
+    get:
+      summary: Get a ForgeOrganization resource by name
+      operationId: getForgeOrganization
+      tags: [forgeorganizations]
+      parameters:
+        - $ref: "#/components/parameters/name"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgeOrganization"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ─── ForgeRepository ──────────────────────────────────────────────────────────
+
+  /api/v1/forgerepositories:
+    get:
+      summary: List ForgeRepository resources
+      operationId: listForgeRepositories
+      tags: [forgerepositories]
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgeRepositoryList"
+
+  /api/v1/forgerepositories/{name}:
+    get:
+      summary: Get a ForgeRepository resource by name
+      operationId: getForgeRepository
+      tags: [forgerepositories]
+      parameters:
+        - $ref: "#/components/parameters/name"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgeRepository"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ─── ForgeTeam ────────────────────────────────────────────────────────────────
+
+  /api/v1/forgeteams:
+    get:
+      summary: List ForgeTeam resources
+      operationId: listForgeTeams
+      tags: [forgeteams]
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgeTeamList"
+
+  /api/v1/forgeteams/{name}:
+    get:
+      summary: Get a ForgeTeam resource by name
+      operationId: getForgeTeam
+      tags: [forgeteams]
+      parameters:
+        - $ref: "#/components/parameters/name"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgeTeam"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ─── TeamMember ───────────────────────────────────────────────────────────────
+
+  /api/v1/teammembers:
+    get:
+      summary: List TeamMember resources
+      operationId: listTeamMembers
+      tags: [teammembers]
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamMemberList"
+
+  /api/v1/teammembers/{name}:
+    get:
+      summary: Get a TeamMember resource by name
+      operationId: getTeamMember
+      tags: [teammembers]
+      parameters:
+        - $ref: "#/components/parameters/name"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamMember"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ─── CIOrganizationSecret ─────────────────────────────────────────────────────
+
+  /api/v1/ciorganizationsecrets:
+    get:
+      summary: List CIOrganizationSecret resources
+      operationId: listCIOrganizationSecrets
+      tags: [ciorganizationsecrets]
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CIOrganizationSecretList"
+
+  /api/v1/ciorganizationsecrets/{name}:
+    get:
+      summary: Get a CIOrganizationSecret resource by name
+      operationId: getCIOrganizationSecret
+      tags: [ciorganizationsecrets]
+      parameters:
+        - $ref: "#/components/parameters/name"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CIOrganizationSecret"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ─── CIRepositorySecret ───────────────────────────────────────────────────────
+
+  /api/v1/cirepositorysecrets:
+    get:
+      summary: List CIRepositorySecret resources
+      operationId: listCIRepositorySecrets
+      tags: [cirepositorysecrets]
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CIRepositorySecretList"
+
+  /api/v1/cirepositorysecrets/{name}:
+    get:
+      summary: Get a CIRepositorySecret resource by name
+      operationId: getCIRepositorySecret
+      tags: [cirepositorysecrets]
+      parameters:
+        - $ref: "#/components/parameters/name"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CIRepositorySecret"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
+  parameters:
+    name:
+      name: name
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Resource name (Kubernetes metadata.name)
+
+    cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+      description: |
+        Pagination cursor (opaque token). Pass the value of `nextCursor`
+        from the previous response to retrieve the next page.
+
+    limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+      description: Maximum number of items to return.
+
+  responses:
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
   schemas:
+    # ─── Meta ─────────────────────────────────────────────────────────────────
+
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+
     VersionInfo:
       type: object
       properties:
@@ -54,3 +347,336 @@ components:
           type: string
         built_at:
           type: string
+
+    ErrorResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    # ─── Pagination ───────────────────────────────────────────────────────────
+
+    ListMeta:
+      type: object
+      properties:
+        nextCursor:
+          type: string
+          nullable: true
+          description: Opaque cursor for the next page. Null if this is the last page.
+        totalCount:
+          type: integer
+          description: Total number of items (across all pages).
+
+    # ─── Resource Status ──────────────────────────────────────────────────────
+
+    ResourceStatus:
+      type: object
+      properties:
+        phase:
+          type: string
+          enum: [Pending, Syncing, Ready, Error]
+        lastSyncedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ─── Platform ─────────────────────────────────────────────────────────────
+
+    Platform:
+      type: object
+      required: [name, spec]
+      properties:
+        name:
+          type: string
+        spec:
+          $ref: "#/components/schemas/PlatformSpec"
+        status:
+          $ref: "#/components/schemas/ResourceStatus"
+
+    PlatformSpec:
+      type: object
+      required: [forgejo, woodpecker, mattermost]
+      properties:
+        forgejo:
+          $ref: "#/components/schemas/ServiceConfig"
+        woodpecker:
+          $ref: "#/components/schemas/ServiceConfig"
+        mattermost:
+          $ref: "#/components/schemas/ServiceConfig"
+
+    ServiceConfig:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+        insecure:
+          type: boolean
+
+    PlatformList:
+      type: object
+      required: [items, meta]
+      properties:
+        meta:
+          $ref: "#/components/schemas/ListMeta"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Platform"
+
+    # ─── ForgeOrganization ────────────────────────────────────────────────────
+
+    ForgeOrganization:
+      type: object
+      required: [name, spec]
+      properties:
+        name:
+          type: string
+        spec:
+          $ref: "#/components/schemas/ForgeOrganizationSpec"
+        status:
+          $ref: "#/components/schemas/ResourceStatus"
+
+    ForgeOrganizationSpec:
+      type: object
+      properties:
+        displayName:
+          type: string
+        visibility:
+          type: string
+          enum: [public, limited, private]
+
+    ForgeOrganizationList:
+      type: object
+      required: [items, meta]
+      properties:
+        meta:
+          $ref: "#/components/schemas/ListMeta"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForgeOrganization"
+
+    # ─── ForgeRepository ──────────────────────────────────────────────────────
+
+    ForgeRepository:
+      type: object
+      required: [name, spec]
+      properties:
+        name:
+          type: string
+        spec:
+          $ref: "#/components/schemas/ForgeRepositorySpec"
+        status:
+          $ref: "#/components/schemas/ForgeRepositoryStatus"
+
+    ForgeRepositorySpec:
+      type: object
+      required: [organization]
+      properties:
+        organization:
+          type: string
+        description:
+          type: string
+        private:
+          type: boolean
+        ciEnabled:
+          type: boolean
+
+    ForgeRepositoryStatus:
+      allOf:
+        - $ref: "#/components/schemas/ResourceStatus"
+        - type: object
+          properties:
+            htmlURL:
+              type: string
+              format: uri
+
+    ForgeRepositoryList:
+      type: object
+      required: [items, meta]
+      properties:
+        meta:
+          $ref: "#/components/schemas/ListMeta"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForgeRepository"
+
+    # ─── ForgeTeam ────────────────────────────────────────────────────────────
+
+    ForgeTeam:
+      type: object
+      required: [name, spec]
+      properties:
+        name:
+          type: string
+        spec:
+          $ref: "#/components/schemas/ForgeTeamSpec"
+        status:
+          $ref: "#/components/schemas/ResourceStatus"
+
+    ForgeTeamSpec:
+      type: object
+      required: [organization, permission]
+      properties:
+        organization:
+          type: string
+        permission:
+          type: string
+          enum: [read, write, admin, owner]
+        members:
+          type: array
+          items:
+            type: string
+
+    ForgeTeamList:
+      type: object
+      required: [items, meta]
+      properties:
+        meta:
+          $ref: "#/components/schemas/ListMeta"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForgeTeam"
+
+    # ─── TeamMember ───────────────────────────────────────────────────────────
+
+    TeamMember:
+      type: object
+      required: [name, spec]
+      properties:
+        name:
+          type: string
+        spec:
+          $ref: "#/components/schemas/TeamMemberSpec"
+        status:
+          $ref: "#/components/schemas/TeamMemberStatus"
+
+    TeamMemberSpec:
+      type: object
+      required: [username, email]
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        forgeOrganization:
+          type: string
+        mattermostTeam:
+          type: string
+
+    TeamMemberStatus:
+      allOf:
+        - $ref: "#/components/schemas/ResourceStatus"
+        - type: object
+          properties:
+            mattermostUserID:
+              type: string
+
+    TeamMemberList:
+      type: object
+      required: [items, meta]
+      properties:
+        meta:
+          $ref: "#/components/schemas/ListMeta"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamMember"
+
+    # ─── CIOrganizationSecret ─────────────────────────────────────────────────
+
+    CIOrganizationSecret:
+      type: object
+      required: [name, spec]
+      properties:
+        name:
+          type: string
+        spec:
+          $ref: "#/components/schemas/CIOrganizationSecretSpec"
+        status:
+          $ref: "#/components/schemas/CISecretStatus"
+
+    CIOrganizationSecretSpec:
+      type: object
+      required: [organization, woodpecker]
+      properties:
+        organization:
+          type: string
+        woodpecker:
+          $ref: "#/components/schemas/WoodpeckerSecretSpec"
+
+    CIOrganizationSecretList:
+      type: object
+      required: [items, meta]
+      properties:
+        meta:
+          $ref: "#/components/schemas/ListMeta"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CIOrganizationSecret"
+
+    # ─── CIRepositorySecret ───────────────────────────────────────────────────
+
+    CIRepositorySecret:
+      type: object
+      required: [name, spec]
+      properties:
+        name:
+          type: string
+        spec:
+          $ref: "#/components/schemas/CIRepositorySecretSpec"
+        status:
+          $ref: "#/components/schemas/CISecretStatus"
+
+    CIRepositorySecretSpec:
+      type: object
+      required: [repository, woodpecker]
+      properties:
+        repository:
+          type: string
+        woodpecker:
+          $ref: "#/components/schemas/WoodpeckerSecretSpec"
+
+    CIRepositorySecretList:
+      type: object
+      required: [items, meta]
+      properties:
+        meta:
+          $ref: "#/components/schemas/ListMeta"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CIRepositorySecret"
+
+    # ─── Shared ───────────────────────────────────────────────────────────────
+
+    WoodpeckerSecretSpec:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        events:
+          type: array
+          items:
+            type: string
+            enum: [push, tag, pull_request, deploy, manual, cron]
+
+    CISecretStatus:
+      allOf:
+        - $ref: "#/components/schemas/ResourceStatus"
+        - type: object
+          properties:
+            syncedTo:
+              type: string
+              format: uri
+              nullable: true
