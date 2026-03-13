@@ -178,6 +178,60 @@ func (c *Client) GetPlatform(ctx context.Context, name string) (*api.Platform, e
 	return &p, nil
 }
 
+// GetForgeOrganization returns a single ForgeOrganization resource by name.
+func (c *Client) GetForgeOrganization(ctx context.Context, name string) (*api.ForgeOrganization, error) {
+	var r api.ForgeOrganization
+	if err := c.doGet(ctx, "/api/v1/forgeorganizations/"+url.PathEscape(name), &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+// GetForgeTeam returns a single ForgeTeam resource by name.
+func (c *Client) GetForgeTeam(ctx context.Context, name string) (*api.ForgeTeam, error) {
+	var r api.ForgeTeam
+	if err := c.doGet(ctx, "/api/v1/forgeteams/"+url.PathEscape(name), &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+// GetForgeRepository returns a single ForgeRepository resource by name.
+func (c *Client) GetForgeRepository(ctx context.Context, name string) (*api.ForgeRepository, error) {
+	var r api.ForgeRepository
+	if err := c.doGet(ctx, "/api/v1/forgerepositories/"+url.PathEscape(name), &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+// GetTeamMember returns a single TeamMember resource by name.
+func (c *Client) GetTeamMember(ctx context.Context, name string) (*api.TeamMember, error) {
+	var r api.TeamMember
+	if err := c.doGet(ctx, "/api/v1/teammembers/"+url.PathEscape(name), &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+// GetCIOrgSecret returns a single CIOrganizationSecret resource by name.
+func (c *Client) GetCIOrgSecret(ctx context.Context, name string) (*api.CIOrganizationSecret, error) {
+	var r api.CIOrganizationSecret
+	if err := c.doGet(ctx, "/api/v1/ciorganizationsecrets/"+url.PathEscape(name), &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+// GetCIRepoSecret returns a single CIRepositorySecret resource by name.
+func (c *Client) GetCIRepoSecret(ctx context.Context, name string) (*api.CIRepositorySecret, error) {
+	var r api.CIRepositorySecret
+	if err := c.doGet(ctx, "/api/v1/cirepositorysecrets/"+url.PathEscape(name), &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
 // ListCIRepoSecrets returns all CIRepositorySecret resources, following pagination.
 func (c *Client) ListCIRepoSecrets(ctx context.Context) ([]api.CIRepositorySecret, error) {
 	var all []api.CIRepositorySecret
