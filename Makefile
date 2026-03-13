@@ -42,20 +42,14 @@ generate:
 	controller-gen object:headerFile="hack/boilerplate.go.txt" paths="./..."
 	@echo "NOTE: run 'cd api && oapi-codegen -config oapi-codegen.yaml openapi.yaml > gen.go' to regenerate API types"
 
-# Generate CRD manifests from CRD type annotations directly into the Helm chart
+# Generate CRD manifests from CRD type annotations into charts/platform-operator/crds/
+# CRDs are managed by Flux (install.crds/upgrade.crds: CreateReplace in HelmRelease).
 generate-crds:
-	@mkdir -p /tmp/crd-gen
+	@mkdir -p charts/platform-operator/crds
 	controller-gen crd:generateEmbeddedObjectMeta=true \
 		paths="./api/v1alpha1/..." \
-		output:crd:artifacts:config=/tmp/crd-gen
-	@echo "Copying CRDs into Helm chart..."
-	@for f in /tmp/crd-gen/*.yaml; do \
-		name=$$(basename $$f); \
-		{ echo '{{- if .Values.crds.install }}'; cat $$f; echo '{{- end }}'; } \
-		> charts/platform-operator/templates/crds/$$name; \
-	done
-	@rm -rf /tmp/crd-gen
-	@echo "Done. CRDs updated in charts/platform-operator/templates/crds/"
+		output:crd:artifacts:config=charts/platform-operator/crds
+	@echo "Done. CRDs updated in charts/platform-operator/crds/"
 
 # Generate Helm chart documentation (README.md) via helm-docs
 helm-docs:

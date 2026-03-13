@@ -17,7 +17,6 @@ Kubernetes operator for managing Forgejo, Woodpecker CI, and Mattermost platform
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | affinity | object | `{}` |  |
-| crds.install | bool | `true` |  |
 | env | list | `[]` |  |
 | envFrom | list | `[]` |  |
 | fullnameOverride | string | `""` |  |

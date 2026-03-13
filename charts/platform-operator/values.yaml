@@ -36,10 +36,6 @@ manager:
   apiBindAddress: ":8090"
   leaderElect: false
 
-# CRD installation (set to false if CRDs are managed separately)
-crds:
-  install: true
-
 # Env vars (e.g. for secrets passed via envFrom)
 env: []
 

@@ -1,24 +1,26 @@
-{{- if .Values.crds.install }}
 ---
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.17.0
-  name: forgeorganizations.metapatrol.local
+  name: forgerepositories.metapatrol.local
 spec:
   group: metapatrol.local
   names:
-    kind: ForgeOrganization
-    listKind: ForgeOrganizationList
-    plural: forgeorganizations
-    singular: forgeorganization
+    kind: ForgeRepository
+    listKind: ForgeRepositoryList
+    plural: forgerepositories
+    singular: forgerepository
   scope: Cluster
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.visibility
-      name: Visibility
+    - jsonPath: .spec.organization
+      name: Organization
       type: string
+    - jsonPath: .spec.private
+      name: Private
+      type: boolean
     - jsonPath: .status.phase
       name: Phase
       type: string
@@ -28,7 +30,7 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: ForgeOrganization is the Schema for the forgeorganizations API.
+        description: ForgeRepository is the Schema for the forgerepositories API.
         properties:
           apiVersion:
             description: |-
@@ -48,23 +50,36 @@ spec:
           metadata:
             type: object
           spec:
-            description: ForgeOrganizationSpec defines the desired state of a Forgejo
-              organization.
+            description: ForgeRepositorySpec defines the desired state of a Forgejo
+              repository.
             properties:
-              displayName:
-                description: DisplayName is the human-readable name of the organization.
+              ci:
+                description: CI controls whether Woodpecker CI is activated for this
+                  repository.
+                properties:
+                  enabled:
+                    default: true
+                    description: Enabled activates the repository in Woodpecker CI.
+                    type: boolean
+                required:
+                - enabled
+                type: object
+              description:
+                description: Description is an optional short description of the repository.
                 type: string
-              visibility:
-                default: public
-                description: Visibility controls who can see the organization.
-                enum:
-                - public
-                - limited
-                - private
+              organization:
+                description: |-
+                  Organization is the Forgejo organization that owns this repository.
+                  Must match the name of a ForgeOrganization resource.
                 type: string
+              private:
+                description: Private controls whether the repository is private.
+                type: boolean
+            required:
+            - organization
             type: object
           status:
-            description: ForgeOrganizationStatus defines the observed state of ForgeOrganization.
+            description: ForgeRepositoryStatus defines the observed state of ForgeRepository.
             properties:
               conditions:
                 description: Conditions represent the latest available observations
@@ -124,6 +139,14 @@ spec:
                   - type
                   type: object
                 type: array
+              forgeRepoID:
+                description: ForgeRepoID is the numeric Forgejo repository ID, used
+                  for Woodpecker activation.
+                format: int64
+                type: integer
+              htmlURL:
+                description: HTMLURL is the web URL of the Forgejo repository.
+                type: string
               lastSyncedAt:
                 description: LastSyncedAt is the timestamp of the last successful
                   sync.
@@ -138,4 +161,3 @@ spec:
     storage: true
     subresources:
       status: {}
-{{- end }}
