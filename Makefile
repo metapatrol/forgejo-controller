@@ -1,4 +1,4 @@
-.PHONY: generate build test lint clean build-platformd build-platformctl build-all changelog
+.PHONY: generate generate-crds build test lint clean build-platformd build-platformctl build-all changelog helm-lint helm-package
 
 VERSION ?= $(shell git describe --tags --always --dirty)
 
@@ -37,10 +37,31 @@ build-all:
 		done; \
 	done
 
-# Generate code (controller-gen, oapi-codegen)
+# Generate deepcopy + CRD manifests + API types
 generate:
 	controller-gen object:headerFile="hack/boilerplate.go.txt" paths="./..."
-	@echo "NOTE: run 'oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml' to regenerate API types"
+	@echo "NOTE: run 'cd api && oapi-codegen -config oapi-codegen.yaml openapi.yaml > gen.go' to regenerate API types"
+
+# Generate CRD manifests from CRD type annotations
+generate-crds:
+	controller-gen crd:generateEmbeddedObjectMeta=true \
+		paths="./api/v1alpha1/..." \
+		output:crd:artifacts:config=config/crd/bases
+	@echo "Copying CRDs into Helm chart..."
+	@for f in config/crd/bases/*.yaml; do \
+		name=$$(basename $$f); \
+		{ echo '{{- if .Values.crds.install }}'; cat $$f; echo '{{- end }}'; } \
+		> charts/platform-operator/templates/crds/$$name; \
+	done
+	@echo "Done. CRDs updated in config/crd/bases/ and charts/platform-operator/templates/crds/"
+
+# Lint the Helm chart
+helm-lint:
+	helm lint charts/platform-operator
+
+# Package the Helm chart
+helm-package:
+	helm package charts/platform-operator --destination bin/
 
 # Generate CHANGELOG.md from conventional commits
 changelog:

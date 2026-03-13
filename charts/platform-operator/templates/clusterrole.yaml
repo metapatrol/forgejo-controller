@@ -1,0 +1,52 @@
+{{- if .Values.rbac.create -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "platform-operator.fullname" . }}
+  labels:
+    {{- include "platform-operator.labels" . | nindent 4 }}
+rules:
+  # Core CRDs
+  - apiGroups: ["metapatrol.local"]
+    resources:
+      - platforms
+      - forgeorganizations
+      - forgerepositories
+      - forgeteams
+      - teammembers
+      - ciorganizationsecrets
+      - cirepositorysecrets
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["metapatrol.local"]
+    resources:
+      - platforms/status
+      - forgeorganizations/status
+      - forgerepositories/status
+      - forgeteams/status
+      - teammembers/status
+      - ciorganizationsecrets/status
+      - cirepositorysecrets/status
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["metapatrol.local"]
+    resources:
+      - platforms/finalizers
+      - forgeorganizations/finalizers
+      - forgerepositories/finalizers
+      - forgeteams/finalizers
+      - teammembers/finalizers
+      - ciorganizationsecrets/finalizers
+      - cirepositorysecrets/finalizers
+    verbs: ["update"]
+  # Secrets (for token resolution + CI secret sync)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch"]
+  # Events
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+  # Leader election
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+{{- end }}

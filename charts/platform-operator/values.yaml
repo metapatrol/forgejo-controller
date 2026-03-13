@@ -1,70 +1,52 @@
 # Default values for platform-operator.
-# Override with -f myvalues.yaml or --set key=value
 
-# -- Number of replicas
 replicaCount: 1
 
 image:
-  # -- Container image repository
-  repository: zot.metapatrol.local/platform/platformd
-  # -- Image pull policy
+  repository: zot.metapatrol.local/platform/platform-operator
   pullPolicy: IfNotPresent
-  # -- Overrides the image tag; defaults to Chart.appVersion
-  tag: ""
+  tag: ""  # Defaults to .Chart.AppVersion
 
-# -- Image pull secrets (e.g. for private registries)
 imagePullSecrets: []
-
-# -- Override the chart name
 nameOverride: ""
-# -- Override the full resource name prefix
 fullnameOverride: ""
 
 serviceAccount:
-  # -- Create a dedicated ServiceAccount
   create: true
-  # -- Annotations to add to the ServiceAccount
   annotations: {}
-  # -- Name override; defaults to the full name
   name: ""
 
-# -- Annotations for the Pod
-podAnnotations:
-  prometheus.io/scrape: "true"
-  prometheus.io/path: "/metrics"
-  prometheus.io/port: "8080"
+# RBAC: ClusterRole + ClusterRoleBinding for CRD access
+rbac:
+  create: true
 
-# -- Security context for the Pod
-podSecurityContext:
-  runAsNonRoot: true
-  runAsUser: 65532
-  fsGroup: 65532
-
-# -- Security context for the container
-containerSecurityContext:
-  allowPrivilegeEscalation: false
-  readOnlyRootFilesystem: true
-  capabilities:
-    drop:
-      - ALL
-
-# -- Resource requests and limits
+# Resource requests and limits
 resources:
   requests:
-    cpu: 10m
+    cpu: 50m
     memory: 64Mi
   limits:
-    memory: 128Mi
+    cpu: 500m
+    memory: 256Mi
 
-# -- Enable leader election (recommended for multi-replica deployments)
-leaderElection:
-  enabled: true
+# Controller manager settings
+manager:
+  metricsBindAddress: ":8080"
+  healthProbeBindAddress: ":8081"
+  apiBindAddress: ":8090"
+  leaderElect: false
 
-# -- Node selector
+# CRD installation (set to false if CRDs are managed separately)
+crds:
+  install: true
+
+# Env vars (e.g. for secrets passed via envFrom)
+env: []
+
+envFrom: []
+# - secretRef:
+#     name: platform-operator-secrets
+
 nodeSelector: {}
-
-# -- Tolerations
 tolerations: []
-
-# -- Affinity rules
 affinity: {}

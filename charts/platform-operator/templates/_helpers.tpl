@@ -22,14 +22,14 @@ Create a default fully qualified app name.
 {{- end }}
 
 {{/*
-Chart label (name + version).
+Create chart label.
 */}}
 {{- define "platform-operator.chart" -}}
 {{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
 {{/*
-Common labels — applied to all resources.
+Common labels.
 */}}
 {{- define "platform-operator.labels" -}}
 helm.sh/chart: {{ include "platform-operator.chart" . }}
@@ -41,8 +41,7 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
 {{/*
-Selector labels — used for Deployment selector and Service targetPort.
-Must be immutable after first deploy!
+Selector labels.
 */}}
 {{- define "platform-operator.selectorLabels" -}}
 app.kubernetes.io/name: {{ include "platform-operator.name" . }}
@@ -61,9 +60,8 @@ ServiceAccount name.
 {{- end }}
 
 {{/*
-Image reference (repo:tag).
+Image reference.
 */}}
 {{- define "platform-operator.image" -}}
-{{- $tag := .Values.image.tag | default .Chart.AppVersion }}
-{{- printf "%s:%s" .Values.image.repository $tag }}
+{{- printf "%s:%s" .Values.image.repository (default .Chart.AppVersion .Values.image.tag) }}
 {{- end }}

@@ -2,7 +2,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "platform-operator.fullname" . }}
-  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "platform-operator.labels" . | nindent 4 }}
 spec:
@@ -10,20 +9,10 @@ spec:
   selector:
     matchLabels:
       {{- include "platform-operator.selectorLabels" . | nindent 6 }}
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxUnavailable: 0
-      maxSurge: 1
   template:
     metadata:
       labels:
         {{- include "platform-operator.selectorLabels" . | nindent 8 }}
-        {{- include "platform-operator.labels" . | nindent 8 }}
-      {{- with .Values.podAnnotations }}
-      annotations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -31,15 +20,18 @@ spec:
       {{- end }}
       serviceAccountName: {{ include "platform-operator.serviceAccountName" . }}
       securityContext:
-        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
-        - name: platformd
+        - name: manager
           image: {{ include "platform-operator.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          securityContext:
-            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           args:
-            {{- if .Values.leaderElection.enabled }}
+            - --metrics-bind-address={{ .Values.manager.metricsBindAddress }}
+            - --health-probe-bind-address={{ .Values.manager.healthProbeBindAddress }}
+            - --api-bind-address={{ .Values.manager.apiBindAddress }}
+            {{- if .Values.manager.leaderElect }}
             - --leader-elect
             {{- end }}
           ports:
@@ -48,6 +40,9 @@ spec:
               protocol: TCP
             - name: health
               containerPort: 8081
+              protocol: TCP
+            - name: api
+              containerPort: 8090
               protocol: TCP
           livenessProbe:
             httpGet:
@@ -61,8 +56,20 @@ spec:
               port: health
             initialDelaySeconds: 5
             periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          {{- with .Values.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
