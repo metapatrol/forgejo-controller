@@ -3,13 +3,17 @@ package controller
 import (
 	"context"
 
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
@@ -90,9 +94,60 @@ func (r *PlatformReconciler) setStatus(ctx context.Context, platform *platformv1
 	return r.Status().Update(ctx, platform)
 }
 
+// findPlatformsForSecret maps a Secret to all Platform CRs that reference it.
+// It is used as a watch handler so that changes to referenced Secrets trigger
+// an immediate reconcile of the owning Platform.
+func (r *PlatformReconciler) findPlatformsForSecret(ctx context.Context, obj client.Object) []reconcile.Request {
+	logger := log.FromContext(ctx)
+
+	// Only react to secrets in the operator's own namespace.
+	if obj.GetNamespace() != clients.OperatorNamespace() {
+		return nil
+	}
+
+	var platformList platformv1alpha1.PlatformList
+	if err := r.List(ctx, &platformList); err != nil {
+		logger.Error(err, "failed to list Platforms for Secret watch")
+		return nil
+	}
+
+	secretName := obj.GetName()
+
+	var requests []reconcile.Request
+	for _, platform := range platformList.Items {
+		if referencesSecret(&platform, secretName) {
+			requests = append(requests, reconcile.Request{
+				NamespacedName: types.NamespacedName{Name: platform.Name},
+			})
+		}
+	}
+
+	return requests
+}
+
+// referencesSecret returns true if the Platform references the given secret name
+// in any of its tokenSecretRef fields.
+func referencesSecret(platform *platformv1alpha1.Platform, secretName string) bool {
+	refs := []corev1.SecretKeySelector{
+		platform.Spec.Forgejo.TokenSecretRef,
+		platform.Spec.Woodpecker.TokenSecretRef,
+		platform.Spec.Mattermost.TokenSecretRef,
+	}
+	for _, ref := range refs {
+		if ref.Name == secretName {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *PlatformReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&platformv1alpha1.Platform{}).
+		Watches(
+			&corev1.Secret{},
+			handler.EnqueueRequestsFromMapFunc(r.findPlatformsForSecret),
+		).
 		Named("platform").
 		Complete(r)
 }
