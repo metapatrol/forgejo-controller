@@ -1,0 +1,134 @@
+package forgejo
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+
+	"code.gitea.io/sdk/gitea"
+)
+
+// OrgSpec describes the desired state of a Forgejo organization.
+type OrgSpec struct {
+	Name        string
+	DisplayName string
+	Visibility  string // "public", "limited", "private"
+}
+
+// OrgMember describes a member and their desired role in the org.
+type OrgMember struct {
+	Username string
+	Owner    bool // true = Owners team, false = regular member team
+}
+
+// EnsureOrg creates or updates a Forgejo organization to match the desired spec.
+func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) error {
+	_, resp, err := c.inner.GetOrg(spec.Name)
+	if err != nil && (resp == nil || resp.StatusCode != http.StatusNotFound) {
+		return fmt.Errorf("getting org %s: %w", spec.Name, err)
+	}
+
+	visibility := gitea.VisibleType(spec.Visibility)
+
+	if resp != nil && resp.StatusCode == http.StatusNotFound {
+		_, _, err := c.inner.CreateOrg(gitea.CreateOrgOption{
+			Name:       spec.Name,
+			FullName:   spec.DisplayName,
+			Visibility: visibility,
+		})
+		if err != nil {
+			return fmt.Errorf("creating org %s: %w", spec.Name, err)
+		}
+		return nil
+	}
+
+	// Org exists — sync display name and visibility
+	if _, err := c.inner.EditOrg(spec.Name, gitea.EditOrgOption{
+		FullName:   spec.DisplayName,
+		Visibility: visibility,
+	}); err != nil {
+		return fmt.Errorf("updating org %s: %w", spec.Name, err)
+	}
+	return nil
+}
+
+// SyncOrgMembers ensures org membership matches the desired list via the Owners team.
+// Members not in the desired list are removed; missing members are added.
+func (c *GiteaClient) SyncOrgMembers(ctx context.Context, orgName string, desired []OrgMember) error {
+	// Find the Owners team
+	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{})
+	if err != nil {
+		return fmt.Errorf("listing teams for org %s: %w", orgName, err)
+	}
+
+	var ownersTeamID int64
+	var membersTeamID int64
+	for _, t := range teams {
+		switch t.Name {
+		case "Owners":
+			ownersTeamID = t.ID
+		case "Members":
+			membersTeamID = t.ID
+		}
+	}
+
+	// Build desired sets
+	desiredOwners := map[string]bool{}
+	desiredMembers := map[string]bool{}
+	for _, m := range desired {
+		if m.Owner {
+			desiredOwners[m.Username] = true
+		} else {
+			desiredMembers[m.Username] = true
+		}
+	}
+
+	// Sync Owners team
+	if ownersTeamID != 0 {
+		if err := c.syncTeamMembers(ctx, ownersTeamID, desiredOwners); err != nil {
+			return fmt.Errorf("syncing owners team: %w", err)
+		}
+	}
+
+	// Sync Members team (if it exists)
+	if membersTeamID != 0 {
+		if err := c.syncTeamMembers(ctx, membersTeamID, desiredMembers); err != nil {
+			return fmt.Errorf("syncing members team: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// syncTeamMembers ensures a specific team has exactly the desired members.
+func (c *GiteaClient) syncTeamMembers(_ context.Context, teamID int64, desired map[string]bool) error {
+	current, _, err := c.inner.ListTeamMembers(teamID, gitea.ListTeamMembersOptions{})
+	if err != nil {
+		return fmt.Errorf("listing team members for team %d: %w", teamID, err)
+	}
+
+	currentMap := make(map[string]bool, len(current))
+	for _, u := range current {
+		currentMap[u.UserName] = true
+	}
+
+	// Add missing members
+	for username := range desired {
+		if !currentMap[username] {
+			if _, err := c.inner.AddTeamMember(teamID, username); err != nil {
+				return fmt.Errorf("adding %s to team %d: %w", username, teamID, err)
+			}
+		}
+	}
+
+	// Remove members not in desired set
+	for _, u := range current {
+		if !desired[u.UserName] {
+			if _, err := c.inner.RemoveTeamMember(teamID, u.UserName); err != nil {
+				return fmt.Errorf("removing %s from team %d: %w", u.UserName, teamID, err)
+			}
+		}
+	}
+
+	return nil
+}

@@ -1,0 +1,78 @@
+// Package woodpecker provides an adapter for managing Woodpecker CI repository registration.
+package woodpecker
+
+import (
+	"context"
+	"crypto/tls"
+	"fmt"
+	"net/http"
+
+	wp "go.woodpecker-ci.org/woodpecker/v3/woodpecker-go/woodpecker"
+)
+
+// Client wraps the Woodpecker API client for forge-operator operations.
+type Client struct {
+	inner wp.Client
+}
+
+// tokenTransport injects the Bearer token into every request.
+type tokenTransport struct {
+	token    string
+	upstream http.RoundTripper
+}
+
+func (t *tokenTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.Header.Set("Authorization", "Bearer "+t.token)
+	return t.upstream.RoundTrip(req)
+}
+
+// NewClient creates a new Woodpecker adapter client.
+func NewClient(server, token string) *Client {
+	transport := &tokenTransport{
+		token: token,
+		upstream: &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // internal CA
+		},
+	}
+	return &Client{inner: wp.NewClient(server, &http.Client{Transport: transport})}
+}
+
+// EnsureRepoActive ensures a repository is activated in Woodpecker CI.
+// forgeRepoID is the numeric Forgejo repository ID.
+func (c *Client) EnsureRepoActive(_ context.Context, fullName string, forgeRepoID int64) error {
+	repos, err := c.inner.RepoList(wp.RepoListOptions{All: true})
+	if err != nil {
+		return fmt.Errorf("listing woodpecker repos: %w", err)
+	}
+
+	for _, r := range repos {
+		if r.FullName == fullName && r.IsActive {
+			return nil // already active — no-op
+		}
+	}
+
+	if _, err := c.inner.RepoPost(wp.RepoPostOptions{ForgeRemoteID: forgeRepoID}); err != nil {
+		return fmt.Errorf("activating repo %s in woodpecker: %w", fullName, err)
+	}
+	return nil
+}
+
+// EnsureRepoInactive deactivates a repository in Woodpecker by its Forgejo repo ID.
+func (c *Client) EnsureRepoInactive(_ context.Context, owner, name string) error {
+	repos, err := c.inner.RepoList(wp.RepoListOptions{All: true})
+	if err != nil {
+		return fmt.Errorf("listing woodpecker repos for deletion: %w", err)
+	}
+
+	fullName := fmt.Sprintf("%s/%s", owner, name)
+	for _, r := range repos {
+		if r.FullName == fullName {
+			if err := c.inner.RepoDel(r.ID); err != nil {
+				return fmt.Errorf("deactivating repo %s in woodpecker: %w", fullName, err)
+			}
+			return nil
+		}
+	}
+	return nil // not found — already inactive
+}

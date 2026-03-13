@@ -1,0 +1,271 @@
+/*
+Copyright 2026 homelab.metapatrol.io.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+// Package forgejo provides an adapter for the Forgejo git hosting API.
+package forgejo
+
+import (
+	"context"
+	"crypto/tls"
+	"fmt"
+	"net/http"
+
+	gitea "code.gitea.io/sdk/gitea"
+)
+
+// Config holds the configuration for connecting to Forgejo.
+type Config struct {
+	// URL is the base URL of the Forgejo instance (e.g. https://forgejo.example.com).
+	URL string
+	// AdminToken is a Forgejo admin API token.
+	AdminToken string
+	// Insecure skips TLS verification (development only).
+	Insecure bool
+}
+
+// Client defines the operations the operator needs from Forgejo.
+//
+//go:generate mockgen -destination=mock/mock_client.go -package=mock . Client
+type Client interface {
+	// --- User management ---
+
+	// EnsureUser creates the user if it does not exist.
+	// Returns true if the user was created, false if it already existed.
+	EnsureUser(ctx context.Context, spec UserSpec) (created bool, err error)
+
+	// EnsureOrgMembership adds the user to the given organization.
+	EnsureOrgMembership(ctx context.Context, org, username string) error
+
+	// EnsureSSHKey registers the given SSH public key for the user (idempotent by title).
+	EnsureSSHKey(ctx context.Context, username, keyTitle, publicKey string) error
+
+	// RemoveOrgMember removes the user from the given organization (idempotent).
+	RemoveOrgMember(ctx context.Context, org, username string) error
+
+	// --- Organization management ---
+
+	// EnsureOrg creates or updates a Forgejo organization to match the desired spec.
+	EnsureOrg(ctx context.Context, spec OrgSpec) error
+
+	// SyncOrgMembers ensures org membership matches the desired list.
+	SyncOrgMembers(ctx context.Context, orgName string, desired []OrgMember) error
+
+	// --- Repository management ---
+
+	// EnsureRepo creates or updates a Forgejo repository to match the desired spec.
+	EnsureRepo(ctx context.Context, spec RepoSpec) (RepoResult, error)
+
+	// ArchiveRepo archives a Forgejo repository (soft delete on removal).
+	ArchiveRepo(ctx context.Context, owner, name string) error
+}
+
+// UserSpec holds the parameters for creating a Forgejo user.
+type UserSpec struct {
+	// LoginName is the username for login.
+	LoginName string
+	// Email is the user's email address.
+	Email string
+	// FullName is the display name.
+	FullName string
+	// Password is a generated initial password (user should reset on first login).
+	Password string
+}
+
+// RepoSpec describes the desired state of a Forgejo repository.
+type RepoSpec struct {
+	Owner       string
+	Name        string
+	Description string
+	Private     bool
+}
+
+// RepoResult holds the observed state after reconciliation.
+type RepoResult struct {
+	ID      int64
+	HTMLURL string
+	Exists  bool
+}
+
+// GiteaClient implements Client using the Forgejo/Gitea SDK.
+type GiteaClient struct {
+	inner *gitea.Client
+}
+
+// New creates a new GiteaClient from the given config.
+func New(cfg Config) (*GiteaClient, error) {
+	opts := []gitea.ClientOption{
+		gitea.SetToken(cfg.AdminToken),
+	}
+	if cfg.Insecure {
+		httpClient := &http.Client{
+			Transport: &http.Transport{
+				TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // internal CA
+			},
+		}
+		opts = append(opts, gitea.SetHTTPClient(httpClient))
+	}
+	c, err := gitea.NewClient(cfg.URL, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("creating forgejo client: %w", err)
+	}
+	return &GiteaClient{inner: c}, nil
+}
+
+// EnsureUser creates the user if it does not exist.
+func (g *GiteaClient) EnsureUser(_ context.Context, spec UserSpec) (bool, error) {
+	_, resp, err := g.inner.GetUserInfo(spec.LoginName)
+	if err == nil {
+		return false, nil // user exists
+	}
+	if resp == nil || resp.StatusCode != 404 {
+		return false, fmt.Errorf("checking user %q: %w", spec.LoginName, err)
+	}
+
+	mustChangePassword := false
+	_, _, err = g.inner.AdminCreateUser(gitea.CreateUserOption{
+		LoginName:          spec.LoginName,
+		Username:           spec.LoginName,
+		Email:              spec.Email,
+		FullName:           spec.FullName,
+		Password:           spec.Password,
+		MustChangePassword: &mustChangePassword,
+		SendNotify:         false,
+	})
+	if err != nil {
+		return false, fmt.Errorf("creating user %q: %w", spec.LoginName, err)
+	}
+	return true, nil
+}
+
+// EnsureOrgMembership adds the user to the given organization.
+func (g *GiteaClient) EnsureOrgMembership(_ context.Context, org, username string) error {
+	isMember, _, err := g.inner.CheckOrgMembership(org, username)
+	if err != nil {
+		return fmt.Errorf("checking org membership %q/%q: %w", org, username, err)
+	}
+	if isMember {
+		return nil
+	}
+
+	teams, _, err := g.inner.ListOrgTeams(org, gitea.ListTeamsOptions{})
+	if err != nil {
+		return fmt.Errorf("listing teams for org %q: %w", org, err)
+	}
+	if len(teams) == 0 {
+		return fmt.Errorf("no teams found in org %q", org)
+	}
+
+	teamID := teams[0].ID
+	for _, t := range teams {
+		if t.Name == "Members" {
+			teamID = t.ID
+			break
+		}
+	}
+
+	_, err = g.inner.AddTeamMember(teamID, username)
+	if err != nil {
+		return fmt.Errorf("adding %q to org %q via team %d: %w", username, org, teamID, err)
+	}
+	return nil
+}
+
+// EnsureSSHKey registers the SSH public key for the user (idempotent by title).
+func (g *GiteaClient) EnsureSSHKey(_ context.Context, username, keyTitle, publicKey string) error {
+	keys, _, err := g.inner.ListPublicKeys(username, gitea.ListPublicKeysOptions{})
+	if err != nil {
+		return fmt.Errorf("listing SSH keys for %q: %w", username, err)
+	}
+	for _, k := range keys {
+		if k.Title == keyTitle {
+			return nil
+		}
+	}
+
+	_, _, err = g.inner.AdminCreateUserPublicKey(username, gitea.CreateKeyOption{
+		Title:    keyTitle,
+		Key:      publicKey,
+		ReadOnly: false,
+	})
+	if err != nil {
+		return fmt.Errorf("adding SSH key %q for user %q: %w", keyTitle, username, err)
+	}
+	return nil
+}
+
+// RemoveOrgMember removes the user from the given organization.
+func (g *GiteaClient) RemoveOrgMember(_ context.Context, org, username string) error {
+	isMember, _, err := g.inner.CheckOrgMembership(org, username)
+	if err != nil {
+		return fmt.Errorf("checking org membership %q/%q: %w", org, username, err)
+	}
+	if !isMember {
+		return nil
+	}
+
+	_, err = g.inner.DeleteOrgMembership(org, username)
+	if err != nil {
+		return fmt.Errorf("removing %q from org %q: %w", username, org, err)
+	}
+	return nil
+}
+
+// EnsureRepo creates or updates a Forgejo repository to match the desired spec.
+func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, error) {
+	repo, resp, err := g.inner.GetRepo(spec.Owner, spec.Name)
+	if err != nil && (resp == nil || resp.StatusCode != http.StatusNotFound) {
+		return RepoResult{}, fmt.Errorf("getting repo %s/%s: %w", spec.Owner, spec.Name, err)
+	}
+
+	if resp != nil && resp.StatusCode == http.StatusNotFound {
+		created, _, err := g.inner.CreateOrgRepo(spec.Owner, gitea.CreateRepoOption{
+			Name:          spec.Name,
+			Description:   spec.Description,
+			Private:       spec.Private,
+			AutoInit:      true,
+			DefaultBranch: "main",
+		})
+		if err != nil {
+			return RepoResult{}, fmt.Errorf("creating repo %s/%s: %w", spec.Owner, spec.Name, err)
+		}
+		return RepoResult{ID: created.ID, HTMLURL: created.HTMLURL, Exists: true}, nil
+	}
+
+	if repo.Description != spec.Description || repo.Private != spec.Private {
+		updated, _, err := g.inner.EditRepo(spec.Owner, spec.Name, gitea.EditRepoOption{
+			Description: &spec.Description,
+			Private:     &spec.Private,
+		})
+		if err != nil {
+			return RepoResult{}, fmt.Errorf("updating repo %s/%s: %w", spec.Owner, spec.Name, err)
+		}
+		return RepoResult{ID: updated.ID, HTMLURL: updated.HTMLURL, Exists: true}, nil
+	}
+
+	return RepoResult{ID: repo.ID, HTMLURL: repo.HTMLURL, Exists: true}, nil
+}
+
+// ArchiveRepo archives a Forgejo repository (soft delete on removal).
+func (g *GiteaClient) ArchiveRepo(_ context.Context, owner, name string) error {
+	archived := true
+	_, _, err := g.inner.EditRepo(owner, name, gitea.EditRepoOption{
+		Archived: &archived,
+	})
+	if err != nil {
+		return fmt.Errorf("archiving repo %s/%s: %w", owner, name, err)
+	}
+	return nil
+}
