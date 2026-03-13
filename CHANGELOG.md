@@ -1,3 +1,17 @@
+# [1.1.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.0.1...v1.1.0) (2026-03-13)
+
+
+### Bug Fixes
+
+* handle error returns in completion command ([ee4c81c](https://forgejo.metapatrol.local/platform/platform-operator/commit/ee4c81ce9147a95d5ca97a6ba1a1ea054d6f380f))
+* use valid golangci-lint v2.11 image tag ([244a1cb](https://forgejo.metapatrol.local/platform/platform-operator/commit/244a1cbb72def266c38432ade19a529ca225c635))
+
+
+### Features
+
+* recycle adapters from forge-operator and team-operator ([0842cfc](https://forgejo.metapatrol.local/platform/platform-operator/commit/0842cfce3cbe4aed4d963fda6595bf07d11e8745))
+* recycle adapters from forge-operator and team-operator ([d6df84c](https://forgejo.metapatrol.local/platform/platform-operator/commit/d6df84cfa49ce6ff03da87be1a8598d0c2559cc9))
+
 ## [1.0.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.0.0...v1.0.1) (2026-03-12)
 
 
