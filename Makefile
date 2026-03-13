@@ -1,7 +1,7 @@
 # Tool versions — single source of truth for local + CI
 CONTROLLER_GEN_VERSION ?= v0.20.1
 
-.PHONY: generate generate-crds build test lint clean build-platformd build-platformctl build-all changelog helm-docs helm-lint helm-package install-tools
+.PHONY: generate generate-crds build test integration-test lint clean build-platformd build-platformctl build-all changelog helm-docs helm-lint helm-package install-tools
 
 VERSION ?= $(shell git describe --tags --always --dirty)
 
@@ -10,6 +10,11 @@ build:
 
 test:
 	go test -v -count=1 ./...
+
+# Run integration tests (requires INTEGRATION=true and service credentials).
+# Set FORGEJO_URL, FORGEJO_TOKEN, WOODPECKER_URL, WOODPECKER_TOKEN before running.
+integration-test:
+	INTEGRATION=true go test ./tests/integration/... -v -timeout 5m
 
 lint:
 	golangci-lint run ./...

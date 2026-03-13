@@ -72,6 +72,24 @@ func (c *Client) ensureRepoSecret(repoID int64, name, value string) error {
 	return nil
 }
 
+// DeleteRepoSecret removes a secret from a Woodpecker repository by name.
+// Returns nil if the secret does not exist (idempotent).
+func (c *Client) DeleteRepoSecret(repoID int64, name string) error {
+	if err := c.inner.SecretDelete(repoID, name); err != nil {
+		return fmt.Errorf("deleting secret %s from repo %d: %w", name, repoID, err)
+	}
+	return nil
+}
+
+// DeleteOrgSecret removes a secret from a Woodpecker organization by name.
+// Returns nil if the secret does not exist (idempotent).
+func (c *Client) DeleteOrgSecret(orgID int64, name string) error {
+	if err := c.inner.OrgSecretDelete(orgID, name); err != nil {
+		return fmt.Errorf("deleting secret %s from org %d: %w", name, orgID, err)
+	}
+	return nil
+}
+
 func (c *Client) ensureOrgSecret(orgID int64, name, value string) error {
 	secrets, err := c.inner.OrgSecretList(orgID, wp.SecretListOptions{})
 	if err != nil {
