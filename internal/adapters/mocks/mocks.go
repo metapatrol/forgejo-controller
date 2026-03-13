@@ -18,6 +18,8 @@ type ForgejoCalled struct {
 	EnsureRepoSpec             forgejo.RepoSpec
 	EnsureRepoResult           forgejo.RepoResult
 	EnsureUserCalled           bool
+	EnsureOrgMembershipCalled  bool
+	EnsureSSHKeyCalled         bool
 	Error                      error
 }
 
@@ -34,10 +36,12 @@ func (m *ForgejoMock) EnsureUser(_ context.Context, _ forgejo.UserSpec) (bool, e
 }
 
 func (m *ForgejoMock) EnsureOrgMembership(_ context.Context, _, _ string) error {
+	m.Called.EnsureOrgMembershipCalled = true
 	return m.Called.Error
 }
 
 func (m *ForgejoMock) EnsureSSHKey(_ context.Context, _, _, _ string) error {
+	m.Called.EnsureSSHKeyCalled = true
 	return m.Called.Error
 }
 
@@ -94,16 +98,21 @@ func (m *WoodpeckerMock) EnsureRepoInactive(_ context.Context, _, _ string) erro
 
 // MattermostMock implements mattermost.Client for testing.
 type MattermostMock struct {
-	Error error
+	Error                   error
+	UserID                  string
+	EnsureUserCalled        bool
+	EnsureTeamMembershipCalled bool
 }
 
 var _ mattermost.Client = (*MattermostMock)(nil)
 
 func (m *MattermostMock) EnsureUser(_ context.Context, _ mattermost.UserSpec) (string, error) {
-	return "", m.Error
+	m.EnsureUserCalled = true
+	return m.UserID, m.Error
 }
 
 func (m *MattermostMock) EnsureTeamMembership(_ context.Context, _, _ string) error {
+	m.EnsureTeamMembershipCalled = true
 	return m.Error
 }
 
