@@ -1,4 +1,4 @@
-.PHONY: generate generate-crds build test lint clean build-platformd build-platformctl build-all changelog helm-lint helm-package
+.PHONY: generate generate-crds build test lint clean build-platformd build-platformctl build-all changelog helm-docs helm-lint helm-package
 
 VERSION ?= $(shell git describe --tags --always --dirty)
 
@@ -54,6 +54,10 @@ generate-crds:
 		> charts/platform-operator/templates/crds/$$name; \
 	done
 	@echo "Done. CRDs updated in config/crd/bases/ and charts/platform-operator/templates/crds/"
+
+# Generate Helm chart documentation (README.md) via helm-docs
+helm-docs:
+	helm-docs --chart-search-root charts/
 
 # Lint the Helm chart
 helm-lint:

@@ -1,6 +1,6 @@
 # platform-operator
 
-Kubernetes operator for managing platform-level resources as CRDs
+Kubernetes operator for managing Forgejo, Woodpecker CI, and Mattermost platform resources.
 
 ## Chart Info
 
@@ -16,21 +16,28 @@ Kubernetes operator for managing platform-level resources as CRDs
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| affinity | object | `{}` | Affinity rules |
-| containerSecurityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true}` | Security context for the container |
-| fullnameOverride | string | `""` | Override the full resource name prefix |
-| image.pullPolicy | string | `"IfNotPresent"` | Image pull policy |
-| image.repository | string | `"zot.metapatrol.local/platform/platformd"` | Container image repository |
-| image.tag | string | `""` | Overrides the image tag; defaults to Chart.appVersion |
-| imagePullSecrets | list | `[]` | Image pull secrets (e.g. for private registries) |
-| leaderElection | object | `{"enabled":true}` | Enable leader election (recommended for multi-replica deployments) |
-| nameOverride | string | `""` | Override the chart name |
-| nodeSelector | object | `{}` | Node selector |
-| podAnnotations | object | `{"prometheus.io/path":"/metrics","prometheus.io/port":"8080","prometheus.io/scrape":"true"}` | Annotations for the Pod |
-| podSecurityContext | object | `{"fsGroup":65532,"runAsNonRoot":true,"runAsUser":65532}` | Security context for the Pod |
-| replicaCount | int | `1` | Number of replicas |
-| resources | object | `{"limits":{"memory":"128Mi"},"requests":{"cpu":"10m","memory":"64Mi"}}` | Resource requests and limits |
-| serviceAccount.annotations | object | `{}` | Annotations to add to the ServiceAccount |
-| serviceAccount.create | bool | `true` | Create a dedicated ServiceAccount |
-| serviceAccount.name | string | `""` | Name override; defaults to the full name |
-| tolerations | list | `[]` | Tolerations |
+| affinity | object | `{}` |  |
+| crds.install | bool | `true` |  |
+| env | list | `[]` |  |
+| envFrom | list | `[]` |  |
+| fullnameOverride | string | `""` |  |
+| image.pullPolicy | string | `"IfNotPresent"` |  |
+| image.repository | string | `"zot.metapatrol.local/platform/platform-operator"` |  |
+| image.tag | string | `""` |  |
+| imagePullSecrets | list | `[]` |  |
+| manager.apiBindAddress | string | `":8090"` |  |
+| manager.healthProbeBindAddress | string | `":8081"` |  |
+| manager.leaderElect | bool | `false` |  |
+| manager.metricsBindAddress | string | `":8080"` |  |
+| nameOverride | string | `""` |  |
+| nodeSelector | object | `{}` |  |
+| rbac.create | bool | `true` |  |
+| replicaCount | int | `1` |  |
+| resources.limits.cpu | string | `"500m"` |  |
+| resources.limits.memory | string | `"256Mi"` |  |
+| resources.requests.cpu | string | `"50m"` |  |
+| resources.requests.memory | string | `"64Mi"` |  |
+| serviceAccount.annotations | object | `{}` |  |
+| serviceAccount.create | bool | `true` |  |
+| serviceAccount.name | string | `""` |  |
+| tolerations | list | `[]` |  |
