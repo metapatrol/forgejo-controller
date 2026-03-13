@@ -169,6 +169,15 @@ func (c *Client) ListCIOrgSecrets(ctx context.Context) ([]api.CIOrganizationSecr
 	return all, nil
 }
 
+// GetPlatform returns a single Platform resource by name.
+func (c *Client) GetPlatform(ctx context.Context, name string) (*api.Platform, error) {
+	var p api.Platform
+	if err := c.doGet(ctx, "/api/v1/platforms/"+url.PathEscape(name), &p); err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
 // ListCIRepoSecrets returns all CIRepositorySecret resources, following pagination.
 func (c *Client) ListCIRepoSecrets(ctx context.Context) ([]api.CIRepositorySecret, error) {
 	var all []api.CIRepositorySecret
