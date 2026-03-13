@@ -19,6 +19,7 @@ import (
 	openapi "forgejo.metapatrol.local/platform/platform-operator/api"
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	internalapi "forgejo.metapatrol.local/platform/platform-operator/internal/api"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/controller"
 )
 
@@ -71,11 +72,14 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Shared adapter client store — populated by PlatformReconciler on first reconcile.
+	clientStore := clients.NewStore()
+
 	// Register controllers.
 	controllers := []interface {
 		SetupWithManager(ctrl.Manager) error
 	}{
-		&controller.PlatformReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
+		&controller.PlatformReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 		&controller.ForgeOrganizationReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
 		&controller.ForgeRepositoryReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
 		&controller.ForgeTeamReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
