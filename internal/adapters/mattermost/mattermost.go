@@ -56,6 +56,9 @@ type Client interface {
 	// RemoveChannelMember removes the user from the given channel.
 	// Returns nil if the user is not a member (idempotent).
 	RemoveChannelMember(ctx context.Context, channelName, username string) error
+
+	// DeactivateUser deactivates (soft-deletes) the Mattermost user with the given ID.
+	DeactivateUser(ctx context.Context, userID string) error
 }
 
 // Config holds the configuration for connecting to Mattermost.
@@ -145,6 +148,15 @@ func (o *OfficialClient) EnsureChannelMembership(ctx context.Context, teamName, 
 	_, _, err = o.c4.AddChannelMember(ctx, channel.Id, userID)
 	if err != nil {
 		return fmt.Errorf("adding user %q to channel %q: %w", userID, channelName, err)
+	}
+	return nil
+}
+
+// DeactivateUser deactivates (soft-deletes) the Mattermost user with the given ID.
+func (o *OfficialClient) DeactivateUser(ctx context.Context, userID string) error {
+	_, err := o.c4.DeleteUser(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("deactivating Mattermost user %q: %w", userID, err)
 	}
 	return nil
 }

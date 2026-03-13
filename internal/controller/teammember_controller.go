@@ -9,6 +9,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
@@ -16,6 +17,8 @@ import (
 	mmAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mattermost"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 )
+
+const teamMemberFinalizerName = "metapatrol.local/teammember-cleanup"
 
 // TeamMemberReconciler reconciles a TeamMember object.
 type TeamMemberReconciler struct {
@@ -37,6 +40,20 @@ func (r *TeamMemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 			return ctrl.Result{}, nil
 		}
 		return ctrl.Result{}, err
+	}
+
+	// Handle deletion
+	if !member.DeletionTimestamp.IsZero() {
+		return r.handleMemberDeletion(ctx, &member)
+	}
+
+	// Add finalizer if not present
+	if !controllerutil.ContainsFinalizer(&member, teamMemberFinalizerName) {
+		controllerutil.AddFinalizer(&member, teamMemberFinalizerName)
+		if err := r.Update(ctx, &member); err != nil {
+			return ctrl.Result{}, err
+		}
+		return ctrl.Result{}, nil
 	}
 
 	forgeClient, err := r.Clients.Forgejo()
@@ -144,6 +161,46 @@ func (r *TeamMemberReconciler) setStatus(
 	meta.SetStatusCondition(&member.Status.Conditions, condition)
 
 	return r.Status().Update(ctx, member)
+}
+
+func (r *TeamMemberReconciler) handleMemberDeletion(ctx context.Context, member *platformv1alpha1.TeamMember) (ctrl.Result, error) {
+	logger := log.FromContext(ctx)
+
+	if controllerutil.ContainsFinalizer(member, teamMemberFinalizerName) {
+		if member.Spec.DeletionPolicy == platformv1alpha1.DeletionPolicyDelete {
+			fc, err := r.Clients.Forgejo()
+			if err == nil {
+				if member.Spec.ForgeOrganization != "" {
+					if rmErr := fc.RemoveOrgMember(ctx, member.Spec.ForgeOrganization, member.Spec.Username); rmErr != nil {
+						logger.Error(rmErr, "failed to remove Forgejo org membership, continuing with finalizer removal",
+							"org", member.Spec.ForgeOrganization, "username", member.Spec.Username)
+					}
+				}
+			} else {
+				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",
+					"username", member.Spec.Username)
+			}
+
+			mm, mmErr := r.Clients.Mattermost()
+			if mmErr == nil {
+				if member.Status.MattermostUserID != "" {
+					if deactErr := mm.DeactivateUser(ctx, member.Status.MattermostUserID); deactErr != nil {
+						logger.Error(deactErr, "failed to deactivate Mattermost user, continuing with finalizer removal",
+							"userID", member.Status.MattermostUserID)
+					}
+				}
+			} else {
+				logger.Error(mmErr, "Mattermost client not ready during deletion, continuing with finalizer removal",
+					"username", member.Spec.Username)
+			}
+		}
+
+		controllerutil.RemoveFinalizer(member, teamMemberFinalizerName)
+		if err := r.Update(ctx, member); err != nil {
+			return ctrl.Result{}, err
+		}
+	}
+	return ctrl.Result{}, nil
 }
 
 func (r *TeamMemberReconciler) SetupWithManager(mgr ctrl.Manager) error {

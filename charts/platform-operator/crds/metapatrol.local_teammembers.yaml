@@ -53,6 +53,14 @@ spec:
             description: TeamMemberSpec defines the desired state of a platform team
               member.
             properties:
+              deletionPolicy:
+                description: |-
+                  DeletionPolicy controls whether the external resources (Forgejo user, Mattermost user)
+                  are cleaned up when the CR is deleted. Defaults to Retain.
+                enum:
+                - Retain
+                - Delete
+                type: string
               email:
                 description: Email is the user's email address.
                 format: email

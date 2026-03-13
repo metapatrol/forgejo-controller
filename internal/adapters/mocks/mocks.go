@@ -24,6 +24,7 @@ type ForgejoCalled struct {
 	DeleteOrgCalled            []string
 	DeleteTeamCalled           []struct{ Org, Team string }
 	DeleteRepoCalled           []struct{ Org, Repo string }
+	RemoveOrgMemberCalled      []struct{ Org, Username string }
 }
 
 // ForgejoMock implements forgejo.Client for testing.
@@ -48,7 +49,8 @@ func (m *ForgejoMock) EnsureSSHKey(_ context.Context, _, _, _ string) error {
 	return m.Called.Error
 }
 
-func (m *ForgejoMock) RemoveOrgMember(_ context.Context, _, _ string) error {
+func (m *ForgejoMock) RemoveOrgMember(_ context.Context, org, username string) error {
+	m.Called.RemoveOrgMemberCalled = append(m.Called.RemoveOrgMemberCalled, struct{ Org, Username string }{org, username})
 	return m.Called.Error
 }
 
@@ -137,10 +139,11 @@ func (m *WoodpeckerMock) RepoIDByName(_ string) (int64, error) {
 
 // MattermostMock implements mattermost.Client for testing.
 type MattermostMock struct {
-	Error                   error
-	UserID                  string
-	EnsureUserCalled        bool
+	Error                      error
+	UserID                     string
+	EnsureUserCalled           bool
 	EnsureTeamMembershipCalled bool
+	DeactivateUserCalled       []string
 }
 
 var _ mattermost.Client = (*MattermostMock)(nil)
@@ -160,5 +163,10 @@ func (m *MattermostMock) EnsureChannelMembership(_ context.Context, _, _, _ stri
 }
 
 func (m *MattermostMock) RemoveChannelMember(_ context.Context, _, _ string) error {
+	return m.Error
+}
+
+func (m *MattermostMock) DeactivateUser(_ context.Context, userID string) error {
+	m.DeactivateUserCalled = append(m.DeactivateUserCalled, userID)
 	return m.Error
 }

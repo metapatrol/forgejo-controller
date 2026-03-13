@@ -28,6 +28,11 @@ type TeamMemberSpec struct {
 	// SSHPublicKey is an optional SSH public key to register for the user in Forgejo.
 	// +optional
 	SSHPublicKey string `json:"sshPublicKey,omitempty"`
+
+	// DeletionPolicy controls whether the external resources (Forgejo user, Mattermost user)
+	// are cleaned up when the CR is deleted. Defaults to Retain.
+	// +optional
+	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
 }
 
 // TeamMemberStatus defines the observed state of TeamMember.
