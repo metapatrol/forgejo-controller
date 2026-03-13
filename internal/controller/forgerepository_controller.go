@@ -69,10 +69,12 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	})
 	if err != nil {
 		logger.Error(err, "failed to ensure ForgeRepository", "repo", repo.Name, "org", repo.Spec.Organization)
+		repo.Status.RetryCount++
+		repo.Status.LastError = err.Error()
 		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("EnsureRepo failed: %v", err), 0, ""); statusErr != nil {
 			logger.Error(statusErr, "failed to update ForgeRepository status")
 		}
-		return ctrl.Result{}, fmt.Errorf("ensuring repo %s: %w", repo.Name, err)
+		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
 	}
 
 	// Persist repo ID and URL early so other controllers can reference them.
@@ -91,16 +93,20 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		fullName := fmt.Sprintf("%s/%s", repo.Spec.Organization, repo.Name)
 		if err := wpClient.EnsureRepoActive(ctx, fullName, result.ID); err != nil {
 			logger.Error(err, "failed to activate repo in Woodpecker", "repo", fullName)
+			repo.Status.RetryCount++
+			repo.Status.LastError = err.Error()
 			if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("Woodpecker activation failed: %v", err), result.ID, result.HTMLURL); statusErr != nil {
 				logger.Error(statusErr, "failed to update ForgeRepository status")
 			}
-			return ctrl.Result{}, fmt.Errorf("activating repo in Woodpecker %s: %w", fullName, err)
+			return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
 		}
 		logger.Info("Woodpecker CI activated", "repo", fullName)
 	}
 
 	logger.Info("ForgeRepository synced", "name", repo.Name, "org", repo.Spec.Organization, "htmlURL", result.HTMLURL)
 
+	repo.Status.RetryCount = 0
+	repo.Status.LastError = ""
 	if err := r.setRepoStatus(ctx, &repo, phaseReady, "Repository synced successfully", result.ID, result.HTMLURL); err != nil {
 		return ctrl.Result{}, err
 	}

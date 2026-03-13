@@ -183,13 +183,16 @@ func TestForgeTeamReconciler_EnsureTeamError(t *testing.T) {
 		Scheme:  fakeClient.Scheme(),
 		Clients: store,
 	}
-	_, err := reconcileTeamTwice(t, r, "test-team")
+	result, err := reconcileTeamTwice(t, r, "test-team")
 
-	assert.Error(t, err)
+	assert.NoError(t, err)
+	assert.Greater(t, result.RequeueAfter, requeueNotReady, "backoff should be > requeueNotReady")
 
 	var updated platformv1alpha1.ForgeTeam
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-team"}, &updated))
 	assert.Equal(t, phaseError, updated.Status.Phase)
+	assert.Greater(t, updated.Status.RetryCount, 0, "RetryCount should be incremented on error")
+	assert.NotEmpty(t, updated.Status.LastError, "LastError should be set on error")
 }
 
 func TestForgeTeamReconciler_ClientsNotReady(t *testing.T) {

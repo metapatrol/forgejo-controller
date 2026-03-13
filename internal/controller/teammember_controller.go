@@ -118,6 +118,8 @@ func (r *TeamMemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 
 	logger.Info("TeamMember synced", "username", member.Spec.Username)
 
+	member.Status.RetryCount = 0
+	member.Status.LastError = ""
 	if err := r.setStatus(ctx, &member, phaseReady, "Member synced successfully", status.ForgeUserCreated, status.MattermostUserID); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -125,8 +127,10 @@ func (r *TeamMemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 }
 
 func (r *TeamMemberReconciler) fail(ctx context.Context, member *platformv1alpha1.TeamMember, message string) (ctrl.Result, error) {
+	member.Status.RetryCount++
+	member.Status.LastError = message
 	_ = r.setStatus(ctx, member, phaseError, message, member.Status.ForgeUserCreated, member.Status.MattermostUserID)
-	return ctrl.Result{}, fmt.Errorf("%s", message)
+	return ctrl.Result{RequeueAfter: requeueBackoff(member.Status.RetryCount)}, nil
 }
 
 func (r *TeamMemberReconciler) setStatus(

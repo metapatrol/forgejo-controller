@@ -2,7 +2,6 @@ package controller
 
 import (
 	"context"
-	"fmt"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -48,14 +47,18 @@ func (r *PlatformReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 	// Refresh shared adapter clients from current Platform spec.
 	if err := r.Clients.Refresh(ctx, r.Client, &platform); err != nil {
 		logger.Error(err, "failed to build adapter clients from Platform")
+		platform.Status.RetryCount++
+		platform.Status.LastError = err.Error()
 		if statusErr := r.setStatus(ctx, &platform, phaseError, err.Error()); statusErr != nil {
 			logger.Error(statusErr, "failed to update Platform status")
 		}
-		return ctrl.Result{}, fmt.Errorf("refreshing clients: %w", err)
+		return ctrl.Result{RequeueAfter: requeueBackoff(platform.Status.RetryCount)}, nil
 	}
 
 	logger.Info("Platform clients refreshed", "name", platform.Name)
 
+	platform.Status.RetryCount = 0
+	platform.Status.LastError = ""
 	if err := r.setStatus(ctx, &platform, phaseReady, "Clients initialized successfully"); err != nil {
 		return ctrl.Result{}, err
 	}

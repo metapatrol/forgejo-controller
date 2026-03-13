@@ -74,6 +74,14 @@ type PlatformStatus struct {
 	// LastSyncedAt is the timestamp of the last successful sync.
 	// +optional
 	LastSyncedAt *metav1.Time `json:"lastSyncedAt,omitempty"`
+
+	// LastError holds the most recent error message from a failed reconciliation.
+	// +optional
+	LastError string `json:"lastError,omitempty"`
+
+	// RetryCount tracks consecutive failed reconciliation attempts.
+	// +optional
+	RetryCount int `json:"retryCount,omitempty"`
 }
 
 // +kubebuilder:object:root=true

@@ -65,23 +65,29 @@ func (r *ForgeTeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	// Ensure the named team exists with the right permission.
 	if _, err := forgeClient.EnsureTeam(ctx, team.Spec.Organization, team.Name, team.Spec.Permission); err != nil {
 		logger.Error(err, "failed to ensure ForgeTeam", "team", team.Name, "org", team.Spec.Organization)
+		team.Status.RetryCount++
+		team.Status.LastError = err.Error()
 		if statusErr := r.setTeamStatus(ctx, &team, phaseError, fmt.Sprintf("EnsureTeam failed: %v", err)); statusErr != nil {
 			logger.Error(statusErr, "failed to update ForgeTeam status")
 		}
-		return ctrl.Result{}, fmt.Errorf("ensuring team %s: %w", team.Name, err)
+		return ctrl.Result{RequeueAfter: requeueBackoff(team.Status.RetryCount)}, nil
 	}
 
 	// Sync team members.
 	if err := forgeClient.SyncNamedTeamMembers(ctx, team.Spec.Organization, team.Name, team.Spec.Members); err != nil {
 		logger.Error(err, "failed to sync ForgeTeam members", "team", team.Name)
+		team.Status.RetryCount++
+		team.Status.LastError = err.Error()
 		if statusErr := r.setTeamStatus(ctx, &team, phaseError, fmt.Sprintf("SyncNamedTeamMembers failed: %v", err)); statusErr != nil {
 			logger.Error(statusErr, "failed to update ForgeTeam status")
 		}
-		return ctrl.Result{}, fmt.Errorf("syncing team members %s: %w", team.Name, err)
+		return ctrl.Result{RequeueAfter: requeueBackoff(team.Status.RetryCount)}, nil
 	}
 
 	logger.Info("ForgeTeam synced", "name", team.Name, "org", team.Spec.Organization, "members", len(team.Spec.Members))
 
+	team.Status.RetryCount = 0
+	team.Status.LastError = ""
 	if err := r.setTeamStatus(ctx, &team, phaseReady, "Team synced successfully"); err != nil {
 		return ctrl.Result{}, err
 	}

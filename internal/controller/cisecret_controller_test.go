@@ -122,11 +122,18 @@ func TestCIOrganizationSecretReconciler_MissingK8sSecret(t *testing.T) {
 	store := newCIStore(&mocks.WoodpeckerMock{OrgID: 42})
 
 	r := &CIOrganizationSecretReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
-	_, err := r.Reconcile(context.Background(), ctrl.Request{
+	result, err := r.Reconcile(context.Background(), ctrl.Request{
 		NamespacedName: types.NamespacedName{Name: "org-token"},
 	})
 
-	assert.Error(t, err)
+	assert.NoError(t, err)
+	assert.Greater(t, result.RequeueAfter, requeueNotReady, "backoff should be > requeueNotReady")
+
+	var updated platformv1alpha1.CIOrganizationSecret
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "org-token"}, &updated))
+	assert.Equal(t, phaseError, updated.Status.Phase)
+	assert.Greater(t, updated.Status.RetryCount, 0, "RetryCount should be incremented on error")
+	assert.NotEmpty(t, updated.Status.LastError, "LastError should be set on error")
 }
 
 func TestCIOrganizationSecretReconciler_ClientsNotReady(t *testing.T) {

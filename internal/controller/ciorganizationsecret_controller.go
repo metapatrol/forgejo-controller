@@ -75,6 +75,8 @@ func (r *CIOrganizationSecretReconciler) Reconcile(ctx context.Context, req ctrl
 
 	logger.Info("CIOrganizationSecret synced", "name", cis.Name, "org", cis.Spec.Organization)
 
+	cis.Status.RetryCount = 0
+	cis.Status.LastError = ""
 	if err := r.setCIOrgSecretStatus(ctx, &cis, phaseReady, "Secret synced successfully", hash); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -95,8 +97,10 @@ func (r *CIOrganizationSecretReconciler) resolveSecret(ctx context.Context, ref 
 }
 
 func (r *CIOrganizationSecretReconciler) failCIOrgSecret(ctx context.Context, cis *platformv1alpha1.CIOrganizationSecret, message string) (ctrl.Result, error) {
+	cis.Status.RetryCount++
+	cis.Status.LastError = message
 	_ = r.setCIOrgSecretStatus(ctx, cis, phaseError, message, cis.Status.SecretHash)
-	return ctrl.Result{}, fmt.Errorf("%s", message)
+	return ctrl.Result{RequeueAfter: requeueBackoff(cis.Status.RetryCount)}, nil
 }
 
 func (r *CIOrganizationSecretReconciler) setCIOrgSecretStatus(

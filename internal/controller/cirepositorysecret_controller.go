@@ -74,6 +74,8 @@ func (r *CIRepositorySecretReconciler) Reconcile(ctx context.Context, req ctrl.R
 
 	logger.Info("CIRepositorySecret synced", "name", crs.Name, "repo", crs.Spec.Repository)
 
+	crs.Status.RetryCount = 0
+	crs.Status.LastError = ""
 	if err := r.setCIRepoSecretStatus(ctx, &crs, phaseReady, "Secret synced successfully", hash); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -94,8 +96,10 @@ func (r *CIRepositorySecretReconciler) resolveSecret(ctx context.Context, ref co
 }
 
 func (r *CIRepositorySecretReconciler) failCIRepoSecret(ctx context.Context, crs *platformv1alpha1.CIRepositorySecret, message string) (ctrl.Result, error) {
+	crs.Status.RetryCount++
+	crs.Status.LastError = message
 	_ = r.setCIRepoSecretStatus(ctx, crs, phaseError, message, crs.Status.SecretHash)
-	return ctrl.Result{}, fmt.Errorf("%s", message)
+	return ctrl.Result{RequeueAfter: requeueBackoff(crs.Status.RetryCount)}, nil
 }
 
 func (r *CIRepositorySecretReconciler) setCIRepoSecretStatus(

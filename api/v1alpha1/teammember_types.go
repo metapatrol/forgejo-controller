@@ -56,6 +56,14 @@ type TeamMemberStatus struct {
 	// MattermostUserID is the Mattermost user ID, set after successful provisioning.
 	// +optional
 	MattermostUserID string `json:"mattermostUserID,omitempty"`
+
+	// LastError holds the most recent error message from a failed reconciliation.
+	// +optional
+	LastError string `json:"lastError,omitempty"`
+
+	// RetryCount tracks consecutive failed reconciliation attempts.
+	// +optional
+	RetryCount int `json:"retryCount,omitempty"`
 }
 
 // +kubebuilder:object:root=true

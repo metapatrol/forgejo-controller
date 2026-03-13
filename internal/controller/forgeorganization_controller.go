@@ -70,14 +70,18 @@ func (r *ForgeOrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Re
 
 	if err := forgeClient.EnsureOrg(ctx, spec); err != nil {
 		logger.Error(err, "failed to ensure Forgejo organization", "org", org.Name)
+		org.Status.RetryCount++
+		org.Status.LastError = err.Error()
 		if statusErr := r.setOrgStatus(ctx, &org, phaseError, fmt.Sprintf("EnsureOrg failed: %v", err)); statusErr != nil {
 			logger.Error(statusErr, "failed to update ForgeOrganization status")
 		}
-		return ctrl.Result{}, fmt.Errorf("ensuring org %s: %w", org.Name, err)
+		return ctrl.Result{RequeueAfter: requeueBackoff(org.Status.RetryCount)}, nil
 	}
 
 	logger.Info("ForgeOrganization synced", "name", org.Name)
 
+	org.Status.RetryCount = 0
+	org.Status.LastError = ""
 	if err := r.setOrgStatus(ctx, &org, phaseReady, "Organization synced successfully"); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -110,6 +114,7 @@ func (r *ForgeOrganizationReconciler) setOrgStatus(ctx context.Context, org *pla
 	now := metav1.Now()
 	org.Status.Phase = phase
 	org.Status.LastSyncedAt = &now
+	// RetryCount and LastError are set by the caller before invoking setOrgStatus.
 
 	condition := metav1.Condition{
 		Type:               conditionTypeSynced,
