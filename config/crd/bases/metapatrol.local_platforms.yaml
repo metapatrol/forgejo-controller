@@ -12,7 +12,7 @@ spec:
     listKind: PlatformList
     plural: platforms
     singular: platform
-  scope: Cluster
+  scope: Namespaced
   versions:
   - additionalPrinterColumns:
     - jsonPath: .status.phase

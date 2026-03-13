@@ -1,6 +1,7 @@
 apiVersion: metapatrol.local/v1alpha1
 kind: TeamMember
 metadata:
+  namespace: platform
   name: alice
 spec:
   username: alice

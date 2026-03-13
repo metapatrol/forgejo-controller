@@ -12,7 +12,7 @@ spec:
     listKind: TeamMemberList
     plural: teammembers
     singular: teammember
-  scope: Cluster
+  scope: Namespaced
   versions:
   - additionalPrinterColumns:
     - jsonPath: .spec.username

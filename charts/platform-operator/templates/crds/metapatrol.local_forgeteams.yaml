@@ -13,7 +13,7 @@ spec:
     listKind: ForgeTeamList
     plural: forgeteams
     singular: forgeteam
-  scope: Cluster
+  scope: Namespaced
   versions:
   - additionalPrinterColumns:
     - jsonPath: .spec.organization

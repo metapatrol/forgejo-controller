@@ -1,6 +1,7 @@
 apiVersion: metapatrol.local/v1alpha1
 kind: Platform
 metadata:
+  namespace: platform
   name: default
 spec:
   forgejo:

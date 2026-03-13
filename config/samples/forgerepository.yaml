@@ -1,6 +1,7 @@
 apiVersion: metapatrol.local/v1alpha1
 kind: ForgeRepository
 metadata:
+  namespace: platform
   name: platform-my-service
 spec:
   organization: platform

@@ -48,8 +48,8 @@ func (r *CIRepositorySecretReconciler) Reconcile(ctx context.Context, req ctrl.R
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
 	}
 
-	// Resolve the secret value from Kubernetes.
-	secretValue, err := r.resolveSecret(ctx, crs.Spec.SecretRef)
+	// Resolve the secret value from Kubernetes (same namespace as the CRD object).
+	secretValue, err := r.resolveSecret(ctx, crs.Namespace, crs.Spec.SecretRef)
 	if err != nil {
 		return r.failCIRepoSecret(ctx, &crs, fmt.Sprintf("resolving secret: %v", err))
 	}
@@ -80,14 +80,14 @@ func (r *CIRepositorySecretReconciler) Reconcile(ctx context.Context, req ctrl.R
 	return ctrl.Result{}, nil
 }
 
-func (r *CIRepositorySecretReconciler) resolveSecret(ctx context.Context, ref corev1.SecretKeySelector) (string, error) {
+func (r *CIRepositorySecretReconciler) resolveSecret(ctx context.Context, namespace string, ref corev1.SecretKeySelector) (string, error) {
 	var secret corev1.Secret
-	if err := r.Get(ctx, types.NamespacedName{Namespace: secretNamespace, Name: ref.Name}, &secret); err != nil {
-		return "", fmt.Errorf("getting secret %s/%s: %w", secretNamespace, ref.Name, err)
+	if err := r.Get(ctx, types.NamespacedName{Namespace: namespace, Name: ref.Name}, &secret); err != nil {
+		return "", fmt.Errorf("getting secret %s/%s: %w", namespace, ref.Name, err)
 	}
 	val, ok := secret.Data[ref.Key]
 	if !ok {
-		return "", fmt.Errorf("key %q not found in secret %s/%s", ref.Key, secretNamespace, ref.Name)
+		return "", fmt.Errorf("key %q not found in secret %s/%s", ref.Key, namespace, ref.Name)
 	}
 	return string(val), nil
 }

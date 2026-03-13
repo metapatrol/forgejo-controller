@@ -20,10 +20,6 @@ import (
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 )
 
-// secretNamespace is the namespace where token secrets are expected.
-// Matches the operator's own namespace (configurable in the future via downward API).
-const secretNamespace = "default"
-
 // CIOrganizationSecretReconciler reconciles a CIOrganizationSecret object.
 type CIOrganizationSecretReconciler struct {
 	client.Client
@@ -53,8 +49,8 @@ func (r *CIOrganizationSecretReconciler) Reconcile(ctx context.Context, req ctrl
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
 	}
 
-	// Resolve the secret value from Kubernetes.
-	secretValue, err := r.resolveSecret(ctx, cis.Spec.SecretRef)
+	// Resolve the secret value from Kubernetes (same namespace as the CRD object).
+	secretValue, err := r.resolveSecret(ctx, cis.Namespace, cis.Spec.SecretRef)
 	if err != nil {
 		return r.failCIOrgSecret(ctx, &cis, fmt.Sprintf("resolving secret: %v", err))
 	}
@@ -85,14 +81,14 @@ func (r *CIOrganizationSecretReconciler) Reconcile(ctx context.Context, req ctrl
 	return ctrl.Result{}, nil
 }
 
-func (r *CIOrganizationSecretReconciler) resolveSecret(ctx context.Context, ref corev1.SecretKeySelector) (string, error) {
+func (r *CIOrganizationSecretReconciler) resolveSecret(ctx context.Context, namespace string, ref corev1.SecretKeySelector) (string, error) {
 	var secret corev1.Secret
-	if err := r.Get(ctx, types.NamespacedName{Namespace: secretNamespace, Name: ref.Name}, &secret); err != nil {
-		return "", fmt.Errorf("getting secret %s/%s: %w", secretNamespace, ref.Name, err)
+	if err := r.Get(ctx, types.NamespacedName{Namespace: namespace, Name: ref.Name}, &secret); err != nil {
+		return "", fmt.Errorf("getting secret %s/%s: %w", namespace, ref.Name, err)
 	}
 	val, ok := secret.Data[ref.Key]
 	if !ok {
-		return "", fmt.Errorf("key %q not found in secret %s/%s", ref.Key, secretNamespace, ref.Name)
+		return "", fmt.Errorf("key %q not found in secret %s/%s", ref.Key, namespace, ref.Name)
 	}
 	return string(val), nil
 }

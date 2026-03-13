@@ -13,7 +13,7 @@ spec:
     listKind: ForgeOrganizationList
     plural: forgeorganizations
     singular: forgeorganization
-  scope: Cluster
+  scope: Namespaced
   versions:
   - additionalPrinterColumns:
     - jsonPath: .spec.visibility

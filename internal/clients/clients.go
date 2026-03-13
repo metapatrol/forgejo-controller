@@ -81,17 +81,18 @@ func (s *Store) Mattermost() (mattermost.Client, error) {
 }
 
 // Refresh rebuilds all adapter clients from the current Platform spec.
-// It resolves token secrets via the given Kubernetes client.
+// It resolves token secrets via the given Kubernetes client, reading from the Platform's own namespace.
 func (s *Store) Refresh(ctx context.Context, k8s client.Client, platform *platformv1alpha1.Platform) error {
-	forgejoToken, err := resolveSecret(ctx, k8s, platform.Spec.Forgejo.TokenSecretRef)
+	ns := platform.Namespace
+	forgejoToken, err := resolveSecret(ctx, k8s, ns, platform.Spec.Forgejo.TokenSecretRef)
 	if err != nil {
 		return fmt.Errorf("resolving forgejo token: %w", err)
 	}
-	woodpeckerToken, err := resolveSecret(ctx, k8s, platform.Spec.Woodpecker.TokenSecretRef)
+	woodpeckerToken, err := resolveSecret(ctx, k8s, ns, platform.Spec.Woodpecker.TokenSecretRef)
 	if err != nil {
 		return fmt.Errorf("resolving woodpecker token: %w", err)
 	}
-	mattermostToken, err := resolveSecret(ctx, k8s, platform.Spec.Mattermost.TokenSecretRef)
+	mattermostToken, err := resolveSecret(ctx, k8s, ns, platform.Spec.Mattermost.TokenSecretRef)
 	if err != nil {
 		return fmt.Errorf("resolving mattermost token: %w", err)
 	}
@@ -122,22 +123,18 @@ func (s *Store) Refresh(ctx context.Context, k8s client.Client, platform *platfo
 	return nil
 }
 
-// resolveSecret reads a secret value from a Kubernetes Secret.
-func resolveSecret(ctx context.Context, k8s client.Client, ref corev1.SecretKeySelector) (string, error) {
-	// Namespace: use the operator's own namespace (empty = cluster-scoped lookup not possible,
-	// so we look in the operator namespace via the downward API or a default).
-	// For now we look in "default" — the Platform controller will pass its own namespace.
-	ns := "default"
+// resolveSecret reads a secret value from a Kubernetes Secret in the given namespace.
+func resolveSecret(ctx context.Context, k8s client.Client, namespace string, ref corev1.SecretKeySelector) (string, error) {
 	if ref.Name == "" {
 		return "", fmt.Errorf("secretRef.name is required")
 	}
 	var secret corev1.Secret
-	if err := k8s.Get(ctx, client.ObjectKey{Namespace: ns, Name: ref.Name}, &secret); err != nil {
-		return "", fmt.Errorf("getting secret %s/%s: %w", ns, ref.Name, err)
+	if err := k8s.Get(ctx, client.ObjectKey{Namespace: namespace, Name: ref.Name}, &secret); err != nil {
+		return "", fmt.Errorf("getting secret %s/%s: %w", namespace, ref.Name, err)
 	}
 	val, ok := secret.Data[ref.Key]
 	if !ok {
-		return "", fmt.Errorf("key %q not found in secret %s/%s", ref.Key, ns, ref.Name)
+		return "", fmt.Errorf("key %q not found in secret %s/%s", ref.Key, namespace, ref.Name)
 	}
 	return string(val), nil
 }
