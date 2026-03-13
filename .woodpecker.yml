@@ -75,7 +75,9 @@ steps:
     commands:
       - apk add --no-cache git curl
       - |
-        GOBIN=/usr/local/bin go install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.17.0
+        CONTROLLER_GEN_VERSION=$(grep '^CONTROLLER_GEN_VERSION' Makefile | cut -d= -f2 | tr -d ' ')
+        echo "Installing controller-gen $CONTROLLER_GEN_VERSION"
+        GOBIN=/usr/local/bin go install sigs.k8s.io/controller-tools/cmd/controller-gen@${CONTROLLER_GEN_VERSION}
       - controller-gen crd:generateEmbeddedObjectMeta=true paths="./api/v1alpha1/..." output:crd:artifacts:config=/tmp/crd-check
       - |
         FAIL=0

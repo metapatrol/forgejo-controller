@@ -1,4 +1,7 @@
-.PHONY: generate generate-crds build test lint clean build-platformd build-platformctl build-all changelog helm-docs helm-lint helm-package
+# Tool versions — single source of truth for local + CI
+CONTROLLER_GEN_VERSION ?= v0.17.0
+
+.PHONY: generate generate-crds build test lint clean build-platformd build-platformctl build-all changelog helm-docs helm-lint helm-package install-tools
 
 VERSION ?= $(shell git describe --tags --always --dirty)
 
@@ -41,6 +44,10 @@ build-all:
 generate:
 	controller-gen object:headerFile="hack/boilerplate.go.txt" paths="./..."
 	@echo "NOTE: run 'cd api && oapi-codegen -config oapi-codegen.yaml openapi.yaml > gen.go' to regenerate API types"
+
+# Install pinned tool versions
+install-tools:
+	go install sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_GEN_VERSION)
 
 # Generate CRD manifests from CRD type annotations into charts/platform-operator/crds/
 # CRDs are managed by Flux (install.crds/upgrade.crds: CreateReplace in HelmRelease).
