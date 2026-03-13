@@ -1,5 +1,5 @@
 # Tool versions — single source of truth for local + CI
-CONTROLLER_GEN_VERSION ?= v0.17.0
+CONTROLLER_GEN_VERSION ?= v0.20.1
 
 .PHONY: generate generate-crds build test lint clean build-platformd build-platformctl build-all changelog helm-docs helm-lint helm-package install-tools
 
