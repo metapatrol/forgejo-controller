@@ -1,5 +1,7 @@
 when:
-  - event: [push, pull_request, tag, release]
+  - event: [push, pull_request]
+    branch: [main, develop]
+  - event: [tag, release]
 
 clone:
   git:
@@ -97,6 +99,7 @@ steps:
     when:
       - event: push
         branch: main
+        # only build images on main — develop uses lint/test only
     commands:
       - |
         REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
