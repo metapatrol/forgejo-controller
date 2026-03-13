@@ -120,7 +120,7 @@ steps:
     commands:
       - go test -v -count=1 ./...
 
-  build-and-push:
+  build-and-push-platformd:
     image: quay.io/buildah/stable
     privileged: true
     environment:
@@ -455,7 +455,7 @@ steps:
           echo "$CHART_NAME chart attached to release OK"
         done
 
-  release-publish-cli:
+  release-publish-binaries:
     image: alpine/curl
     environment:
       FORGEJO_TOKEN:
