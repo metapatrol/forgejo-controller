@@ -1,0 +1,12 @@
+apikey:
+  agents:
+    magnus:
+      apikey: key-1
+      admin: true
+      scopes:
+        shared: read-write
+        global: read-only
+    ada:
+      apikey: key-2
+      scopes:
+        shared: read-only
