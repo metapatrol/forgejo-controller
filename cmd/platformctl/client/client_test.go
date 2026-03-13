@@ -30,7 +30,7 @@ func TestListPlatforms_Single(t *testing.T) {
 		assert.Equal(t, "/api/v1/platforms", r.URL.Path)
 		resp := api.PlatformList{Items: items}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(resp)
+		require.NoError(t, json.NewEncoder(w).Encode(resp))
 	})
 	_ = srv
 
@@ -56,10 +56,10 @@ func TestListPlatforms_Pagination(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		callCount++
 		if r.URL.Query().Get("cursor") == "" {
-			json.NewEncoder(w).Encode(page1)
+			require.NoError(t, json.NewEncoder(w).Encode(page1))
 		} else {
 			assert.Equal(t, "next-page", r.URL.Query().Get("cursor"))
-			json.NewEncoder(w).Encode(page2)
+			require.NoError(t, json.NewEncoder(w).Encode(page2))
 		}
 	})
 
@@ -74,7 +74,7 @@ func TestListPlatforms_Pagination(t *testing.T) {
 func TestListPlatforms_ErrorStatus(t *testing.T) {
 	_, c := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("internal error"))
+		_, _ = w.Write([]byte("internal error"))
 	})
 
 	_, err := c.ListPlatforms(context.Background())
@@ -86,7 +86,7 @@ func TestListForgeOrganizations(t *testing.T) {
 	items := []api.ForgeOrganization{{Name: "org-1"}}
 	_, c := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/v1/forgeorganizations", r.URL.Path)
-		json.NewEncoder(w).Encode(api.ForgeOrganizationList{Items: items})
+		require.NoError(t, json.NewEncoder(w).Encode(api.ForgeOrganizationList{Items: items}))
 	})
 
 	got, err := c.ListForgeOrganizations(context.Background())
@@ -99,7 +99,7 @@ func TestListForgeTeams(t *testing.T) {
 	items := []api.ForgeTeam{{Name: "team-1"}}
 	_, c := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/v1/forgeteams", r.URL.Path)
-		json.NewEncoder(w).Encode(api.ForgeTeamList{Items: items})
+		require.NoError(t, json.NewEncoder(w).Encode(api.ForgeTeamList{Items: items}))
 	})
 
 	got, err := c.ListForgeTeams(context.Background())
@@ -113,7 +113,7 @@ func TestListForgeRepositories(t *testing.T) {
 	items := []api.ForgeRepository{{Name: "repo-1", Spec: api.ForgeRepositorySpec{Organization: org}}}
 	_, c := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/v1/forgerepositories", r.URL.Path)
-		json.NewEncoder(w).Encode(api.ForgeRepositoryList{Items: items})
+		require.NoError(t, json.NewEncoder(w).Encode(api.ForgeRepositoryList{Items: items}))
 	})
 
 	got, err := c.ListForgeRepositories(context.Background())
@@ -148,7 +148,7 @@ func TestListCIOrgSecrets(t *testing.T) {
 	items := []api.CIOrganizationSecret{{Name: "secret-1"}}
 	_, c := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/v1/ciorganizationsecrets", r.URL.Path)
-		json.NewEncoder(w).Encode(api.CIOrganizationSecretList{Items: items})
+		require.NoError(t, json.NewEncoder(w).Encode(api.CIOrganizationSecretList{Items: items}))
 	})
 
 	got, err := c.ListCIOrgSecrets(context.Background())
@@ -161,7 +161,7 @@ func TestListCIRepoSecrets(t *testing.T) {
 	items := []api.CIRepositorySecret{{Name: "secret-1"}}
 	_, c := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/v1/cirepositorysecrets", r.URL.Path)
-		json.NewEncoder(w).Encode(api.CIRepositorySecretList{Items: items})
+		require.NoError(t, json.NewEncoder(w).Encode(api.CIRepositorySecretList{Items: items}))
 	})
 
 	got, err := c.ListCIRepoSecrets(context.Background())
