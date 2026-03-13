@@ -40,3 +40,5 @@ Kubernetes operator for managing Forgejo, Woodpecker CI, and Mattermost platform
 | serviceAccount.create | bool | `true` |  |
 | serviceAccount.name | string | `""` |  |
 | tolerations | list | `[]` |  |
+| webhook.certManager.enabled | bool | `false` |  |
+| webhook.enabled | bool | `false` |  |

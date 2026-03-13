@@ -1,0 +1,57 @@
+{{- if .Values.webhook.enabled }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: {{ include "platform-operator.fullname" . }}
+  labels:
+    {{- include "platform-operator.labels" . | nindent 4 }}
+  annotations:
+    {{- if .Values.webhook.certManager.enabled }}
+    cert-manager.io/inject-ca-from: {{ .Release.Namespace }}/{{ include "platform-operator.fullname" . }}-serving-cert
+    {{- end }}
+webhooks:
+  - name: vplatform.kb.io
+    admissionReviewVersions: ["v1"]
+    clientConfig:
+      service:
+        name: {{ include "platform-operator.fullname" . }}-webhook-service
+        namespace: {{ .Release.Namespace }}
+        path: /validate-platform-metapatrol-local-v1alpha1-platform
+    failurePolicy: Fail
+    rules:
+      - apiGroups: ["platform.metapatrol.local"]
+        apiVersions: ["v1alpha1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["platforms"]
+    sideEffects: None
+
+  - name: vforgerepository.kb.io
+    admissionReviewVersions: ["v1"]
+    clientConfig:
+      service:
+        name: {{ include "platform-operator.fullname" . }}-webhook-service
+        namespace: {{ .Release.Namespace }}
+        path: /validate-platform-metapatrol-local-v1alpha1-forgerepository
+    failurePolicy: Fail
+    rules:
+      - apiGroups: ["platform.metapatrol.local"]
+        apiVersions: ["v1alpha1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["forgerepositories"]
+    sideEffects: None
+
+  - name: vteammember.kb.io
+    admissionReviewVersions: ["v1"]
+    clientConfig:
+      service:
+        name: {{ include "platform-operator.fullname" . }}-webhook-service
+        namespace: {{ .Release.Namespace }}
+        path: /validate-platform-metapatrol-local-v1alpha1-teammember
+    failurePolicy: Fail
+    rules:
+      - apiGroups: ["platform.metapatrol.local"]
+        apiVersions: ["v1alpha1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["teammembers"]
+    sideEffects: None
+{{- end }}

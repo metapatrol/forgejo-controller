@@ -46,3 +46,13 @@ envFrom: []
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+# Validating admission webhooks
+# Requires cert-manager or a manually provisioned TLS certificate for the webhook server.
+webhook:
+  # enabled controls whether the ValidatingWebhookConfiguration is deployed.
+  # Set to true only when TLS is properly configured (e.g. via cert-manager).
+  enabled: false
+  certManager:
+    # enabled injects the cert-manager CA annotation on the webhook configuration.
+    enabled: false

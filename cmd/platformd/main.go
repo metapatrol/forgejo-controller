@@ -21,6 +21,7 @@ import (
 	internalapi "forgejo.metapatrol.local/platform/platform-operator/internal/api"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/controller"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/webhook"
 )
 
 var (
@@ -90,6 +91,21 @@ func main() {
 	for _, c := range controllers {
 		if err := c.SetupWithManager(mgr); err != nil {
 			setupLog.Error(err, "unable to create controller")
+			os.Exit(1)
+		}
+	}
+
+	// Register validating admission webhooks.
+	webhooks := []interface {
+		SetupWebhookWithManager(ctrl.Manager) error
+	}{
+		&webhook.PlatformValidator{},
+		&webhook.ForgeRepositoryValidator{},
+		&webhook.TeamMemberValidator{},
+	}
+	for _, w := range webhooks {
+		if err := w.SetupWebhookWithManager(mgr); err != nil {
+			setupLog.Error(err, "unable to create webhook")
 			os.Exit(1)
 		}
 	}
