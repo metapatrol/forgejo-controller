@@ -1,7 +1,6 @@
 apiVersion: metapatrol.local/v1alpha1
 kind: ForgeOrganization
 metadata:
-  namespace: platform
   name: platform
 spec:
   displayName: Platform Team

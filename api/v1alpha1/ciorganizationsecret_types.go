@@ -54,7 +54,7 @@ type CIOrganizationSecretStatus struct {
 }
 
 // +kubebuilder:object:root=true
-// +kubebuilder:resource
+// +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organization`
 // +kubebuilder:printcolumn:name="Secret",type=string,JSONPath=`.spec.woodpecker.name`

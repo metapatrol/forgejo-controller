@@ -4,6 +4,7 @@ package clients
 import (
 	"context"
 	"fmt"
+	"os"
 	"sync"
 
 	corev1 "k8s.io/api/core/v1"
@@ -81,9 +82,9 @@ func (s *Store) Mattermost() (mattermost.Client, error) {
 }
 
 // Refresh rebuilds all adapter clients from the current Platform spec.
-// It resolves token secrets via the given Kubernetes client, reading from the Platform's own namespace.
+// It resolves token secrets from the operator's own namespace (OPERATOR_NAMESPACE env var).
 func (s *Store) Refresh(ctx context.Context, k8s client.Client, platform *platformv1alpha1.Platform) error {
-	ns := platform.Namespace
+	ns := OperatorNamespace()
 	forgejoToken, err := resolveSecret(ctx, k8s, ns, platform.Spec.Forgejo.TokenSecretRef)
 	if err != nil {
 		return fmt.Errorf("resolving forgejo token: %w", err)
@@ -121,6 +122,15 @@ func (s *Store) Refresh(ctx context.Context, k8s client.Client, platform *platfo
 	s.mattermost = mmClient
 	s.ready = true
 	return nil
+}
+
+// OperatorNamespace returns the namespace the operator is running in,
+// read from the OPERATOR_NAMESPACE environment variable (injected via Downward API).
+func OperatorNamespace() string {
+	if ns := os.Getenv("OPERATOR_NAMESPACE"); ns != "" {
+		return ns
+	}
+	return "default" // fallback for local development without Downward API
 }
 
 // resolveSecret reads a secret value from a Kubernetes Secret in the given namespace.

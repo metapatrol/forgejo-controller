@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -33,11 +34,16 @@ func newCIStore(wp *mocks.WoodpeckerMock) *clients.Store {
 	return s
 }
 
-const testNamespace = "platform"
+const testOperatorNamespace = "platform-operator"
+
+func init() {
+	// Simulate Downward API env var for tests
+	_ = os.Setenv("OPERATOR_NAMESPACE", testOperatorNamespace)
+}
 
 func testSecret(name, key, value string) *corev1.Secret {
 	return &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testOperatorNamespace},
 		Data:       map[string][]byte{key: []byte(value)},
 	}
 }
@@ -47,7 +53,7 @@ func testSecret(name, key, value string) *corev1.Secret {
 func TestCIOrganizationSecretReconciler_Happy(t *testing.T) {
 	k8sSecret := testSecret("my-token", "value", "s3cr3t")
 	cis := &platformv1alpha1.CIOrganizationSecret{
-		ObjectMeta: metav1.ObjectMeta{Name: "org-token", Namespace: testNamespace},
+		ObjectMeta: metav1.ObjectMeta{Name: "org-token"},
 		Spec: platformv1alpha1.CIOrganizationSecretSpec{
 			Organization: "platform",
 			SecretRef:    corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "my-token"}, Key: "value"},
@@ -60,7 +66,7 @@ func TestCIOrganizationSecretReconciler_Happy(t *testing.T) {
 
 	r := &CIOrganizationSecretReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "org-token", Namespace: testNamespace},
+		NamespacedName: types.NamespacedName{Name: "org-token"},
 	})
 
 	require.NoError(t, err)
@@ -70,7 +76,7 @@ func TestCIOrganizationSecretReconciler_Happy(t *testing.T) {
 	assert.Equal(t, "s3cr3t", wp.SecretValue)
 
 	var updated platformv1alpha1.CIOrganizationSecret
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "org-token", Namespace: testNamespace}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "org-token"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
 	assert.NotEmpty(t, updated.Status.SecretHash)
 }
@@ -79,7 +85,7 @@ func TestCIOrganizationSecretReconciler_SkipIfUnchanged(t *testing.T) {
 	k8sSecret := testSecret("my-token", "value", "s3cr3t")
 	expectedHash := secretHash("s3cr3t")
 	cis := &platformv1alpha1.CIOrganizationSecret{
-		ObjectMeta: metav1.ObjectMeta{Name: "org-token", Namespace: testNamespace},
+		ObjectMeta: metav1.ObjectMeta{Name: "org-token"},
 		Spec: platformv1alpha1.CIOrganizationSecretSpec{
 			Organization: "platform",
 			SecretRef:    corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "my-token"}, Key: "value"},
@@ -96,7 +102,7 @@ func TestCIOrganizationSecretReconciler_SkipIfUnchanged(t *testing.T) {
 
 	r := &CIOrganizationSecretReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	_, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "org-token", Namespace: testNamespace},
+		NamespacedName: types.NamespacedName{Name: "org-token"},
 	})
 
 	require.NoError(t, err)
@@ -105,7 +111,7 @@ func TestCIOrganizationSecretReconciler_SkipIfUnchanged(t *testing.T) {
 
 func TestCIOrganizationSecretReconciler_MissingK8sSecret(t *testing.T) {
 	cis := &platformv1alpha1.CIOrganizationSecret{
-		ObjectMeta: metav1.ObjectMeta{Name: "org-token", Namespace: testNamespace},
+		ObjectMeta: metav1.ObjectMeta{Name: "org-token"},
 		Spec: platformv1alpha1.CIOrganizationSecretSpec{
 			Organization: "platform",
 			SecretRef:    corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "nonexistent"}, Key: "value"},
@@ -117,7 +123,7 @@ func TestCIOrganizationSecretReconciler_MissingK8sSecret(t *testing.T) {
 
 	r := &CIOrganizationSecretReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	_, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "org-token", Namespace: testNamespace},
+		NamespacedName: types.NamespacedName{Name: "org-token"},
 	})
 
 	assert.Error(t, err)
@@ -125,7 +131,7 @@ func TestCIOrganizationSecretReconciler_MissingK8sSecret(t *testing.T) {
 
 func TestCIOrganizationSecretReconciler_ClientsNotReady(t *testing.T) {
 	cis := &platformv1alpha1.CIOrganizationSecret{
-		ObjectMeta: metav1.ObjectMeta{Name: "org-token", Namespace: testNamespace},
+		ObjectMeta: metav1.ObjectMeta{Name: "org-token"},
 		Spec: platformv1alpha1.CIOrganizationSecretSpec{
 			Organization: "platform",
 			SecretRef:    corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "tok"}, Key: "v"},
@@ -137,7 +143,7 @@ func TestCIOrganizationSecretReconciler_ClientsNotReady(t *testing.T) {
 
 	r := &CIOrganizationSecretReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "org-token", Namespace: testNamespace},
+		NamespacedName: types.NamespacedName{Name: "org-token"},
 	})
 
 	require.NoError(t, err)
@@ -149,7 +155,7 @@ func TestCIOrganizationSecretReconciler_ClientsNotReady(t *testing.T) {
 func TestCIRepositorySecretReconciler_Happy(t *testing.T) {
 	k8sSecret := testSecret("repo-token", "value", "repo-s3cr3t")
 	crs := &platformv1alpha1.CIRepositorySecret{
-		ObjectMeta: metav1.ObjectMeta{Name: "repo-token", Namespace: testNamespace},
+		ObjectMeta: metav1.ObjectMeta{Name: "repo-token"},
 		Spec: platformv1alpha1.CIRepositorySecretSpec{
 			Repository: "platform/myrepo",
 			SecretRef:  corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "repo-token"}, Key: "value"},
@@ -162,7 +168,7 @@ func TestCIRepositorySecretReconciler_Happy(t *testing.T) {
 
 	r := &CIRepositorySecretReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "repo-token", Namespace: testNamespace},
+		NamespacedName: types.NamespacedName{Name: "repo-token"},
 	})
 
 	require.NoError(t, err)
@@ -172,14 +178,14 @@ func TestCIRepositorySecretReconciler_Happy(t *testing.T) {
 	assert.Equal(t, "repo-s3cr3t", wp.SecretValue)
 
 	var updated platformv1alpha1.CIRepositorySecret
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "repo-token", Namespace: testNamespace}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "repo-token"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
 	assert.NotEmpty(t, updated.Status.SecretHash)
 }
 
 func TestCIRepositorySecretReconciler_ClientsNotReady(t *testing.T) {
 	crs := &platformv1alpha1.CIRepositorySecret{
-		ObjectMeta: metav1.ObjectMeta{Name: "repo-token", Namespace: testNamespace},
+		ObjectMeta: metav1.ObjectMeta{Name: "repo-token"},
 		Spec: platformv1alpha1.CIRepositorySecretSpec{
 			Repository: "platform/myrepo",
 			SecretRef:  corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "tok"}, Key: "v"},
@@ -191,7 +197,7 @@ func TestCIRepositorySecretReconciler_ClientsNotReady(t *testing.T) {
 
 	r := &CIRepositorySecretReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "repo-token", Namespace: testNamespace},
+		NamespacedName: types.NamespacedName{Name: "repo-token"},
 	})
 
 	require.NoError(t, err)

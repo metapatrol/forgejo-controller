@@ -12,7 +12,7 @@ spec:
     listKind: ForgeRepositoryList
     plural: forgerepositories
     singular: forgerepository
-  scope: Namespaced
+  scope: Cluster
   versions:
   - additionalPrinterColumns:
     - jsonPath: .spec.organization

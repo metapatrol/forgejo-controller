@@ -1,7 +1,6 @@
 apiVersion: metapatrol.local/v1alpha1
 kind: ForgeTeam
 metadata:
-  namespace: platform
   name: platform-developers
 spec:
   organization: platform

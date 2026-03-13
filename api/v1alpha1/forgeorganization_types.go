@@ -32,7 +32,7 @@ type ForgeOrganizationStatus struct {
 }
 
 // +kubebuilder:object:root=true
-// +kubebuilder:resource
+// +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Visibility",type=string,JSONPath=`.spec.visibility`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
