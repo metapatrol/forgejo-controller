@@ -16,6 +16,15 @@ import (
 type Client struct {
 	BaseURL    string
 	HTTPClient *http.Client
+
+	// authToken is the Bearer token injected into every request when non-empty.
+	authToken string
+
+	// OnUnauthorized is called when the server returns HTTP 401.
+	// It should return a fresh Bearer token. When set, the failing request
+	// is retried exactly once with the new token. If it returns an error
+	// or the retry also yields 401, the request fails.
+	OnUnauthorized func() (string, error)
 }
 
 // NewClient creates a new Client with the given base URL.
@@ -26,17 +35,44 @@ func NewClient(baseURL string) *Client {
 	}
 }
 
+// SetAuthToken stores a Bearer token that is injected into every HTTP request.
+func (c *Client) SetAuthToken(token string) {
+	c.authToken = token
+}
+
 // doGet performs a GET request to path and decodes the JSON response into dest.
 func (c *Client) doGet(ctx context.Context, path string, dest interface{}) error {
+	return c.doGetWithToken(ctx, path, dest, c.authToken, false)
+}
+
+// doGetWithToken executes a single GET, injecting token as Bearer auth.
+// If the server returns 401 and retried == false, OnUnauthorized is invoked
+// to obtain a fresh token and the request is retried once.
+func (c *Client) doGetWithToken(ctx context.Context, path string, dest interface{}, token string, retried bool) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+path, nil)
 	if err != nil {
 		return fmt.Errorf("creating request: %w", err)
 	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("performing request: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
+
+	// Handle 401: refresh token and retry once when OAuth is configured.
+	if resp.StatusCode == http.StatusUnauthorized && !retried && c.OnUnauthorized != nil {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		newToken, refreshErr := c.OnUnauthorized()
+		if refreshErr != nil {
+			return fmt.Errorf("token refresh on 401: %w", refreshErr)
+		}
+		c.authToken = newToken
+		return c.doGetWithToken(ctx, path, dest, newToken, true)
+	}
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {

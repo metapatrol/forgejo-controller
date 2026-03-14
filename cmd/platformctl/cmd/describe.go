@@ -6,7 +6,6 @@ import (
 	"io"
 	"strings"
 
-	"forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/client"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 )
@@ -49,7 +48,7 @@ func init() {
 func runDescribe(cmd *cobra.Command, args []string) error {
 	resource := strings.ToLower(args[0])
 	name := args[1]
-	c := client.NewClient(apiURL)
+	c := newPlatformClient()
 	ctx := cmd.Context()
 	out := cmd.OutOrStdout()
 

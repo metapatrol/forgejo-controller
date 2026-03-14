@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	api "forgejo.metapatrol.local/platform/platform-operator/api"
-	"forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/client"
 	"forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/formatter"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
@@ -36,7 +35,7 @@ Supported resource types:
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		resource := strings.ToLower(args[0])
-		c := client.NewClient(apiURL)
+		c := newPlatformClient()
 
 		switch resource {
 		case "platforms":
