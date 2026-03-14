@@ -124,4 +124,4 @@ sequenceDiagram
 |---|---|---|
 | `PlatformValidator` | `Platform` | `spec.forgejo.url`, `spec.forgejo.tokenSecretRef.name` |
 | `ForgeRepositoryValidator` | `ForgeRepository` | `spec.organization`, `metadata.name` |
-| `TeamMemberValidator` | `TeamMember` | `spec.username`, `spec.email`, at least one of `spec.forgeOrganization` / `spec.mattermostTeam` |
+| `TeamMemberValidator` | `TeamMember` | `spec.username`, `spec.email`, at least one of `spec.forgeOrganization` / `spec.forgeTeam` |
