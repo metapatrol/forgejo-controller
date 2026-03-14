@@ -54,9 +54,9 @@ sequenceDiagram
 
 ---
 
-## 3. TeamMember CREATE — Invalid (missing `spec.username`)
+## 3. TeamMember CREATE — Invalid (missing `spec.userRef`)
 
-When `spec.username` is empty the `TeamMemberValidator` rejects the
+When `spec.userRef` is empty the `TeamMemberValidator` rejects the
 request before it reaches the reconciler.
 
 ```mermaid
@@ -69,10 +69,10 @@ sequenceDiagram
     User->>API: kubectl apply -f teammember-bad.yaml (CREATE)
     API->>WH: AdmissionReview (operation=CREATE, kind=TeamMember)
     WH->>Val: ValidateCreate(ctx, obj)
-    Val->>Val: validate(m)<br/>spec.username == "" ✗
-    Val-->>WH: (nil, error("spec.username must not be empty"))
-    WH-->>API: AdmissionResponse{allowed: false,<br/>status.message: "spec.username must not be empty"}
-    API-->>User: Error from server (Forbidden):<br/>admission webhook denied the request:<br/>spec.username must not be empty
+    Val->>Val: validate(m)<br/>spec.userRef == "" ✗
+    Val-->>WH: (nil, error("spec.userRef must not be empty"))
+    WH-->>API: AdmissionResponse{allowed: false,<br/>status.message: "spec.userRef must not be empty"}
+    API-->>User: Error from server (Forbidden):<br/>admission webhook denied the request:<br/>spec.userRef must not be empty
 ```
 
 ---
@@ -124,4 +124,4 @@ sequenceDiagram
 |---|---|---|
 | `PlatformValidator` | `Platform` | `spec.forgejo.url`, `spec.forgejo.tokenSecretRef.name` |
 | `ForgeRepositoryValidator` | `ForgeRepository` | `spec.organization`, `metadata.name` |
-| `TeamMemberValidator` | `TeamMember` | `spec.username`, `spec.email`, at least one of `spec.forgeOrganization` / `spec.forgeTeam` |
+| `TeamMemberValidator` | `TeamMember` | `spec.userRef`, `spec.organization` |

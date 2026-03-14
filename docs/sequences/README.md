@@ -7,10 +7,11 @@ This directory contains Mermaid sequence diagrams documenting the reconciliation
 | File | CRD(s) | Issues |
 |------|--------|--------|
 | [platform.md](./platform.md) | `Platform` | [#61](https://forgejo.metapatrol.local/platform/platform-operator/issues/61) |
+| [platformuser.md](./platformuser.md) | `PlatformUser` | [#92](https://forgejo.metapatrol.local/platform/platform-operator/issues/92), [#94](https://forgejo.metapatrol.local/platform/platform-operator/issues/94) |
 | [forgeorganization.md](./forgeorganization.md) | `ForgeOrganization` | [#62](https://forgejo.metapatrol.local/platform/platform-operator/issues/62) |
 | [forgeteam.md](./forgeteam.md) | `ForgeTeam` | [#62](https://forgejo.metapatrol.local/platform/platform-operator/issues/62) |
 | [forgerepository.md](./forgerepository.md) | `ForgeRepository` | [#63](https://forgejo.metapatrol.local/platform/platform-operator/issues/63) |
-| [teammember.md](./teammember.md) | `TeamMember` | [#64](https://forgejo.metapatrol.local/platform/platform-operator/issues/64) |
+| [teammember.md](./teammember.md) | `TeamMember` | [#64](https://forgejo.metapatrol.local/platform/platform-operator/issues/64), [#92](https://forgejo.metapatrol.local/platform/platform-operator/issues/92) |
 | [cisecrets.md](./cisecrets.md) | `CIOrganizationSecret`, `CIRepositorySecret` | [#65](https://forgejo.metapatrol.local/platform/platform-operator/issues/65) |
 | [webhooks.md](./webhooks.md) | Platform & TeamMember admission webhooks | [#66](https://forgejo.metapatrol.local/platform/platform-operator/issues/66) |
 | [error-handling.md](./error-handling.md) | Cross-cutting error & backoff patterns | [#67](https://forgejo.metapatrol.local/platform/platform-operator/issues/67) |
