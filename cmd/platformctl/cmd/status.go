@@ -67,7 +67,6 @@ func printPlatformStatus(w io.Writer, p *api.Platform) {
 	_, _ = fmt.Fprintln(w, "Adapters:")
 	printAdapterLine(w, "Forgejo", p.Spec.Forgejo)
 	printAdapterLine(w, "Woodpecker", p.Spec.Woodpecker)
-	printAdapterLine(w, "Mattermost", p.Spec.Mattermost)
 }
 
 // printAdapterLine writes a single adapter status line.

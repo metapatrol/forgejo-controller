@@ -136,7 +136,6 @@ func referencesSecret(platform *platformv1alpha1.Platform, secretName string) bo
 	refs := []corev1.SecretKeySelector{
 		platform.Spec.Forgejo.TokenSecretRef,
 		platform.Spec.Woodpecker.TokenSecretRef,
-		platform.Spec.Mattermost.TokenSecretRef,
 	}
 	for _, ref := range refs {
 		if ref.Name == secretName {

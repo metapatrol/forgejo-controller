@@ -45,7 +45,7 @@ func TestForgeRepositoryReconciler_NoCIHappy(t *testing.T) {
 		},
 	}
 	wp := &mocks.WoodpeckerMock{}
-	store := newStore(fj, wp, &mocks.MattermostMock{})
+	store := newStore(fj, wp)
 
 	r := &ForgeRepositoryReconciler{
 		Client:  fakeClient,
@@ -81,7 +81,7 @@ func TestForgeRepositoryReconciler_WithCIHappy(t *testing.T) {
 		},
 	}
 	wp := &mocks.WoodpeckerMock{}
-	store := newStore(fj, wp, &mocks.MattermostMock{})
+	store := newStore(fj, wp)
 
 	r := &ForgeRepositoryReconciler{
 		Client:  fakeClient,
@@ -109,7 +109,7 @@ func TestForgeRepositoryReconciler_FinalizerAdded(t *testing.T) {
 	}
 	fakeClient := newFakeClient(repo)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+	store := newStore(fj, &mocks.WoodpeckerMock{})
 
 	r := &ForgeRepositoryReconciler{
 		Client:  fakeClient,
@@ -144,7 +144,7 @@ func TestForgeRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
 	}
 	fakeClient := newFakeClient(repo)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+	store := newStore(fj, &mocks.WoodpeckerMock{})
 
 	r := &ForgeRepositoryReconciler{
 		Client:  fakeClient,
@@ -182,7 +182,7 @@ func TestForgeRepositoryReconciler_DeletionPolicyRetain(t *testing.T) {
 	}
 	fakeClient := newFakeClient(repo)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+	store := newStore(fj, &mocks.WoodpeckerMock{})
 
 	r := &ForgeRepositoryReconciler{
 		Client:  fakeClient,
@@ -213,7 +213,7 @@ func TestForgeRepositoryReconciler_ForgejoError(t *testing.T) {
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{Error: errors.New("forgejo error")},
 	}
-	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+	store := newStore(fj, &mocks.WoodpeckerMock{})
 
 	r := &ForgeRepositoryReconciler{
 		Client:  fakeClient,

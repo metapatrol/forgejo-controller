@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mattermost"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/woodpecker"
 )
 
@@ -137,36 +136,4 @@ func (m *WoodpeckerMock) RepoIDByName(_ string) (int64, error) {
 	return m.RepoID, nil
 }
 
-// MattermostMock implements mattermost.Client for testing.
-type MattermostMock struct {
-	Error                      error
-	UserID                     string
-	EnsureUserCalled           bool
-	EnsureTeamMembershipCalled bool
-	DeactivateUserCalled       []string
-}
 
-var _ mattermost.Client = (*MattermostMock)(nil)
-
-func (m *MattermostMock) EnsureUser(_ context.Context, _ mattermost.UserSpec) (string, error) {
-	m.EnsureUserCalled = true
-	return m.UserID, m.Error
-}
-
-func (m *MattermostMock) EnsureTeamMembership(_ context.Context, _, _ string) error {
-	m.EnsureTeamMembershipCalled = true
-	return m.Error
-}
-
-func (m *MattermostMock) EnsureChannelMembership(_ context.Context, _, _, _ string) error {
-	return m.Error
-}
-
-func (m *MattermostMock) RemoveChannelMember(_ context.Context, _, _ string) error {
-	return m.Error
-}
-
-func (m *MattermostMock) DeactivateUser(_ context.Context, userID string) error {
-	m.DeactivateUserCalled = append(m.DeactivateUserCalled, userID)
-	return m.Error
-}

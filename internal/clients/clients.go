@@ -12,7 +12,6 @@ import (
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mattermost"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/woodpecker"
 )
 
@@ -22,7 +21,6 @@ type Store struct {
 	mu         sync.RWMutex
 	forgejo    forgejo.Client
 	woodpecker woodpecker.Interface
-	mattermost mattermost.Client
 	ready      bool
 }
 
@@ -61,24 +59,12 @@ func (s *Store) Woodpecker() (woodpecker.Interface, error) {
 }
 
 // SetForTest injects mock clients directly (for use in unit tests only).
-func (s *Store) SetForTest(fg forgejo.Client, wp woodpecker.Interface, mm mattermost.Client) {
+func (s *Store) SetForTest(fg forgejo.Client, wp woodpecker.Interface) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.forgejo = fg
 	s.woodpecker = wp
-	s.mattermost = mm
 	s.ready = true
-}
-
-// Mattermost returns the Mattermost adapter client.
-// Returns an error if the store is not ready.
-func (s *Store) Mattermost() (mattermost.Client, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if !s.ready {
-		return nil, fmt.Errorf("platform not ready: clients not initialized")
-	}
-	return s.mattermost, nil
 }
 
 // Refresh rebuilds all adapter clients from the current Platform spec.
@@ -93,10 +79,6 @@ func (s *Store) Refresh(ctx context.Context, k8s client.Client, platform *platfo
 	if err != nil {
 		return fmt.Errorf("resolving woodpecker token: %w", err)
 	}
-	mattermostToken, err := resolveSecret(ctx, k8s, ns, platform.Spec.Mattermost.TokenSecretRef)
-	if err != nil {
-		return fmt.Errorf("resolving mattermost token: %w", err)
-	}
 
 	forgejoClient, err := forgejo.New(forgejo.Config{
 		URL:        platform.Spec.Forgejo.URL,
@@ -109,17 +91,10 @@ func (s *Store) Refresh(ctx context.Context, k8s client.Client, platform *platfo
 
 	wpClient := woodpecker.NewClient(platform.Spec.Woodpecker.URL, woodpeckerToken)
 
-	mmClient := mattermost.New(mattermost.Config{
-		URL:        platform.Spec.Mattermost.URL,
-		AdminToken: mattermostToken,
-		Insecure:   platform.Spec.Mattermost.Insecure,
-	})
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.forgejo = forgejoClient
 	s.woodpecker = wpClient
-	s.mattermost = mmClient
 	s.ready = true
 	return nil
 }

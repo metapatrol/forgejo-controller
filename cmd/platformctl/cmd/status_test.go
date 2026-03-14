@@ -53,7 +53,6 @@ func TestRunStatus_SinglePlatform(t *testing.T) {
 		Spec: api.PlatformSpec{
 			Forgejo:    api.ServiceConfig{Url: "https://forgejo.example.com"},
 			Woodpecker: api.ServiceConfig{Url: "https://woodpecker.example.com"},
-			Mattermost: api.ServiceConfig{Url: "https://mattermost.example.com"},
 		},
 		Status: &api.ResourceStatus{
 			Phase: &phase,
@@ -71,7 +70,6 @@ func TestRunStatus_SinglePlatform(t *testing.T) {
 	assert.Contains(t, out, "Ready")
 	assert.Contains(t, out, "Forgejo")
 	assert.Contains(t, out, "Woodpecker")
-	assert.Contains(t, out, "Mattermost")
 	assert.Contains(t, out, "✓ configured")
 }
 
@@ -96,7 +94,7 @@ func TestRunStatus_NotConfiguredAdapters(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out, "bare-platform")
 	assert.Contains(t, out, "Pending")
-	assert.Equal(t, 3, strings.Count(out, "not configured"), "expected 3 not-configured adapters")
+	assert.Equal(t, 2, strings.Count(out, "not configured"), "expected 2 not-configured adapters")
 }
 
 func TestPrintPlatformStatus_NoStatus(t *testing.T) {
@@ -105,7 +103,6 @@ func TestPrintPlatformStatus_NoStatus(t *testing.T) {
 		Spec: api.PlatformSpec{
 			Forgejo:    api.ServiceConfig{Url: "https://forgejo.example.com"},
 			Woodpecker: api.ServiceConfig{Url: ""},
-			Mattermost: api.ServiceConfig{Url: "https://mattermost.example.com"},
 		},
 	}
 

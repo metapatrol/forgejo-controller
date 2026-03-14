@@ -55,7 +55,7 @@ spec:
             properties:
               deletionPolicy:
                 description: |-
-                  DeletionPolicy controls whether the external resources (Forgejo user, Mattermost user)
+                  DeletionPolicy controls whether the external resources (e.g. Forgejo user)
                   are cleaned up when the CR is deleted. Defaults to Retain.
                 enum:
                 - Retain
@@ -71,10 +71,6 @@ spec:
                 type: string
               fullName:
                 description: FullName is the display name of the user.
-                type: string
-              mattermostTeam:
-                description: MattermostTeam is the Mattermost team this user should
-                  be added to.
                 type: string
               sshPublicKey:
                 description: SSHPublicKey is an optional SSH public key to register
@@ -161,10 +157,6 @@ spec:
                 description: LastSyncedAt is the timestamp of the last successful
                   sync.
                 format: date-time
-                type: string
-              mattermostUserID:
-                description: MattermostUserID is the Mattermost user ID, set after
-                  successful provisioning.
                 type: string
               phase:
                 description: Phase is the current lifecycle phase of the resource.

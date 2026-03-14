@@ -14,9 +14,6 @@ type PlatformSpec struct {
 
 	// Woodpecker holds connection details for the Woodpecker CI instance.
 	Woodpecker WoodpeckerConfig `json:"woodpecker"`
-
-	// Mattermost holds connection details for the Mattermost instance.
-	Mattermost MattermostConfig `json:"mattermost"`
 }
 
 // ForgejoConfig holds connection details for a Forgejo instance.
@@ -40,20 +37,6 @@ type WoodpeckerConfig struct {
 	URL string `json:"url"`
 
 	// TokenSecretRef references a Kubernetes Secret containing the admin API token.
-	TokenSecretRef corev1.SecretKeySelector `json:"tokenSecretRef"`
-
-	// Insecure skips TLS verification. Only for internal CAs.
-	// +optional
-	Insecure bool `json:"insecure,omitempty"`
-}
-
-// MattermostConfig holds connection details for a Mattermost instance.
-type MattermostConfig struct {
-	// URL is the base URL of the Mattermost instance (e.g. https://mattermost.example.com).
-	// +kubebuilder:validation:Format=uri
-	URL string `json:"url"`
-
-	// TokenSecretRef references a Kubernetes Secret containing the admin bot token.
 	TokenSecretRef corev1.SecretKeySelector `json:"tokenSecretRef"`
 
 	// Insecure skips TLS verification. Only for internal CAs.

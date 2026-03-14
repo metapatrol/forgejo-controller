@@ -19,7 +19,6 @@ sequenceDiagram
     participant Secrets as Kubernetes Secrets
     participant Forgejo as Forgejo API
     participant Woodpecker as Woodpecker CI
-    participant Mattermost as Mattermost
 
     User->>APIServer: kubectl apply Platform CR
     APIServer-->>PlatformReconciler: Reconcile(req)
@@ -33,15 +32,11 @@ sequenceDiagram
     Secrets-->>Store: token value
     Store->>Secrets: Get woodpecker-token Secret
     Secrets-->>Store: token value
-    Store->>Secrets: Get mattermost-token Secret
-    Secrets-->>Store: token value
 
     Store->>Forgejo: forgejo.New(Config{URL, AdminToken})
     Forgejo-->>Store: forgejo.Client
     Store->>Woodpecker: woodpecker.NewClient(URL, token)
     Woodpecker-->>Store: woodpecker.Interface
-    Store->>Mattermost: mattermost.New(Config{URL, AdminToken})
-    Mattermost-->>Store: mattermost.Client
 
     Store-->>PlatformReconciler: nil (ready=true)
 
@@ -78,11 +73,9 @@ sequenceDiagram
     Secrets-->>Store: token value
     Store->>Secrets: Get woodpecker-token Secret
     Secrets-->>Store: token value
-    Store->>Secrets: Get mattermost-token Secret
-    Secrets-->>Store: token value
 
-    Note over Store: Rebuilds all three adapter clients
-    Note over Store: Atomically replaces forgejo/woodpecker/mattermost fields
+    Note over Store: Rebuilds both adapter clients
+    Note over Store: Atomically replaces forgejo/woodpecker fields
 
     Store-->>PlatformReconciler: nil
 

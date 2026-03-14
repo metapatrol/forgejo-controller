@@ -29,13 +29,6 @@ func validPlatform() *platformv1alpha1.Platform {
 					Key:                  "token",
 				},
 			},
-			Mattermost: platformv1alpha1.MattermostConfig{
-				URL: "https://mattermost.example.com",
-				TokenSecretRef: corev1.SecretKeySelector{
-					LocalObjectReference: corev1.LocalObjectReference{Name: "mattermost-token"},
-					Key:                  "token",
-				},
-			},
 		},
 	}
 }

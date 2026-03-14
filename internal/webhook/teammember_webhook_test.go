@@ -29,17 +29,6 @@ func TestTeamMemberValidator_ValidateCreate_Valid(t *testing.T) {
 	}
 }
 
-func TestTeamMemberValidator_ValidateCreate_ValidWithMattermostTeam(t *testing.T) {
-	v := &webhook.TeamMemberValidator{}
-	m := validTeamMember()
-	m.Spec.ForgeOrganization = ""
-	m.Spec.MattermostTeam = "platform-team"
-	_, err := v.ValidateCreate(context.Background(), m)
-	if err != nil {
-		t.Fatalf("expected no error, got: %v", err)
-	}
-}
-
 func TestTeamMemberValidator_ValidateCreate_MissingUsername(t *testing.T) {
 	v := &webhook.TeamMemberValidator{}
 	m := validTeamMember()
@@ -66,16 +55,15 @@ func TestTeamMemberValidator_ValidateCreate_MissingEmail(t *testing.T) {
 	}
 }
 
-func TestTeamMemberValidator_ValidateCreate_MissingBothOrganizations(t *testing.T) {
+func TestTeamMemberValidator_ValidateCreate_MissingForgeOrganization(t *testing.T) {
 	v := &webhook.TeamMemberValidator{}
 	m := validTeamMember()
 	m.Spec.ForgeOrganization = ""
-	m.Spec.MattermostTeam = ""
 	_, err := v.ValidateCreate(context.Background(), m)
 	if err == nil {
-		t.Fatal("expected error for missing forgeOrganization and mattermostTeam, got nil")
+		t.Fatal("expected error for missing forgeOrganization, got nil")
 	}
-	if err.Error() != "at least one of spec.forgeOrganization or spec.mattermostTeam must be set" {
+	if err.Error() != "spec.forgeOrganization must not be empty" {
 		t.Fatalf("unexpected error message: %v", err)
 	}
 }

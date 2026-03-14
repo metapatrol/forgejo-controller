@@ -58,7 +58,6 @@ func TestDescribe_Platform_YAML(t *testing.T) {
 		Spec: api.PlatformSpec{
 			Forgejo:    api.ServiceConfig{Url: "https://forgejo.example.com"},
 			Woodpecker: api.ServiceConfig{Url: "https://woodpecker.example.com"},
-			Mattermost: api.ServiceConfig{Url: "https://mattermost.example.com"},
 		},
 		Status: &api.ResourceStatus{Phase: &phase},
 	}

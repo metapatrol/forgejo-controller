@@ -15,9 +15,3 @@ spec:
     tokenSecretRef:
       name: platform-woodpecker-token
       key: token
-  mattermost:
-    url: https://mattermost.metapatrol.local
-    insecure: true
-    tokenSecretRef:
-      name: platform-mattermost-token
-      key: token

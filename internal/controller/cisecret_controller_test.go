@@ -30,7 +30,7 @@ func newCIFakeClient(objs ...client.Object) client.Client {
 
 func newCIStore(wp *mocks.WoodpeckerMock) *clients.Store {
 	s := clients.NewStore()
-	s.SetForTest(&mocks.ForgejoMock{}, wp, &mocks.MattermostMock{})
+	s.SetForTest(&mocks.ForgejoMock{}, wp)
 	return s
 }
 

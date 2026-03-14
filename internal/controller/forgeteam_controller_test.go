@@ -39,7 +39,7 @@ func TestForgeTeamReconciler_Happy(t *testing.T) {
 	}
 	fakeClient := newFakeClient(team)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+	store := newStore(fj, &mocks.WoodpeckerMock{})
 
 	r := &ForgeTeamReconciler{
 		Client:  fakeClient,
@@ -69,7 +69,7 @@ func TestForgeTeamReconciler_FinalizerAdded(t *testing.T) {
 	}
 	fakeClient := newFakeClient(team)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+	store := newStore(fj, &mocks.WoodpeckerMock{})
 
 	r := &ForgeTeamReconciler{
 		Client:  fakeClient,
@@ -105,7 +105,7 @@ func TestForgeTeamReconciler_DeletionPolicyDelete(t *testing.T) {
 	}
 	fakeClient := newFakeClient(team)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+	store := newStore(fj, &mocks.WoodpeckerMock{})
 
 	r := &ForgeTeamReconciler{
 		Client:  fakeClient,
@@ -144,7 +144,7 @@ func TestForgeTeamReconciler_DeletionPolicyRetain(t *testing.T) {
 	}
 	fakeClient := newFakeClient(team)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+	store := newStore(fj, &mocks.WoodpeckerMock{})
 
 	r := &ForgeTeamReconciler{
 		Client:  fakeClient,
@@ -176,7 +176,7 @@ func TestForgeTeamReconciler_EnsureTeamError(t *testing.T) {
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{Error: errors.New("forgejo down")},
 	}
-	store := newStore(fj, &mocks.WoodpeckerMock{}, &mocks.MattermostMock{})
+	store := newStore(fj, &mocks.WoodpeckerMock{})
 
 	r := &ForgeTeamReconciler{
 		Client:  fakeClient,

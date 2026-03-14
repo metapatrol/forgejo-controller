@@ -111,7 +111,6 @@ func mapPlatform(o *platformv1alpha1.Platform) openapi.Platform {
 		Spec: openapi.PlatformSpec{
 			Forgejo:    openapi.ServiceConfig{Url: o.Spec.Forgejo.URL, Insecure: &o.Spec.Forgejo.Insecure},
 			Woodpecker: openapi.ServiceConfig{Url: o.Spec.Woodpecker.URL, Insecure: &o.Spec.Woodpecker.Insecure},
-			Mattermost: openapi.ServiceConfig{Url: o.Spec.Mattermost.URL, Insecure: &o.Spec.Mattermost.Insecure},
 		},
 		Status: mapResourceStatus(o.Status.Phase, o.Status.LastSyncedAt),
 	}
@@ -267,20 +266,17 @@ func (h *Handler) GetTeamMember(w http.ResponseWriter, r *http.Request, name ope
 }
 
 func mapTeamMember(o *platformv1alpha1.TeamMember) openapi.TeamMember {
-	mmID := o.Status.MattermostUserID
 	phase := openapi.TeamMemberStatusPhase(o.Status.Phase)
 	return openapi.TeamMember{
 		Name: o.Name,
 		Spec: openapi.TeamMemberSpec{
-			Username:           o.Spec.Username,
-			Email:              openapi_types.Email(o.Spec.Email),
-			FullName:           &o.Spec.FullName,
-			ForgeOrganization:  &o.Spec.ForgeOrganization,
-			MattermostTeam:     &o.Spec.MattermostTeam,
+			Username:          o.Spec.Username,
+			Email:             openapi_types.Email(o.Spec.Email),
+			FullName:          &o.Spec.FullName,
+			ForgeOrganization: &o.Spec.ForgeOrganization,
 		},
 		Status: &openapi.TeamMemberStatus{
-			Phase:            &phase,
-			MattermostUserID: &mmID,
+			Phase: &phase,
 		},
 	}
 }

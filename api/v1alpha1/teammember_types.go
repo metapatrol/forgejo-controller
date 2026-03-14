@@ -21,15 +21,11 @@ type TeamMemberSpec struct {
 	// +optional
 	ForgeOrganization string `json:"forgeOrganization,omitempty"`
 
-	// MattermostTeam is the Mattermost team this user should be added to.
-	// +optional
-	MattermostTeam string `json:"mattermostTeam,omitempty"`
-
 	// SSHPublicKey is an optional SSH public key to register for the user in Forgejo.
 	// +optional
 	SSHPublicKey string `json:"sshPublicKey,omitempty"`
 
-	// DeletionPolicy controls whether the external resources (Forgejo user, Mattermost user)
+	// DeletionPolicy controls whether the external resources (e.g. Forgejo user)
 	// are cleaned up when the CR is deleted. Defaults to Retain.
 	// +optional
 	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
@@ -52,10 +48,6 @@ type TeamMemberStatus struct {
 	// ForgeUserCreated indicates whether the Forgejo user was created by this operator.
 	// +optional
 	ForgeUserCreated bool `json:"forgeUserCreated,omitempty"`
-
-	// MattermostUserID is the Mattermost user ID, set after successful provisioning.
-	// +optional
-	MattermostUserID string `json:"mattermostUserID,omitempty"`
 
 	// LastError holds the most recent error message from a failed reconciliation.
 	// +optional

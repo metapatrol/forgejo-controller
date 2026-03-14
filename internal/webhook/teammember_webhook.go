@@ -51,8 +51,8 @@ func (v *TeamMemberValidator) validate(m *platformv1alpha1.TeamMember) error {
 	if m.Spec.Email == "" {
 		return fmt.Errorf("spec.email must not be empty")
 	}
-	if m.Spec.ForgeOrganization == "" && m.Spec.MattermostTeam == "" {
-		return fmt.Errorf("at least one of spec.forgeOrganization or spec.mattermostTeam must be set")
+	if m.Spec.ForgeOrganization == "" {
+		return fmt.Errorf("spec.forgeOrganization must not be empty")
 	}
 	return nil
 }

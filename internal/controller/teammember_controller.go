@@ -14,7 +14,6 @@ import (
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
-	mmAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mattermost"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
 )
@@ -63,12 +62,6 @@ func (r *TeamMemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
 	}
 
-	mmClient, err := r.Clients.Mattermost()
-	if err != nil {
-		logger.Info("Mattermost client not ready, requeuing", "reason", err.Error())
-		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
-	}
-
 	status := member.Status
 
 	// --- Forgejo: ensure user exists ---
@@ -98,30 +91,11 @@ func (r *TeamMemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		}
 	}
 
-	// --- Mattermost: ensure user exists ---
-	mmUserID, err := mmClient.EnsureUser(ctx, mmAdapter.UserSpec{
-		Username:  member.Spec.Username,
-		Email:     member.Spec.Email,
-		FirstName: member.Spec.FullName,
-		Password:  generateInitialPassword(member.Spec.Username),
-	})
-	if err != nil {
-		return r.fail(ctx, &member, fmt.Sprintf("Mattermost EnsureUser failed: %v", err))
-	}
-	status.MattermostUserID = mmUserID
-
-	// --- Mattermost: team membership ---
-	if member.Spec.MattermostTeam != "" {
-		if err := mmClient.EnsureTeamMembership(ctx, member.Spec.MattermostTeam, mmUserID); err != nil {
-			return r.fail(ctx, &member, fmt.Sprintf("EnsureTeamMembership failed: %v", err))
-		}
-	}
-
 	logger.Info("TeamMember synced", "username", member.Spec.Username)
 
 	member.Status.RetryCount = 0
 	member.Status.LastError = ""
-	if err := r.setStatus(ctx, &member, phaseReady, "Member synced successfully", status.ForgeUserCreated, status.MattermostUserID); err != nil {
+	if err := r.setStatus(ctx, &member, phaseReady, "Member synced successfully", status.ForgeUserCreated); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -135,7 +109,7 @@ func (r *TeamMemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 func (r *TeamMemberReconciler) fail(ctx context.Context, member *platformv1alpha1.TeamMember, message string) (ctrl.Result, error) {
 	member.Status.RetryCount++
 	member.Status.LastError = message
-	_ = r.setStatus(ctx, member, phaseError, message, member.Status.ForgeUserCreated, member.Status.MattermostUserID)
+	_ = r.setStatus(ctx, member, phaseError, message, member.Status.ForgeUserCreated)
 	return ctrl.Result{RequeueAfter: requeueBackoff(member.Status.RetryCount)}, nil
 }
 
@@ -144,15 +118,11 @@ func (r *TeamMemberReconciler) setStatus(
 	member *platformv1alpha1.TeamMember,
 	phase, message string,
 	forgeUserCreated bool,
-	mmUserID string,
 ) error {
 	now := metav1.Now()
 	member.Status.Phase = phase
 	member.Status.LastSyncedAt = &now
 	member.Status.ForgeUserCreated = forgeUserCreated
-	if mmUserID != "" {
-		member.Status.MattermostUserID = mmUserID
-	}
 
 	condition := metav1.Condition{
 		Type:               conditionTypeSynced,
@@ -190,19 +160,6 @@ func (r *TeamMemberReconciler) handleMemberDeletion(ctx context.Context, member 
 				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",
 					"username", member.Spec.Username)
 			}
-
-			mm, mmErr := r.Clients.Mattermost()
-			if mmErr == nil {
-				if member.Status.MattermostUserID != "" {
-					if deactErr := mm.DeactivateUser(ctx, member.Status.MattermostUserID); deactErr != nil {
-						logger.Error(deactErr, "failed to deactivate Mattermost user, continuing with finalizer removal",
-							"userID", member.Status.MattermostUserID)
-					}
-				}
-			} else {
-				logger.Error(mmErr, "Mattermost client not ready during deletion, continuing with finalizer removal",
-					"username", member.Spec.Username)
-			}
 		}
 
 		controllerutil.RemoveFinalizer(member, teamMemberFinalizerName)
@@ -226,5 +183,3 @@ func generateInitialPassword(username string) string {
 	// Simple deterministic password; real implementations should use a proper secret or SSO.
 	return fmt.Sprintf("Change-Me-%s-1!", username)
 }
-
-

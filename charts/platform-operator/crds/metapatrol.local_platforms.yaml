@@ -93,48 +93,6 @@ spec:
                 - tokenSecretRef
                 - url
                 type: object
-              mattermost:
-                description: Mattermost holds connection details for the Mattermost
-                  instance.
-                properties:
-                  insecure:
-                    description: Insecure skips TLS verification. Only for internal
-                      CAs.
-                    type: boolean
-                  tokenSecretRef:
-                    description: TokenSecretRef references a Kubernetes Secret containing
-                      the admin bot token.
-                    properties:
-                      key:
-                        description: The key of the secret to select from.  Must be
-                          a valid secret key.
-                        type: string
-                      name:
-                        default: ""
-                        description: |-
-                          Name of the referent.
-                          This field is effectively required, but due to backwards compatibility is
-                          allowed to be empty. Instances of this type with an empty value here are
-                          almost certainly wrong.
-                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
-                        type: string
-                      optional:
-                        description: Specify whether the Secret or its key must be
-                          defined
-                        type: boolean
-                    required:
-                    - key
-                    type: object
-                    x-kubernetes-map-type: atomic
-                  url:
-                    description: URL is the base URL of the Mattermost instance (e.g.
-                      https://mattermost.example.com).
-                    format: uri
-                    type: string
-                required:
-                - tokenSecretRef
-                - url
-                type: object
               woodpecker:
                 description: Woodpecker holds connection details for the Woodpecker
                   CI instance.
@@ -179,7 +137,6 @@ spec:
                 type: object
             required:
             - forgejo
-            - mattermost
             - woodpecker
             type: object
           status:

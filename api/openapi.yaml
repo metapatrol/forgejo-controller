@@ -396,13 +396,11 @@ components:
 
     PlatformSpec:
       type: object
-      required: [forgejo, woodpecker, mattermost]
+      required: [forgejo, woodpecker]
       properties:
         forgejo:
           $ref: "#/components/schemas/ServiceConfig"
         woodpecker:
-          $ref: "#/components/schemas/ServiceConfig"
-        mattermost:
           $ref: "#/components/schemas/ServiceConfig"
 
     ServiceConfig:
@@ -569,16 +567,12 @@ components:
           type: string
         forgeOrganization:
           type: string
-        mattermostTeam:
-          type: string
 
     TeamMemberStatus:
       allOf:
         - $ref: "#/components/schemas/ResourceStatus"
         - type: object
-          properties:
-            mattermostUserID:
-              type: string
+          properties: {}
 
     TeamMemberList:
       type: object
