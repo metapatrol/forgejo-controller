@@ -98,6 +98,7 @@ func init() {
 
 	rootCmd.AddCommand(completionCmd)
 	rootCmd.AddCommand(getCmd)
+	rootCmd.AddCommand(updateCmd())
 }
 
 // newPlatformClient creates a Client pre-configured with the current auth token.
