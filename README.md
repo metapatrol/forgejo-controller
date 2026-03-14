@@ -71,7 +71,7 @@ graph TD
 | `ForgeRepository` | `metapatrol.local/v1alpha1` | Cluster | Forgejo repository with optional CI activation |
 | `CIOrganizationSecret` | `metapatrol.local/v1alpha1` | Cluster | Woodpecker org-scoped secret |
 | `CIRepositorySecret` | `metapatrol.local/v1alpha1` | Cluster | Woodpecker repo-scoped secret |
-| `CIGlobalSecret` | `metapatrol.local/v1alpha1` | Namespaced | Woodpecker instance-level global secret |
+| `CIGlobalSecret` | `metapatrol.local/v1alpha1` | Cluster | Woodpecker instance-level global secret |
 
 See [docs/crd-reference.md](./docs/crd-reference.md) for full field documentation.
 
