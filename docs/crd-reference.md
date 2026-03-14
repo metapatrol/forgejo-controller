@@ -420,7 +420,7 @@ spec:
 | **Kind** | `CIGlobalSecret` |
 | **Plural** | `ciglobalsecrets` |
 | **Group** | `metapatrol.local/v1alpha1` |
-| **Scope** | Namespaced |
+| **Scope** | Cluster |
 
 Syncs one or more secrets to Woodpecker as instance-level (global) secrets. Supports
 resolving values from Kubernetes Secrets or from `PlatformUser` fields (e.g. `registryToken`).
