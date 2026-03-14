@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -188,12 +189,27 @@ func main() {
 	router := chi.NewRouter()
 	router.Use(middleware.Logger)
 	router.Use(middleware.Recoverer)
+
+	// /info is public — no auth required.
+	router.Get("/info", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"version": version,
+			"commit":  commit,
+			"builtAt": builtAt,
+		})
+	})
+
 	if authenticator != nil {
 		router.Use(internalapi.AuthMiddleware(authenticator))
 	}
 	router.Use(internalapi.LoggingMiddleware)
 	router.Use(internalapi.MetricsMiddleware)
 	openapi.HandlerFromMux(handler, router)
+
+	// Mount update server behind auth middleware.
+	updateServer := &UpdateServer{}
+	router.Mount("/update", updateServer.Handler())
 
 	apiServer := &http.Server{
 		Addr:         apiAddr,

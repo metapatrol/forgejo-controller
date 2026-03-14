@@ -75,6 +75,28 @@ helm-lint:
 helm-package:
 	helm package charts/platform-operator --destination bin/
 
+# Cross-compile platformctl for all supported platforms
+build-platformctl-all:
+	@mkdir -p bin
+	GOOS=linux GOARCH=amd64 go build -ldflags="-X main.version=$(VERSION)" -o bin/platformctl-linux-amd64 ./cmd/platformctl
+	GOOS=linux GOARCH=arm64 go build -ldflags="-X main.version=$(VERSION)" -o bin/platformctl-linux-arm64 ./cmd/platformctl
+
+# Generate manifest.json from cross-compiled binaries
+generate-manifest:
+	go run ./cmd/internal/gen-manifest bin/ $(VERSION) > cmd/platformd/embedded/manifest.json
+
+# Copy binaries to embedded directory
+embed-binaries:
+	cp bin/platformctl-* cmd/platformd/embedded/
+
+# Verify embedded manifest
+verify-manifest:
+	go run ./cmd/internal/gen-manifest --verify cmd/platformd/embedded/
+
+# Full build: cross-compile → embed → verify → build platformd
+build-platformd-release: build-platformctl-all generate-manifest embed-binaries verify-manifest
+	CGO_ENABLED=0 go build -ldflags="-X main.version=$(VERSION)" -o bin/platformd ./cmd/platformd
+
 # Generate CHANGELOG.md from conventional commits
 changelog:
 	git-cliff --config cliff.toml -o CHANGELOG.md
