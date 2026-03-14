@@ -112,6 +112,15 @@ func (c *Client) EnsureGlobalSecret(name, value string) error {
 	return nil
 }
 
+// DeleteGlobalSecret removes a global (instance-level) Woodpecker secret by name.
+// Returns nil if the secret does not exist (idempotent).
+func (c *Client) DeleteGlobalSecret(name string) error {
+	if err := c.inner.GlobalSecretDelete(name); err != nil {
+		return fmt.Errorf("deleting global secret %s: %w", name, err)
+	}
+	return nil
+}
+
 func (c *Client) ensureOrgSecret(orgID int64, name, value string) error {
 	secrets, err := c.inner.OrgSecretList(orgID, wp.SecretListOptions{})
 	if err != nil {

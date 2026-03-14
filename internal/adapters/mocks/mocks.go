@@ -107,14 +107,18 @@ func (m *ForgejoMock) DeleteRepo(_ context.Context, orgName, repoName string) er
 
 // WoodpeckerMock implements woodpecker.Interface for testing.
 type WoodpeckerMock struct {
-	EnsureActiveError    error
-	EnsureActiveCalled   bool
-	EnsureSecretCalled   bool
-	EnsureSecretError    error
-	SecretName           string
-	SecretValue          string
-	OrgID                int64
-	RepoID               int64
+	EnsureActiveError        error
+	EnsureActiveCalled       bool
+	EnsureSecretCalled       bool
+	EnsureSecretError        error
+	SecretName               string
+	SecretValue              string
+	OrgID                    int64
+	RepoID                   int64
+	EnsureGlobalSecretCalled bool
+	EnsureGlobalSecretError  error
+	DeleteGlobalSecretCalled []string
+	DeleteGlobalSecretError  error
 }
 
 var _ woodpecker.Interface = (*WoodpeckerMock)(nil)
@@ -144,9 +148,15 @@ func (m *WoodpeckerMock) RepoIDByName(_ string) (int64, error) {
 }
 
 func (m *WoodpeckerMock) EnsureGlobalSecret(name, value string) error {
+	m.EnsureGlobalSecretCalled = true
 	m.SecretName = name
 	m.SecretValue = value
-	return m.EnsureSecretError
+	return m.EnsureGlobalSecretError
+}
+
+func (m *WoodpeckerMock) DeleteGlobalSecret(name string) error {
+	m.DeleteGlobalSecretCalled = append(m.DeleteGlobalSecretCalled, name)
+	return m.DeleteGlobalSecretError
 }
 
 // ZotMock implements zot.Interface for testing.
