@@ -52,6 +52,15 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
+auth:
+  # Enable authentication for the HTTP API.
+  # When enabled, an auth config file is mounted from the referenced Secret.
+  enabled: false
+  # Reference to a Secret containing the auth config file.
+  configSecretRef:
+    name: ""
+    key: "auth.yaml"
+
 # Validating admission webhooks
 # Requires cert-manager or a manually provisioned TLS certificate for the webhook server.
 webhook:

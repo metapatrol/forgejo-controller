@@ -35,6 +35,9 @@ spec:
             - --leader-elect
             {{- end }}
             - --log-format={{ .Values.logging.format }}
+            {{- if .Values.auth.enabled }}
+            - --auth-config=/etc/platform-operator/auth/{{ .Values.auth.configSecretRef.key }}
+            {{- end }}
           ports:
             - name: metrics
               containerPort: 8080
@@ -75,6 +78,18 @@ spec:
           envFrom:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- if .Values.auth.enabled }}
+          volumeMounts:
+            - name: auth-config
+              mountPath: /etc/platform-operator/auth
+              readOnly: true
+          {{- end }}
+      {{- if .Values.auth.enabled }}
+      volumes:
+        - name: auth-config
+          secret:
+            secretName: {{ .Values.auth.configSecretRef.name }}
+      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

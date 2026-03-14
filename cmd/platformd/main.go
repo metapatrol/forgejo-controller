@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"time"
@@ -20,6 +21,7 @@ import (
 	openapi "forgejo.metapatrol.local/platform/platform-operator/api"
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	internalapi "forgejo.metapatrol.local/platform/platform-operator/internal/api"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/auth"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/controller"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/webhook"
@@ -45,12 +47,14 @@ func main() {
 	var apiAddr string
 	var enableLeaderElection bool
 	var logFormat string
+	var authConfigPath string
 
 	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "The address the metrics endpoint binds to.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the health probe endpoint binds to.")
 	flag.StringVar(&apiAddr, "api-bind-address", ":8090", "The address the REST API endpoint binds to.")
 	flag.BoolVar(&enableLeaderElection, "leader-elect", false, "Enable leader election for controller manager.")
 	flag.StringVar(&logFormat, "log-format", "json", "Log format: text or json")
+	flag.StringVar(&authConfigPath, "auth-config", "", "Path to auth config file (YAML/JSON). If empty, API runs without authentication.")
 	flag.Parse()
 
 	if logFormat != "text" && logFormat != "json" {
@@ -127,11 +131,63 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Build authenticator from config if --auth-config is provided.
+	var authenticator auth.Authenticator
+	if authConfigPath != "" {
+		cfg, err := auth.LoadConfig(authConfigPath)
+		if err != nil {
+			setupLog.Error(err, "unable to load auth config")
+			os.Exit(1)
+		}
+
+		var methods []auth.Authenticator
+		if cfg.JWT != nil {
+			jwtAuth, jwtErr := auth.NewJWTAuthenticator(cfg.JWT)
+			if jwtErr != nil {
+				setupLog.Error(jwtErr, "unable to create JWT authenticator")
+				os.Exit(1)
+			}
+			methods = append(methods, jwtAuth)
+		}
+		if cfg.APIKey != nil {
+			methods = append(methods, auth.NewApikeyAuthenticator(cfg.APIKey))
+		}
+
+		chainAuth := auth.NewChainAuthenticator(methods...)
+
+		var slogHandler slog.Handler
+		if logFormat == "text" {
+			slogHandler = slog.NewTextHandler(os.Stderr, nil)
+		} else {
+			slogHandler = slog.NewJSONHandler(os.Stderr, nil)
+		}
+		authLog := slog.New(slogHandler)
+		reloader := auth.NewReloader(authConfigPath, chainAuth, authLog)
+
+		authenticator = reloader
+		setupLog.Info("auth configured", "config", authConfigPath)
+
+		// WatchFile and WatchSignal are started after the manager context is available.
+		// We add a runnable to start them alongside the manager lifecycle.
+		if err := mgr.Add(runnableFunc(func(ctx context.Context) error {
+			reloader.WatchFile(ctx)
+			reloader.WatchSignal(ctx)
+			<-ctx.Done()
+			return nil
+		})); err != nil {
+			setupLog.Error(err, "unable to add auth reloader runnable")
+			os.Exit(1)
+		}
+	}
+
 	// Start REST API server.
 	handler := internalapi.NewHandler(mgr.GetClient())
 	router := chi.NewRouter()
 	router.Use(middleware.Logger)
 	router.Use(middleware.Recoverer)
+	if authenticator != nil {
+		router.Use(internalapi.AuthMiddleware(authenticator))
+	}
 	router.Use(internalapi.LoggingMiddleware)
 	router.Use(internalapi.MetricsMiddleware)
 	openapi.HandlerFromMux(handler, router)

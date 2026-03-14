@@ -17,6 +17,9 @@ Kubernetes operator for managing Forgejo, Woodpecker CI, and Mattermost platform
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | affinity | object | `{}` |  |
+| auth.configSecretRef.key | string | `"auth.yaml"` |  |
+| auth.configSecretRef.name | string | `""` |  |
+| auth.enabled | bool | `false` |  |
 | env | list | `[]` |  |
 | envFrom | list | `[]` |  |
 | fullnameOverride | string | `""` |  |
