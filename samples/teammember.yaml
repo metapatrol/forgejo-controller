@@ -1,9 +1,13 @@
 apiVersion: metapatrol.local/v1alpha1
 kind: TeamMember
 metadata:
-  name: alice
+  name: alice-platform
 spec:
-  username: alice
-  email: alice@metapatrol.local
-  fullName: Alice Example
-  forgeOrganization: platform
+  # userRef references a PlatformUser resource by metadata.name
+  userRef: alice
+  # organization references a ForgeOrganization resource by name
+  organization: platform
+  # team is optional — references a ForgeTeam within the organization
+  # team: dev-team
+  role: member
+  deletionPolicy: Retain

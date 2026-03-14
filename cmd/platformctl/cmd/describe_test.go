@@ -99,12 +99,12 @@ func TestDescribe_ForgeOrganization_JSON(t *testing.T) {
 
 // TestDescribe_TeamMember_YAML verifies YAML output for a TeamMember.
 func TestDescribe_TeamMember_YAML(t *testing.T) {
-	phase := api.TeamMemberStatusPhaseReady
+	phase := api.Ready
 	tm := api.TeamMember{
 		Name: "alice",
 		Spec: api.TeamMemberSpec{
-			Email:    "alice@example.com",
-			Username: "alice",
+			UserRef:      "alice",
+			Organization: "my-org",
 		},
 		Status: &api.TeamMemberStatus{Phase: &phase},
 	}

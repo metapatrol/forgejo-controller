@@ -1,0 +1,11 @@
+apiVersion: metapatrol.local/v1alpha1
+kind: PlatformUser
+metadata:
+  name: alice
+spec:
+  username: alice
+  email: alice@example.com
+  fullName: Alice Smith
+  # sshPublicKey: "ssh-ed25519 AAAA..."
+  serviceAccount: false
+  deletionPolicy: Retain

@@ -4,28 +4,28 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// TeamMemberSpec defines the desired state of a platform team member.
+// TeamMemberSpec defines the desired state of a platform team member (junction table).
 type TeamMemberSpec struct {
-	// Username is the login name used across all integrated services.
-	Username string `json:"username"`
+	// UserRef references a PlatformUser resource by metadata.name.
+	UserRef string `json:"userRef"`
 
-	// Email is the user's email address.
-	// +kubebuilder:validation:Format=email
-	Email string `json:"email"`
+	// Organization is the Forgejo organization this user should be a member of.
+	// Must match the name of a ForgeOrganization resource.
+	Organization string `json:"organization"`
 
-	// FullName is the display name of the user.
+	// Team is an optional Forgejo team within the organization to add the user to.
+	// Must match the name of a ForgeTeam resource.
 	// +optional
-	FullName string `json:"fullName,omitempty"`
+	Team string `json:"team,omitempty"`
 
-	// ForgeOrganization is the Forgejo organization this user should be a member of.
+	// Role is the membership role within the organization.
+	// Defaults to "member".
+	// +kubebuilder:validation:Enum=member;admin
+	// +kubebuilder:default=member
 	// +optional
-	ForgeOrganization string `json:"forgeOrganization,omitempty"`
+	Role string `json:"role,omitempty"`
 
-	// SSHPublicKey is an optional SSH public key to register for the user in Forgejo.
-	// +optional
-	SSHPublicKey string `json:"sshPublicKey,omitempty"`
-
-	// DeletionPolicy controls whether the external resources (e.g. Forgejo user)
+	// DeletionPolicy controls whether the external resources (e.g. org membership)
 	// are cleaned up when the CR is deleted. Defaults to Retain.
 	// +optional
 	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
@@ -45,10 +45,6 @@ type TeamMemberStatus struct {
 	// +optional
 	LastSyncedAt *metav1.Time `json:"lastSyncedAt,omitempty"`
 
-	// ForgeUserCreated indicates whether the Forgejo user was created by this operator.
-	// +optional
-	ForgeUserCreated bool `json:"forgeUserCreated,omitempty"`
-
 	// LastError holds the most recent error message from a failed reconciliation.
 	// +optional
 	LastError string `json:"lastError,omitempty"`
@@ -61,8 +57,9 @@ type TeamMemberStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
-// +kubebuilder:printcolumn:name="Username",type=string,JSONPath=`.spec.username`
-// +kubebuilder:printcolumn:name="Email",type=string,JSONPath=`.spec.email`
+// +kubebuilder:printcolumn:name="UserRef",type=string,JSONPath=`.spec.userRef`
+// +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organization`
+// +kubebuilder:printcolumn:name="Team",type=string,JSONPath=`.spec.team`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 

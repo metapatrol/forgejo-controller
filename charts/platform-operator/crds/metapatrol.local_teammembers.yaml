@@ -15,11 +15,14 @@ spec:
   scope: Cluster
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.username
-      name: Username
+    - jsonPath: .spec.userRef
+      name: UserRef
       type: string
-    - jsonPath: .spec.email
-      name: Email
+    - jsonPath: .spec.organization
+      name: Organization
+      type: string
+    - jsonPath: .spec.team
+      name: Team
       type: string
     - jsonPath: .status.phase
       name: Phase
@@ -51,38 +54,41 @@ spec:
             type: object
           spec:
             description: TeamMemberSpec defines the desired state of a platform team
-              member.
+              member (junction table).
             properties:
               deletionPolicy:
                 description: |-
-                  DeletionPolicy controls whether the external resources (e.g. Forgejo user)
+                  DeletionPolicy controls whether the external resources (e.g. org membership)
                   are cleaned up when the CR is deleted. Defaults to Retain.
                 enum:
                 - Retain
                 - Delete
                 type: string
-              email:
-                description: Email is the user's email address.
-                format: email
+              organization:
+                description: |-
+                  Organization is the Forgejo organization this user should be a member of.
+                  Must match the name of a ForgeOrganization resource.
                 type: string
-              forgeOrganization:
-                description: ForgeOrganization is the Forgejo organization this user
-                  should be a member of.
+              role:
+                default: member
+                description: |-
+                  Role is the membership role within the organization.
+                  Defaults to "member".
+                enum:
+                - member
+                - admin
                 type: string
-              fullName:
-                description: FullName is the display name of the user.
+              team:
+                description: |-
+                  Team is an optional Forgejo team within the organization to add the user to.
+                  Must match the name of a ForgeTeam resource.
                 type: string
-              sshPublicKey:
-                description: SSHPublicKey is an optional SSH public key to register
-                  for the user in Forgejo.
-                type: string
-              username:
-                description: Username is the login name used across all integrated
-                  services.
+              userRef:
+                description: UserRef references a PlatformUser resource by metadata.name.
                 type: string
             required:
-            - email
-            - username
+            - organization
+            - userRef
             type: object
           status:
             description: TeamMemberStatus defines the observed state of TeamMember.
@@ -145,10 +151,6 @@ spec:
                   - type
                   type: object
                 type: array
-              forgeUserCreated:
-                description: ForgeUserCreated indicates whether the Forgejo user was
-                  created by this operator.
-                type: boolean
               lastError:
                 description: LastError holds the most recent error message from a
                   failed reconciliation.

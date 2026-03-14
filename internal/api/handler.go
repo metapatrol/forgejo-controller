@@ -238,6 +238,51 @@ func mapForgeTeam(o *platformv1alpha1.ForgeTeam) openapi.ForgeTeam {
 	}
 }
 
+// --- PlatformUser ----------------------------------------------------------------
+
+func (h *Handler) ListPlatformUsers(w http.ResponseWriter, r *http.Request, params openapi.ListPlatformUsersParams) {
+	var list platformv1alpha1.PlatformUserList
+	if err := h.client.List(context.Background(), &list, listOptions(params.Cursor, params.Limit)...); err != nil {
+		writeInternalError(w, err)
+		return
+	}
+	items := make([]openapi.PlatformUser, 0, len(list.Items))
+	for i := range list.Items {
+		items = append(items, mapPlatformUser(&list.Items[i]))
+	}
+	writeJSON(w, http.StatusOK, openapi.PlatformUserList{
+		Items: items,
+		Meta:  openapi.ListMeta{NextCursor: nextCursor(list.Continue)},
+	})
+}
+
+func (h *Handler) GetPlatformUser(w http.ResponseWriter, r *http.Request, name openapi.Name) {
+	var obj platformv1alpha1.PlatformUser
+	if err := h.client.Get(context.Background(), client.ObjectKey{Name: name}, &obj); err != nil {
+		writeNotFound(w, name)
+		return
+	}
+	writeJSON(w, http.StatusOK, mapPlatformUser(&obj))
+}
+
+func mapPlatformUser(o *platformv1alpha1.PlatformUser) openapi.PlatformUser {
+	phase := openapi.PlatformUserStatusPhase(o.Status.Phase)
+	return openapi.PlatformUser{
+		Name: o.Name,
+		Spec: openapi.PlatformUserSpec{
+			Username:       o.Spec.Username,
+			Email:          openapi_types.Email(o.Spec.Email),
+			FullName:       &o.Spec.FullName,
+			SshPublicKey:   &o.Spec.SSHPublicKey,
+			ServiceAccount: &o.Spec.ServiceAccount,
+		},
+		Status: &openapi.PlatformUserStatus{
+			Phase:            &phase,
+			ForgeUserCreated: &o.Status.ForgeUserCreated,
+		},
+	}
+}
+
 // --- TeamMember ------------------------------------------------------------------
 
 func (h *Handler) ListTeamMembers(w http.ResponseWriter, r *http.Request, params openapi.ListTeamMembersParams) {
@@ -267,13 +312,14 @@ func (h *Handler) GetTeamMember(w http.ResponseWriter, r *http.Request, name ope
 
 func mapTeamMember(o *platformv1alpha1.TeamMember) openapi.TeamMember {
 	phase := openapi.TeamMemberStatusPhase(o.Status.Phase)
+	role := openapi.TeamMemberSpecRole(o.Spec.Role)
 	return openapi.TeamMember{
 		Name: o.Name,
 		Spec: openapi.TeamMemberSpec{
-			Username:          o.Spec.Username,
-			Email:             openapi_types.Email(o.Spec.Email),
-			FullName:          &o.Spec.FullName,
-			ForgeOrganization: &o.Spec.ForgeOrganization,
+			UserRef:      o.Spec.UserRef,
+			Organization: o.Spec.Organization,
+			Team:         &o.Spec.Team,
+			Role:         &role,
 		},
 		Status: &openapi.TeamMemberStatus{
 			Phase: &phase,

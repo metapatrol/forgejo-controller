@@ -16,6 +16,7 @@ var validDescribeResources = []string{
 	"forgeorganization",
 	"forgeteam",
 	"forgerepository",
+	"platformuser",
 	"teammember",
 	"ciorgsecret",
 	"cireposecret",
@@ -34,7 +35,8 @@ Supported resource types:
 Examples:
   platformctl describe platform my-platform
   platformctl describe forgeorganization my-org
-  platformctl describe teammember alice`, strings.Join(validDescribeResources, "\n  ")),
+  platformctl describe platformuser alice
+  platformctl describe teammember alice-devops`, strings.Join(validDescribeResources, "\n  ")),
 	Args: cobra.ExactArgs(2),
 	RunE: runDescribe,
 }
@@ -76,6 +78,13 @@ func runDescribe(cmd *cobra.Command, args []string) error {
 
 	case "forgerepository":
 		item, err := c.GetForgeRepository(ctx, name)
+		if err != nil {
+			return err
+		}
+		return printSingle(out, describeOutputFormat, item)
+
+	case "platformuser":
+		item, err := c.GetPlatformUser(ctx, name)
 		if err != nil {
 			return err
 		}

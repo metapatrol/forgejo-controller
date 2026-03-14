@@ -169,6 +169,33 @@ func (c *Client) ListForgeRepositories(ctx context.Context) ([]api.ForgeReposito
 	return all, nil
 }
 
+// ListPlatformUsers returns all PlatformUser resources, following pagination.
+func (c *Client) ListPlatformUsers(ctx context.Context) ([]api.PlatformUser, error) {
+	var all []api.PlatformUser
+	cursor := ""
+	for {
+		var page api.PlatformUserList
+		if err := c.doGet(ctx, listPath("/api/v1/platformusers", cursor), &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page.Items...)
+		if page.Meta.NextCursor == nil || *page.Meta.NextCursor == "" {
+			break
+		}
+		cursor = *page.Meta.NextCursor
+	}
+	return all, nil
+}
+
+// GetPlatformUser returns a single PlatformUser resource by name.
+func (c *Client) GetPlatformUser(ctx context.Context, name string) (*api.PlatformUser, error) {
+	var r api.PlatformUser
+	if err := c.doGet(ctx, "/api/v1/platformusers/"+url.PathEscape(name), &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
 // ListTeamMembers returns all TeamMember resources, following pagination.
 func (c *Client) ListTeamMembers(ctx context.Context) ([]api.TeamMember, error) {
 	var all []api.TeamMember

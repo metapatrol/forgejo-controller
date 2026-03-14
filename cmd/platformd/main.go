@@ -100,6 +100,7 @@ func main() {
 		&controller.ForgeOrganizationReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 		&controller.ForgeRepositoryReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 		&controller.ForgeTeamReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.PlatformUserReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 		&controller.TeamMemberReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 		&controller.CIOrganizationSecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 		&controller.CIRepositorySecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
@@ -117,6 +118,7 @@ func main() {
 	}{
 		&webhook.PlatformValidator{},
 		&webhook.ForgeRepositoryValidator{},
+		&webhook.PlatformUserValidator{},
 		&webhook.TeamMemberValidator{},
 	}
 	for _, w := range webhooks {

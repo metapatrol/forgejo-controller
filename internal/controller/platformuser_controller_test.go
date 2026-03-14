@@ -1,0 +1,232 @@
+package controller
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+
+	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mocks"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
+	"k8s.io/apimachinery/pkg/runtime"
+)
+
+func newPlatformUserFakeClient(objs ...client.Object) client.Client {
+	scheme := runtime.NewScheme()
+	_ = platformv1alpha1.AddToScheme(scheme)
+	_ = clientgoscheme.AddToScheme(scheme)
+	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).WithStatusSubresource(objs...).Build()
+}
+
+func newPlatformUserStore(fg *mocks.ForgejoMock) *clients.Store {
+	s := clients.NewStore()
+	s.SetForTest(fg, &mocks.WoodpeckerMock{})
+	return s
+}
+
+// reconcileUserTwice calls Reconcile twice: first to add the finalizer, then to do real work.
+func reconcileUserTwice(t *testing.T, r *PlatformUserReconciler, name string) (ctrl.Result, error) {
+	t.Helper()
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Name: name}}
+	// First call: adds finalizer
+	_, err := r.Reconcile(context.Background(), req)
+	require.NoError(t, err, "first reconcile (add finalizer) should not error")
+	// Second call: actual reconciliation
+	return r.Reconcile(context.Background(), req)
+}
+
+func TestPlatformUserReconciler_Happy(t *testing.T) {
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "alice"},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username: "alice",
+			Email:    "alice@example.com",
+			FullName: "Alice Smith",
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	store := newPlatformUserStore(fj)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	result, err := reconcileUserTwice(t, r, "alice")
+
+	require.NoError(t, err)
+	assert.Equal(t, ctrl.Result{}, result)
+	assert.True(t, fj.Called.EnsureUserCalled)
+	assert.False(t, fj.Called.EnsureSSHKeyCalled, "should not call EnsureSSHKey without SSHPublicKey")
+
+	var updated platformv1alpha1.PlatformUser
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "alice"}, &updated))
+	assert.Equal(t, phaseReady, updated.Status.Phase)
+	assert.True(t, controllerutil.ContainsFinalizer(&updated, platformUserFinalizerName))
+}
+
+func TestPlatformUserReconciler_WithSSHKey(t *testing.T) {
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "bob"},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:     "bob",
+			Email:        "bob@example.com",
+			SSHPublicKey: "ssh-ed25519 AAAA...",
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	store := newPlatformUserStore(fj)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	result, err := reconcileUserTwice(t, r, "bob")
+
+	require.NoError(t, err)
+	assert.Equal(t, ctrl.Result{}, result)
+	assert.True(t, fj.Called.EnsureUserCalled)
+	assert.True(t, fj.Called.EnsureSSHKeyCalled, "should call EnsureSSHKey when SSHPublicKey is set")
+
+	var updated platformv1alpha1.PlatformUser
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "bob"}, &updated))
+	assert.Equal(t, phaseReady, updated.Status.Phase)
+}
+
+func TestPlatformUserReconciler_ForgeError(t *testing.T) {
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "carol"},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username: "carol",
+			Email:    "carol@example.com",
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{Error: assert.AnError}}
+	store := newPlatformUserStore(fj)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	// First reconcile adds finalizer
+	_, firstErr := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "carol"}})
+	require.NoError(t, firstErr)
+
+	// Second reconcile hits the error
+	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "carol"}})
+	assert.NoError(t, err)
+	assert.Greater(t, result.RequeueAfter, requeueNotReady, "backoff should be > requeueNotReady")
+
+	var updated platformv1alpha1.PlatformUser
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "carol"}, &updated))
+	assert.Equal(t, phaseError, updated.Status.Phase)
+	assert.Greater(t, updated.Status.RetryCount, 0)
+	assert.NotEmpty(t, updated.Status.LastError)
+}
+
+func TestPlatformUserReconciler_ClientsNotReady(t *testing.T) {
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "dave"},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username: "dave",
+			Email:    "dave@example.com",
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user)
+	store := clients.NewStore() // not ready
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	// First reconcile adds finalizer
+	_, firstErr := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "dave"}})
+	require.NoError(t, firstErr)
+
+	// Second reconcile: clients not ready → requeue
+	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "dave"}})
+	require.NoError(t, err)
+	assert.Equal(t, requeueNotReady, result.RequeueAfter)
+}
+
+func TestPlatformUserReconciler_FinalizerAdded(t *testing.T) {
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "eve"},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username: "eve",
+			Email:    "eve@example.com",
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	store := newPlatformUserStore(fj)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+
+	// First call should add the finalizer and return early without calling any adapters
+	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "eve"}})
+	require.NoError(t, err)
+	assert.Equal(t, ctrl.Result{}, result)
+	assert.False(t, fj.Called.EnsureUserCalled, "EnsureUser should not be called on first reconcile")
+
+	var updated platformv1alpha1.PlatformUser
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "eve"}, &updated))
+	assert.True(t, controllerutil.ContainsFinalizer(&updated, platformUserFinalizerName))
+}
+
+func TestPlatformUserReconciler_DeletionPolicyDelete(t *testing.T) {
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              "frank",
+			Finalizers:        []string{platformUserFinalizerName},
+			DeletionTimestamp: &metav1.Time{Time: time.Now()},
+		},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:       "frank",
+			Email:          "frank@example.com",
+			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	store := newPlatformUserStore(fj)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "frank"}})
+	require.NoError(t, err)
+
+	// Object should have finalizer removed
+	var updated platformv1alpha1.PlatformUser
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "frank"}, &updated)
+	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, platformUserFinalizerName),
+		"finalizer should be removed after deletion")
+}
+
+func TestPlatformUserReconciler_DeletionPolicyRetain(t *testing.T) {
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              "grace",
+			Finalizers:        []string{platformUserFinalizerName},
+			DeletionTimestamp: &metav1.Time{Time: time.Now()},
+		},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:       "grace",
+			Email:          "grace@example.com",
+			DeletionPolicy: platformv1alpha1.DeletionPolicyRetain,
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	store := newPlatformUserStore(fj)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "grace"}})
+	require.NoError(t, err)
+
+	// Finalizer should be removed (no external cleanup)
+	var updated platformv1alpha1.PlatformUser
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "grace"}, &updated)
+	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, platformUserFinalizerName),
+		"finalizer should be removed after deletion")
+}

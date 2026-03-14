@@ -70,6 +70,9 @@ type Client interface {
 	// SyncNamedTeamMembers ensures the named team has exactly the desired members.
 	SyncNamedTeamMembers(ctx context.Context, orgName, teamName string, members []string) error
 
+	// EnsureTeamMembership adds a single user to the named team in the given org (idempotent).
+	EnsureTeamMembership(ctx context.Context, orgName, teamName, username string) error
+
 	// --- Repository management ---
 
 	// EnsureRepo creates or updates a Forgejo repository to match the desired spec.

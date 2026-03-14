@@ -18,6 +18,7 @@ var validResources = []string{
 	"forgeorganizations",
 	"forgeteams",
 	"forgerepositories",
+	"platformusers",
 	"teammembers",
 	"ciorgsecrets",
 	"cireposecrets",
@@ -86,6 +87,19 @@ Supported resource types:
 				rows := make([][]string, len(items))
 				for i, item := range items {
 					rows[i] = []string{item.Name, phaseFromForgeRepoStatus(item.Status), "N/A"}
+				}
+				return rows
+			})
+
+		case "platformusers":
+			items, err := c.ListPlatformUsers(cmd.Context())
+			if err != nil {
+				return err
+			}
+			return printOutput(outputFormat, items, func() [][]string {
+				rows := make([][]string, len(items))
+				for i, item := range items {
+					rows[i] = []string{item.Name, phaseFromPlatformUserStatus(item.Status), "N/A"}
 				}
 				return rows
 			})
@@ -172,6 +186,13 @@ func phaseFromResourceStatus(s *api.ResourceStatus) string {
 }
 
 func phaseFromForgeRepoStatus(s *api.ForgeRepositoryStatus) string {
+	if s == nil || s.Phase == nil {
+		return ""
+	}
+	return string(*s.Phase)
+}
+
+func phaseFromPlatformUserStatus(s *api.PlatformUserStatus) string {
 	if s == nil || s.Phase == nil {
 		return ""
 	}

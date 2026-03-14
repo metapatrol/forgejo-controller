@@ -183,6 +183,41 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  # ─── PlatformUser ────────────────────────────────────────────────────────────
+
+  /api/v1/platformusers:
+    get:
+      summary: List PlatformUser resources
+      operationId: listPlatformUsers
+      tags: [platformusers]
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformUserList"
+
+  /api/v1/platformusers/{name}:
+    get:
+      summary: Get a PlatformUser resource by name
+      operationId: getPlatformUser
+      tags: [platformusers]
+      parameters:
+        - $ref: "#/components/parameters/name"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformUser"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   # ─── TeamMember ───────────────────────────────────────────────────────────────
 
   /api/v1/teammembers:
@@ -541,6 +576,54 @@ components:
           items:
             $ref: "#/components/schemas/ForgeTeam"
 
+    # ─── PlatformUser ─────────────────────────────────────────────────────────────
+
+    PlatformUser:
+      type: object
+      required: [name, spec]
+      properties:
+        name:
+          type: string
+        spec:
+          $ref: "#/components/schemas/PlatformUserSpec"
+        status:
+          $ref: "#/components/schemas/PlatformUserStatus"
+
+    PlatformUserSpec:
+      type: object
+      required: [username, email]
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        sshPublicKey:
+          type: string
+        serviceAccount:
+          type: boolean
+
+    PlatformUserStatus:
+      allOf:
+        - $ref: "#/components/schemas/ResourceStatus"
+        - type: object
+          properties:
+            forgeUserCreated:
+              type: boolean
+
+    PlatformUserList:
+      type: object
+      required: [items, meta]
+      properties:
+        meta:
+          $ref: "#/components/schemas/ListMeta"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformUser"
+
     # ─── TeamMember ───────────────────────────────────────────────────────────
 
     TeamMember:
@@ -556,17 +639,18 @@ components:
 
     TeamMemberSpec:
       type: object
-      required: [username, email]
+      required: [userRef, organization]
       properties:
-        username:
+        userRef:
           type: string
-        email:
+        organization:
           type: string
-          format: email
-        fullName:
+        team:
           type: string
-        forgeOrganization:
+        role:
           type: string
+          enum: [member, admin]
+          default: member
 
     TeamMemberStatus:
       allOf:

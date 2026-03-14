@@ -126,8 +126,8 @@ func TestListTeamMembers(t *testing.T) {
 	items := []api.TeamMember{{
 		Name: "member-1",
 		Spec: api.TeamMemberSpec{
-			Username: "member-1",
-			Email:    "member-1@example.com",
+			UserRef:      "alice",
+			Organization: "my-org",
 		},
 	}}
 	_, c := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {

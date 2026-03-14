@@ -4,10 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
+
+	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 )
 
 // TeamMemberValidator validates TeamMember resources.
@@ -45,14 +46,11 @@ func (v *TeamMemberValidator) ValidateDelete(_ context.Context, _ runtime.Object
 }
 
 func (v *TeamMemberValidator) validate(m *platformv1alpha1.TeamMember) error {
-	if m.Spec.Username == "" {
-		return fmt.Errorf("spec.username must not be empty")
+	if m.Spec.UserRef == "" {
+		return fmt.Errorf("spec.userRef must not be empty")
 	}
-	if m.Spec.Email == "" {
-		return fmt.Errorf("spec.email must not be empty")
-	}
-	if m.Spec.ForgeOrganization == "" {
-		return fmt.Errorf("spec.forgeOrganization must not be empty")
+	if m.Spec.Organization == "" {
+		return fmt.Errorf("spec.organization must not be empty")
 	}
 	return nil
 }

@@ -174,6 +174,30 @@ func (c *GiteaClient) SyncNamedTeamMembers(ctx context.Context, orgName, teamNam
 	return c.syncTeamMembers(ctx, teamID, desired)
 }
 
+// EnsureTeamMembership adds a single user to the named team in the given org (idempotent).
+func (c *GiteaClient) EnsureTeamMembership(_ context.Context, orgName, teamName, username string) error {
+	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{})
+	if err != nil {
+		return fmt.Errorf("listing teams for org %s: %w", orgName, err)
+	}
+
+	var teamID int64
+	for _, t := range teams {
+		if t.Name == teamName {
+			teamID = t.ID
+			break
+		}
+	}
+	if teamID == 0 {
+		return fmt.Errorf("team %s not found in org %s", teamName, orgName)
+	}
+
+	if _, err := c.inner.AddTeamMember(teamID, username); err != nil {
+		return fmt.Errorf("adding %s to team %s in org %s: %w", username, teamName, orgName, err)
+	}
+	return nil
+}
+
 // DeleteOrg deletes a Forgejo organization by name.
 func (c *GiteaClient) DeleteOrg(_ context.Context, name string) error {
 	_, err := c.inner.DeleteOrg(name)

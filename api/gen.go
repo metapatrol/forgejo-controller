@@ -91,22 +91,46 @@ func (e ForgeRepositoryStatusPhase) Valid() bool {
 
 // Defines values for ForgeTeamSpecPermission.
 const (
-	Admin ForgeTeamSpecPermission = "admin"
-	Owner ForgeTeamSpecPermission = "owner"
-	Read  ForgeTeamSpecPermission = "read"
-	Write ForgeTeamSpecPermission = "write"
+	ForgeTeamSpecPermissionAdmin ForgeTeamSpecPermission = "admin"
+	ForgeTeamSpecPermissionOwner ForgeTeamSpecPermission = "owner"
+	ForgeTeamSpecPermissionRead  ForgeTeamSpecPermission = "read"
+	ForgeTeamSpecPermissionWrite ForgeTeamSpecPermission = "write"
 )
 
 // Valid indicates whether the value is a known member of the ForgeTeamSpecPermission enum.
 func (e ForgeTeamSpecPermission) Valid() bool {
 	switch e {
-	case Admin:
+	case ForgeTeamSpecPermissionAdmin:
 		return true
-	case Owner:
+	case ForgeTeamSpecPermissionOwner:
 		return true
-	case Read:
+	case ForgeTeamSpecPermissionRead:
 		return true
-	case Write:
+	case ForgeTeamSpecPermissionWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlatformUserStatusPhase.
+const (
+	PlatformUserStatusPhaseError   PlatformUserStatusPhase = "Error"
+	PlatformUserStatusPhasePending PlatformUserStatusPhase = "Pending"
+	PlatformUserStatusPhaseReady   PlatformUserStatusPhase = "Ready"
+	PlatformUserStatusPhaseSyncing PlatformUserStatusPhase = "Syncing"
+)
+
+// Valid indicates whether the value is a known member of the PlatformUserStatusPhase enum.
+func (e PlatformUserStatusPhase) Valid() bool {
+	switch e {
+	case PlatformUserStatusPhaseError:
+		return true
+	case PlatformUserStatusPhasePending:
+		return true
+	case PlatformUserStatusPhaseReady:
+		return true
+	case PlatformUserStatusPhaseSyncing:
 		return true
 	default:
 		return false
@@ -137,24 +161,42 @@ func (e ResourceStatusPhase) Valid() bool {
 	}
 }
 
+// Defines values for TeamMemberSpecRole.
+const (
+	TeamMemberSpecRoleAdmin  TeamMemberSpecRole = "admin"
+	TeamMemberSpecRoleMember TeamMemberSpecRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the TeamMemberSpecRole enum.
+func (e TeamMemberSpecRole) Valid() bool {
+	switch e {
+	case TeamMemberSpecRoleAdmin:
+		return true
+	case TeamMemberSpecRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TeamMemberStatusPhase.
 const (
-	TeamMemberStatusPhaseError   TeamMemberStatusPhase = "Error"
-	TeamMemberStatusPhasePending TeamMemberStatusPhase = "Pending"
-	TeamMemberStatusPhaseReady   TeamMemberStatusPhase = "Ready"
-	TeamMemberStatusPhaseSyncing TeamMemberStatusPhase = "Syncing"
+	Error   TeamMemberStatusPhase = "Error"
+	Pending TeamMemberStatusPhase = "Pending"
+	Ready   TeamMemberStatusPhase = "Ready"
+	Syncing TeamMemberStatusPhase = "Syncing"
 )
 
 // Valid indicates whether the value is a known member of the TeamMemberStatusPhase enum.
 func (e TeamMemberStatusPhase) Valid() bool {
 	switch e {
-	case TeamMemberStatusPhaseError:
+	case Error:
 		return true
-	case TeamMemberStatusPhasePending:
+	case Pending:
 		return true
-	case TeamMemberStatusPhaseReady:
+	case Ready:
 		return true
-	case TeamMemberStatusPhaseSyncing:
+	case Syncing:
 		return true
 	default:
 		return false
@@ -353,6 +395,38 @@ type PlatformSpec struct {
 	Woodpecker ServiceConfig `json:"woodpecker"`
 }
 
+// PlatformUser defines model for PlatformUser.
+type PlatformUser struct {
+	Name   string              `json:"name"`
+	Spec   PlatformUserSpec    `json:"spec"`
+	Status *PlatformUserStatus `json:"status,omitempty"`
+}
+
+// PlatformUserList defines model for PlatformUserList.
+type PlatformUserList struct {
+	Items []PlatformUser `json:"items"`
+	Meta  ListMeta       `json:"meta"`
+}
+
+// PlatformUserSpec defines model for PlatformUserSpec.
+type PlatformUserSpec struct {
+	Email          openapi_types.Email `json:"email"`
+	FullName       *string             `json:"fullName,omitempty"`
+	ServiceAccount *bool               `json:"serviceAccount,omitempty"`
+	SshPublicKey   *string             `json:"sshPublicKey,omitempty"`
+	Username       string              `json:"username"`
+}
+
+// PlatformUserStatus defines model for PlatformUserStatus.
+type PlatformUserStatus struct {
+	ForgeUserCreated *bool                    `json:"forgeUserCreated,omitempty"`
+	LastSyncedAt     *time.Time               `json:"lastSyncedAt,omitempty"`
+	Phase            *PlatformUserStatusPhase `json:"phase,omitempty"`
+}
+
+// PlatformUserStatusPhase defines model for PlatformUserStatus.Phase.
+type PlatformUserStatusPhase string
+
 // ResourceStatus defines model for ResourceStatus.
 type ResourceStatus struct {
 	LastSyncedAt *time.Time           `json:"lastSyncedAt,omitempty"`
@@ -383,11 +457,14 @@ type TeamMemberList struct {
 
 // TeamMemberSpec defines model for TeamMemberSpec.
 type TeamMemberSpec struct {
-	Email             openapi_types.Email `json:"email"`
-	ForgeOrganization *string             `json:"forgeOrganization,omitempty"`
-	FullName          *string             `json:"fullName,omitempty"`
-	Username          string              `json:"username"`
+	Organization string              `json:"organization"`
+	Role         *TeamMemberSpecRole `json:"role,omitempty"`
+	Team         *string             `json:"team,omitempty"`
+	UserRef      string              `json:"userRef"`
 }
+
+// TeamMemberSpecRole defines model for TeamMemberSpec.Role.
+type TeamMemberSpecRole string
 
 // TeamMemberStatus defines model for TeamMemberStatus.
 type TeamMemberStatus struct {
@@ -486,6 +563,16 @@ type ListPlatformsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListPlatformUsersParams defines parameters for ListPlatformUsers.
+type ListPlatformUsersParams struct {
+	// Cursor Pagination cursor (opaque token). Pass the value of `nextCursor`
+	// from the previous response to retrieve the next page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Maximum number of items to return.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListTeamMembersParams defines parameters for ListTeamMembers.
 type ListTeamMembersParams struct {
 	// Cursor Pagination cursor (opaque token). Pass the value of `nextCursor`
@@ -534,6 +621,12 @@ type ServerInterface interface {
 	// Get a Platform resource by name
 	// (GET /api/v1/platforms/{name})
 	GetPlatform(w http.ResponseWriter, r *http.Request, name Name)
+	// List PlatformUser resources
+	// (GET /api/v1/platformusers)
+	ListPlatformUsers(w http.ResponseWriter, r *http.Request, params ListPlatformUsersParams)
+	// Get a PlatformUser resource by name
+	// (GET /api/v1/platformusers/{name})
+	GetPlatformUser(w http.ResponseWriter, r *http.Request, name Name)
 	// List TeamMember resources
 	// (GET /api/v1/teammembers)
 	ListTeamMembers(w http.ResponseWriter, r *http.Request, params ListTeamMembersParams)
@@ -621,6 +714,18 @@ func (_ Unimplemented) ListPlatforms(w http.ResponseWriter, r *http.Request, par
 // Get a Platform resource by name
 // (GET /api/v1/platforms/{name})
 func (_ Unimplemented) GetPlatform(w http.ResponseWriter, r *http.Request, name Name) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// List PlatformUser resources
+// (GET /api/v1/platformusers)
+func (_ Unimplemented) ListPlatformUsers(w http.ResponseWriter, r *http.Request, params ListPlatformUsersParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Get a PlatformUser resource by name
+// (GET /api/v1/platformusers/{name})
+func (_ Unimplemented) GetPlatformUser(w http.ResponseWriter, r *http.Request, name Name) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1017,6 +1122,66 @@ func (siw *ServerInterfaceWrapper) GetPlatform(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListPlatformUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListPlatformUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPlatformUsersParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPlatformUsers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPlatformUser operation middleware
+func (siw *ServerInterfaceWrapper) GetPlatformUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPlatformUser(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTeamMembers operation middleware
 func (siw *ServerInterfaceWrapper) ListTeamMembers(w http.ResponseWriter, r *http.Request) {
 
@@ -1255,6 +1420,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/platforms/{name}", wrapper.GetPlatform)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/platformusers", wrapper.ListPlatformUsers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/platformusers/{name}", wrapper.GetPlatformUser)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/teammembers", wrapper.ListTeamMembers)
 	})
 	r.Group(func(r chi.Router) {
@@ -1273,39 +1444,41 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
-	"dvHj/Mc5Pdwf/h8AAP///1GuVCQyAAA=",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

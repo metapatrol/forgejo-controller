@@ -12,11 +12,10 @@ import (
 
 func validTeamMember() *platformv1alpha1.TeamMember {
 	return &platformv1alpha1.TeamMember{
-		ObjectMeta: metav1.ObjectMeta{Name: "alice"},
+		ObjectMeta: metav1.ObjectMeta{Name: "alice-platform"},
 		Spec: platformv1alpha1.TeamMemberSpec{
-			Username:          "alice",
-			Email:             "alice@example.com",
-			ForgeOrganization: "my-org",
+			UserRef:      "alice",
+			Organization: "my-org",
 		},
 	}
 }
@@ -29,41 +28,28 @@ func TestTeamMemberValidator_ValidateCreate_Valid(t *testing.T) {
 	}
 }
 
-func TestTeamMemberValidator_ValidateCreate_MissingUsername(t *testing.T) {
+func TestTeamMemberValidator_ValidateCreate_MissingUserRef(t *testing.T) {
 	v := &webhook.TeamMemberValidator{}
 	m := validTeamMember()
-	m.Spec.Username = ""
+	m.Spec.UserRef = ""
 	_, err := v.ValidateCreate(context.Background(), m)
 	if err == nil {
-		t.Fatal("expected error for missing username, got nil")
+		t.Fatal("expected error for missing userRef, got nil")
 	}
-	if err.Error() != "spec.username must not be empty" {
+	if err.Error() != "spec.userRef must not be empty" {
 		t.Fatalf("unexpected error message: %v", err)
 	}
 }
 
-func TestTeamMemberValidator_ValidateCreate_MissingEmail(t *testing.T) {
+func TestTeamMemberValidator_ValidateCreate_MissingOrganization(t *testing.T) {
 	v := &webhook.TeamMemberValidator{}
 	m := validTeamMember()
-	m.Spec.Email = ""
+	m.Spec.Organization = ""
 	_, err := v.ValidateCreate(context.Background(), m)
 	if err == nil {
-		t.Fatal("expected error for missing email, got nil")
+		t.Fatal("expected error for missing organization, got nil")
 	}
-	if err.Error() != "spec.email must not be empty" {
-		t.Fatalf("unexpected error message: %v", err)
-	}
-}
-
-func TestTeamMemberValidator_ValidateCreate_MissingForgeOrganization(t *testing.T) {
-	v := &webhook.TeamMemberValidator{}
-	m := validTeamMember()
-	m.Spec.ForgeOrganization = ""
-	_, err := v.ValidateCreate(context.Background(), m)
-	if err == nil {
-		t.Fatal("expected error for missing forgeOrganization, got nil")
-	}
-	if err.Error() != "spec.forgeOrganization must not be empty" {
+	if err.Error() != "spec.organization must not be empty" {
 		t.Fatalf("unexpected error message: %v", err)
 	}
 }
@@ -79,10 +65,10 @@ func TestTeamMemberValidator_ValidateUpdate_Valid(t *testing.T) {
 func TestTeamMemberValidator_ValidateUpdate_Invalid(t *testing.T) {
 	v := &webhook.TeamMemberValidator{}
 	newM := validTeamMember()
-	newM.Spec.Username = ""
+	newM.Spec.UserRef = ""
 	_, err := v.ValidateUpdate(context.Background(), validTeamMember(), newM)
 	if err == nil {
-		t.Fatal("expected error for missing username, got nil")
+		t.Fatal("expected error for missing userRef, got nil")
 	}
 }
 
