@@ -5,7 +5,7 @@ Kubernetes operator for managing platform-level resources as Kubernetes CRDs.
 Declaratively define your entire developer platform — code forge, CI, registry, users, teams,
 and secrets — and have the operator reconcile them into reality.
 
-→ Read the full **[Vision](./VISION.md)** for the big picture.
+→ Read the full **[Vision](./docs/VISION.md)** for the big picture.
 
 ---
 
@@ -172,7 +172,7 @@ spec:
 
 | Document | Description |
 |---|---|
-| [VISION.md](./VISION.md) | Project vision, scope, and design principles |
+| [VISION.md](./docs/VISION.md) | Project vision, scope, and design principles |
 | [docs/architecture.md](./docs/architecture.md) | Component diagram and controller overview |
 | [docs/crd-reference.md](./docs/crd-reference.md) | Full CRD field reference with examples |
 | [docs/sequences/](./docs/sequences/) | Mermaid sequence diagrams for all controller reconcile flows |
