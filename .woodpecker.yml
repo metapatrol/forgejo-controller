@@ -120,6 +120,39 @@ steps:
     commands:
       - go test -v -count=1 ./...
 
+  cross-compile-platformctl:
+    image: golang:1.25-alpine
+    environment:
+      CGO_ENABLED: "0"
+      GOPATH: /tmp/go
+      GOCACHE: /tmp/go-cache
+    when:
+      - event: push
+        branch: main
+      - event: tag
+    commands:
+      - apk add --no-cache git
+      - |
+        COMMIT=$(git rev-parse --short HEAD)
+        VERSION="${CI_COMMIT_TAG:-$CI_COMMIT_SHA}"
+        VERSION="${VERSION:-$(git describe --tags --always --dirty)}"
+        BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+        echo "Version: $VERSION | Commit: $COMMIT | Built: $BUILD_TIME"
+        mkdir -p bin cmd/platformd/embedded
+        for GOARCH in amd64 arm64; do
+          echo "Building platformctl linux/$GOARCH..."
+          GOOS=linux GOARCH=$GOARCH go build \
+            -trimpath \
+            -ldflags="-s -w -X main.version=$VERSION -X main.commit=$COMMIT -X main.builtAt=$BUILD_TIME" \
+            -o bin/platformctl-linux-$GOARCH \
+            ./cmd/platformctl
+        done
+        go run ./cmd/internal/gen-manifest bin/ $VERSION > cmd/platformd/embedded/manifest.json
+        cp bin/platformctl-* cmd/platformd/embedded/
+        go run ./cmd/internal/gen-manifest --verify cmd/platformd/embedded/
+        echo "Embedded binaries:"
+        ls -lh cmd/platformd/embedded/
+
   build-and-push-platformd:
     image: quay.io/buildah/stable
     privileged: true
