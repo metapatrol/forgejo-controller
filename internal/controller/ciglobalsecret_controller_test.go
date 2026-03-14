@@ -17,10 +17,10 @@ import (
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 )
 
-// helper: create a CIGlobalSecret with given spec entries.
-func newCIGlobalSecret(name, namespace string, entries ...platformv1alpha1.SecretEntry) *platformv1alpha1.CIGlobalSecret {
+// newCIGlobalSecret creates a cluster-scoped CIGlobalSecret (no namespace).
+func newCIGlobalSecret(name string, entries ...platformv1alpha1.SecretEntry) *platformv1alpha1.CIGlobalSecret {
 	return &platformv1alpha1.CIGlobalSecret{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+		ObjectMeta: metav1.ObjectMeta{Name: name}, // cluster-scoped: no Namespace
 		Spec: platformv1alpha1.CIGlobalSecretSpec{
 			Platform: "default",
 			Secrets:  entries,
@@ -32,26 +32,51 @@ func newCGSFakeClient(objs ...client.Object) client.Client {
 	return newCIFakeClient(objs...)
 }
 
-func reconcileCGS(t *testing.T, fakeClient client.Client, wp *mocks.WoodpeckerMock, name, namespace string) (ctrl.Result, error) {
+// reconcileCGS reconciles a cluster-scoped CIGlobalSecret (no namespace in request).
+func reconcileCGS(t *testing.T, fakeClient client.Client, wp *mocks.WoodpeckerMock, name string) (ctrl.Result, error) {
 	t.Helper()
 	store := newCIStore(wp)
 	r := &CIGlobalSecretReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	return r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: name, Namespace: namespace},
+		NamespacedName: types.NamespacedName{Name: name}, // cluster-scoped: no Namespace
 	})
 }
 
 // --- Tests ---
 
+// TestCIGlobalSecretIsClusterScoped verifies that CIGlobalSecret resources are created
+// and reconciled without a namespace, confirming cluster-scoped behaviour.
+func TestCIGlobalSecretIsClusterScoped(t *testing.T) {
+	cgs := newCIGlobalSecret("cluster-scoped-check",
+		platformv1alpha1.SecretEntry{Name: "SCOPED_SECRET", Value: "scoped-value"},
+	)
+	// Resource must have no namespace set.
+	assert.Empty(t, cgs.Namespace, "CIGlobalSecret must be cluster-scoped (no namespace)")
+
+	fakeClient := newCGSFakeClient(cgs)
+	wp := &mocks.WoodpeckerMock{}
+
+	result, err := reconcileCGS(t, fakeClient, wp, "cluster-scoped-check")
+
+	require.NoError(t, err)
+	assert.Equal(t, ctrl.Result{}, result)
+	assert.True(t, wp.EnsureGlobalSecretCalled)
+
+	// Fetch by name only — no namespace.
+	var updated platformv1alpha1.CIGlobalSecret
+	require.NoError(t, fakeClient.Get(context.Background(),
+		types.NamespacedName{Name: "cluster-scoped-check"}, &updated))
+	assert.Empty(t, updated.Namespace, "fetched CIGlobalSecret must still have no namespace")
+}
+
 func TestCIGlobalSecretReconciler_InlineValue(t *testing.T) {
-	const ns = testOperatorNamespace
-	cgs := newCIGlobalSecret("my-global", ns,
+	cgs := newCIGlobalSecret("my-global",
 		platformv1alpha1.SecretEntry{Name: "INLINE_SECRET", Value: "inline-value"},
 	)
 	fakeClient := newCGSFakeClient(cgs)
 	wp := &mocks.WoodpeckerMock{}
 
-	result, err := reconcileCGS(t, fakeClient, wp, "my-global", ns)
+	result, err := reconcileCGS(t, fakeClient, wp, "my-global")
 
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
@@ -60,15 +85,15 @@ func TestCIGlobalSecretReconciler_InlineValue(t *testing.T) {
 	assert.Equal(t, "inline-value", wp.SecretValue)
 
 	var updated platformv1alpha1.CIGlobalSecret
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-global", Namespace: ns}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(),
+		types.NamespacedName{Name: "my-global"}, &updated))
 	assert.Equal(t, int32(0), updated.Status.RetryCount)
 	assert.Empty(t, updated.Status.LastError)
 }
 
 func TestCIGlobalSecretReconciler_SecretRef(t *testing.T) {
-	const ns = testOperatorNamespace
 	k8sSecret := testSecret("my-k8s-secret", "the-key", "resolved-value")
-	cgs := newCIGlobalSecret("global-secretref", ns,
+	cgs := newCIGlobalSecret("global-secretref",
 		platformv1alpha1.SecretEntry{
 			Name: "REF_SECRET",
 			ValueFrom: &platformv1alpha1.ValueSource{
@@ -82,7 +107,7 @@ func TestCIGlobalSecretReconciler_SecretRef(t *testing.T) {
 	fakeClient := newCGSFakeClient(cgs, k8sSecret)
 	wp := &mocks.WoodpeckerMock{}
 
-	result, err := reconcileCGS(t, fakeClient, wp, "global-secretref", ns)
+	result, err := reconcileCGS(t, fakeClient, wp, "global-secretref")
 
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
@@ -92,12 +117,11 @@ func TestCIGlobalSecretReconciler_SecretRef(t *testing.T) {
 }
 
 func TestCIGlobalSecretReconciler_PlatformUserRef_Username(t *testing.T) {
-	const ns = testOperatorNamespace
 	pu := &platformv1alpha1.PlatformUser{
-		ObjectMeta: metav1.ObjectMeta{Name: "alice"},
+		ObjectMeta: metav1.ObjectMeta{Name: "alice"}, // cluster-scoped, no namespace
 		Spec:       platformv1alpha1.PlatformUserSpec{Username: "alice-username"},
 	}
-	cgs := newCIGlobalSecret("global-pu-username", ns,
+	cgs := newCIGlobalSecret("global-pu-username",
 		platformv1alpha1.SecretEntry{
 			Name: "CI_USERNAME",
 			ValueFrom: &platformv1alpha1.ValueSource{
@@ -111,7 +135,7 @@ func TestCIGlobalSecretReconciler_PlatformUserRef_Username(t *testing.T) {
 	fakeClient := newCGSFakeClient(cgs, pu)
 	wp := &mocks.WoodpeckerMock{}
 
-	result, err := reconcileCGS(t, fakeClient, wp, "global-pu-username", ns)
+	result, err := reconcileCGS(t, fakeClient, wp, "global-pu-username")
 
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
@@ -127,11 +151,11 @@ func TestCIGlobalSecretReconciler_PlatformUserRef_RegistryToken(t *testing.T) {
 		Data:       map[string][]byte{"api-key": []byte("my-api-token")},
 	}
 	pu := &platformv1alpha1.PlatformUser{
-		ObjectMeta: metav1.ObjectMeta{Name: "alice"},
+		ObjectMeta: metav1.ObjectMeta{Name: "alice"}, // cluster-scoped, no namespace
 		Spec:       platformv1alpha1.PlatformUserSpec{Username: "alice"},
 		Status:     platformv1alpha1.PlatformUserStatus{RegistrySecretName: "alice-registry-secret"},
 	}
-	cgs := newCIGlobalSecret("global-pu-token", ns,
+	cgs := newCIGlobalSecret("global-pu-token",
 		platformv1alpha1.SecretEntry{
 			Name: "REGISTRY_TOKEN",
 			ValueFrom: &platformv1alpha1.ValueSource{
@@ -145,7 +169,7 @@ func TestCIGlobalSecretReconciler_PlatformUserRef_RegistryToken(t *testing.T) {
 	fakeClient := newCGSFakeClient(cgs, pu, regSecret)
 	wp := &mocks.WoodpeckerMock{}
 
-	result, err := reconcileCGS(t, fakeClient, wp, "global-pu-token", ns)
+	result, err := reconcileCGS(t, fakeClient, wp, "global-pu-token")
 
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
@@ -155,12 +179,10 @@ func TestCIGlobalSecretReconciler_PlatformUserRef_RegistryToken(t *testing.T) {
 }
 
 func TestCIGlobalSecretReconciler_Delete(t *testing.T) {
-	const ns = testOperatorNamespace
 	now := metav1.Now()
 	cgs := &platformv1alpha1.CIGlobalSecret{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:              "global-delete",
-			Namespace:         ns,
+			Name:              "global-delete", // cluster-scoped: no Namespace
 			DeletionTimestamp: &now,
 			Finalizers:        []string{ciGlobalSecretFinalizer},
 		},
@@ -175,7 +197,7 @@ func TestCIGlobalSecretReconciler_Delete(t *testing.T) {
 	fakeClient := newCGSFakeClient(cgs)
 	wp := &mocks.WoodpeckerMock{}
 
-	result, err := reconcileCGS(t, fakeClient, wp, "global-delete", ns)
+	result, err := reconcileCGS(t, fakeClient, wp, "global-delete")
 
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
@@ -183,8 +205,7 @@ func TestCIGlobalSecretReconciler_Delete(t *testing.T) {
 }
 
 func TestCIGlobalSecretReconciler_ClientsNotReady(t *testing.T) {
-	const ns = testOperatorNamespace
-	cgs := newCIGlobalSecret("global-not-ready", ns,
+	cgs := newCIGlobalSecret("global-not-ready",
 		platformv1alpha1.SecretEntry{Name: "FOO", Value: "bar"},
 	)
 	fakeClient := newCGSFakeClient(cgs)
@@ -192,7 +213,7 @@ func TestCIGlobalSecretReconciler_ClientsNotReady(t *testing.T) {
 
 	r := &CIGlobalSecretReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "global-not-ready", Namespace: ns},
+		NamespacedName: types.NamespacedName{Name: "global-not-ready"},
 	})
 
 	require.NoError(t, err)
@@ -200,8 +221,7 @@ func TestCIGlobalSecretReconciler_ClientsNotReady(t *testing.T) {
 }
 
 func TestCIGlobalSecretReconciler_MissingSecretRef(t *testing.T) {
-	const ns = testOperatorNamespace
-	cgs := newCIGlobalSecret("global-missing-ref", ns,
+	cgs := newCIGlobalSecret("global-missing-ref",
 		platformv1alpha1.SecretEntry{
 			Name: "MISSING",
 			ValueFrom: &platformv1alpha1.ValueSource{
@@ -215,13 +235,14 @@ func TestCIGlobalSecretReconciler_MissingSecretRef(t *testing.T) {
 	fakeClient := newCGSFakeClient(cgs)
 	wp := &mocks.WoodpeckerMock{}
 
-	result, err := reconcileCGS(t, fakeClient, wp, "global-missing-ref", ns)
+	result, err := reconcileCGS(t, fakeClient, wp, "global-missing-ref")
 
 	require.NoError(t, err)
 	assert.Greater(t, result.RequeueAfter, requeueNotReady)
 
 	var updated platformv1alpha1.CIGlobalSecret
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "global-missing-ref", Namespace: ns}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(),
+		types.NamespacedName{Name: "global-missing-ref"}, &updated))
 	assert.Greater(t, updated.Status.RetryCount, int32(0))
 	assert.NotEmpty(t, updated.Status.LastError)
 }
