@@ -90,6 +90,28 @@ func (c *Client) DeleteOrgSecret(orgID int64, name string) error {
 	return nil
 }
 
+// EnsureGlobalSecret creates or updates a global (instance-level) Woodpecker secret.
+func (c *Client) EnsureGlobalSecret(name, value string) error {
+	secrets, err := c.inner.GlobalSecretList(wp.SecretListOptions{})
+	if err != nil {
+		return fmt.Errorf("listing global secrets: %w", err)
+	}
+
+	for _, s := range secrets {
+		if s.Name == name {
+			if _, err := c.inner.GlobalSecretUpdate(&wp.Secret{Name: name, Value: value}); err != nil {
+				return fmt.Errorf("updating global secret %s: %w", name, err)
+			}
+			return nil
+		}
+	}
+
+	if _, err := c.inner.GlobalSecretCreate(&wp.Secret{Name: name, Value: value}); err != nil {
+		return fmt.Errorf("creating global secret %s: %w", name, err)
+	}
+	return nil
+}
+
 func (c *Client) ensureOrgSecret(orgID int64, name, value string) error {
 	secrets, err := c.inner.OrgSecretList(orgID, wp.SecretListOptions{})
 	if err != nil {

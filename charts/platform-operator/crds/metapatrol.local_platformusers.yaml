@@ -164,6 +164,15 @@ spec:
               phase:
                 description: Phase is the current lifecycle phase of the resource.
                 type: string
+              registryKeyID:
+                description: |-
+                  RegistryKeyID is the UUID of the Zot API key created for this user.
+                  Used to revoke the key on deletion.
+                type: string
+              registrySecretName:
+                description: RegistrySecretName is the name of the Kubernetes Secret
+                  holding the registry credentials.
+                type: string
               retryCount:
                 description: RetryCount tracks consecutive failed reconciliation attempts.
                 type: integer

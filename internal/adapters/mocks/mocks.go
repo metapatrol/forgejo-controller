@@ -5,6 +5,7 @@ import (
 
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/woodpecker"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/zot"
 )
 
 // ForgejoCalled tracks which methods were called.
@@ -140,6 +141,57 @@ func (m *WoodpeckerMock) OrgIDByName(_ string) (int64, error) {
 
 func (m *WoodpeckerMock) RepoIDByName(_ string) (int64, error) {
 	return m.RepoID, nil
+}
+
+func (m *WoodpeckerMock) EnsureGlobalSecret(name, value string) error {
+	m.SecretName = name
+	m.SecretValue = value
+	return m.EnsureSecretError
+}
+
+// ZotMock implements zot.Interface for testing.
+type ZotMock struct {
+	// CreateAPIKeyResult is returned by CreateAPIKey (apiKey, keyID).
+	CreateAPIKeyResult struct {
+		APIKey string
+		KeyID  string
+	}
+	// CreateAPIKeyError is returned by CreateAPIKey if set.
+	CreateAPIKeyError error
+	// CreateAPIKeyCalled is set to true when CreateAPIKey is called.
+	CreateAPIKeyCalled bool
+	// LastLabel is the label passed to the last CreateAPIKey call.
+	LastLabel string
+
+	// ListAPIKeysResult is returned by ListAPIKeys.
+	ListAPIKeysResult []zot.APIKey
+	// ListAPIKeysError is returned by ListAPIKeys if set.
+	ListAPIKeysError error
+
+	// RevokeAPIKeyError is returned by RevokeAPIKey if set.
+	RevokeAPIKeyError error
+	// RevokeAPIKeyCalled is set to true when RevokeAPIKey is called.
+	RevokeAPIKeyCalled bool
+	// LastRevokedKeyID is the keyID passed to the last RevokeAPIKey call.
+	LastRevokedKeyID string
+}
+
+var _ zot.Interface = (*ZotMock)(nil)
+
+func (m *ZotMock) CreateAPIKey(_ context.Context, label string) (string, string, error) {
+	m.CreateAPIKeyCalled = true
+	m.LastLabel = label
+	return m.CreateAPIKeyResult.APIKey, m.CreateAPIKeyResult.KeyID, m.CreateAPIKeyError
+}
+
+func (m *ZotMock) ListAPIKeys(_ context.Context) ([]zot.APIKey, error) {
+	return m.ListAPIKeysResult, m.ListAPIKeysError
+}
+
+func (m *ZotMock) RevokeAPIKey(_ context.Context, keyID string) error {
+	m.RevokeAPIKeyCalled = true
+	m.LastRevokedKeyID = keyID
+	return m.RevokeAPIKeyError
 }
 
 

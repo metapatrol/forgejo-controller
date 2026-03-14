@@ -18,6 +18,9 @@ type Interface interface {
 	// EnsureSecret creates or updates a secret at repo or org level.
 	EnsureSecret(target SecretTarget, name, value string) error
 
+	// EnsureGlobalSecret creates or updates a global (instance-level) Woodpecker secret.
+	EnsureGlobalSecret(name, value string) error
+
 	// OrgIDByName resolves a Woodpecker org ID by organization name.
 	OrgIDByName(name string) (int64, error)
 

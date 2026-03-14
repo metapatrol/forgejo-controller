@@ -14,6 +14,12 @@ type PlatformSpec struct {
 
 	// Woodpecker holds connection details for the Woodpecker CI instance.
 	Woodpecker WoodpeckerConfig `json:"woodpecker"`
+
+	// Registry holds connection details for the Zot OCI registry instance.
+	// When configured, the operator provisions registry API keys for each PlatformUser
+	// and sets Woodpecker global secrets for CI pipeline access.
+	// +optional
+	Registry *RegistryConfig `json:"registry,omitempty"`
 }
 
 // ForgejoConfig holds connection details for a Forgejo instance.
@@ -38,6 +44,26 @@ type WoodpeckerConfig struct {
 
 	// TokenSecretRef references a Kubernetes Secret containing the admin API token.
 	TokenSecretRef corev1.SecretKeySelector `json:"tokenSecretRef"`
+
+	// Insecure skips TLS verification. Only for internal CAs.
+	// +optional
+	Insecure bool `json:"insecure,omitempty"`
+}
+
+// RegistryConfig holds connection details for a Zot OCI registry instance.
+type RegistryConfig struct {
+	// URL is the base URL of the Zot registry (e.g. https://registry.example.com).
+	// +kubebuilder:validation:Format=uri
+	URL string `json:"url"`
+
+	// AdminUsername is the username of the Zot admin account used to manage API keys.
+	// Defaults to "admin" if not specified.
+	// +optional
+	// +kubebuilder:default=admin
+	AdminUsername string `json:"adminUsername,omitempty"`
+
+	// AdminSecretRef references a Kubernetes Secret containing the Zot admin API key.
+	AdminSecretRef corev1.SecretKeySelector `json:"adminSecretRef"`
 
 	// Insecure skips TLS verification. Only for internal CAs.
 	// +optional

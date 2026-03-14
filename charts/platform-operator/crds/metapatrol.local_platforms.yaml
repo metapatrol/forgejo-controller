@@ -93,6 +93,55 @@ spec:
                 - tokenSecretRef
                 - url
                 type: object
+              registry:
+                description: |-
+                  Registry holds connection details for the Zot OCI registry instance.
+                  When configured, the operator provisions registry API keys for each PlatformUser
+                  and sets Woodpecker global secrets for CI pipeline access.
+                properties:
+                  adminSecretRef:
+                    description: AdminSecretRef references a Kubernetes Secret containing
+                      the Zot admin API key.
+                    properties:
+                      key:
+                        description: The key of the secret to select from.  Must be
+                          a valid secret key.
+                        type: string
+                      name:
+                        default: ""
+                        description: |-
+                          Name of the referent.
+                          This field is effectively required, but due to backwards compatibility is
+                          allowed to be empty. Instances of this type with an empty value here are
+                          almost certainly wrong.
+                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                        type: string
+                      optional:
+                        description: Specify whether the Secret or its key must be
+                          defined
+                        type: boolean
+                    required:
+                    - key
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  adminUsername:
+                    default: admin
+                    description: |-
+                      AdminUsername is the username of the Zot admin account used to manage API keys.
+                      Defaults to "admin" if not specified.
+                    type: string
+                  insecure:
+                    description: Insecure skips TLS verification. Only for internal
+                      CAs.
+                    type: boolean
+                  url:
+                    description: URL is the base URL of the Zot registry (e.g. https://registry.example.com).
+                    format: uri
+                    type: string
+                required:
+                - adminSecretRef
+                - url
+                type: object
               woodpecker:
                 description: Woodpecker holds connection details for the Woodpecker
                   CI instance.
