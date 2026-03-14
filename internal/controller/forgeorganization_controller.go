@@ -16,6 +16,7 @@ import (
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
 )
 
 const forgeFinalizerName = "metapatrol.local/forge-cleanup"
@@ -84,6 +85,11 @@ func (r *ForgeOrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Re
 	org.Status.LastError = ""
 	if err := r.setOrgStatus(ctx, &org, phaseReady, "Organization synced successfully"); err != nil {
 		return ctrl.Result{}, err
+	}
+
+	var orgList platformv1alpha1.ForgeOrganizationList
+	if err := r.List(ctx, &orgList); err == nil {
+		operator.SetManagedObjects("ForgeOrganization", len(orgList.Items))
 	}
 	return ctrl.Result{}, nil
 }

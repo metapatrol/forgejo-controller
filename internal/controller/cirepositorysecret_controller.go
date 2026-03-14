@@ -17,6 +17,7 @@ import (
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	wpAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/woodpecker"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
 )
 
 // CIRepositorySecretReconciler reconciles a CIRepositorySecret object.
@@ -78,6 +79,11 @@ func (r *CIRepositorySecretReconciler) Reconcile(ctx context.Context, req ctrl.R
 	crs.Status.LastError = ""
 	if err := r.setCIRepoSecretStatus(ctx, &crs, phaseReady, "Secret synced successfully", hash); err != nil {
 		return ctrl.Result{}, err
+	}
+
+	var crsList platformv1alpha1.CIRepositorySecretList
+	if err := r.List(ctx, &crsList); err == nil {
+		operator.SetManagedObjects("CIRepositorySecret", len(crsList.Items))
 	}
 	return ctrl.Result{}, nil
 }

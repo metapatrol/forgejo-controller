@@ -16,6 +16,7 @@ import (
 	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
 	mmAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mattermost"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
 )
 
 const teamMemberFinalizerName = "metapatrol.local/teammember-cleanup"
@@ -122,6 +123,11 @@ func (r *TeamMemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	member.Status.LastError = ""
 	if err := r.setStatus(ctx, &member, phaseReady, "Member synced successfully", status.ForgeUserCreated, status.MattermostUserID); err != nil {
 		return ctrl.Result{}, err
+	}
+
+	var memberList platformv1alpha1.TeamMemberList
+	if err := r.List(ctx, &memberList); err == nil {
+		operator.SetManagedObjects("TeamMember", len(memberList.Items))
 	}
 	return ctrl.Result{}, nil
 }

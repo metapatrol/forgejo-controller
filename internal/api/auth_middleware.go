@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"forgejo.metapatrol.local/platform/platform-operator/internal/auth"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
 )
 
 type contextKey string
@@ -42,11 +43,17 @@ func AuthMiddleware(authenticator auth.Authenticator) func(http.Handler) http.Ha
 			if err != nil {
 				w.Header().Set("Content-Type", "application/json")
 				if errors.Is(err, auth.ErrForbidden) {
+					operator.AuthErrors.WithLabelValues("forbidden").Inc()
 					w.WriteHeader(http.StatusForbidden)
 					_ = json.NewEncoder(w).Encode(map[string]string{"error": "forbidden"})
 					return
 				}
-				// ErrUnauthorized, ErrUnauthenticated, or unknown → 401
+				// ErrUnauthorized → invalid token; ErrUnauthenticated → missing token.
+				if errors.Is(err, auth.ErrUnauthorized) {
+					operator.AuthErrors.WithLabelValues("invalid_token").Inc()
+				} else {
+					operator.AuthErrors.WithLabelValues("missing_token").Inc()
+				}
 				w.WriteHeader(http.StatusUnauthorized)
 				_ = json.NewEncoder(w).Encode(map[string]string{"error": "unauthorized"})
 				return

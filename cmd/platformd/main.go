@@ -24,6 +24,7 @@ import (
 	"forgejo.metapatrol.local/platform/platform-operator/internal/auth"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/controller"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/webhook"
 )
 
@@ -72,6 +73,8 @@ func main() {
 		"commit", commit,
 		"builtAt", builtAt,
 	)
+
+	operator.SetBuildInfo(version, commit, builtAt)
 
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme:                 scheme,

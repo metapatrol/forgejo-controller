@@ -16,6 +16,7 @@ import (
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
 )
 
 const requeueNotReady = 10 * time.Second
@@ -90,6 +91,11 @@ func (r *ForgeTeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	team.Status.LastError = ""
 	if err := r.setTeamStatus(ctx, &team, phaseReady, "Team synced successfully"); err != nil {
 		return ctrl.Result{}, err
+	}
+
+	var teamList platformv1alpha1.ForgeTeamList
+	if err := r.List(ctx, &teamList); err == nil {
+		operator.SetManagedObjects("ForgeTeam", len(teamList.Items))
 	}
 	return ctrl.Result{}, nil
 }

@@ -17,6 +17,7 @@ import (
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
 )
 
 const (
@@ -67,6 +68,10 @@ func (r *PlatformReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 		return ctrl.Result{}, err
 	}
 
+	var platformList platformv1alpha1.PlatformList
+	if err := r.List(ctx, &platformList); err == nil {
+		operator.SetManagedObjects("Platform", len(platformList.Items))
+	}
 	return ctrl.Result{}, nil
 }
 

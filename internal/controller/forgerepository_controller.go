@@ -16,6 +16,7 @@ import (
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
+	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
 )
 
 // ForgeRepositoryReconciler reconciles a ForgeRepository object.
@@ -109,6 +110,11 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	repo.Status.LastError = ""
 	if err := r.setRepoStatus(ctx, &repo, phaseReady, "Repository synced successfully", result.ID, result.HTMLURL); err != nil {
 		return ctrl.Result{}, err
+	}
+
+	var repoList platformv1alpha1.ForgeRepositoryList
+	if err := r.List(ctx, &repoList); err == nil {
+		operator.SetManagedObjects("ForgeRepository", len(repoList.Items))
 	}
 	return ctrl.Result{}, nil
 }
