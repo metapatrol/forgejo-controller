@@ -1,3 +1,37 @@
+# [1.1.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.0.0...v1.1.0) (2026-03-15)
+
+
+### Bug Fixes
+
+* add CIGlobalSecret CRD manifest to Helm chart ([#96](https://forgejo.metapatrol.local/platform/platform-operator/issues/96)) ([e4d548e](https://forgejo.metapatrol.local/platform/platform-operator/commit/e4d548e8e9b0afc23f1eecd628d0864701e4fd24))
+* address errcheck lint findings in platformctl client + formatter ([92ac39b](https://forgejo.metapatrol.local/platform/platform-operator/commit/92ac39bfc483e88768298c87cdff3e42bfa1fb8b))
+* CIGlobalSecret scope in crd-reference.md Namespaced → Cluster ([b4fa1f0](https://forgejo.metapatrol.local/platform/platform-operator/commit/b4fa1f0dffef6f2999846e110dfb8cb0fece1608))
+* CIGlobalSecret scope Namespaced → Cluster ([#96](https://forgejo.metapatrol.local/platform/platform-operator/issues/96)) ([5ec21a9](https://forgejo.metapatrol.local/platform/platform-operator/commit/5ec21a942f59f909a06d12613e924b0ee4ceb8a6))
+* move VISION.md to docs/ ([#93](https://forgejo.metapatrol.local/platform/platform-operator/issues/93)) ([552800e](https://forgejo.metapatrol.local/platform/platform-operator/commit/552800ec0806022de5f9a53ddb95150238e6a836))
+
+
+### Features
+
+* auth middleware for platformd HTTP API ([#79](https://forgejo.metapatrol.local/platform/platform-operator/issues/79)) ([51741b1](https://forgejo.metapatrol.local/platform/platform-operator/commit/51741b1256c4ee9b1e7369940a70729ce4ccebb2))
+* CIGlobalSecret CRD for Woodpecker global secrets ([#96](https://forgejo.metapatrol.local/platform/platform-operator/issues/96)) ([2f71eb4](https://forgejo.metapatrol.local/platform/platform-operator/commit/2f71eb473cff6d1307bbad9ddbb5f935d143b708))
+* configurable log format flag --log-format (text/json) ([#70](https://forgejo.metapatrol.local/platform/platform-operator/issues/70)) ([aa8f467](https://forgejo.metapatrol.local/platform/platform-operator/commit/aa8f467f8fb97d376aab58dcf36e73bae433d40d))
+* exponential backoff + lastError/retryCount status fields ([#43](https://forgejo.metapatrol.local/platform/platform-operator/issues/43)) ([1a756a2](https://forgejo.metapatrol.local/platform/platform-operator/commit/1a756a2a62376745b2a1ca54de2c9729db063152))
+* finalizers + deletionPolicy for Forge resource cleanup ([#41](https://forgejo.metapatrol.local/platform/platform-operator/issues/41)) ([eed73ec](https://forgejo.metapatrol.local/platform/platform-operator/commit/eed73ec48e0bd431851da5e11ec59a4974e59f41))
+* finalizers + deletionPolicy for TeamMember cleanup ([#42](https://forgejo.metapatrol.local/platform/platform-operator/issues/42)) ([84c05c5](https://forgejo.metapatrol.local/platform/platform-operator/commit/84c05c5adb6f11ea1dcc3866d843051a9f6769de))
+* Grafana dashboard with controller-runtime metrics panels ([#44](https://forgejo.metapatrol.local/platform/platform-operator/issues/44)) ([c01a36a](https://forgejo.metapatrol.local/platform/platform-operator/commit/c01a36a6e82a5eea5113d6ffe5b6b6516482766c))
+* HTTP API logging + Prometheus metrics middleware ([#45](https://forgejo.metapatrol.local/platform/platform-operator/issues/45)) ([b71a300](https://forgejo.metapatrol.local/platform/platform-operator/commit/b71a3004901f30c86083634c9431958ddf542244))
+* internal/auth package with apikey + JWT + chain + hot-reload ([#78](https://forgejo.metapatrol.local/platform/platform-operator/issues/78)) ([9a5a3ba](https://forgejo.metapatrol.local/platform/platform-operator/commit/9a5a3ba510f7a7bbaeafc0fa27f9e0b49942fe90))
+* platformctl auth — apikey + OAuth client credentials ([#80](https://forgejo.metapatrol.local/platform/platform-operator/issues/80)) ([3f9a753](https://forgejo.metapatrol.local/platform/platform-operator/commit/3f9a753ca8a8af545645a018e04cd53ceb70933d))
+* platformctl describe subcommand ([#38](https://forgejo.metapatrol.local/platform/platform-operator/issues/38)) ([191e5e6](https://forgejo.metapatrol.local/platform/platform-operator/commit/191e5e6911601cf58a91207ad62832b4c69d8f2e))
+* platformctl get subcommands + HTTP client ([#36](https://forgejo.metapatrol.local/platform/platform-operator/issues/36)) ([141ed67](https://forgejo.metapatrol.local/platform/platform-operator/commit/141ed677dd784ceae6a944a15f8a7eb2c5fa6344))
+* platformctl status command ([#37](https://forgejo.metapatrol.local/platform/platform-operator/issues/37)) ([65681be](https://forgejo.metapatrol.local/platform/platform-operator/commit/65681beba292f6d0bf96d9f66f6621c1ccf26814))
+* platformctl update — self-update from platformd server ([#82](https://forgejo.metapatrol.local/platform/platform-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/platform-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
+* Prometheus metrics — build info, managed objects, auth errors ([#87](https://forgejo.metapatrol.local/platform/platform-operator/issues/87)) ([614cf03](https://forgejo.metapatrol.local/platform/platform-operator/commit/614cf03be43b9be6619febb9b43882294ff087ea))
+* self-update server — /update/manifest + /update/{platform} endpoints ([#81](https://forgejo.metapatrol.local/platform/platform-operator/issues/81)) ([d8618fe](https://forgejo.metapatrol.local/platform/platform-operator/commit/d8618fe1e654395f54bed7a950fa79602e6355cf))
+* validating admission webhooks for Platform, ForgeRepository, TeamMember ([#47](https://forgejo.metapatrol.local/platform/platform-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/platform-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
+* watch referenced Secrets in PlatformReconciler ([#59](https://forgejo.metapatrol.local/platform/platform-operator/issues/59)) ([28bd35f](https://forgejo.metapatrol.local/platform/platform-operator/commit/28bd35f7bc2b6f2cce0ff2ade7233e41df8de49d))
+* Zot registry adapter + PlatformUser registry provisioning ([#94](https://forgejo.metapatrol.local/platform/platform-operator/issues/94)) ([4ba8eac](https://forgejo.metapatrol.local/platform/platform-operator/commit/4ba8eac55b94ca0de32c3bee50b9e411f1168170))
+
 # 1.0.0 (2026-03-13)
 
 
