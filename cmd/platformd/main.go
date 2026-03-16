@@ -50,6 +50,7 @@ func main() {
 	var enableLeaderElection bool
 	var logFormat string
 	var authConfigPath string
+	var disableWebhooks bool
 
 	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "The address the metrics endpoint binds to.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the health probe endpoint binds to.")
@@ -57,6 +58,7 @@ func main() {
 	flag.BoolVar(&enableLeaderElection, "leader-elect", false, "Enable leader election for controller manager.")
 	flag.StringVar(&logFormat, "log-format", "json", "Log format: text or json")
 	flag.StringVar(&authConfigPath, "auth-config", "", "Path to auth config file (YAML/JSON). If empty, API runs without authentication.")
+	flag.BoolVar(&disableWebhooks, "disable-webhooks", false, "Disable webhook server registration (useful for local dev without TLS certs).")
 	flag.Parse()
 
 	if logFormat != "text" && logFormat != "json" {
@@ -113,20 +115,25 @@ func main() {
 		}
 	}
 
-	// Register validating admission webhooks.
-	webhooks := []interface {
-		SetupWebhookWithManager(ctrl.Manager) error
-	}{
-		&webhook.PlatformValidator{},
-		&webhook.ForgeRepositoryValidator{},
-		&webhook.PlatformUserValidator{},
-		&webhook.TeamMemberValidator{},
-	}
-	for _, w := range webhooks {
-		if err := w.SetupWebhookWithManager(mgr); err != nil {
-			setupLog.Error(err, "unable to create webhook")
-			os.Exit(1)
+	// Register validating admission webhooks (skipped when --disable-webhooks is set,
+	// e.g. for local development where TLS certs are not available).
+	if !disableWebhooks {
+		webhooks := []interface {
+			SetupWebhookWithManager(ctrl.Manager) error
+		}{
+			&webhook.PlatformValidator{},
+			&webhook.ForgeRepositoryValidator{},
+			&webhook.PlatformUserValidator{},
+			&webhook.TeamMemberValidator{},
 		}
+		for _, w := range webhooks {
+			if err := w.SetupWebhookWithManager(mgr); err != nil {
+				setupLog.Error(err, "unable to create webhook")
+				os.Exit(1)
+			}
+		}
+	} else {
+		setupLog.Info("webhooks disabled via --disable-webhooks flag")
 	}
 
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
@@ -190,8 +197,12 @@ func main() {
 	// Start REST API server.
 	handler := internalapi.NewHandler(mgr.GetClient())
 	router := chi.NewRouter()
+
+	// Global middleware — must be registered before any routes (chi v5 requirement).
 	router.Use(middleware.Logger)
 	router.Use(middleware.Recoverer)
+	router.Use(internalapi.LoggingMiddleware)
+	router.Use(internalapi.MetricsMiddleware)
 
 	// /info is public — no auth required.
 	router.Get("/info", func(w http.ResponseWriter, r *http.Request) {
@@ -203,16 +214,17 @@ func main() {
 		})
 	})
 
-	if authenticator != nil {
-		router.Use(internalapi.AuthMiddleware(authenticator))
-	}
-	router.Use(internalapi.LoggingMiddleware)
-	router.Use(internalapi.MetricsMiddleware)
-	openapi.HandlerFromMux(handler, router)
+	// Authenticated routes: API + update server.
+	router.Group(func(r chi.Router) {
+		if authenticator != nil {
+			r.Use(internalapi.AuthMiddleware(authenticator))
+		}
+		openapi.HandlerFromMux(handler, r)
 
-	// Mount update server behind auth middleware.
-	updateServer := &UpdateServer{}
-	router.Mount("/update", updateServer.Handler())
+		// Mount update server behind auth middleware.
+		updateServer := &UpdateServer{}
+		r.Mount("/update", updateServer.Handler())
+	})
 
 	apiServer := &http.Server{
 		Addr:         apiAddr,
