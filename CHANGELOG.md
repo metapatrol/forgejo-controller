@@ -1,3 +1,10 @@
+# [1.2.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.1.4...v1.2.0) (2026-03-26)
+
+
+### Features
+
+* add basic auth support for Forgejo connection ([edf7f5e](https://forgejo.metapatrol.local/platform/platform-operator/commit/edf7f5e67d4cb502a8dd6b0159d74dfe8fa8307b))
+
 ## [1.1.4](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.1.3...v1.1.4) (2026-03-26)
 
 
