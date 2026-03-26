@@ -1,3 +1,10 @@
+## [1.1.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.1.0...v1.1.1) (2026-03-26)
+
+
+### Bug Fixes
+
+* update CRD scope test path after chart rename to platformd ([d3769df](https://forgejo.metapatrol.local/platform/platform-operator/commit/d3769df8c48fad5a31c69710a69f8080a9e9be82))
+
 # [1.1.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.0.0...v1.1.0) (2026-03-26)
 
 
