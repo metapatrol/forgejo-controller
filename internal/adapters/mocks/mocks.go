@@ -65,7 +65,7 @@ func (m *ForgejoMock) SyncOrgMembers(_ context.Context, _ string, _ []forgejo.Or
 	return m.Called.Error
 }
 
-func (m *ForgejoMock) EnsureTeam(_ context.Context, _, _, _ string) (int64, error) {
+func (m *ForgejoMock) EnsureTeam(_ context.Context, _, _, _ string, _ []string, _ *bool) (int64, error) {
 	m.Called.EnsureTeamCalled = true
 	return 1, m.Called.Error
 }

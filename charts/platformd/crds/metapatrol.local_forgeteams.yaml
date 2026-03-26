@@ -61,6 +61,12 @@ spec:
                 - Retain
                 - Delete
                 type: string
+              includesAllRepositories:
+                default: true
+                description: |-
+                  IncludesAllRepositories grants the team access to all repositories in the
+                  organization, including repositories created in the future.
+                type: boolean
               members:
                 description: Members is the list of Forgejo usernames that should
                   be in this team.
@@ -81,6 +87,19 @@ spec:
                 - admin
                 - owner
                 type: string
+              units:
+                default:
+                - code
+                - issues
+                - pulls
+                - releases
+                - wiki
+                description: |-
+                  Units defines which repository unit types the team has access to.
+                  Valid values: code, issues, pulls, releases, wiki, projects, packages.
+                items:
+                  type: string
+                type: array
             required:
             - organizationRef
             - permission

@@ -116,13 +116,15 @@ func permissionToAccessMode(perm string) gitea.AccessMode {
 
 // EnsureTeam ensures a named team exists in the given org with the given permission.
 // Returns the team ID.
-func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permission string) (int64, error) {
+func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permission string, units []string, includesAllRepos *bool) (int64, error) {
 	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{})
 	if err != nil {
 		return 0, fmt.Errorf("listing teams for org %s: %w", orgName, err)
 	}
 
 	access := permissionToAccessMode(permission)
+	repoUnits := toRepoUnitTypes(units)
+
 	for _, t := range teams {
 		if t.Name == teamName {
 			// Team exists — sync permission if changed
@@ -130,6 +132,7 @@ func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permissio
 				if _, err := c.inner.EditTeam(t.ID, gitea.EditTeamOption{
 					Name:       teamName,
 					Permission: access,
+					Units:      repoUnits,
 				}); err != nil {
 					return 0, fmt.Errorf("updating team %s permission: %w", teamName, err)
 				}
@@ -138,18 +141,18 @@ func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permissio
 		}
 	}
 
-	// Create team with default repo units
-	team, _, err := c.inner.CreateTeam(orgName, gitea.CreateTeamOption{
+	// Create team
+	opt := gitea.CreateTeamOption{
 		Name:       teamName,
 		Permission: access,
-		Units: []gitea.RepoUnitType{
-			gitea.RepoUnitCode,
-			gitea.RepoUnitIssues,
-			gitea.RepoUnitPulls,
-			gitea.RepoUnitReleases,
-			gitea.RepoUnitWiki,
-		},
-	})
+		Units:      repoUnits,
+	}
+	if includesAllRepos != nil {
+		opt.IncludesAllRepositories = *includesAllRepos
+	} else {
+		opt.IncludesAllRepositories = true // default
+	}
+	team, _, err := c.inner.CreateTeam(orgName, opt)
 	if err != nil {
 		return 0, fmt.Errorf("creating team %s in org %s: %w", teamName, orgName, err)
 	}
@@ -273,4 +276,34 @@ func (c *GiteaClient) syncTeamMembers(_ context.Context, teamID int64, desired m
 	}
 
 	return nil
+}
+
+// toRepoUnitTypes converts string unit names to Gitea RepoUnitType.
+// Defaults to standard units if input is empty.
+func toRepoUnitTypes(units []string) []gitea.RepoUnitType {
+	if len(units) == 0 {
+		return []gitea.RepoUnitType{
+			gitea.RepoUnitCode,
+			gitea.RepoUnitIssues,
+			gitea.RepoUnitPulls,
+			gitea.RepoUnitReleases,
+			gitea.RepoUnitWiki,
+		}
+	}
+	unitMap := map[string]gitea.RepoUnitType{
+		"code":     gitea.RepoUnitCode,
+		"issues":   gitea.RepoUnitIssues,
+		"pulls":    gitea.RepoUnitPulls,
+		"releases": gitea.RepoUnitReleases,
+		"wiki":     gitea.RepoUnitWiki,
+		"projects": gitea.RepoUnitProjects,
+		"packages": gitea.RepoUnitPackages,
+	}
+	result := make([]gitea.RepoUnitType, 0, len(units))
+	for _, u := range units {
+		if t, ok := unitMap[u]; ok {
+			result = append(result, t)
+		}
+	}
+	return result
 }

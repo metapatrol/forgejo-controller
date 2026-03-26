@@ -19,6 +19,18 @@ type ForgeTeamSpec struct {
 	// +optional
 	Members []string `json:"members,omitempty"`
 
+	// Units defines which repository unit types the team has access to.
+	// Valid values: code, issues, pulls, releases, wiki, projects, packages.
+	// +optional
+	// +kubebuilder:default={"code","issues","pulls","releases","wiki"}
+	Units []string `json:"units,omitempty"`
+
+	// IncludesAllRepositories grants the team access to all repositories in the
+	// organization, including repositories created in the future.
+	// +optional
+	// +kubebuilder:default=true
+	IncludesAllRepositories *bool `json:"includesAllRepositories,omitempty"`
+
 	// DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
 	// Defaults to Retain.
 	// +optional

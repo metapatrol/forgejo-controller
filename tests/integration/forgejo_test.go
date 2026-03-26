@@ -116,12 +116,12 @@ func TestForgejoEnsureTeam(t *testing.T) {
 		}
 	})
 
-	teamID, err := client.EnsureTeam(ctx, orgName, teamName, "write")
+	teamID, err := client.EnsureTeam(ctx, orgName, teamName, "write", nil, nil)
 	require.NoError(t, err, "EnsureTeam should not return an error")
 	assert.NotZero(t, teamID, "team ID should be non-zero")
 
 	// Call EnsureTeam again — should be idempotent
-	teamID2, err := client.EnsureTeam(ctx, orgName, teamName, "write")
+	teamID2, err := client.EnsureTeam(ctx, orgName, teamName, "write", nil, nil)
 	require.NoError(t, err, "EnsureTeam should be idempotent")
 	assert.Equal(t, teamID, teamID2, "team ID should be the same on second call")
 }

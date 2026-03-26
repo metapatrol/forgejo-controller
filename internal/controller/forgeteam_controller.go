@@ -66,7 +66,7 @@ func (r *ForgeTeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	}
 
 	// Ensure the named team exists with the right permission.
-	if _, err := forgeClient.EnsureTeam(ctx, team.Spec.OrganizationRef, team.Name, team.Spec.Permission); err != nil {
+	if _, err := forgeClient.EnsureTeam(ctx, team.Spec.OrganizationRef, team.Name, team.Spec.Permission, team.Spec.Units, team.Spec.IncludesAllRepositories); err != nil {
 		logger.Error(err, "failed to ensure ForgeTeam", "team", team.Name, "org", team.Spec.OrganizationRef)
 		team.Status.RetryCount++
 		team.Status.LastError = err.Error()

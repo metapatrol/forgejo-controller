@@ -70,7 +70,7 @@ type Client interface {
 
 	// EnsureTeam ensures a named team exists in the org with the given permission.
 	// Returns the team ID.
-	EnsureTeam(ctx context.Context, orgName, teamName, permission string) (int64, error)
+	EnsureTeam(ctx context.Context, orgName, teamName, permission string, units []string, includesAllRepos *bool) (int64, error)
 
 	// SyncNamedTeamMembers ensures the named team has exactly the desired members.
 	SyncNamedTeamMembers(ctx context.Context, orgName, teamName string, members []string) error
