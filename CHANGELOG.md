@@ -1,3 +1,10 @@
+# [2.1.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.0.3...v2.1.0) (2026-03-26)
+
+
+### Features
+
+* auto-generate SSH keypair for service account PlatformUsers ([#136](https://forgejo.metapatrol.local/platform/platform-operator/issues/136)) ([4cd5726](https://forgejo.metapatrol.local/platform/platform-operator/commit/4cd5726847fabb92207bd9d3583f4002ae44fbbb))
+
 ## [2.0.3](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.0.2...v2.0.3) (2026-03-26)
 
 
