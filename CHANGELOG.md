@@ -1,3 +1,10 @@
+## [2.0.3](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.0.2...v2.0.3) (2026-03-26)
+
+
+### Bug Fixes
+
+* graceful handling of Zot 405 and Woodpecker delete 404 ([743f53c](https://forgejo.metapatrol.local/platform/platform-operator/commit/743f53caf22f9494cbb97bb464bd9fdcc2e6c4e7))
+
 ## [2.0.2](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.0.1...v2.0.2) (2026-03-26)
 
 
