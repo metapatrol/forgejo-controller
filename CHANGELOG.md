@@ -1,3 +1,27 @@
+# [2.0.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.2.3...v2.0.0) (2026-03-26)
+
+
+### Bug Fixes
+
+* pass events to Woodpecker secret API (422 no event specified) ([97bad9c](https://forgejo.metapatrol.local/platform/platform-operator/commit/97bad9cb3d5c44359404abfcf4e9f2abc6e8394f))
+
+
+### Code Refactoring
+
+* rename CRD fields to typed *Ref convention ([#125](https://forgejo.metapatrol.local/platform/platform-operator/issues/125)) ([40191e6](https://forgejo.metapatrol.local/platform/platform-operator/commit/40191e6fd0693cc6ead99195978a2660ea22b4a0))
+
+
+### Features
+
+* repo-level collaborators on ForgeRepository ([#124](https://forgejo.metapatrol.local/platform/platform-operator/issues/124)) ([e8d9b1b](https://forgejo.metapatrol.local/platform/platform-operator/commit/e8d9b1bf3cc1e16e11b1c001f82826ee2f218560))
+
+
+### BREAKING CHANGES
+
+* — all CRD specs, controllers, tests, samples,
+docs, webhooks, and REST API handlers updated.
+CRDs regenerated.
+
 ## [1.2.3](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.2.2...v1.2.3) (2026-03-26)
 
 
