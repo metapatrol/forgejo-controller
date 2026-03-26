@@ -1,3 +1,10 @@
+## [2.0.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.0.0...v2.0.1) (2026-03-26)
+
+
+### Bug Fixes
+
+* use correct Woodpecker event name 'deployment' not 'deploy' ([85b533f](https://forgejo.metapatrol.local/platform/platform-operator/commit/85b533f371215072da6ffd55630a08d5683c6063))
+
 # [2.0.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.2.3...v2.0.0) (2026-03-26)
 
 
