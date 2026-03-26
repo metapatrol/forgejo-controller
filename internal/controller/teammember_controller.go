@@ -9,9 +9,11 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
@@ -183,7 +185,7 @@ func (r *TeamMemberReconciler) handleMemberDeletion(ctx context.Context, member 
 
 func (r *TeamMemberReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&platformv1alpha1.TeamMember{}).
+		For(&platformv1alpha1.TeamMember{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Named("teammember").
 		Complete(r)
 }

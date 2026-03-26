@@ -9,9 +9,11 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
@@ -78,11 +80,6 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
 	}
 
-	// Persist repo ID and URL early so other controllers can reference them.
-	if err := r.setRepoStatus(ctx, &repo, "Syncing", "Repository created/updated in Forgejo", result.ID, result.HTMLURL); err != nil {
-		return ctrl.Result{}, err
-	}
-
 	// Handle Woodpecker CI activation if requested.
 	if repo.Spec.CI != nil && repo.Spec.CI.Enabled {
 		wpClient, err := r.Clients.Woodpecker()
@@ -106,6 +103,8 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 
 	logger.Info("ForgeRepository synced", "name", repo.Name, "org", repo.Spec.Organization, "htmlURL", result.HTMLURL)
 
+	// Single status update at the end — avoids intermediate "Syncing" update
+	// that would change resourceVersion and cause conflict loops.
 	repo.Status.RetryCount = 0
 	repo.Status.LastError = ""
 	if err := r.setRepoStatus(ctx, &repo, phaseReady, "Repository synced successfully", result.ID, result.HTMLURL); err != nil {
@@ -179,7 +178,7 @@ func (r *ForgeRepositoryReconciler) setRepoStatus(
 
 func (r *ForgeRepositoryReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&platformv1alpha1.ForgeRepository{}).
+		For(&platformv1alpha1.ForgeRepository{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Named("forgerepository").
 		Complete(r)
 }

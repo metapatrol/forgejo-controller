@@ -11,9 +11,11 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
@@ -208,7 +210,7 @@ func (r *CIGlobalSecretReconciler) setCIGlobalSecretStatus(
 
 func (r *CIGlobalSecretReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&platformv1alpha1.CIGlobalSecret{}).
+		For(&platformv1alpha1.CIGlobalSecret{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Named("ciglobalsecret").
 		Complete(r)
 }

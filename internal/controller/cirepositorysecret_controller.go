@@ -11,8 +11,10 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	wpAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/woodpecker"
@@ -141,7 +143,7 @@ func (r *CIRepositorySecretReconciler) setCIRepoSecretStatus(
 
 func (r *CIRepositorySecretReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&platformv1alpha1.CIRepositorySecret{}).
+		For(&platformv1alpha1.CIRepositorySecret{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Named("cirepositorysecret").
 		Complete(r)
 }
