@@ -99,6 +99,9 @@ type Client interface {
 
 	// --- Deletion ---
 
+	// DeleteUser deletes a Forgejo user by username (admin operation).
+	DeleteUser(ctx context.Context, username string) error
+
 	// DeleteOrg deletes a Forgejo organization by name.
 	DeleteOrg(ctx context.Context, name string) error
 

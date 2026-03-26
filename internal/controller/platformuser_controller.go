@@ -168,9 +168,17 @@ func (r *PlatformUserReconciler) handleUserDeletion(ctx context.Context, user *p
 
 	if controllerutil.ContainsFinalizer(user, platformUserFinalizerName) {
 		if user.Spec.DeletionPolicy == platformv1alpha1.DeletionPolicyDelete {
-			// Non-blocking: log errors but always proceed with finalizer removal
-			logger.Info("DeletionPolicy=Delete set but Forgejo user deletion not implemented; skipping",
-				"username", user.Spec.Username)
+			fc, err := r.Clients.Forgejo()
+			if err == nil {
+				if delErr := fc.DeleteUser(ctx, user.Spec.Username); delErr != nil {
+					logger.Error(delErr, "failed to delete Forgejo user, continuing with finalizer removal",
+						"username", user.Spec.Username)
+				} else {
+					logger.Info("Forgejo user deleted", "username", user.Spec.Username)
+				}
+			} else {
+				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal")
+			}
 		}
 
 		// Revoke registry API key if one was provisioned.

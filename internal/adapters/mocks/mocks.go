@@ -217,3 +217,7 @@ func (m *ForgejoMock) RemoveCollaborator(_ context.Context, _, _, _ string) erro
 func (m *ForgejoMock) ListCollaborators(_ context.Context, _, _ string) ([]string, error) {
 	return nil, nil
 }
+
+func (m *ForgejoMock) DeleteUser(_ context.Context, _ string) error {
+	return nil
+}

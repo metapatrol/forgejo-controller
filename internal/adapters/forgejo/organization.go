@@ -209,6 +209,15 @@ func (c *GiteaClient) EnsureTeamMembership(_ context.Context, orgName, teamName,
 }
 
 // DeleteOrg deletes a Forgejo organization by name.
+// DeleteUser deletes a Forgejo user by username (admin operation).
+func (c *GiteaClient) DeleteUser(_ context.Context, username string) error {
+	_, err := c.inner.AdminDeleteUser(username)
+	if err != nil {
+		return fmt.Errorf("deleting user %q: %w", username, err)
+	}
+	return nil
+}
+
 func (c *GiteaClient) DeleteOrg(_ context.Context, name string) error {
 	_, err := c.inner.DeleteOrg(name)
 	if err != nil {
