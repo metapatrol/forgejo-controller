@@ -40,16 +40,11 @@ func (c *Client) EnsureSecret(target SecretTarget, name, value string, events []
 
 // RepoIDByName looks up the Woodpecker repo ID by full name (owner/repo).
 func (c *Client) RepoIDByName(fullName string) (int64, error) {
-	repos, err := c.inner.RepoList(wp.RepoListOptions{All: true})
+	repo, err := c.inner.RepoLookup(fullName)
 	if err != nil {
-		return 0, fmt.Errorf("listing repos: %w", err)
+		return 0, fmt.Errorf("looking up repo %s: %w", fullName, err)
 	}
-	for _, r := range repos {
-		if r.FullName == fullName {
-			return r.ID, nil
-		}
-	}
-	return 0, fmt.Errorf("repo %s not found in woodpecker", fullName)
+	return repo.ID, nil
 }
 
 // OrgIDByName looks up the Woodpecker org ID by name.
