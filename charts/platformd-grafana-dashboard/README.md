@@ -1,4 +1,4 @@
-# platform-operator-grafana-dashboard
+# platformd-grafana-dashboard
 
 Grafana dashboard for the platform-operator (deployed as a ConfigMap for the Grafana sidecar)
 

@@ -37,27 +37,27 @@ steps:
         path:
           include: ["charts/**"]
     commands:
-      - cp charts/platform-operator/README.md /tmp/readme-platform-operator-original.md
-      - cp charts/platform-operator-grafana-dashboard/README.md /tmp/readme-grafana-dashboard-original.md
-      - helm-docs --chart-search-root charts/platform-operator --output-file README.md --log-level warning
-      - helm-docs --chart-search-root charts/platform-operator-grafana-dashboard --output-file README.md --log-level warning
+      - cp charts/platformd/README.md /tmp/readme-platform-operator-original.md
+      - cp charts/platformd-grafana-dashboard/README.md /tmp/readme-grafana-dashboard-original.md
+      - helm-docs --chart-search-root charts/platformd --output-file README.md --log-level warning
+      - helm-docs --chart-search-root charts/platformd-grafana-dashboard --output-file README.md --log-level warning
       - |
         FAIL=0
-        if ! diff -q /tmp/readme-platform-operator-original.md charts/platform-operator/README.md > /dev/null 2>&1; then
-          echo "ERROR: charts/platform-operator/README.md is out of date."
-          echo "Run: helm-docs --chart-search-root charts/platform-operator --output-file README.md"
-          diff /tmp/readme-platform-operator-original.md charts/platform-operator/README.md || true
+        if ! diff -q /tmp/readme-platform-operator-original.md charts/platformd/README.md > /dev/null 2>&1; then
+          echo "ERROR: charts/platformd/README.md is out of date."
+          echo "Run: helm-docs --chart-search-root charts/platformd --output-file README.md"
+          diff /tmp/readme-platform-operator-original.md charts/platformd/README.md || true
           FAIL=1
         else
-          echo "charts/platform-operator/README.md is up to date."
+          echo "charts/platformd/README.md is up to date."
         fi
-        if ! diff -q /tmp/readme-grafana-dashboard-original.md charts/platform-operator-grafana-dashboard/README.md > /dev/null 2>&1; then
-          echo "ERROR: charts/platform-operator-grafana-dashboard/README.md is out of date."
-          echo "Run: helm-docs --chart-search-root charts/platform-operator-grafana-dashboard --output-file README.md"
-          diff /tmp/readme-grafana-dashboard-original.md charts/platform-operator-grafana-dashboard/README.md || true
+        if ! diff -q /tmp/readme-grafana-dashboard-original.md charts/platformd-grafana-dashboard/README.md > /dev/null 2>&1; then
+          echo "ERROR: charts/platformd-grafana-dashboard/README.md is out of date."
+          echo "Run: helm-docs --chart-search-root charts/platformd-grafana-dashboard --output-file README.md"
+          diff /tmp/readme-grafana-dashboard-original.md charts/platformd-grafana-dashboard/README.md || true
           FAIL=1
         else
-          echo "charts/platform-operator-grafana-dashboard/README.md is up to date."
+          echo "charts/platformd-grafana-dashboard/README.md is up to date."
         fi
         [ $FAIL -eq 0 ] || exit 1
 
@@ -69,7 +69,7 @@ steps:
     when:
       - event: [push, pull_request]
         path:
-          include: ["api/v1alpha1/**", "charts/platform-operator/crds/**"]
+          include: ["api/v1alpha1/**", "charts/platformd/crds/**"]
     commands:
       - apk add --no-cache git curl
       - |
@@ -81,9 +81,9 @@ steps:
         FAIL=0
         for f in /tmp/crd-check/*.yaml; do
           name=$(basename "$f")
-          target="charts/platform-operator/crds/$name"
+          target="charts/platformd/crds/$name"
           if [ ! -f "$target" ]; then
-            echo "ERROR: $name missing from charts/platform-operator/crds/"
+            echo "ERROR: $name missing from charts/platformd/crds/"
             FAIL=1
           elif ! diff -q "$f" "$target" > /dev/null 2>&1; then
             echo "ERROR: $name is out of date. Run: make generate-crds"
@@ -415,7 +415,7 @@ steps:
         REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
         echo "$ZOT_TOKEN" | helm registry login "$REGISTRY" \
           --username "$ZOT_USERNAME" --password-stdin --insecure
-        for CHART_DIR in charts/platform-operator charts/platform-operator-grafana-dashboard; do
+        for CHART_DIR in charts/platformd charts/platformd-grafana-dashboard; do
           CHART_NAME=$(basename "$CHART_DIR")
           echo "Processing chart: $CHART_NAME (version $VERSION)..."
           sed -i "s/^version:.*/version: $VERSION/" "$CHART_DIR/Chart.yaml"

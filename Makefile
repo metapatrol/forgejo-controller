@@ -54,14 +54,14 @@ generate:
 install-tools:
 	go install sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_GEN_VERSION)
 
-# Generate CRD manifests from CRD type annotations into charts/platform-operator/crds/
+# Generate CRD manifests from CRD type annotations into charts/platformd/crds/
 # CRDs are managed by Flux (install.crds/upgrade.crds: CreateReplace in HelmRelease).
 generate-crds:
-	@mkdir -p charts/platform-operator/crds
+	@mkdir -p charts/platformd/crds
 	controller-gen crd:generateEmbeddedObjectMeta=true \
 		paths="./api/v1alpha1/..." \
-		output:crd:artifacts:config=charts/platform-operator/crds
-	@echo "Done. CRDs updated in charts/platform-operator/crds/"
+		output:crd:artifacts:config=charts/platformd/crds
+	@echo "Done. CRDs updated in charts/platformd/crds/"
 
 # Generate Helm chart documentation (README.md) via helm-docs
 helm-docs:
@@ -69,11 +69,11 @@ helm-docs:
 
 # Lint the Helm chart
 helm-lint:
-	helm lint charts/platform-operator
+	helm lint charts/platformd
 
 # Package the Helm chart
 helm-package:
-	helm package charts/platform-operator --destination bin/
+	helm package charts/platformd --destination bin/
 
 # Cross-compile platformctl for all supported platforms
 build-platformctl-all:
