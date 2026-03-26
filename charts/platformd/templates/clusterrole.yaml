@@ -10,30 +10,36 @@ rules:
   - apiGroups: ["metapatrol.local"]
     resources:
       - platforms
+      - platformusers
       - forgeorganizations
       - forgerepositories
       - forgeteams
       - teammembers
+      - ciglobalsecrets
       - ciorganizationsecrets
       - cirepositorysecrets
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["metapatrol.local"]
     resources:
       - platforms/status
+      - platformusers/status
       - forgeorganizations/status
       - forgerepositories/status
       - forgeteams/status
       - teammembers/status
+      - ciglobalsecrets/status
       - ciorganizationsecrets/status
       - cirepositorysecrets/status
     verbs: ["get", "update", "patch"]
   - apiGroups: ["metapatrol.local"]
     resources:
       - platforms/finalizers
+      - platformusers/finalizers
       - forgeorganizations/finalizers
       - forgerepositories/finalizers
       - forgeteams/finalizers
       - teammembers/finalizers
+      - ciglobalsecrets/finalizers
       - ciorganizationsecrets/finalizers
       - cirepositorysecrets/finalizers
     verbs: ["update"]
