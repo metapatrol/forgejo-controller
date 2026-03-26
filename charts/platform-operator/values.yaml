@@ -3,7 +3,7 @@
 replicaCount: 1
 
 image:
-  repository: zot.metapatrol.local/platform/platform-operator
+  repository: zot.metapatrol.local/images/platform/platformd
   pullPolicy: IfNotPresent
   tag: ""  # Defaults to .Chart.AppVersion
 
