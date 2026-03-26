@@ -25,6 +25,7 @@ const (
 	conditionTypeSynced = "Synced"
 	phaseReady          = "Ready"
 	phaseError          = "Error"
+	phaseWaiting        = "Waiting"
 )
 
 // PlatformReconciler reconciles a Platform object.

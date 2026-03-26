@@ -62,18 +62,24 @@ func (r *TeamMemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	var platformUser platformv1alpha1.PlatformUser
 	if err := r.Get(ctx, client.ObjectKey{Name: member.Spec.UserRef}, &platformUser); err != nil {
 		if apierrors.IsNotFound(err) {
-			logger.Info("PlatformUser not found, requeuing", "userRef", member.Spec.UserRef)
-			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+			logger.Info("PlatformUser not found, waiting", "userRef", member.Spec.UserRef)
+			if statusErr := r.setStatus(ctx, &member, phaseWaiting, fmt.Sprintf("waiting for PlatformUser %q to be created", member.Spec.UserRef)); statusErr != nil {
+				logger.Error(statusErr, "failed to update TeamMember status")
+			}
+			return ctrl.Result{RequeueAfter: requeueBackoff(member.Status.RetryCount)}, nil
 		}
 		return ctrl.Result{}, err
 	}
 
 	// Check if PlatformUser is ready
 	if platformUser.Status.Phase != phaseReady {
-		logger.Info("PlatformUser not ready, requeuing",
+		logger.Info("PlatformUser not ready, waiting",
 			"userRef", member.Spec.UserRef,
 			"phase", platformUser.Status.Phase)
-		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		if statusErr := r.setStatus(ctx, &member, phaseWaiting, fmt.Sprintf("waiting for PlatformUser %q to become Ready (current: %s)", member.Spec.UserRef, platformUser.Status.Phase)); statusErr != nil {
+			logger.Error(statusErr, "failed to update TeamMember status")
+		}
+		return ctrl.Result{RequeueAfter: requeueBackoff(member.Status.RetryCount)}, nil
 	}
 
 	forgeClient, err := r.Clients.Forgejo()
