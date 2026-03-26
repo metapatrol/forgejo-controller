@@ -21,7 +21,9 @@ type Interface interface {
 	EnsureSecret(target SecretTarget, name, value string, events []string) error
 
 	// EnsureGlobalSecret creates or updates a global (instance-level) Woodpecker secret.
-	EnsureGlobalSecret(name, value string) error
+	// Events specifies which pipeline events the secret is available for.
+	// If empty, defaults to all events.
+	EnsureGlobalSecret(name, value string, events []string) error
 
 	// DeleteGlobalSecret removes a global (instance-level) Woodpecker secret by name.
 	DeleteGlobalSecret(name string) error

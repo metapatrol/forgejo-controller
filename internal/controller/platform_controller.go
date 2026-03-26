@@ -115,7 +115,7 @@ func (r *PlatformReconciler) ensureRegistryGlobalSecrets(ctx context.Context, pl
 		"zot_token":    token,
 	}
 	for name, value := range secrets {
-		if err := wp.EnsureGlobalSecret(name, value); err != nil {
+		if err := wp.EnsureGlobalSecret(name, value, nil); err != nil {
 			return fmt.Errorf("ensuring woodpecker global secret %s: %w", name, err)
 		}
 	}

@@ -138,10 +138,17 @@ func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permissio
 		}
 	}
 
-	// Create team
+	// Create team with default repo units
 	team, _, err := c.inner.CreateTeam(orgName, gitea.CreateTeamOption{
 		Name:       teamName,
 		Permission: access,
+		Units: []gitea.RepoUnitType{
+			gitea.RepoUnitCode,
+			gitea.RepoUnitIssues,
+			gitea.RepoUnitPulls,
+			gitea.RepoUnitReleases,
+			gitea.RepoUnitWiki,
+		},
 	})
 	if err != nil {
 		return 0, fmt.Errorf("creating team %s in org %s: %w", teamName, orgName, err)

@@ -147,7 +147,7 @@ func (m *WoodpeckerMock) RepoIDByName(_ string) (int64, error) {
 	return m.RepoID, nil
 }
 
-func (m *WoodpeckerMock) EnsureGlobalSecret(name, value string) error {
+func (m *WoodpeckerMock) EnsureGlobalSecret(name, value string, events []string) error {
 	m.EnsureGlobalSecretCalled = true
 	m.SecretName = name
 	m.SecretValue = value
