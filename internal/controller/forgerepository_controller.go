@@ -66,10 +66,13 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 
 	// Ensure the repository exists in Forgejo.
 	result, err := forgeClient.EnsureRepo(ctx, forgejoAdapter.RepoSpec{
-		Owner:       repo.Spec.OrganizationRef,
-		Name:        repo.Name,
-		Description: repo.Spec.Description,
-		Private:     repo.Spec.Private,
+		Owner:         repo.Spec.OrganizationRef,
+		Name:          repo.Name,
+		Description:   repo.Spec.Description,
+		Private:       repo.Spec.Private,
+		DefaultBranch: repo.Spec.DefaultBranch,
+		AutoInit:      repo.Spec.AutoInit,
+		Topics:        repo.Spec.Topics,
 	})
 	if err != nil {
 		logger.Error(err, "failed to ensure ForgeRepository", "repo", repo.Name, "org", repo.Spec.OrganizationRef)

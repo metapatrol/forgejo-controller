@@ -18,6 +18,19 @@ type ForgeRepositorySpec struct {
 	// +optional
 	Private bool `json:"private,omitempty"`
 
+	// DefaultBranch is the default branch name for the repository.
+	// +optional
+	// +kubebuilder:default=main
+	DefaultBranch string `json:"defaultBranch,omitempty"`
+
+	// AutoInit initializes the repository with a README on creation.
+	// +optional
+	AutoInit bool `json:"autoInit,omitempty"`
+
+	// Topics are labels/tags for the repository.
+	// +optional
+	Topics []string `json:"topics,omitempty"`
+
 	// CI controls whether Woodpecker CI is activated for this repository.
 	// +optional
 	CI *ForgeRepositoryCISpec `json:"ci,omitempty"`

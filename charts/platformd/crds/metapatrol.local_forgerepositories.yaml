@@ -53,6 +53,10 @@ spec:
             description: ForgeRepositorySpec defines the desired state of a Forgejo
               repository.
             properties:
+              autoInit:
+                description: AutoInit initializes the repository with a README on
+                  creation.
+                type: boolean
               ci:
                 description: CI controls whether Woodpecker CI is activated for this
                   repository.
@@ -87,6 +91,10 @@ spec:
                   - userRef
                   type: object
                 type: array
+              defaultBranch:
+                default: main
+                description: DefaultBranch is the default branch name for the repository.
+                type: string
               deletionPolicy:
                 description: |-
                   DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
@@ -106,6 +114,11 @@ spec:
               private:
                 description: Private controls whether the repository is private.
                 type: boolean
+              topics:
+                description: Topics are labels/tags for the repository.
+                items:
+                  type: string
+                type: array
             required:
             - organizationRef
             type: object

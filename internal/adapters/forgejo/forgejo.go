@@ -123,10 +123,13 @@ type UserSpec struct {
 
 // RepoSpec describes the desired state of a Forgejo repository.
 type RepoSpec struct {
-	Owner       string
-	Name        string
-	Description string
-	Private     bool
+	Owner         string
+	Name          string
+	Description   string
+	Private       bool
+	DefaultBranch string
+	AutoInit      bool
+	Topics        []string
 }
 
 // RepoResult holds the observed state after reconciliation.
@@ -274,15 +277,25 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 	}
 
 	if resp != nil && resp.StatusCode == http.StatusNotFound {
+				defaultBranch := spec.DefaultBranch
+		if defaultBranch == "" {
+			defaultBranch = "main"
+		}
 		created, _, err := g.inner.CreateOrgRepo(spec.Owner, gitea.CreateRepoOption{
 			Name:          spec.Name,
 			Description:   spec.Description,
 			Private:       spec.Private,
-			AutoInit:      true,
-			DefaultBranch: "main",
+			AutoInit:      spec.AutoInit,
+			DefaultBranch: defaultBranch,
 		})
 		if err != nil {
 			return RepoResult{}, fmt.Errorf("creating repo %s/%s: %w", spec.Owner, spec.Name, err)
+		}
+		// Set topics on newly created repo
+		if len(spec.Topics) > 0 {
+			if _, err := g.inner.SetRepoTopics(spec.Owner, spec.Name, spec.Topics); err != nil {
+				return RepoResult{}, fmt.Errorf("setting topics for %s/%s: %w", spec.Owner, spec.Name, err)
+			}
 		}
 		return RepoResult{ID: created.ID, HTMLURL: created.HTMLURL, Exists: true}, nil
 	}
@@ -295,7 +308,14 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 		if err != nil {
 			return RepoResult{}, fmt.Errorf("updating repo %s/%s: %w", spec.Owner, spec.Name, err)
 		}
-		return RepoResult{ID: updated.ID, HTMLURL: updated.HTMLURL, Exists: true}, nil
+		repo = updated
+	}
+
+	// Sync topics if specified
+	if len(spec.Topics) > 0 {
+		if _, err := g.inner.SetRepoTopics(spec.Owner, spec.Name, spec.Topics); err != nil {
+			return RepoResult{}, fmt.Errorf("setting topics for %s/%s: %w", spec.Owner, spec.Name, err)
+		}
 	}
 
 	return RepoResult{ID: repo.ID, HTMLURL: repo.HTMLURL, Exists: true}, nil

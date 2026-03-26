@@ -6,5 +6,10 @@ spec:
   organizationRef: platform
   description: My service repository
   private: false
+  defaultBranch: main
+  autoInit: false
+  topics:
+    - golang
+    - platform
   ci:
     enabled: true
