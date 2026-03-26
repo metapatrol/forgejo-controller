@@ -1,3 +1,10 @@
+## [1.1.3](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.1.2...v1.1.3) (2026-03-26)
+
+
+### Bug Fixes
+
+* pass --disable-webhooks flag when webhook.enabled is false ([9b59fd7](https://forgejo.metapatrol.local/platform/platform-operator/commit/9b59fd7473b5242afe86afd3252dfe321acbf4cd))
+
 ## [1.1.2](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.1.1...v1.1.2) (2026-03-26)
 
 
