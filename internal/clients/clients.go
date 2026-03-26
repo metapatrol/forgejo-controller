@@ -92,20 +92,36 @@ func (s *Store) SetZotForTest(z zot.Interface) {
 // It resolves token secrets from the operator's own namespace (OPERATOR_NAMESPACE env var).
 func (s *Store) Refresh(ctx context.Context, k8s client.Client, platform *platformv1alpha1.Platform) error {
 	ns := OperatorNamespace()
-	forgejoToken, err := resolveSecret(ctx, k8s, ns, platform.Spec.Forgejo.TokenSecretRef)
-	if err != nil {
-		return fmt.Errorf("resolving forgejo token: %w", err)
+
+	// Build Forgejo config — either token or basic auth.
+	forgejoCfg := forgejo.Config{
+		URL:      platform.Spec.Forgejo.URL,
+		Insecure: platform.Spec.Forgejo.Insecure,
 	}
+	switch {
+	case platform.Spec.Forgejo.TokenSecretRef != nil:
+		token, err := resolveSecret(ctx, k8s, ns, *platform.Spec.Forgejo.TokenSecretRef)
+		if err != nil {
+			return fmt.Errorf("resolving forgejo token: %w", err)
+		}
+		forgejoCfg.AdminToken = token
+	case platform.Spec.Forgejo.CredentialsSecretRef != nil:
+		creds, err := resolveCredentials(ctx, k8s, ns, *platform.Spec.Forgejo.CredentialsSecretRef)
+		if err != nil {
+			return fmt.Errorf("resolving forgejo credentials: %w", err)
+		}
+		forgejoCfg.Username = creds.username
+		forgejoCfg.Password = creds.password
+	default:
+		return fmt.Errorf("forgejo: either tokenSecretRef or credentialsSecretRef must be set")
+	}
+
 	woodpeckerToken, err := resolveSecret(ctx, k8s, ns, platform.Spec.Woodpecker.TokenSecretRef)
 	if err != nil {
 		return fmt.Errorf("resolving woodpecker token: %w", err)
 	}
 
-	forgejoClient, err := forgejo.New(forgejo.Config{
-		URL:        platform.Spec.Forgejo.URL,
-		AdminToken: forgejoToken,
-		Insecure:   platform.Spec.Forgejo.Insecure,
-	})
+	forgejoClient, err := forgejo.New(forgejoCfg)
 	if err != nil {
 		return fmt.Errorf("building forgejo client: %w", err)
 	}
@@ -138,6 +154,29 @@ func OperatorNamespace() string {
 		return ns
 	}
 	return "default" // fallback for local development without Downward API
+}
+
+type credentials struct {
+	username string
+	password string
+}
+
+// resolveCredentials reads username and password from a Kubernetes Secret.
+// The secret must contain "username" and "password" keys.
+func resolveCredentials(ctx context.Context, k8s client.Client, namespace string, ref corev1.SecretKeySelector) (credentials, error) {
+	var secret corev1.Secret
+	if err := k8s.Get(ctx, client.ObjectKey{Namespace: namespace, Name: ref.Name}, &secret); err != nil {
+		return credentials{}, fmt.Errorf("getting secret %s/%s: %w", namespace, ref.Name, err)
+	}
+	username, ok := secret.Data["username"]
+	if !ok {
+		return credentials{}, fmt.Errorf("key \"username\" not found in secret %s/%s", namespace, ref.Name)
+	}
+	password, ok := secret.Data["password"]
+	if !ok {
+		return credentials{}, fmt.Errorf("key \"password\" not found in secret %s/%s", namespace, ref.Name)
+	}
+	return credentials{username: string(username), password: string(password)}, nil
 }
 
 // resolveSecret reads a secret value from a Kubernetes Secret in the given namespace.

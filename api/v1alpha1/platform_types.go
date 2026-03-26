@@ -23,13 +23,20 @@ type PlatformSpec struct {
 }
 
 // ForgejoConfig holds connection details for a Forgejo instance.
+// Exactly one of tokenSecretRef or credentialsSecretRef must be set.
 type ForgejoConfig struct {
 	// URL is the base URL of the Forgejo instance (e.g. https://forgejo.example.com).
 	// +kubebuilder:validation:Format=uri
 	URL string `json:"url"`
 
 	// TokenSecretRef references a Kubernetes Secret containing the admin API token.
-	TokenSecretRef corev1.SecretKeySelector `json:"tokenSecretRef"`
+	// +optional
+	TokenSecretRef *corev1.SecretKeySelector `json:"tokenSecretRef,omitempty"`
+
+	// CredentialsSecretRef references a Kubernetes Secret containing username and password
+	// for basic authentication. The secret must have "username" and "password" keys.
+	// +optional
+	CredentialsSecretRef *corev1.SecretKeySelector `json:"credentialsSecretRef,omitempty"`
 
 	// Insecure skips TLS verification. Only for internal CAs.
 	// +optional

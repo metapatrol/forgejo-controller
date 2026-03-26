@@ -48,8 +48,13 @@ func (v *PlatformValidator) validate(p *platformv1alpha1.Platform) error {
 	if p.Spec.Forgejo.URL == "" {
 		return fmt.Errorf("spec.forgejo.url must not be empty")
 	}
-	if p.Spec.Forgejo.TokenSecretRef.Name == "" {
-		return fmt.Errorf("spec.forgejo.tokenSecretRef.name must not be empty")
+	hasToken := p.Spec.Forgejo.TokenSecretRef != nil && p.Spec.Forgejo.TokenSecretRef.Name != ""
+	hasCreds := p.Spec.Forgejo.CredentialsSecretRef != nil && p.Spec.Forgejo.CredentialsSecretRef.Name != ""
+	if !hasToken && !hasCreds {
+		return fmt.Errorf("spec.forgejo: either tokenSecretRef or credentialsSecretRef must be set")
+	}
+	if hasToken && hasCreds {
+		return fmt.Errorf("spec.forgejo: only one of tokenSecretRef or credentialsSecretRef may be set")
 	}
 	return nil
 }

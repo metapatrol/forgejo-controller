@@ -50,7 +50,7 @@ func newPlatformWithRegistry() *platformv1alpha1.Platform {
 		Spec: platformv1alpha1.PlatformSpec{
 			Forgejo: platformv1alpha1.ForgejoConfig{
 				URL:            "https://forgejo.example.com",
-				TokenSecretRef: corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "fj-secret"}, Key: "token"},
+				TokenSecretRef: &corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "fj-secret"}, Key: "token"},
 			},
 			Woodpecker: platformv1alpha1.WoodpeckerConfig{
 				URL:            "https://ci.example.com",
@@ -365,7 +365,7 @@ func TestPlatformUserReconciler_RegistrySkippedWhenNotConfigured(t *testing.T) {
 		Spec: platformv1alpha1.PlatformSpec{
 			Forgejo: platformv1alpha1.ForgejoConfig{
 				URL:            "https://forgejo.example.com",
-				TokenSecretRef: corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "fj"}, Key: "token"},
+				TokenSecretRef: &corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "fj"}, Key: "token"},
 			},
 			Woodpecker: platformv1alpha1.WoodpeckerConfig{
 				URL:            "https://ci.example.com",

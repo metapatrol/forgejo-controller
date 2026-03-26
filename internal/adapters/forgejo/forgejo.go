@@ -27,11 +27,16 @@ import (
 )
 
 // Config holds the configuration for connecting to Forgejo.
+// Exactly one of AdminToken or Username+Password must be set.
 type Config struct {
 	// URL is the base URL of the Forgejo instance (e.g. https://forgejo.example.com).
 	URL string
 	// AdminToken is a Forgejo admin API token.
 	AdminToken string
+	// Username for basic authentication.
+	Username string
+	// Password for basic authentication.
+	Password string
 	// Insecure skips TLS verification (development only).
 	Insecure bool
 }
@@ -127,8 +132,14 @@ type GiteaClient struct {
 
 // New creates a new GiteaClient from the given config.
 func New(cfg Config) (*GiteaClient, error) {
-	opts := []gitea.ClientOption{
-		gitea.SetToken(cfg.AdminToken),
+	var opts []gitea.ClientOption
+	switch {
+	case cfg.AdminToken != "":
+		opts = append(opts, gitea.SetToken(cfg.AdminToken))
+	case cfg.Username != "" && cfg.Password != "":
+		opts = append(opts, gitea.SetBasicAuth(cfg.Username, cfg.Password))
+	default:
+		return nil, fmt.Errorf("either AdminToken or Username+Password must be set")
 	}
 	if cfg.Insecure {
 		httpClient := &http.Client{

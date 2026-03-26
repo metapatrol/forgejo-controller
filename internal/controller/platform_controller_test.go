@@ -19,7 +19,7 @@ func newPlatformWithSecrets(forgejoSecret, woodpeckerSecret string) *platformv1a
 		Spec: platformv1alpha1.PlatformSpec{
 			Forgejo: platformv1alpha1.ForgejoConfig{
 				URL: "https://forgejo.example.com",
-				TokenSecretRef: corev1.SecretKeySelector{
+				TokenSecretRef: &corev1.SecretKeySelector{
 					LocalObjectReference: corev1.LocalObjectReference{Name: forgejoSecret},
 					Key:                  "token",
 				},

@@ -191,12 +191,16 @@ func resolveSecret(ctx context.Context, k8s client.Client, namespace string, ref
 }
 
 // referencesSecret returns true if the Platform references the given secret name
-// in any of its tokenSecretRef fields.
+// in any of its secretRef fields.
 func referencesSecret(platform *platformv1alpha1.Platform, secretName string) bool {
-	refs := []corev1.SecretKeySelector{
-		platform.Spec.Forgejo.TokenSecretRef,
-		platform.Spec.Woodpecker.TokenSecretRef,
+	var refs []corev1.SecretKeySelector
+	if platform.Spec.Forgejo.TokenSecretRef != nil {
+		refs = append(refs, *platform.Spec.Forgejo.TokenSecretRef)
 	}
+	if platform.Spec.Forgejo.CredentialsSecretRef != nil {
+		refs = append(refs, *platform.Spec.Forgejo.CredentialsSecretRef)
+	}
+	refs = append(refs, platform.Spec.Woodpecker.TokenSecretRef)
 	if platform.Spec.Registry != nil {
 		refs = append(refs, platform.Spec.Registry.AdminSecretRef)
 	}

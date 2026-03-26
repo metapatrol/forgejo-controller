@@ -17,7 +17,7 @@ func validPlatform() *platformv1alpha1.Platform {
 		Spec: platformv1alpha1.PlatformSpec{
 			Forgejo: platformv1alpha1.ForgejoConfig{
 				URL: "https://forgejo.example.com",
-				TokenSecretRef: corev1.SecretKeySelector{
+				TokenSecretRef: &corev1.SecretKeySelector{
 					LocalObjectReference: corev1.LocalObjectReference{Name: "forgejo-token"},
 					Key:                  "token",
 				},
@@ -54,15 +54,15 @@ func TestPlatformValidator_ValidateCreate_MissingURL(t *testing.T) {
 	}
 }
 
-func TestPlatformValidator_ValidateCreate_MissingTokenSecretRef(t *testing.T) {
+func TestPlatformValidator_ValidateCreate_MissingAuth(t *testing.T) {
 	v := &webhook.PlatformValidator{}
 	p := validPlatform()
-	p.Spec.Forgejo.TokenSecretRef.Name = ""
+	p.Spec.Forgejo.TokenSecretRef = nil
 	_, err := v.ValidateCreate(context.Background(), p)
 	if err == nil {
-		t.Fatal("expected error for missing tokenSecretRef.name, got nil")
+		t.Fatal("expected error for missing auth, got nil")
 	}
-	if err.Error() != "spec.forgejo.tokenSecretRef.name must not be empty" {
+	if err.Error() != "spec.forgejo: either tokenSecretRef or credentialsSecretRef must be set" {
 		t.Fatalf("unexpected error message: %v", err)
 	}
 }
