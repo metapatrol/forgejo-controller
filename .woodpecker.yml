@@ -1,7 +1,5 @@
 when:
-  - event: [push, pull_request]
-    branch: [main, develop]
-  - event: [tag, release]
+  - event: [push, pull_request, tag, release]
 
 clone:
   git:
@@ -213,48 +211,6 @@ steps:
         buildah login --username "$ZOT_USERNAME" --password "$ZOT_PASSWORD" --tls-verify=false "$REGISTRY"
         buildah push --tls-verify=false "$REGISTRY/platform/platformctl:latest"
         buildah push --tls-verify=false "$REGISTRY/platform/platformctl:$CI_COMMIT_SHA"
-
-  # ─── Helm Docs (main push only) ─────────────────────────────────
-
-  helm-docs-generate:
-    image: jnorwood/helm-docs:latest
-    when:
-      - event: push
-        branch: main
-    commands:
-      - helm-docs --chart-search-root charts/platform-operator --output-file README.md --log-level warning
-      - helm-docs --chart-search-root charts/platform-operator-grafana-dashboard --output-file README.md --log-level warning
-
-  helm-docs-commit:
-    image: alpine
-    environment:
-      GIT_AUTHOR_NAME: "automation"
-      GIT_AUTHOR_EMAIL: "automation@metapatrol.local"
-      GIT_COMMITTER_NAME: "automation"
-      GIT_COMMITTER_EMAIL: "automation@metapatrol.local"
-      GIT_SSL_NO_VERIFY: "true"
-      AUTOMATION_TOKEN:
-        from_secret: automation_token
-    when:
-      - event: push
-        branch: main
-    commands:
-      - apk add --no-cache git
-      - |
-        CHANGED=0
-        git diff --quiet charts/platform-operator/README.md || CHANGED=1
-        git diff --quiet charts/platform-operator-grafana-dashboard/README.md || CHANGED=1
-        if [ $CHANGED -eq 0 ]; then
-          echo "helm-docs READMEs unchanged, nothing to commit."
-        else
-          git config user.name "$GIT_AUTHOR_NAME"
-          git config user.email "$GIT_AUTHOR_EMAIL"
-          git remote set-url origin "https://automation:$AUTOMATION_TOKEN@forgejo.metapatrol.local/${CI_REPO}.git"
-          git add charts/platform-operator/README.md charts/platform-operator-grafana-dashboard/README.md
-          git commit -m "chore: regenerate helm-docs READMEs [skip ci]"
-          git push origin HEAD:main
-          echo "helm-docs READMEs updated and pushed."
-        fi
 
   # ─── Semantic Release (main push only) ──────────────────────────
 
