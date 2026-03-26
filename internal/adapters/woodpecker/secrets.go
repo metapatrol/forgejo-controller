@@ -13,7 +13,7 @@ type SecretTarget struct {
 }
 
 // defaultSecretEvents is used when no events are specified.
-var defaultSecretEvents = []string{"push", "tag", "pull_request", "deploy", "manual", "cron"}
+var defaultSecretEvents = []string{"push", "tag", "pull_request", "deployment", "manual", "cron"}
 
 // EnsureSecret creates or updates a Woodpecker secret at the repo or org level.
 // If events is empty, all events are allowed.

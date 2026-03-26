@@ -25,7 +25,7 @@ type WoodpeckerSecretSpec struct {
 	// Events restricts the secret to specific pipeline events.
 	// If empty, the secret is available for all events.
 	// +optional
-	// +kubebuilder:validation:Items:Enum=push;tag;pull_request;deploy;manual;cron
+	// +kubebuilder:validation:Items:Enum=push;tag;pull_request;deployment;manual;cron
 	Events []string `json:"events,omitempty"`
 }
 
