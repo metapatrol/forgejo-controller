@@ -108,6 +108,7 @@ func main() {
 		&controller.CIRepositorySecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 		&controller.CIGlobalSecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 		&controller.CICronJobReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.ForgeWebhookReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 	}
 	for _, c := range controllers {
 		if err := c.SetupWithManager(mgr); err != nil {

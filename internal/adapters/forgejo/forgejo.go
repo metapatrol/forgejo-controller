@@ -97,6 +97,13 @@ type Client interface {
 	// ListCollaborators returns the usernames of all collaborators on a repository.
 	ListCollaborators(ctx context.Context, owner, repo string) ([]string, error)
 
+	// --- Webhook management ---
+
+	EnsureRepoWebhook(ctx context.Context, owner, repo string, opts WebhookSpec) (int64, error)
+	EnsureOrgWebhook(ctx context.Context, org string, opts WebhookSpec) (int64, error)
+	DeleteRepoWebhook(ctx context.Context, owner, repo string, hookID int64) error
+	DeleteOrgWebhook(ctx context.Context, org string, hookID int64) error
+
 	// --- Deletion ---
 
 	// DeleteUser deletes a Forgejo user by username (admin operation).

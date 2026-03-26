@@ -35,6 +35,7 @@ func TestCRDScopes(t *testing.T) {
 		"metapatrol.local_ciorganizationsecrets":  "Cluster",
 		"metapatrol.local_cirepositorysecrets":    "Cluster",
 		"metapatrol.local_cicronjobs":             "Cluster",
+		"metapatrol.local_forgewebhooks":         "Cluster",
 		"metapatrol.local_ciglobalsecrets":        "Cluster",
 	}
 

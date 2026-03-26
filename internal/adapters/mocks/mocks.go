@@ -229,3 +229,19 @@ func (m *WoodpeckerMock) EnsureCron(repoID int64, name, schedule, branch string)
 func (m *WoodpeckerMock) DeleteCron(repoID, cronID int64) error {
 	return nil
 }
+
+func (m *ForgejoMock) EnsureRepoWebhook(_ context.Context, _, _ string, _ forgejo.WebhookSpec) (int64, error) {
+	return 1, nil
+}
+
+func (m *ForgejoMock) EnsureOrgWebhook(_ context.Context, _ string, _ forgejo.WebhookSpec) (int64, error) {
+	return 1, nil
+}
+
+func (m *ForgejoMock) DeleteRepoWebhook(_ context.Context, _, _ string, _ int64) error {
+	return nil
+}
+
+func (m *ForgejoMock) DeleteOrgWebhook(_ context.Context, _ string, _ int64) error {
+	return nil
+}
