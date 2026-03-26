@@ -94,7 +94,9 @@ func (r *PlatformUserReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	}
 	if platform != nil && platform.Spec.Registry != nil {
 		if err := r.ensureRegistryKey(ctx, &user, platform); err != nil {
-			return r.fail(ctx, &user, fmt.Sprintf("registry provisioning failed: %v", err))
+			// Treat registry provisioning as non-fatal — log warning and continue.
+			// This handles cases like Zot running without auth (405) or being unreachable.
+			logger.Info("registry provisioning failed (non-fatal, continuing)", "error", err.Error(), "username", user.Spec.Username)
 		}
 	}
 

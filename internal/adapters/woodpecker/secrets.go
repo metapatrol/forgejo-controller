@@ -2,6 +2,7 @@ package woodpecker
 
 import (
 	"fmt"
+	"strings"
 
 	wp "go.woodpecker-ci.org/woodpecker/v3/woodpecker-go/woodpecker"
 )
@@ -129,6 +130,10 @@ func (c *Client) EnsureGlobalSecret(name, value string, events []string) error {
 // Returns nil if the secret does not exist (idempotent).
 func (c *Client) DeleteGlobalSecret(name string) error {
 	if err := c.inner.GlobalSecretDelete(name); err != nil {
+		// 404 is expected when secret doesn't exist — treat as success (idempotent)
+		if strings.Contains(err.Error(), "404") {
+			return nil
+		}
 		return fmt.Errorf("deleting global secret %s: %w", name, err)
 	}
 	return nil
