@@ -37,7 +37,7 @@ func TestCRDScopes(t *testing.T) {
 		"metapatrol.local_ciglobalsecrets":        "Cluster",
 	}
 
-	crdDir := filepath.Join("..", "..", "charts", "platform-operator", "crds")
+	crdDir := filepath.Join("..", "..", "charts", "platformd", "crds")
 	entries, err := os.ReadDir(crdDir)
 	require.NoError(t, err, "CRD directory must exist: %s", crdDir)
 
