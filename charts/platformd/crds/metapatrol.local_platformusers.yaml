@@ -75,9 +75,41 @@ spec:
                 description: ServiceAccount indicates whether this user is a service/bot
                   account.
                 type: boolean
+              ssh:
+                description: |-
+                  SSH configures automatic SSH keypair generation for service accounts.
+                  Mutually exclusive with SSHPublicKey.
+                properties:
+                  autoGenerate:
+                    description: |-
+                      AutoGenerate enables automatic ed25519 keypair generation.
+                      The public key is registered in Forgejo, the private key is stored in a K8s Secret.
+                      Only allowed for serviceAccount users.
+                    type: boolean
+                  privateKeySecretRef:
+                    description: |-
+                      PrivateKeySecretRef specifies where to store the generated private key.
+                      The Secret is created/owned by the operator and garbage collected on CR deletion.
+                    properties:
+                      key:
+                        default: id_ed25519
+                        description: Key is the data key within the Secret. Defaults
+                          to "id_ed25519".
+                        type: string
+                      name:
+                        description: Name is the Secret name.
+                        type: string
+                    required:
+                    - name
+                    type: object
+                required:
+                - autoGenerate
+                - privateKeySecretRef
+                type: object
               sshPublicKey:
-                description: SSHPublicKey is an optional SSH public key to register
-                  for the user in Forgejo.
+                description: |-
+                  SSHPublicKey is an optional SSH public key to register for the user in Forgejo.
+                  Mutually exclusive with SSH.AutoGenerate.
                 type: string
               username:
                 description: Username is the login name used across all integrated
@@ -176,6 +208,14 @@ spec:
               retryCount:
                 description: RetryCount tracks consecutive failed reconciliation attempts.
                 type: integer
+              sshKeyFingerprint:
+                description: SSHKeyFingerprint is the fingerprint of the auto-generated
+                  SSH key.
+                type: string
+              sshSecretName:
+                description: SSHSecretName is the name of the K8s Secret holding the
+                  generated private key.
+                type: string
             type: object
         type: object
     served: true

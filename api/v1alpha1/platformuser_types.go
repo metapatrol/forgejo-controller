@@ -18,8 +18,14 @@ type PlatformUserSpec struct {
 	FullName string `json:"fullName,omitempty"`
 
 	// SSHPublicKey is an optional SSH public key to register for the user in Forgejo.
+	// Mutually exclusive with SSH.AutoGenerate.
 	// +optional
 	SSHPublicKey string `json:"sshPublicKey,omitempty"`
+
+	// SSH configures automatic SSH keypair generation for service accounts.
+	// Mutually exclusive with SSHPublicKey.
+	// +optional
+	SSH *SSHKeyGenSpec `json:"ssh,omitempty"`
 
 	// ServiceAccount indicates whether this user is a service/bot account.
 	// +optional
@@ -29,6 +35,29 @@ type PlatformUserSpec struct {
 	// are cleaned up when the CR is deleted. Defaults to Retain.
 	// +optional
 	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
+}
+
+// SSHKeyGenSpec configures automatic SSH keypair generation.
+type SSHKeyGenSpec struct {
+	// AutoGenerate enables automatic ed25519 keypair generation.
+	// The public key is registered in Forgejo, the private key is stored in a K8s Secret.
+	// Only allowed for serviceAccount users.
+	AutoGenerate bool `json:"autoGenerate"`
+
+	// PrivateKeySecretRef specifies where to store the generated private key.
+	// The Secret is created/owned by the operator and garbage collected on CR deletion.
+	PrivateKeySecretRef SSHPrivateKeySecretRef `json:"privateKeySecretRef"`
+}
+
+// SSHPrivateKeySecretRef references a Secret for storing the generated private key.
+type SSHPrivateKeySecretRef struct {
+	// Name is the Secret name.
+	Name string `json:"name"`
+
+	// Key is the data key within the Secret. Defaults to "id_ed25519".
+	// +optional
+	// +kubebuilder:default=id_ed25519
+	Key string `json:"key,omitempty"`
 }
 
 // PlatformUserStatus defines the observed state of PlatformUser.
@@ -61,6 +90,14 @@ type PlatformUserStatus struct {
 	// RegistrySecretName is the name of the Kubernetes Secret holding the registry credentials.
 	// +optional
 	RegistrySecretName string `json:"registrySecretName,omitempty"`
+
+	// SSHKeyFingerprint is the fingerprint of the auto-generated SSH key.
+	// +optional
+	SSHKeyFingerprint string `json:"sshKeyFingerprint,omitempty"`
+
+	// SSHSecretName is the name of the K8s Secret holding the generated private key.
+	// +optional
+	SSHSecretName string `json:"sshSecretName,omitempty"`
 
 	// RetryCount tracks consecutive failed reconciliation attempts.
 	// +optional

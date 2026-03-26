@@ -85,6 +85,15 @@ func (r *PlatformUserReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		if err := forgeClient.EnsureSSHKey(ctx, user.Spec.Username, keyTitle, user.Spec.SSHPublicKey); err != nil {
 			return r.fail(ctx, &user, fmt.Sprintf("EnsureSSHKey failed: %v", err))
 		}
+	} else if user.Spec.SSH != nil && user.Spec.SSH.AutoGenerate {
+		pubKey, err := r.ensureSSHKeypair(ctx, &user)
+		if err != nil {
+			return r.fail(ctx, &user, fmt.Sprintf("SSH keygen failed: %v", err))
+		}
+		keyTitle := fmt.Sprintf("%s-operator-managed", user.Spec.Username)
+		if err := forgeClient.EnsureSSHKey(ctx, user.Spec.Username, keyTitle, pubKey); err != nil {
+			return r.fail(ctx, &user, fmt.Sprintf("EnsureSSHKey failed: %v", err))
+		}
 	}
 
 	// --- Registry: provision API key if configured ---
@@ -321,4 +330,66 @@ func (r *PlatformUserReconciler) SetupWithManager(mgr ctrl.Manager) error {
 // The user must change it on first login.
 func generateUserInitialPassword(username string) string {
 	return fmt.Sprintf("Change-Me-%s-1!", username)
+}
+
+// ensureSSHKeypair generates an ed25519 keypair if not already present,
+// stores the private key in a K8s Secret, and returns the public key.
+func (r *PlatformUserReconciler) ensureSSHKeypair(ctx context.Context, user *platformv1alpha1.PlatformUser) (string, error) {
+	logger := log.FromContext(ctx)
+	ref := user.Spec.SSH.PrivateKeySecretRef
+	secretKey := ref.Key
+	if secretKey == "" {
+		secretKey = "id_ed25519"
+	}
+
+	// Check if secret already exists with a private key
+	var existing corev1.Secret
+	err := r.Get(ctx, client.ObjectKey{Namespace: clients.OperatorNamespace(), Name: ref.Name}, &existing)
+	if err == nil {
+		// Secret exists — derive public key from stored private key
+		privPEM, ok := existing.Data[secretKey]
+		if ok && len(privPEM) > 0 {
+			pubKey, fingerprint, err := derivePublicKey(privPEM)
+			if err != nil {
+				return "", fmt.Errorf("deriving public key from existing secret: %w", err)
+			}
+			user.Status.SSHKeyFingerprint = fingerprint
+			user.Status.SSHSecretName = ref.Name
+			logger.Info("using existing SSH keypair", "secret", ref.Name, "fingerprint", fingerprint)
+			return pubKey, nil
+		}
+	}
+	if err != nil && !apierrors.IsNotFound(err) {
+		return "", fmt.Errorf("checking existing SSH secret: %w", err)
+	}
+
+	// Generate new ed25519 keypair
+	pubKeyStr, privPEM, fingerprint, err := generateEd25519Keypair(user.Spec.Username)
+	if err != nil {
+		return "", fmt.Errorf("generating ed25519 keypair: %w", err)
+	}
+
+	// Create Secret with private key
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      ref.Name,
+			Namespace: clients.OperatorNamespace(),
+			Labels: map[string]string{
+				"app.kubernetes.io/managed-by": "platform-operator",
+				"platform.metapatrol.local/user": user.Spec.Username,
+			},
+		},
+		Data: map[string][]byte{
+			secretKey:        privPEM,
+			secretKey + ".pub": []byte(pubKeyStr),
+		},
+	}
+	if err := r.Create(ctx, secret); err != nil {
+		return "", fmt.Errorf("creating SSH secret %s: %w", ref.Name, err)
+	}
+
+	user.Status.SSHKeyFingerprint = fingerprint
+	user.Status.SSHSecretName = ref.Name
+	logger.Info("generated SSH keypair", "secret", ref.Name, "fingerprint", fingerprint)
+	return pubKeyStr, nil
 }
