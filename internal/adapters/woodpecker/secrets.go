@@ -12,13 +12,20 @@ type SecretTarget struct {
 	OrgID  int64 // Woodpecker org ID for org-level secret
 }
 
+// defaultSecretEvents is used when no events are specified.
+var defaultSecretEvents = []string{"push", "tag", "pull_request", "deploy", "manual", "cron"}
+
 // EnsureSecret creates or updates a Woodpecker secret at the repo or org level.
-func (c *Client) EnsureSecret(target SecretTarget, name, value string) error {
+// If events is empty, all events are allowed.
+func (c *Client) EnsureSecret(target SecretTarget, name, value string, events []string) error {
+	if len(events) == 0 {
+		events = defaultSecretEvents
+	}
 	if target.RepoID != 0 {
-		return c.ensureRepoSecret(target.RepoID, name, value)
+		return c.ensureRepoSecret(target.RepoID, name, value, events)
 	}
 	if target.OrgID != 0 {
-		return c.ensureOrgSecret(target.OrgID, name, value)
+		return c.ensureOrgSecret(target.OrgID, name, value, events)
 	}
 	return fmt.Errorf("secret target must specify either RepoID or OrgID")
 }
@@ -51,7 +58,7 @@ func (c *Client) OrgIDByName(name string) (int64, error) {
 	return 0, fmt.Errorf("org %s not found in woodpecker", name)
 }
 
-func (c *Client) ensureRepoSecret(repoID int64, name, value string) error {
+func (c *Client) ensureRepoSecret(repoID int64, name, value string, events []string) error {
 	secrets, err := c.inner.SecretList(repoID, wp.SecretListOptions{})
 	if err != nil {
 		return fmt.Errorf("listing secrets for repo %d: %w", repoID, err)
@@ -59,14 +66,14 @@ func (c *Client) ensureRepoSecret(repoID int64, name, value string) error {
 
 	for _, s := range secrets {
 		if s.Name == name {
-			if _, err := c.inner.SecretUpdate(repoID, &wp.Secret{Name: name, Value: value}); err != nil {
+			if _, err := c.inner.SecretUpdate(repoID, &wp.Secret{Name: name, Value: value, Events: events}); err != nil {
 				return fmt.Errorf("updating secret %s in repo %d: %w", name, repoID, err)
 			}
 			return nil
 		}
 	}
 
-	if _, err := c.inner.SecretCreate(repoID, &wp.Secret{Name: name, Value: value}); err != nil {
+	if _, err := c.inner.SecretCreate(repoID, &wp.Secret{Name: name, Value: value, Events: events}); err != nil {
 		return fmt.Errorf("creating secret %s in repo %d: %w", name, repoID, err)
 	}
 	return nil
@@ -121,7 +128,7 @@ func (c *Client) DeleteGlobalSecret(name string) error {
 	return nil
 }
 
-func (c *Client) ensureOrgSecret(orgID int64, name, value string) error {
+func (c *Client) ensureOrgSecret(orgID int64, name, value string, events []string) error {
 	secrets, err := c.inner.OrgSecretList(orgID, wp.SecretListOptions{})
 	if err != nil {
 		return fmt.Errorf("listing secrets for org %d: %w", orgID, err)
@@ -129,14 +136,14 @@ func (c *Client) ensureOrgSecret(orgID int64, name, value string) error {
 
 	for _, s := range secrets {
 		if s.Name == name {
-			if _, err := c.inner.OrgSecretUpdate(orgID, &wp.Secret{Name: name, Value: value}); err != nil {
+			if _, err := c.inner.OrgSecretUpdate(orgID, &wp.Secret{Name: name, Value: value, Events: events}); err != nil {
 				return fmt.Errorf("updating secret %s in org %d: %w", name, orgID, err)
 			}
 			return nil
 		}
 	}
 
-	if _, err := c.inner.OrgSecretCreate(orgID, &wp.Secret{Name: name, Value: value}); err != nil {
+	if _, err := c.inner.OrgSecretCreate(orgID, &wp.Secret{Name: name, Value: value, Events: events}); err != nil {
 		return fmt.Errorf("creating secret %s in org %d: %w", name, orgID, err)
 	}
 	return nil

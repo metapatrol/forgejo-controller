@@ -71,7 +71,7 @@ func (r *CIRepositorySecretReconciler) Reconcile(ctx context.Context, req ctrl.R
 	}
 
 	// Sync secret to Woodpecker.
-	if err := wpClient.EnsureSecret(wpAdapter.SecretTarget{RepoID: repoID}, crs.Spec.Woodpecker.Name, secretValue); err != nil {
+	if err := wpClient.EnsureSecret(wpAdapter.SecretTarget{RepoID: repoID}, crs.Spec.Woodpecker.Name, secretValue, crs.Spec.Woodpecker.Events); err != nil {
 		return r.failCIRepoSecret(ctx, &crs, fmt.Sprintf("EnsureSecret failed: %v", err))
 	}
 

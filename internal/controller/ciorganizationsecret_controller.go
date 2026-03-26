@@ -72,7 +72,7 @@ func (r *CIOrganizationSecretReconciler) Reconcile(ctx context.Context, req ctrl
 	}
 
 	// Sync secret to Woodpecker.
-	if err := wpClient.EnsureSecret(wpAdapter.SecretTarget{OrgID: orgID}, cis.Spec.Woodpecker.Name, secretValue); err != nil {
+	if err := wpClient.EnsureSecret(wpAdapter.SecretTarget{OrgID: orgID}, cis.Spec.Woodpecker.Name, secretValue, cis.Spec.Woodpecker.Events); err != nil {
 		return r.failCIOrgSecret(ctx, &cis, fmt.Sprintf("EnsureSecret failed: %v", err))
 	}
 

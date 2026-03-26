@@ -16,7 +16,9 @@ type Interface interface {
 	EnsureRepoInactive(ctx context.Context, owner, name string) error
 
 	// EnsureSecret creates or updates a secret at repo or org level.
-	EnsureSecret(target SecretTarget, name, value string) error
+	// Events specifies which pipeline events the secret is available for.
+	// If empty, defaults to all events.
+	EnsureSecret(target SecretTarget, name, value string, events []string) error
 
 	// EnsureGlobalSecret creates or updates a global (instance-level) Woodpecker secret.
 	EnsureGlobalSecret(name, value string) error

@@ -34,11 +34,11 @@ func TestWoodpeckerEnsureOrgSecret(t *testing.T) {
 	})
 
 	target := woodpecker.SecretTarget{OrgID: orgID}
-	err := client.EnsureSecret(target, secretName, secretValue)
+	err := client.EnsureSecret(target, secretName, secretValue, nil)
 	require.NoError(t, err, "EnsureSecret (org) should not return an error")
 
 	// Call again — should be idempotent (update path)
-	err = client.EnsureSecret(target, secretName, "updated-value")
+	err = client.EnsureSecret(target, secretName, "updated-value", nil)
 	assert.NoError(t, err, "EnsureSecret (org) should be idempotent")
 }
 
@@ -65,11 +65,11 @@ func TestWoodpeckerEnsureRepoSecret(t *testing.T) {
 	})
 
 	target := woodpecker.SecretTarget{RepoID: repoID}
-	err := client.EnsureSecret(target, secretName, secretValue)
+	err := client.EnsureSecret(target, secretName, secretValue, nil)
 	require.NoError(t, err, "EnsureSecret (repo) should not return an error")
 
 	// Call again — should be idempotent (update path)
-	err = client.EnsureSecret(target, secretName, "updated-value")
+	err = client.EnsureSecret(target, secretName, "updated-value", nil)
 	assert.NoError(t, err, "EnsureSecret (repo) should be idempotent")
 }
 

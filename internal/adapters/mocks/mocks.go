@@ -132,7 +132,7 @@ func (m *WoodpeckerMock) EnsureRepoInactive(_ context.Context, _, _ string) erro
 	return nil
 }
 
-func (m *WoodpeckerMock) EnsureSecret(target woodpecker.SecretTarget, name, value string) error {
+func (m *WoodpeckerMock) EnsureSecret(target woodpecker.SecretTarget, name, value string, events []string) error {
 	m.EnsureSecretCalled = true
 	m.SecretName = name
 	m.SecretValue = value
