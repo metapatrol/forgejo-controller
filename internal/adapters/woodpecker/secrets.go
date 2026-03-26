@@ -13,7 +13,15 @@ type SecretTarget struct {
 }
 
 // defaultSecretEvents is used when no events are specified.
-var defaultSecretEvents = []string{"push", "tag", "pull_request", "deployment", "manual", "cron"}
+// Uses official woodpecker-go constants to prevent typos at compile time.
+var defaultSecretEvents = []string{
+	wp.EventPush,
+	wp.EventTag,
+	wp.EventPull,
+	wp.EventDeploy,
+	wp.EventManual,
+	wp.EventCron,
+}
 
 // EnsureSecret creates or updates a Woodpecker secret at the repo or org level.
 // If events is empty, all events are allowed.
