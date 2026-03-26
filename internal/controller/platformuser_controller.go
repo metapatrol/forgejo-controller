@@ -2,6 +2,8 @@ package controller
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
@@ -68,12 +70,18 @@ func (r *PlatformUserReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
 	}
 
+	// --- Resolve or generate password ---
+	password, err := r.resolvePassword(ctx, &user)
+	if err != nil {
+		return r.fail(ctx, &user, fmt.Sprintf("resolving password: %v", err))
+	}
+
 	// --- Forgejo: ensure user exists ---
 	created, err := forgeClient.EnsureUser(ctx, forgejoAdapter.UserSpec{
 		LoginName: user.Spec.Username,
 		Email:     user.Spec.Email,
 		FullName:  user.Spec.FullName,
-		Password:  generateUserInitialPassword(user.Spec.Username),
+		Password:  password,
 	})
 	if err != nil {
 		return r.fail(ctx, &user, fmt.Sprintf("EnsureUser failed: %v", err))
@@ -334,11 +342,7 @@ func (r *PlatformUserReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Complete(r)
 }
 
-// generateUserInitialPassword generates a deterministic initial password.
-// The user must change it on first login.
-func generateUserInitialPassword(username string) string {
-	return fmt.Sprintf("Change-Me-%s-1!", username)
-}
+
 
 // ensureSSHKeypair generates an ed25519 keypair if not already present,
 // stores the private key in a K8s Secret, and returns the public key.
@@ -400,4 +404,65 @@ func (r *PlatformUserReconciler) ensureSSHKeypair(ctx context.Context, user *pla
 	user.Status.SSHSecretName = ref.Name
 	logger.Info("generated SSH keypair", "secret", ref.Name, "fingerprint", fingerprint)
 	return pubKeyStr, nil
+}
+
+// resolvePassword gets or generates a password for the user.
+// If credentials.secretRef is set and the Secret has a "password" key, use it.
+// Otherwise generate a secure random password and store it in the Secret.
+func (r *PlatformUserReconciler) resolvePassword(ctx context.Context, user *platformv1alpha1.PlatformUser) (string, error) {
+	if user.Spec.Credentials == nil {
+		// No credentials spec — use a generated password (not stored anywhere)
+		return generateSecurePassword()
+	}
+
+	secretName := user.Spec.Credentials.SecretRef
+	ns := clients.OperatorNamespace()
+
+	// Check if Secret already exists
+	var existing corev1.Secret
+	err := r.Get(ctx, client.ObjectKey{Namespace: ns, Name: secretName}, &existing)
+	if err == nil {
+		// Secret exists — use the password if present
+		if pw, ok := existing.Data["password"]; ok && len(pw) > 0 {
+			return string(pw), nil
+		}
+	}
+	if err != nil && !apierrors.IsNotFound(err) {
+		return "", fmt.Errorf("checking credentials secret: %w", err)
+	}
+
+	// Generate new password and store in Secret
+	password, err := generateSecurePassword()
+	if err != nil {
+		return "", err
+	}
+
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      secretName,
+			Namespace: ns,
+			Labels: map[string]string{
+				"app.kubernetes.io/managed-by":   "platform-operator",
+				"platform.metapatrol.local/user": user.Spec.Username,
+			},
+		},
+		Data: map[string][]byte{
+			"username": []byte(user.Spec.Username),
+			"password": []byte(password),
+		},
+	}
+	if err := r.Create(ctx, secret); err != nil && !apierrors.IsAlreadyExists(err) {
+		return "", fmt.Errorf("creating credentials secret %s: %w", secretName, err)
+	}
+
+	return password, nil
+}
+
+// generateSecurePassword creates a random 32-char password.
+func generateSecurePassword() (string, error) {
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("generating random password: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
 }

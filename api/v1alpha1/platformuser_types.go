@@ -31,6 +31,12 @@ type PlatformUserSpec struct {
 	// +optional
 	ServiceAccount bool `json:"serviceAccount,omitempty"`
 
+	// Credentials configures where to store the generated Forgejo password.
+	// If set, the operator stores username + password in the referenced Secret.
+	// If the Secret already contains a "password" key, that password is used instead of generating one.
+	// +optional
+	Credentials *CredentialsSecretSpec `json:"credentials,omitempty"`
+
 	// DeletionPolicy controls whether the external resources (e.g. Forgejo user)
 	// are cleaned up when the CR is deleted. Defaults to Retain.
 	// +optional
@@ -58,6 +64,13 @@ type SSHPrivateKeySecretRef struct {
 	// +optional
 	// +kubebuilder:default=id_ed25519
 	Key string `json:"key,omitempty"`
+}
+
+// CredentialsSecretSpec configures where to store the user's Forgejo credentials.
+type CredentialsSecretSpec struct {
+	// SecretRef is the name of the Secret to store credentials in.
+	// The Secret will contain "username" and "password" keys.
+	SecretRef string `json:"secretRef"`
 }
 
 // PlatformUserStatus defines the observed state of PlatformUser.

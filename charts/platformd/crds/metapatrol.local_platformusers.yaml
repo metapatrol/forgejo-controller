@@ -56,6 +56,20 @@ spec:
             description: PlatformUserSpec defines the desired state of a platform
               user identity.
             properties:
+              credentials:
+                description: |-
+                  Credentials configures where to store the generated Forgejo password.
+                  If set, the operator stores username + password in the referenced Secret.
+                  If the Secret already contains a "password" key, that password is used instead of generating one.
+                properties:
+                  secretRef:
+                    description: |-
+                      SecretRef is the name of the Secret to store credentials in.
+                      The Secret will contain "username" and "password" keys.
+                    type: string
+                required:
+                - secretRef
+                type: object
               deletionPolicy:
                 description: |-
                   DeletionPolicy controls whether the external resources (e.g. Forgejo user)
