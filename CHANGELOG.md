@@ -1,3 +1,10 @@
+## [1.2.2](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.2.1...v1.2.2) (2026-03-26)
+
+
+### Bug Fixes
+
+* use RepoLookup before RepoPost to avoid race condition ([4865294](https://forgejo.metapatrol.local/platform/platform-operator/commit/48652946ed74b676d871cc1a871aa830fa1d3477))
+
 ## [1.2.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.2.0...v1.2.1) (2026-03-26)
 
 
