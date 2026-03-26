@@ -1,3 +1,10 @@
+## [1.2.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.2.0...v1.2.1) (2026-03-26)
+
+
+### Bug Fixes
+
+* prevent reconcile conflict loops with GenerationChangedPredicate ([98252ce](https://forgejo.metapatrol.local/platform/platform-operator/commit/98252ce0a2fc64c1720340d2b66e02ee839b34ca))
+
 # [1.2.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.1.4...v1.2.0) (2026-03-26)
 
 
