@@ -22,10 +22,25 @@ type ForgeRepositorySpec struct {
 	// +optional
 	CI *ForgeRepositoryCISpec `json:"ci,omitempty"`
 
+	// Collaborators defines users with direct access to this repository.
+	// Each entry references a PlatformUser by name and grants a permission level.
+	// +optional
+	Collaborators []RepositoryCollaborator `json:"collaborators,omitempty"`
+
 	// DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
 	// Defaults to Retain.
 	// +optional
 	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
+}
+
+// RepositoryCollaborator grants a PlatformUser access to this repository.
+type RepositoryCollaborator struct {
+	// UserRef references a PlatformUser resource by name.
+	UserRef string `json:"userRef"`
+
+	// Permission is the access level granted to the user.
+	// +kubebuilder:validation:Enum=read;write;admin
+	Permission string `json:"permission"`
 }
 
 // ForgeRepositoryCISpec configures Woodpecker CI activation for the repository.
@@ -69,7 +84,7 @@ type ForgeRepositoryStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
-// +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organization`
+// +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organizationRef`
 // +kubebuilder:printcolumn:name="Private",type=boolean,JSONPath=`.spec.private`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`

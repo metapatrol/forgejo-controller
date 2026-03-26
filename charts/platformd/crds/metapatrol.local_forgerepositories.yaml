@@ -15,7 +15,7 @@ spec:
   scope: Cluster
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.organization
+    - jsonPath: .spec.organizationRef
       name: Organization
       type: string
     - jsonPath: .spec.private
@@ -64,6 +64,29 @@ spec:
                 required:
                 - enabled
                 type: object
+              collaborators:
+                description: |-
+                  Collaborators defines users with direct access to this repository.
+                  Each entry references a PlatformUser by name and grants a permission level.
+                items:
+                  description: RepositoryCollaborator grants a PlatformUser access
+                    to this repository.
+                  properties:
+                    permission:
+                      description: Permission is the access level granted to the user.
+                      enum:
+                      - read
+                      - write
+                      - admin
+                      type: string
+                    userRef:
+                      description: UserRef references a PlatformUser resource by name.
+                      type: string
+                  required:
+                  - permission
+                  - userRef
+                  type: object
+                type: array
               deletionPolicy:
                 description: |-
                   DeletionPolicy controls whether the external resource is deleted when the CR is deleted.

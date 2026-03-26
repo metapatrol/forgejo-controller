@@ -205,3 +205,15 @@ func (m *ZotMock) RevokeAPIKey(_ context.Context, keyID string) error {
 }
 
 
+
+func (m *ForgejoMock) EnsureCollaborator(_ context.Context, _, _, _, _ string) error {
+	return nil
+}
+
+func (m *ForgejoMock) RemoveCollaborator(_ context.Context, _, _, _ string) error {
+	return nil
+}
+
+func (m *ForgejoMock) ListCollaborators(_ context.Context, _, _ string) ([]string, error) {
+	return nil, nil
+}

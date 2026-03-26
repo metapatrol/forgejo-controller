@@ -86,6 +86,17 @@ type Client interface {
 	// ArchiveRepo archives a Forgejo repository (soft delete on removal).
 	ArchiveRepo(ctx context.Context, owner, name string) error
 
+	// --- Collaborator management ---
+
+	// EnsureCollaborator adds or updates a collaborator on a repository.
+	EnsureCollaborator(ctx context.Context, owner, repo, username, permission string) error
+
+	// RemoveCollaborator removes a collaborator from a repository (idempotent).
+	RemoveCollaborator(ctx context.Context, owner, repo, username string) error
+
+	// ListCollaborators returns the usernames of all collaborators on a repository.
+	ListCollaborators(ctx context.Context, owner, repo string) ([]string, error)
+
 	// --- Deletion ---
 
 	// DeleteOrg deletes a Forgejo organization by name.
@@ -300,4 +311,38 @@ func (g *GiteaClient) ArchiveRepo(_ context.Context, owner, name string) error {
 		return fmt.Errorf("archiving repo %s/%s: %w", owner, name, err)
 	}
 	return nil
+}
+
+// EnsureCollaborator adds or updates a collaborator on a repository.
+func (g *GiteaClient) EnsureCollaborator(_ context.Context, owner, repo, username, permission string) error {
+	perm := gitea.AccessMode(permission)
+	_, err := g.inner.AddCollaborator(owner, repo, username, gitea.AddCollaboratorOption{
+		Permission: &perm,
+	})
+	if err != nil {
+		return fmt.Errorf("adding collaborator %q to %s/%s: %w", username, owner, repo, err)
+	}
+	return nil
+}
+
+// RemoveCollaborator removes a collaborator from a repository (idempotent).
+func (g *GiteaClient) RemoveCollaborator(_ context.Context, owner, repo, username string) error {
+	_, err := g.inner.DeleteCollaborator(owner, repo, username)
+	if err != nil {
+		return fmt.Errorf("removing collaborator %q from %s/%s: %w", username, owner, repo, err)
+	}
+	return nil
+}
+
+// ListCollaborators returns the usernames of all collaborators on a repository.
+func (g *GiteaClient) ListCollaborators(_ context.Context, owner, repo string) ([]string, error) {
+	users, _, err := g.inner.ListCollaborators(owner, repo, gitea.ListCollaboratorsOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("listing collaborators for %s/%s: %w", owner, repo, err)
+	}
+	names := make([]string, len(users))
+	for i, u := range users {
+		names[i] = u.UserName
+	}
+	return names, nil
 }

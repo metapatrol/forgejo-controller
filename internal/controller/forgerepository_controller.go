@@ -12,6 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
@@ -101,6 +102,19 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		logger.Info("Woodpecker CI activated", "repo", fullName)
 	}
 
+	// Sync collaborators
+	if len(repo.Spec.Collaborators) > 0 {
+		if err := r.syncCollaborators(ctx, &repo, forgeClient); err != nil {
+			logger.Error(err, "failed to sync collaborators", "repo", repo.Name)
+			repo.Status.RetryCount++
+			repo.Status.LastError = err.Error()
+			if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("collaborator sync failed: %v", err), result.ID, result.HTMLURL); statusErr != nil {
+				logger.Error(statusErr, "failed to update ForgeRepository status")
+			}
+			return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
+		}
+	}
+
 	logger.Info("ForgeRepository synced", "name", repo.Name, "org", repo.Spec.OrganizationRef, "htmlURL", result.HTMLURL)
 
 	// Single status update at the end — avoids intermediate "Syncing" update
@@ -176,9 +190,82 @@ func (r *ForgeRepositoryReconciler) setRepoStatus(
 	return r.Status().Update(ctx, repo)
 }
 
+// syncCollaborators ensures the desired collaborators are set on the Forgejo repo,
+// removing any that are no longer listed.
+func (r *ForgeRepositoryReconciler) syncCollaborators(ctx context.Context, repo *platformv1alpha1.ForgeRepository, forgeClient forgejoAdapter.Client) error {
+	logger := log.FromContext(ctx)
+	owner := repo.Spec.OrganizationRef
+
+	// Build desired map
+	desired := make(map[string]string, len(repo.Spec.Collaborators))
+	for _, c := range repo.Spec.Collaborators {
+		// Resolve PlatformUser to get the Forgejo username
+		var user platformv1alpha1.PlatformUser
+		if err := r.Get(ctx, client.ObjectKey{Name: c.UserRef}, &user); err != nil {
+			if apierrors.IsNotFound(err) {
+				logger.Info("PlatformUser not found, skipping collaborator", "userRef", c.UserRef)
+				continue
+			}
+			return fmt.Errorf("resolving PlatformUser %q: %w", c.UserRef, err)
+		}
+		if user.Status.Phase != phaseReady {
+			logger.Info("PlatformUser not ready, skipping collaborator", "userRef", c.UserRef, "phase", user.Status.Phase)
+			continue
+		}
+		desired[user.Spec.Username] = c.Permission
+	}
+
+	// Ensure desired collaborators
+	for username, permission := range desired {
+		if err := forgeClient.EnsureCollaborator(ctx, owner, repo.Name, username, permission); err != nil {
+			return fmt.Errorf("ensuring collaborator %q: %w", username, err)
+		}
+		logger.Info("collaborator synced", "repo", repo.Name, "user", username, "permission", permission)
+	}
+
+	// Remove stale collaborators
+	current, err := forgeClient.ListCollaborators(ctx, owner, repo.Name)
+	if err != nil {
+		return fmt.Errorf("listing collaborators: %w", err)
+	}
+	for _, username := range current {
+		if _, ok := desired[username]; !ok {
+			if err := forgeClient.RemoveCollaborator(ctx, owner, repo.Name, username); err != nil {
+				logger.Error(err, "failed to remove stale collaborator", "user", username)
+			}
+		}
+	}
+
+	return nil
+}
+
 func (r *ForgeRepositoryReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&platformv1alpha1.ForgeRepository{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		Watches(
+			&platformv1alpha1.PlatformUser{},
+			handler.EnqueueRequestsFromMapFunc(r.findReposForUser),
+		).
 		Named("forgerepository").
 		Complete(r)
+}
+
+// findReposForUser returns reconcile requests for all ForgeRepositories that reference the given PlatformUser.
+func (r *ForgeRepositoryReconciler) findReposForUser(ctx context.Context, obj client.Object) []ctrl.Request {
+	var repos platformv1alpha1.ForgeRepositoryList
+	if err := r.List(ctx, &repos); err != nil {
+		return nil
+	}
+	var requests []ctrl.Request
+	for _, repo := range repos.Items {
+		for _, c := range repo.Spec.Collaborators {
+			if c.UserRef == obj.GetName() {
+				requests = append(requests, ctrl.Request{
+					NamespacedName: client.ObjectKeyFromObject(&repo),
+				})
+				break
+			}
+		}
+	}
+	return requests
 }
