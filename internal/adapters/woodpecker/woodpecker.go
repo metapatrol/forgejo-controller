@@ -65,15 +65,13 @@ func NewClient(server, token string) *Client {
 // EnsureRepoActive ensures a repository is activated in Woodpecker CI.
 // forgeRepoID is the numeric Forgejo repository ID.
 func (c *Client) EnsureRepoActive(_ context.Context, fullName string, forgeRepoID int64) error {
-	repos, err := c.inner.RepoList(wp.RepoListOptions{All: true})
-	if err != nil {
-		return fmt.Errorf("listing woodpecker repos: %w", err)
-	}
-
-	for _, r := range repos {
-		if r.FullName == fullName && r.IsActive {
-			return nil // already active — no-op
-		}
+	// Lookup first — this makes Woodpecker fetch/sync the repo from the forge
+	// if it doesn't know about it yet. Without this, RepoPost fails with 500
+	// for newly created repos (race condition between Forgejo create and
+	// Woodpecker's internal repo discovery).
+	repo, err := c.inner.RepoLookup(fullName)
+	if err == nil && repo.IsActive {
+		return nil // already active — no-op
 	}
 
 	if _, err := c.inner.RepoPost(wp.RepoPostOptions{ForgeRemoteID: forgeRepoID}); err != nil {
