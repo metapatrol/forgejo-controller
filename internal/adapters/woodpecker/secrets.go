@@ -159,3 +159,51 @@ func (c *Client) ensureOrgSecret(orgID int64, name, value string, events []strin
 	}
 	return nil
 }
+
+// EnsureCron creates or updates a cron job on a Woodpecker repo.
+func (c *Client) EnsureCron(repoID int64, name, schedule, branch string) (int64, error) {
+	crons, err := c.inner.CronList(repoID, wp.CronListOptions{})
+	if err != nil {
+		return 0, fmt.Errorf("listing crons for repo %d: %w", repoID, err)
+	}
+
+	for _, cr := range crons {
+		if cr.Name == name {
+			// Update if schedule or branch changed
+			if cr.Schedule != schedule || cr.Branch != branch {
+				updated, err := c.inner.CronUpdate(repoID, &wp.Cron{
+					ID:       cr.ID,
+					Name:     name,
+					Schedule: schedule,
+					Branch:   branch,
+				})
+				if err != nil {
+					return 0, fmt.Errorf("updating cron %s: %w", name, err)
+				}
+				return updated.ID, nil
+			}
+			return cr.ID, nil
+		}
+	}
+
+	created, err := c.inner.CronCreate(repoID, &wp.Cron{
+		Name:     name,
+		Schedule: schedule,
+		Branch:   branch,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("creating cron %s: %w", name, err)
+	}
+	return created.ID, nil
+}
+
+// DeleteCron removes a cron job by ID.
+func (c *Client) DeleteCron(repoID, cronID int64) error {
+	if err := c.inner.CronDelete(repoID, cronID); err != nil {
+		if strings.Contains(err.Error(), "404") {
+			return nil // already deleted
+		}
+		return fmt.Errorf("deleting cron %d: %w", cronID, err)
+	}
+	return nil
+}

@@ -221,3 +221,11 @@ func (m *ForgejoMock) ListCollaborators(_ context.Context, _, _ string) ([]strin
 func (m *ForgejoMock) DeleteUser(_ context.Context, _ string) error {
 	return nil
 }
+
+func (m *WoodpeckerMock) EnsureCron(repoID int64, name, schedule, branch string) (int64, error) {
+	return 1, nil
+}
+
+func (m *WoodpeckerMock) DeleteCron(repoID, cronID int64) error {
+	return nil
+}

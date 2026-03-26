@@ -28,6 +28,14 @@ type Interface interface {
 	// DeleteGlobalSecret removes a global (instance-level) Woodpecker secret by name.
 	DeleteGlobalSecret(name string) error
 
+	// --- Cron jobs ---
+
+	// EnsureCron creates or updates a cron job on a Woodpecker repo.
+	EnsureCron(repoID int64, name, schedule, branch string) (int64, error)
+
+	// DeleteCron removes a cron job by ID.
+	DeleteCron(repoID, cronID int64) error
+
 	// OrgIDByName resolves a Woodpecker org ID by organization name.
 	OrgIDByName(name string) (int64, error)
 
