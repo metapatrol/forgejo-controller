@@ -38,6 +38,9 @@ spec:
             {{- if .Values.auth.enabled }}
             - --auth-config=/etc/platform-operator/auth/{{ .Values.auth.configSecretRef.key }}
             {{- end }}
+            {{- if not .Values.webhook.enabled }}
+            - --disable-webhooks
+            {{- end }}
           ports:
             - name: metrics
               containerPort: 8080
