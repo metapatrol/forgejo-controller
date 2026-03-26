@@ -6,8 +6,8 @@ Grafana dashboard for the platform-operator (deployed as a ConfigMap for the Gra
 
 | Field | Value |
 |---|---|
-| Version | `2.0.1` |
-| App Version | `2.0.1` |
+| Version | `2.0.2` |
+| App Version | `2.0.2` |
 | Type | `application` |
 
 ## Usage

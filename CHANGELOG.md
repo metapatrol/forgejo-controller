@@ -1,3 +1,11 @@
+## [2.0.2](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.0.1...v2.0.2) (2026-03-26)
+
+
+### Bug Fixes
+
+* CIGlobalSecret events + ForgeTeam missing units ([93f40d4](https://forgejo.metapatrol.local/platform/platform-operator/commit/93f40d4ed8beef367f7ff226104056f7cec670a0))
+* use RepoLookup in RepoIDByName instead of RepoList ([ce84bf3](https://forgejo.metapatrol.local/platform/platform-operator/commit/ce84bf3504cbe24aaa58ada882b8f81ac805b22c))
+
 ## [2.0.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.0.0...v2.0.1) (2026-03-26)
 
 
