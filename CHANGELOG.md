@@ -1,3 +1,10 @@
+## [1.2.3](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.2.2...v1.2.3) (2026-03-26)
+
+
+### Bug Fixes
+
+* requeue after finalizer addition to ensure reconcile completes ([6bb4474](https://forgejo.metapatrol.local/platform/platform-operator/commit/6bb4474019425e5a38174f12877c9fe6a63fa387)), closes [#122](https://forgejo.metapatrol.local/platform/platform-operator/issues/122)
+
 ## [1.2.2](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.2.1...v1.2.2) (2026-03-26)
 
 
