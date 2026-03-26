@@ -1,3 +1,10 @@
+## [1.1.4](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.1.3...v1.1.4) (2026-03-26)
+
+
+### Bug Fixes
+
+* add platformusers and ciglobalsecrets to RBAC ClusterRole ([d0316d5](https://forgejo.metapatrol.local/platform/platform-operator/commit/d0316d53b5161b086be655a0fbcc9eed149df0db))
+
 ## [1.1.3](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.1.2...v1.1.3) (2026-03-26)
 
 
