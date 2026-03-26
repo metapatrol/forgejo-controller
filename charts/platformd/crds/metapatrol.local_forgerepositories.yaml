@@ -15,7 +15,7 @@ spec:
   scope: Cluster
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.organizationRef
+    - jsonPath: .spec.ownerRef.name
       name: Organization
       type: string
     - jsonPath: .spec.private
@@ -106,11 +106,25 @@ spec:
               description:
                 description: Description is an optional short description of the repository.
                 type: string
-              organizationRef:
+              ownerRef:
                 description: |-
-                  Organization is the Forgejo organization that owns this repository.
-                  Must match the name of a ForgeOrganization resource.
-                type: string
+                  OwnerRef identifies the owner of this repository — either a ForgeOrganization or PlatformUser.
+                  If Kind is omitted, the controller looks up ForgeOrganization first, then PlatformUser.
+                properties:
+                  kind:
+                    description: |-
+                      Kind is optional. If set, must be ForgeOrganization or PlatformUser.
+                      If omitted, the controller looks up ForgeOrganization first, then PlatformUser.
+                    enum:
+                    - ForgeOrganization
+                    - PlatformUser
+                    type: string
+                  name:
+                    description: Name of the ForgeOrganization or PlatformUser resource.
+                    type: string
+                required:
+                - name
+                type: object
               private:
                 description: Private controls whether the repository is private.
                 type: boolean
@@ -120,7 +134,7 @@ spec:
                   type: string
                 type: array
             required:
-            - organizationRef
+            - ownerRef
             type: object
           status:
             description: ForgeRepositoryStatus defines the observed state of ForgeRepository.

@@ -6,9 +6,9 @@ import (
 
 // ForgeRepositorySpec defines the desired state of a Forgejo repository.
 type ForgeRepositorySpec struct {
-	// Organization is the Forgejo organization that owns this repository.
-	// Must match the name of a ForgeOrganization resource.
-	OrganizationRef string `json:"organizationRef"`
+	// OwnerRef identifies the owner of this repository — either a ForgeOrganization or PlatformUser.
+	// If Kind is omitted, the controller looks up ForgeOrganization first, then PlatformUser.
+	OwnerRef OwnerRef `json:"ownerRef"`
 
 	// Description is an optional short description of the repository.
 	// +optional
@@ -56,6 +56,18 @@ type RepositoryCollaborator struct {
 	Permission string `json:"permission"`
 }
 
+// OwnerRef identifies the owner of a repository — either a ForgeOrganization or PlatformUser.
+type OwnerRef struct {
+	// Name of the ForgeOrganization or PlatformUser resource.
+	Name string `json:"name"`
+
+	// Kind is optional. If set, must be ForgeOrganization or PlatformUser.
+	// If omitted, the controller looks up ForgeOrganization first, then PlatformUser.
+	// +optional
+	// +kubebuilder:validation:Enum=ForgeOrganization;PlatformUser
+	Kind string `json:"kind,omitempty"`
+}
+
 // ForgeRepositoryCISpec configures Woodpecker CI activation for the repository.
 type ForgeRepositoryCISpec struct {
 	// Enabled activates the repository in Woodpecker CI.
@@ -97,7 +109,7 @@ type ForgeRepositoryStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
-// +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organizationRef`
+// +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.ownerRef.name`
 // +kubebuilder:printcolumn:name="Private",type=boolean,JSONPath=`.spec.private`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`

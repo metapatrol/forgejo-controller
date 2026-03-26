@@ -64,9 +64,27 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
 	}
 
+	// Resolve ownerRef to the Forgejo username/org name
+	ownerName, err := r.resolveOwnerRef(ctx, &repo)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			logger.Info("owner not found, waiting", "ownerRef", repo.Spec.OwnerRef.Name)
+			if statusErr := r.setRepoStatus(ctx, &repo, phaseWaiting, fmt.Sprintf("waiting for owner %q", repo.Spec.OwnerRef.Name), 0, ""); statusErr != nil {
+				logger.Error(statusErr, "failed to update status")
+			}
+			return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
+		}
+		repo.Status.RetryCount++
+		repo.Status.LastError = err.Error()
+		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("resolving ownerRef: %v", err), 0, ""); statusErr != nil {
+			logger.Error(statusErr, "failed to update status")
+		}
+		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
+	}
+
 	// Ensure the repository exists in Forgejo.
 	result, err := forgeClient.EnsureRepo(ctx, forgejoAdapter.RepoSpec{
-		Owner:         repo.Spec.OrganizationRef,
+		Owner:         ownerName,
 		Name:          repo.Name,
 		Description:   repo.Spec.Description,
 		Private:       repo.Spec.Private,
@@ -75,7 +93,7 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		Topics:        repo.Spec.Topics,
 	})
 	if err != nil {
-		logger.Error(err, "failed to ensure ForgeRepository", "repo", repo.Name, "org", repo.Spec.OrganizationRef)
+		logger.Error(err, "failed to ensure ForgeRepository", "repo", repo.Name, "org", ownerName)
 		repo.Status.RetryCount++
 		repo.Status.LastError = err.Error()
 		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("EnsureRepo failed: %v", err), 0, ""); statusErr != nil {
@@ -92,7 +110,7 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
 		}
 
-		fullName := fmt.Sprintf("%s/%s", repo.Spec.OrganizationRef, repo.Name)
+		fullName := fmt.Sprintf("%s/%s", ownerName, repo.Name)
 		if err := wpClient.EnsureRepoActive(ctx, fullName, result.ID); err != nil {
 			logger.Error(err, "failed to activate repo in Woodpecker", "repo", fullName)
 			repo.Status.RetryCount++
@@ -118,7 +136,7 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		}
 	}
 
-	logger.Info("ForgeRepository synced", "name", repo.Name, "org", repo.Spec.OrganizationRef, "htmlURL", result.HTMLURL)
+	logger.Info("ForgeRepository synced", "name", repo.Name, "org", ownerName, "htmlURL", result.HTMLURL)
 
 	// Single status update at the end — avoids intermediate "Syncing" update
 	// that would change resourceVersion and cause conflict loops.
@@ -142,8 +160,8 @@ func (r *ForgeRepositoryReconciler) handleRepoDeletion(ctx context.Context, repo
 		if repo.Spec.DeletionPolicy == platformv1alpha1.DeletionPolicyDelete {
 			fc, err := r.Clients.Forgejo()
 			if err == nil {
-				if delErr := fc.DeleteRepo(ctx, repo.Spec.OrganizationRef, repo.Name); delErr != nil {
-					logger.Error(delErr, "failed to delete Forgejo repository, continuing with finalizer removal", "repo", repo.Name, "org", repo.Spec.OrganizationRef)
+				if delErr := fc.DeleteRepo(ctx, repo.Spec.OwnerRef.Name, repo.Name); delErr != nil {
+					logger.Error(delErr, "failed to delete Forgejo repository, continuing with finalizer removal", "repo", repo.Name, "org", repo.Spec.OwnerRef.Name)
 				}
 			} else {
 				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal", "repo", repo.Name)
@@ -195,9 +213,44 @@ func (r *ForgeRepositoryReconciler) setRepoStatus(
 
 // syncCollaborators ensures the desired collaborators are set on the Forgejo repo,
 // removing any that are no longer listed.
+// resolveOwnerRef resolves the ownerRef to a Forgejo owner name.
+// If kind is specified, looks up that specific resource type.
+// If kind is omitted, tries ForgeOrganization first, then PlatformUser.
+func (r *ForgeRepositoryReconciler) resolveOwnerRef(ctx context.Context, repo *platformv1alpha1.ForgeRepository) (string, error) {
+	ref := repo.Spec.OwnerRef
+
+	if ref.Kind == "PlatformUser" {
+		var user platformv1alpha1.PlatformUser
+		if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &user); err != nil {
+			return "", err
+		}
+		return user.Spec.Username, nil
+	}
+
+	if ref.Kind == "ForgeOrganization" {
+		var org platformv1alpha1.ForgeOrganization
+		if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &org); err != nil {
+			return "", err
+		}
+		return org.Name, nil
+	}
+
+	// Auto-lookup: ForgeOrganization first, then PlatformUser
+	var org platformv1alpha1.ForgeOrganization
+	if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &org); err == nil {
+		return org.Name, nil
+	}
+
+	var user platformv1alpha1.PlatformUser
+	if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &user); err != nil {
+		return "", err
+	}
+	return user.Spec.Username, nil
+}
+
 func (r *ForgeRepositoryReconciler) syncCollaborators(ctx context.Context, repo *platformv1alpha1.ForgeRepository, forgeClient forgejoAdapter.Client) error {
 	logger := log.FromContext(ctx)
-	owner := repo.Spec.OrganizationRef
+	owner := repo.Spec.OwnerRef.Name
 
 	// Build desired map
 	desired := make(map[string]string, len(repo.Spec.Collaborators))
@@ -249,8 +302,29 @@ func (r *ForgeRepositoryReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			&platformv1alpha1.PlatformUser{},
 			handler.EnqueueRequestsFromMapFunc(r.findReposForUser),
 		).
+		Watches(
+			&platformv1alpha1.ForgeOrganization{},
+			handler.EnqueueRequestsFromMapFunc(r.findReposForOwner),
+		).
 		Named("forgerepository").
 		Complete(r)
+}
+
+// findReposForOwner returns reconcile requests for ForgeRepositories owned by the given org.
+func (r *ForgeRepositoryReconciler) findReposForOwner(ctx context.Context, obj client.Object) []ctrl.Request {
+	var repos platformv1alpha1.ForgeRepositoryList
+	if err := r.List(ctx, &repos); err != nil {
+		return nil
+	}
+	var requests []ctrl.Request
+	for _, repo := range repos.Items {
+		if repo.Spec.OwnerRef.Name == obj.GetName() {
+			requests = append(requests, ctrl.Request{
+				NamespacedName: client.ObjectKeyFromObject(&repo),
+			})
+		}
+	}
+	return requests
 }
 
 // findReposForUser returns reconcile requests for all ForgeRepositories that reference the given PlatformUser.
@@ -261,6 +335,14 @@ func (r *ForgeRepositoryReconciler) findReposForUser(ctx context.Context, obj cl
 	}
 	var requests []ctrl.Request
 	for _, repo := range repos.Items {
+		// Match ownerRef
+		if repo.Spec.OwnerRef.Name == obj.GetName() {
+			requests = append(requests, ctrl.Request{
+				NamespacedName: client.ObjectKeyFromObject(&repo),
+			})
+			continue
+		}
+		// Match collaborators
 		for _, c := range repo.Spec.Collaborators {
 			if c.UserRef == obj.GetName() {
 				requests = append(requests, ctrl.Request{

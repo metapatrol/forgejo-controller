@@ -33,12 +33,14 @@ func TestForgeRepositoryReconciler_NoCIHappy(t *testing.T) {
 	repo := &platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OrganizationRef: "test-org",
+			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
 			Description:  "A test repo",
 			Private:      false,
 		},
 	}
-	fakeClient := newFakeClient(repo)
+	fakeClient := newFakeClient(repo,
+		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{
 			EnsureRepoResult: forgejoAdapter.RepoResult{ID: 42, HTMLURL: "https://forgejo/test-org/my-repo"},
@@ -70,11 +72,13 @@ func TestForgeRepositoryReconciler_WithCIHappy(t *testing.T) {
 	repo := &platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "ci-repo"},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OrganizationRef: "test-org",
+			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
 			CI:           &platformv1alpha1.ForgeRepositoryCISpec{Enabled: true},
 		},
 	}
-	fakeClient := newFakeClient(repo)
+	fakeClient := newFakeClient(repo,
+		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{
 			EnsureRepoResult: forgejoAdapter.RepoResult{ID: 99, HTMLURL: "https://forgejo/test-org/ci-repo"},
@@ -104,10 +108,12 @@ func TestForgeRepositoryReconciler_FinalizerAdded(t *testing.T) {
 	repo := &platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OrganizationRef: "test-org",
+			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
 		},
 	}
-	fakeClient := newFakeClient(repo)
+	fakeClient := newFakeClient(repo,
+		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+	)
 	fj := &mocks.ForgejoMock{}
 	store := newStore(fj, &mocks.WoodpeckerMock{})
 
@@ -138,11 +144,13 @@ func TestForgeRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
 			},
 		},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OrganizationRef:   "test-org",
+			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
 			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
 		},
 	}
-	fakeClient := newFakeClient(repo)
+	fakeClient := newFakeClient(repo,
+		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+	)
 	fj := &mocks.ForgejoMock{}
 	store := newStore(fj, &mocks.WoodpeckerMock{})
 
@@ -176,11 +184,13 @@ func TestForgeRepositoryReconciler_DeletionPolicyRetain(t *testing.T) {
 			},
 		},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OrganizationRef:   "test-org",
+			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
 			DeletionPolicy: platformv1alpha1.DeletionPolicyRetain,
 		},
 	}
-	fakeClient := newFakeClient(repo)
+	fakeClient := newFakeClient(repo,
+		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+	)
 	fj := &mocks.ForgejoMock{}
 	store := newStore(fj, &mocks.WoodpeckerMock{})
 
@@ -206,10 +216,12 @@ func TestForgeRepositoryReconciler_ForgejoError(t *testing.T) {
 	repo := &platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "err-repo"},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OrganizationRef: "test-org",
+			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
 		},
 	}
-	fakeClient := newFakeClient(repo)
+	fakeClient := newFakeClient(repo,
+		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{Error: errors.New("forgejo error")},
 	}
@@ -236,10 +248,12 @@ func TestForgeRepositoryReconciler_ClientsNotReady(t *testing.T) {
 	repo := &platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "pending-repo"},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OrganizationRef: "test-org",
+			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
 		},
 	}
-	fakeClient := newFakeClient(repo)
+	fakeClient := newFakeClient(repo,
+		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+	)
 	store := clients.NewStore()
 
 	r := &ForgeRepositoryReconciler{

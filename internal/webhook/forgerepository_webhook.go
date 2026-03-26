@@ -45,7 +45,7 @@ func (v *ForgeRepositoryValidator) ValidateDelete(_ context.Context, _ runtime.O
 }
 
 func (v *ForgeRepositoryValidator) validate(r *platformv1alpha1.ForgeRepository) error {
-	if r.Spec.OrganizationRef == "" {
+	if r.Spec.OwnerRef.Name == "" {
 		return fmt.Errorf("spec.organization must not be empty")
 	}
 	// Repository name is derived from metadata.name; validate it is set.

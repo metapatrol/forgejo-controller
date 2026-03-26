@@ -3,7 +3,8 @@ kind: ForgeRepository
 metadata:
   name: platform-my-service
 spec:
-  organizationRef: platform
+  ownerRef:
+    name: platform
   description: My service repository
   private: false
   defaultBranch: main

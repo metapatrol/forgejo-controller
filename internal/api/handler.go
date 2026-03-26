@@ -186,7 +186,7 @@ func mapForgeRepository(o *platformv1alpha1.ForgeRepository) openapi.ForgeReposi
 	return openapi.ForgeRepository{
 		Name: o.Name,
 		Spec: openapi.ForgeRepositorySpec{
-			Organization: o.Spec.OrganizationRef,
+			Organization: o.Spec.OwnerRef.Name,
 			Description:  &o.Spec.Description,
 			Private:      &o.Spec.Private,
 			CiEnabled:    &ciEnabled,

@@ -14,7 +14,7 @@ func validForgeRepository() *platformv1alpha1.ForgeRepository {
 	return &platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OrganizationRef: "my-org",
+			OwnerRef: platformv1alpha1.OwnerRef{Name: "my-org"},
 		},
 	}
 }
@@ -30,7 +30,7 @@ func TestForgeRepositoryValidator_ValidateCreate_Valid(t *testing.T) {
 func TestForgeRepositoryValidator_ValidateCreate_MissingOrganization(t *testing.T) {
 	v := &webhook.ForgeRepositoryValidator{}
 	r := validForgeRepository()
-	r.Spec.OrganizationRef = ""
+	r.Spec.OwnerRef.Name = ""
 	_, err := v.ValidateCreate(context.Background(), r)
 	if err == nil {
 		t.Fatal("expected error for missing organization, got nil")
@@ -51,7 +51,7 @@ func TestForgeRepositoryValidator_ValidateUpdate_Valid(t *testing.T) {
 func TestForgeRepositoryValidator_ValidateUpdate_Invalid(t *testing.T) {
 	v := &webhook.ForgeRepositoryValidator{}
 	newR := validForgeRepository()
-	newR.Spec.OrganizationRef = ""
+	newR.Spec.OwnerRef.Name = ""
 	_, err := v.ValidateUpdate(context.Background(), validForgeRepository(), newR)
 	if err == nil {
 		t.Fatal("expected error for missing organization, got nil")
