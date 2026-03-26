@@ -1,3 +1,11 @@
+## [1.1.2](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.1.1...v1.1.2) (2026-03-26)
+
+
+### Bug Fixes
+
+* strip v prefix from container image tags ([82f0aef](https://forgejo.metapatrol.local/platform/platform-operator/commit/82f0aefbd13bcecef635625f8bed1f3f0cf23b40))
+* update CRD scope test path after chart rename to platformd ([4ee38b2](https://forgejo.metapatrol.local/platform/platform-operator/commit/4ee38b2a1f2d552d7430a19a0ed847bb9c56a0c4))
+
 ## [1.1.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v1.1.0...v1.1.1) (2026-03-26)
 
 
