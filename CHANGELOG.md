@@ -1,3 +1,21 @@
+# [2.2.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.1.0...v2.2.0) (2026-03-26)
+
+
+### Bug Fixes
+
+* use Waiting phase instead of silent requeue for missing dependencies ([#143](https://forgejo.metapatrol.local/platform/platform-operator/issues/143)) ([a4214a5](https://forgejo.metapatrol.local/platform/platform-operator/commit/a4214a5ac46732ac3d3c74f26cfd3629386fc5d4))
+
+
+### Features
+
+* add defaultBranch, autoInit, and topics to ForgeRepository ([#139](https://forgejo.metapatrol.local/platform/platform-operator/issues/139)) ([7ec3d6f](https://forgejo.metapatrol.local/platform/platform-operator/commit/7ec3d6f6dcab505bbfb51f2102465e8386cd6095))
+* CICronJob CRD for Woodpecker cron pipelines ([#144](https://forgejo.metapatrol.local/platform/platform-operator/issues/144)) ([10967e1](https://forgejo.metapatrol.local/platform/platform-operator/commit/10967e129d38f7335db6c8e452692fdac623a751))
+* configurable units and includesAllRepositories on ForgeTeam ([#142](https://forgejo.metapatrol.local/platform/platform-operator/issues/142)) ([20da3c4](https://forgejo.metapatrol.local/platform/platform-operator/commit/20da3c469311190d6587a3b6a9d7c5c9f30b639c))
+* ForgeWebhook CRD for repository/org webhooks ([#145](https://forgejo.metapatrol.local/platform/platform-operator/issues/145)) ([c6be4cb](https://forgejo.metapatrol.local/platform/platform-operator/commit/c6be4cb4be5d545f7be320f03c6cf0207f425ecc))
+* implement PlatformUser deletion in Forgejo ([#140](https://forgejo.metapatrol.local/platform/platform-operator/issues/140)) ([7c3488d](https://forgejo.metapatrol.local/platform/platform-operator/commit/7c3488db7d3a824fc8cbd00d9a831373922c7a53))
+* store generated PlatformUser password in K8s Secret ([#141](https://forgejo.metapatrol.local/platform/platform-operator/issues/141)) ([73a31ae](https://forgejo.metapatrol.local/platform/platform-operator/commit/73a31aec720fe9264178a4d6a66596681faa3dac))
+* support personal repos via ownerRef (User or Org) ([#138](https://forgejo.metapatrol.local/platform/platform-operator/issues/138)) ([43d5234](https://forgejo.metapatrol.local/platform/platform-operator/commit/43d5234036dc18c049be24186a4c69acc23027fc))
+
 # [2.1.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.0.3...v2.1.0) (2026-03-26)
 
 
