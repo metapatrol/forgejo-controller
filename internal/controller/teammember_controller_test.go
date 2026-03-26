@@ -67,7 +67,7 @@ func TestTeamMemberReconciler_Happy(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "alice-platform"},
 		Spec: platformv1alpha1.TeamMemberSpec{
 			UserRef:      "alice",
-			Organization: "platform",
+			OrganizationRef: "platform",
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
@@ -96,7 +96,7 @@ func TestTeamMemberReconciler_WithTeam(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "bob-platform"},
 		Spec: platformv1alpha1.TeamMemberSpec{
 			UserRef:      "bob",
-			Organization: "platform",
+			OrganizationRef: "platform",
 			Team:         "dev-team",
 		},
 	}
@@ -122,7 +122,7 @@ func TestTeamMemberReconciler_PlatformUserNotFound(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "carol-platform"},
 		Spec: platformv1alpha1.TeamMemberSpec{
 			UserRef:      "carol",
-			Organization: "platform",
+			OrganizationRef: "platform",
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(member) // no PlatformUser
@@ -152,7 +152,7 @@ func TestTeamMemberReconciler_PlatformUserNotReady(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "dave-platform"},
 		Spec: platformv1alpha1.TeamMemberSpec{
 			UserRef:      "dave",
-			Organization: "platform",
+			OrganizationRef: "platform",
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
@@ -178,7 +178,7 @@ func TestTeamMemberReconciler_ForgeError(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "eve-platform"},
 		Spec: platformv1alpha1.TeamMemberSpec{
 			UserRef:      "eve",
-			Organization: "platform",
+			OrganizationRef: "platform",
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
@@ -212,7 +212,7 @@ func TestTeamMemberReconciler_ClientsNotReady(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "frank-platform"},
 		Spec: platformv1alpha1.TeamMemberSpec{
 			UserRef:      "frank",
-			Organization: "platform",
+			OrganizationRef: "platform",
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
@@ -240,7 +240,7 @@ func TestTeamMemberReconciler_FinalizerAdded(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "grace-platform"},
 		Spec: platformv1alpha1.TeamMemberSpec{
 			UserRef:      "grace",
-			Organization: "platform",
+			OrganizationRef: "platform",
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
@@ -274,7 +274,7 @@ func TestTeamMemberReconciler_DeletionPolicyDelete(t *testing.T) {
 		},
 		Spec: platformv1alpha1.TeamMemberSpec{
 			UserRef:        "henry",
-			Organization:   "platform",
+			OrganizationRef: "platform",
 			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
 		},
 	}
@@ -312,7 +312,7 @@ func TestTeamMemberReconciler_DeletionPolicyRetain(t *testing.T) {
 		},
 		Spec: platformv1alpha1.TeamMemberSpec{
 			UserRef:        "iris",
-			Organization:   "platform",
+			OrganizationRef: "platform",
 			DeletionPolicy: platformv1alpha1.DeletionPolicyRetain,
 		},
 	}

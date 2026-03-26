@@ -186,7 +186,7 @@ func mapForgeRepository(o *platformv1alpha1.ForgeRepository) openapi.ForgeReposi
 	return openapi.ForgeRepository{
 		Name: o.Name,
 		Spec: openapi.ForgeRepositorySpec{
-			Organization: o.Spec.Organization,
+			Organization: o.Spec.OrganizationRef,
 			Description:  &o.Spec.Description,
 			Private:      &o.Spec.Private,
 			CiEnabled:    &ciEnabled,
@@ -230,7 +230,7 @@ func mapForgeTeam(o *platformv1alpha1.ForgeTeam) openapi.ForgeTeam {
 	return openapi.ForgeTeam{
 		Name: o.Name,
 		Spec: openapi.ForgeTeamSpec{
-			Organization: o.Spec.Organization,
+			Organization: o.Spec.OrganizationRef,
 			Permission:   perm,
 			Members:      &o.Spec.Members,
 		},
@@ -317,7 +317,7 @@ func mapTeamMember(o *platformv1alpha1.TeamMember) openapi.TeamMember {
 		Name: o.Name,
 		Spec: openapi.TeamMemberSpec{
 			UserRef:      o.Spec.UserRef,
-			Organization: o.Spec.Organization,
+			Organization: o.Spec.OrganizationRef,
 			Team:         &o.Spec.Team,
 			Role:         &role,
 		},
@@ -364,7 +364,7 @@ func mapCIOrganizationSecret(o *platformv1alpha1.CIOrganizationSecret) openapi.C
 	return openapi.CIOrganizationSecret{
 		Name: o.Name,
 		Spec: openapi.CIOrganizationSecretSpec{
-			Organization: o.Spec.Organization,
+			Organization: o.Spec.OrganizationRef,
 			Woodpecker:   openapi.WoodpeckerSecretSpec{Name: o.Spec.Woodpecker.Name, Events: &events},
 		},
 		Status: &openapi.CISecretStatus{
@@ -411,7 +411,7 @@ func mapCIRepositorySecret(o *platformv1alpha1.CIRepositorySecret) openapi.CIRep
 	return openapi.CIRepositorySecret{
 		Name: o.Name,
 		Spec: openapi.CIRepositorySecretSpec{
-			Repository: o.Spec.Repository,
+			Repository: o.Spec.RepositoryRef,
 			Woodpecker: openapi.WoodpeckerSecretSpec{Name: o.Spec.Woodpecker.Name, Events: &events},
 		},
 		Status: &openapi.CISecretStatus{

@@ -11,7 +11,7 @@ type TeamMemberSpec struct {
 
 	// Organization is the Forgejo organization this user should be a member of.
 	// Must match the name of a ForgeOrganization resource.
-	Organization string `json:"organization"`
+	OrganizationRef string `json:"organizationRef"`
 
 	// Team is an optional Forgejo team within the organization to add the user to.
 	// Must match the name of a ForgeTeam resource.

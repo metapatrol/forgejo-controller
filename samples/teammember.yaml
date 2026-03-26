@@ -6,7 +6,7 @@ spec:
   # userRef references a PlatformUser resource by metadata.name
   userRef: alice
   # organization references a ForgeOrganization resource by name
-  organization: platform
+  organizationRef: platform
   # team is optional — references a ForgeTeam within the organization
   # team: dev-team
   role: member

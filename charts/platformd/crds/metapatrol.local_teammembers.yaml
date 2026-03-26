@@ -64,7 +64,7 @@ spec:
                 - Retain
                 - Delete
                 type: string
-              organization:
+              organizationRef:
                 description: |-
                   Organization is the Forgejo organization this user should be a member of.
                   Must match the name of a ForgeOrganization resource.
@@ -87,7 +87,7 @@ spec:
                 description: UserRef references a PlatformUser resource by metadata.name.
                 type: string
             required:
-            - organization
+            - organizationRef
             - userRef
             type: object
           status:

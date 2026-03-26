@@ -55,7 +55,7 @@ func TestCIOrganizationSecretReconciler_Happy(t *testing.T) {
 	cis := &platformv1alpha1.CIOrganizationSecret{
 		ObjectMeta: metav1.ObjectMeta{Name: "org-token"},
 		Spec: platformv1alpha1.CIOrganizationSecretSpec{
-			Organization: "platform",
+			OrganizationRef: "platform",
 			SecretRef:    corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "my-token"}, Key: "value"},
 			Woodpecker:   platformv1alpha1.WoodpeckerSecretSpec{Name: "MY_TOKEN"},
 		},
@@ -87,7 +87,7 @@ func TestCIOrganizationSecretReconciler_SkipIfUnchanged(t *testing.T) {
 	cis := &platformv1alpha1.CIOrganizationSecret{
 		ObjectMeta: metav1.ObjectMeta{Name: "org-token"},
 		Spec: platformv1alpha1.CIOrganizationSecretSpec{
-			Organization: "platform",
+			OrganizationRef: "platform",
 			SecretRef:    corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "my-token"}, Key: "value"},
 			Woodpecker:   platformv1alpha1.WoodpeckerSecretSpec{Name: "MY_TOKEN"},
 		},
@@ -113,7 +113,7 @@ func TestCIOrganizationSecretReconciler_MissingK8sSecret(t *testing.T) {
 	cis := &platformv1alpha1.CIOrganizationSecret{
 		ObjectMeta: metav1.ObjectMeta{Name: "org-token"},
 		Spec: platformv1alpha1.CIOrganizationSecretSpec{
-			Organization: "platform",
+			OrganizationRef: "platform",
 			SecretRef:    corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "nonexistent"}, Key: "value"},
 			Woodpecker:   platformv1alpha1.WoodpeckerSecretSpec{Name: "MY_TOKEN"},
 		},
@@ -140,7 +140,7 @@ func TestCIOrganizationSecretReconciler_ClientsNotReady(t *testing.T) {
 	cis := &platformv1alpha1.CIOrganizationSecret{
 		ObjectMeta: metav1.ObjectMeta{Name: "org-token"},
 		Spec: platformv1alpha1.CIOrganizationSecretSpec{
-			Organization: "platform",
+			OrganizationRef: "platform",
 			SecretRef:    corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "tok"}, Key: "v"},
 			Woodpecker:   platformv1alpha1.WoodpeckerSecretSpec{Name: "MY_TOKEN"},
 		},
@@ -164,7 +164,7 @@ func TestCIRepositorySecretReconciler_Happy(t *testing.T) {
 	crs := &platformv1alpha1.CIRepositorySecret{
 		ObjectMeta: metav1.ObjectMeta{Name: "repo-token"},
 		Spec: platformv1alpha1.CIRepositorySecretSpec{
-			Repository: "platform/myrepo",
+			RepositoryRef: "platform/myrepo",
 			SecretRef:  corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "repo-token"}, Key: "value"},
 			Woodpecker: platformv1alpha1.WoodpeckerSecretSpec{Name: "REPO_SECRET"},
 		},
@@ -194,7 +194,7 @@ func TestCIRepositorySecretReconciler_ClientsNotReady(t *testing.T) {
 	crs := &platformv1alpha1.CIRepositorySecret{
 		ObjectMeta: metav1.ObjectMeta{Name: "repo-token"},
 		Spec: platformv1alpha1.CIRepositorySecretSpec{
-			Repository: "platform/myrepo",
+			RepositoryRef: "platform/myrepo",
 			SecretRef:  corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "tok"}, Key: "v"},
 			Woodpecker: platformv1alpha1.WoodpeckerSecretSpec{Name: "REPO_SECRET"},
 		},

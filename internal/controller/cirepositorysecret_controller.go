@@ -65,9 +65,9 @@ func (r *CIRepositorySecretReconciler) Reconcile(ctx context.Context, req ctrl.R
 	}
 
 	// Resolve Woodpecker repo ID.
-	repoID, err := wpClient.RepoIDByName(crs.Spec.Repository)
+	repoID, err := wpClient.RepoIDByName(crs.Spec.RepositoryRef)
 	if err != nil {
-		return r.failCIRepoSecret(ctx, &crs, fmt.Sprintf("resolving repo ID for %s: %v", crs.Spec.Repository, err))
+		return r.failCIRepoSecret(ctx, &crs, fmt.Sprintf("resolving repo ID for %s: %v", crs.Spec.RepositoryRef, err))
 	}
 
 	// Sync secret to Woodpecker.
@@ -75,7 +75,7 @@ func (r *CIRepositorySecretReconciler) Reconcile(ctx context.Context, req ctrl.R
 		return r.failCIRepoSecret(ctx, &crs, fmt.Sprintf("EnsureSecret failed: %v", err))
 	}
 
-	logger.Info("CIRepositorySecret synced", "name", crs.Name, "repo", crs.Spec.Repository)
+	logger.Info("CIRepositorySecret synced", "name", crs.Name, "repo", crs.Spec.RepositoryRef)
 
 	crs.Status.RetryCount = 0
 	crs.Status.LastError = ""

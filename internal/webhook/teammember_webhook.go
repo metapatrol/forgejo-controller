@@ -49,7 +49,7 @@ func (v *TeamMemberValidator) validate(m *platformv1alpha1.TeamMember) error {
 	if m.Spec.UserRef == "" {
 		return fmt.Errorf("spec.userRef must not be empty")
 	}
-	if m.Spec.Organization == "" {
+	if m.Spec.OrganizationRef == "" {
 		return fmt.Errorf("spec.organization must not be empty")
 	}
 	return nil

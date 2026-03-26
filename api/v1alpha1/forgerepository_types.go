@@ -8,7 +8,7 @@ import (
 type ForgeRepositorySpec struct {
 	// Organization is the Forgejo organization that owns this repository.
 	// Must match the name of a ForgeOrganization resource.
-	Organization string `json:"organization"`
+	OrganizationRef string `json:"organizationRef"`
 
 	// Description is an optional short description of the repository.
 	// +optional

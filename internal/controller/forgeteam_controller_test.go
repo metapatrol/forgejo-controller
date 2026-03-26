@@ -32,7 +32,7 @@ func TestForgeTeamReconciler_Happy(t *testing.T) {
 	team := &platformv1alpha1.ForgeTeam{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
 		Spec: platformv1alpha1.ForgeTeamSpec{
-			Organization: "test-org",
+			OrganizationRef: "test-org",
 			Permission:   "write",
 			Members:      []string{"alice", "bob"},
 		},
@@ -63,7 +63,7 @@ func TestForgeTeamReconciler_FinalizerAdded(t *testing.T) {
 	team := &platformv1alpha1.ForgeTeam{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
 		Spec: platformv1alpha1.ForgeTeamSpec{
-			Organization: "test-org",
+			OrganizationRef: "test-org",
 			Permission:   "read",
 		},
 	}
@@ -98,7 +98,7 @@ func TestForgeTeamReconciler_DeletionPolicyDelete(t *testing.T) {
 			},
 		},
 		Spec: platformv1alpha1.ForgeTeamSpec{
-			Organization:   "test-org",
+			OrganizationRef:   "test-org",
 			Permission:     "read",
 			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
 		},
@@ -137,7 +137,7 @@ func TestForgeTeamReconciler_DeletionPolicyRetain(t *testing.T) {
 			},
 		},
 		Spec: platformv1alpha1.ForgeTeamSpec{
-			Organization:   "test-org",
+			OrganizationRef:   "test-org",
 			Permission:     "read",
 			DeletionPolicy: platformv1alpha1.DeletionPolicyRetain,
 		},
@@ -168,7 +168,7 @@ func TestForgeTeamReconciler_EnsureTeamError(t *testing.T) {
 	team := &platformv1alpha1.ForgeTeam{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
 		Spec: platformv1alpha1.ForgeTeamSpec{
-			Organization: "test-org",
+			OrganizationRef: "test-org",
 			Permission:   "write",
 		},
 	}
@@ -198,7 +198,7 @@ func TestForgeTeamReconciler_EnsureTeamError(t *testing.T) {
 func TestForgeTeamReconciler_ClientsNotReady(t *testing.T) {
 	team := &platformv1alpha1.ForgeTeam{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
-		Spec:       platformv1alpha1.ForgeTeamSpec{Organization: "test-org"},
+		Spec:       platformv1alpha1.ForgeTeamSpec{OrganizationRef: "test-org"},
 	}
 	fakeClient := newFakeClient(team)
 	store := clients.NewStore()

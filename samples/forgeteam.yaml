@@ -3,7 +3,7 @@ kind: ForgeTeam
 metadata:
   name: platform-developers
 spec:
-  organization: platform
+  organizationRef: platform
   permission: write
   members:
     - alice

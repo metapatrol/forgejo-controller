@@ -66,8 +66,8 @@ func (r *ForgeTeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	}
 
 	// Ensure the named team exists with the right permission.
-	if _, err := forgeClient.EnsureTeam(ctx, team.Spec.Organization, team.Name, team.Spec.Permission); err != nil {
-		logger.Error(err, "failed to ensure ForgeTeam", "team", team.Name, "org", team.Spec.Organization)
+	if _, err := forgeClient.EnsureTeam(ctx, team.Spec.OrganizationRef, team.Name, team.Spec.Permission); err != nil {
+		logger.Error(err, "failed to ensure ForgeTeam", "team", team.Name, "org", team.Spec.OrganizationRef)
 		team.Status.RetryCount++
 		team.Status.LastError = err.Error()
 		if statusErr := r.setTeamStatus(ctx, &team, phaseError, fmt.Sprintf("EnsureTeam failed: %v", err)); statusErr != nil {
@@ -77,7 +77,7 @@ func (r *ForgeTeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	}
 
 	// Sync team members.
-	if err := forgeClient.SyncNamedTeamMembers(ctx, team.Spec.Organization, team.Name, team.Spec.Members); err != nil {
+	if err := forgeClient.SyncNamedTeamMembers(ctx, team.Spec.OrganizationRef, team.Name, team.Spec.Members); err != nil {
 		logger.Error(err, "failed to sync ForgeTeam members", "team", team.Name)
 		team.Status.RetryCount++
 		team.Status.LastError = err.Error()
@@ -87,7 +87,7 @@ func (r *ForgeTeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		return ctrl.Result{RequeueAfter: requeueBackoff(team.Status.RetryCount)}, nil
 	}
 
-	logger.Info("ForgeTeam synced", "name", team.Name, "org", team.Spec.Organization, "members", len(team.Spec.Members))
+	logger.Info("ForgeTeam synced", "name", team.Name, "org", team.Spec.OrganizationRef, "members", len(team.Spec.Members))
 
 	team.Status.RetryCount = 0
 	team.Status.LastError = ""
@@ -109,8 +109,8 @@ func (r *ForgeTeamReconciler) handleTeamDeletion(ctx context.Context, team *plat
 		if team.Spec.DeletionPolicy == platformv1alpha1.DeletionPolicyDelete {
 			fc, err := r.Clients.Forgejo()
 			if err == nil {
-				if delErr := fc.DeleteTeam(ctx, team.Spec.Organization, team.Name); delErr != nil {
-					logger.Error(delErr, "failed to delete Forgejo team, continuing with finalizer removal", "team", team.Name, "org", team.Spec.Organization)
+				if delErr := fc.DeleteTeam(ctx, team.Spec.OrganizationRef, team.Name); delErr != nil {
+					logger.Error(delErr, "failed to delete Forgejo team, continuing with finalizer removal", "team", team.Name, "org", team.Spec.OrganizationRef)
 				}
 			} else {
 				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal", "team", team.Name)

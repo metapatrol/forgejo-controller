@@ -75,7 +75,7 @@ spec:
               description:
                 description: Description is an optional short description of the repository.
                 type: string
-              organization:
+              organizationRef:
                 description: |-
                   Organization is the Forgejo organization that owns this repository.
                   Must match the name of a ForgeOrganization resource.
@@ -84,7 +84,7 @@ spec:
                 description: Private controls whether the repository is private.
                 type: boolean
             required:
-            - organization
+            - organizationRef
             type: object
           status:
             description: ForgeRepositoryStatus defines the observed state of ForgeRepository.

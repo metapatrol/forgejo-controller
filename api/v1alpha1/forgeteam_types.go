@@ -8,7 +8,7 @@ import (
 type ForgeTeamSpec struct {
 	// Organization is the Forgejo organization this team belongs to.
 	// Must match the name of a ForgeOrganization resource.
-	Organization string `json:"organization"`
+	OrganizationRef string `json:"organizationRef"`
 
 	// Permission is the access level granted to team members.
 	// +kubebuilder:validation:Enum=read;write;admin;owner

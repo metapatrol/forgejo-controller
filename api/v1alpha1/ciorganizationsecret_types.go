@@ -8,7 +8,7 @@ import (
 // CIOrganizationSecretSpec defines the desired state of a Woodpecker org-level secret.
 type CIOrganizationSecretSpec struct {
 	// Organization is the Woodpecker organization to sync this secret to.
-	Organization string `json:"organization"`
+	OrganizationRef string `json:"organizationRef"`
 
 	// SecretRef references a Kubernetes Secret containing the secret value.
 	SecretRef corev1.SecretKeySelector `json:"secretRef"`

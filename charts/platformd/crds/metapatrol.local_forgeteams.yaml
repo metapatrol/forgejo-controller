@@ -67,7 +67,7 @@ spec:
                 items:
                   type: string
                 type: array
-              organization:
+              organizationRef:
                 description: |-
                   Organization is the Forgejo organization this team belongs to.
                   Must match the name of a ForgeOrganization resource.
@@ -82,7 +82,7 @@ spec:
                 - owner
                 type: string
             required:
-            - organization
+            - organizationRef
             - permission
             type: object
           status:

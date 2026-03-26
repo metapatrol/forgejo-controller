@@ -9,7 +9,7 @@ import (
 type CIRepositorySecretSpec struct {
 	// Repository is the full name of the Woodpecker repository (owner/name).
 	// Must match the name of a ForgeRepository resource.
-	Repository string `json:"repository"`
+	RepositoryRef string `json:"repositoryRef"`
 
 	// SecretRef references a Kubernetes Secret containing the secret value.
 	SecretRef corev1.SecretKeySelector `json:"secretRef"`

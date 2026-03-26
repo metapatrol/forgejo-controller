@@ -33,7 +33,7 @@ func TestForgeRepositoryReconciler_NoCIHappy(t *testing.T) {
 	repo := &platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			Organization: "test-org",
+			OrganizationRef: "test-org",
 			Description:  "A test repo",
 			Private:      false,
 		},
@@ -70,7 +70,7 @@ func TestForgeRepositoryReconciler_WithCIHappy(t *testing.T) {
 	repo := &platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "ci-repo"},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			Organization: "test-org",
+			OrganizationRef: "test-org",
 			CI:           &platformv1alpha1.ForgeRepositoryCISpec{Enabled: true},
 		},
 	}
@@ -104,7 +104,7 @@ func TestForgeRepositoryReconciler_FinalizerAdded(t *testing.T) {
 	repo := &platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			Organization: "test-org",
+			OrganizationRef: "test-org",
 		},
 	}
 	fakeClient := newFakeClient(repo)
@@ -138,7 +138,7 @@ func TestForgeRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
 			},
 		},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			Organization:   "test-org",
+			OrganizationRef:   "test-org",
 			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
 		},
 	}
@@ -176,7 +176,7 @@ func TestForgeRepositoryReconciler_DeletionPolicyRetain(t *testing.T) {
 			},
 		},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			Organization:   "test-org",
+			OrganizationRef:   "test-org",
 			DeletionPolicy: platformv1alpha1.DeletionPolicyRetain,
 		},
 	}
@@ -206,7 +206,7 @@ func TestForgeRepositoryReconciler_ForgejoError(t *testing.T) {
 	repo := &platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "err-repo"},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			Organization: "test-org",
+			OrganizationRef: "test-org",
 		},
 	}
 	fakeClient := newFakeClient(repo)
@@ -236,7 +236,7 @@ func TestForgeRepositoryReconciler_ClientsNotReady(t *testing.T) {
 	repo := &platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "pending-repo"},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			Organization: "test-org",
+			OrganizationRef: "test-org",
 		},
 	}
 	fakeClient := newFakeClient(repo)

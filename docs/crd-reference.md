@@ -169,7 +169,7 @@ metadata:
   name: alice-my-org
 spec:
   userRef: alice
-  organization: my-org
+  organizationRef: my-org
   team: dev-team       # optional
   role: member
   deletionPolicy: Retain
@@ -255,7 +255,7 @@ kind: ForgeTeam
 metadata:
   name: my-org-developers
 spec:
-  organization: my-org
+  organizationRef: my-org
   permission: write
   members:
     - alice
@@ -304,7 +304,7 @@ kind: ForgeRepository
 metadata:
   name: my-org-my-service
 spec:
-  organization: my-org
+  organizationRef: my-org
   description: My service repository
   private: false
   ci:
@@ -355,7 +355,7 @@ kind: CIOrganizationSecret
 metadata:
   name: my-org-registry-creds
 spec:
-  organization: my-org
+  organizationRef: my-org
   secretRef:
     name: registry-push-token
     key: token
@@ -400,7 +400,7 @@ kind: CIRepositorySecret
 metadata:
   name: my-org-my-service-deploy-key
 spec:
-  repository: my-org/my-service
+  repositoryRef: my-org/my-service
   secretRef:
     name: deploy-key
     key: private-key

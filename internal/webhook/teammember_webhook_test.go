@@ -15,7 +15,7 @@ func validTeamMember() *platformv1alpha1.TeamMember {
 		ObjectMeta: metav1.ObjectMeta{Name: "alice-platform"},
 		Spec: platformv1alpha1.TeamMemberSpec{
 			UserRef:      "alice",
-			Organization: "my-org",
+			OrganizationRef: "my-org",
 		},
 	}
 }
@@ -44,7 +44,7 @@ func TestTeamMemberValidator_ValidateCreate_MissingUserRef(t *testing.T) {
 func TestTeamMemberValidator_ValidateCreate_MissingOrganization(t *testing.T) {
 	v := &webhook.TeamMemberValidator{}
 	m := validTeamMember()
-	m.Spec.Organization = ""
+	m.Spec.OrganizationRef = ""
 	_, err := v.ValidateCreate(context.Background(), m)
 	if err == nil {
 		t.Fatal("expected error for missing organization, got nil")

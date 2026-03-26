@@ -65,13 +65,13 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 
 	// Ensure the repository exists in Forgejo.
 	result, err := forgeClient.EnsureRepo(ctx, forgejoAdapter.RepoSpec{
-		Owner:       repo.Spec.Organization,
+		Owner:       repo.Spec.OrganizationRef,
 		Name:        repo.Name,
 		Description: repo.Spec.Description,
 		Private:     repo.Spec.Private,
 	})
 	if err != nil {
-		logger.Error(err, "failed to ensure ForgeRepository", "repo", repo.Name, "org", repo.Spec.Organization)
+		logger.Error(err, "failed to ensure ForgeRepository", "repo", repo.Name, "org", repo.Spec.OrganizationRef)
 		repo.Status.RetryCount++
 		repo.Status.LastError = err.Error()
 		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("EnsureRepo failed: %v", err), 0, ""); statusErr != nil {
@@ -88,7 +88,7 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
 		}
 
-		fullName := fmt.Sprintf("%s/%s", repo.Spec.Organization, repo.Name)
+		fullName := fmt.Sprintf("%s/%s", repo.Spec.OrganizationRef, repo.Name)
 		if err := wpClient.EnsureRepoActive(ctx, fullName, result.ID); err != nil {
 			logger.Error(err, "failed to activate repo in Woodpecker", "repo", fullName)
 			repo.Status.RetryCount++
@@ -101,7 +101,7 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		logger.Info("Woodpecker CI activated", "repo", fullName)
 	}
 
-	logger.Info("ForgeRepository synced", "name", repo.Name, "org", repo.Spec.Organization, "htmlURL", result.HTMLURL)
+	logger.Info("ForgeRepository synced", "name", repo.Name, "org", repo.Spec.OrganizationRef, "htmlURL", result.HTMLURL)
 
 	// Single status update at the end — avoids intermediate "Syncing" update
 	// that would change resourceVersion and cause conflict loops.
@@ -125,8 +125,8 @@ func (r *ForgeRepositoryReconciler) handleRepoDeletion(ctx context.Context, repo
 		if repo.Spec.DeletionPolicy == platformv1alpha1.DeletionPolicyDelete {
 			fc, err := r.Clients.Forgejo()
 			if err == nil {
-				if delErr := fc.DeleteRepo(ctx, repo.Spec.Organization, repo.Name); delErr != nil {
-					logger.Error(delErr, "failed to delete Forgejo repository, continuing with finalizer removal", "repo", repo.Name, "org", repo.Spec.Organization)
+				if delErr := fc.DeleteRepo(ctx, repo.Spec.OrganizationRef, repo.Name); delErr != nil {
+					logger.Error(delErr, "failed to delete Forgejo repository, continuing with finalizer removal", "repo", repo.Name, "org", repo.Spec.OrganizationRef)
 				}
 			} else {
 				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal", "repo", repo.Name)

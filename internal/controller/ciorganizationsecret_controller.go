@@ -66,9 +66,9 @@ func (r *CIOrganizationSecretReconciler) Reconcile(ctx context.Context, req ctrl
 	}
 
 	// Resolve Woodpecker org ID.
-	orgID, err := wpClient.OrgIDByName(cis.Spec.Organization)
+	orgID, err := wpClient.OrgIDByName(cis.Spec.OrganizationRef)
 	if err != nil {
-		return r.failCIOrgSecret(ctx, &cis, fmt.Sprintf("resolving org ID for %s: %v", cis.Spec.Organization, err))
+		return r.failCIOrgSecret(ctx, &cis, fmt.Sprintf("resolving org ID for %s: %v", cis.Spec.OrganizationRef, err))
 	}
 
 	// Sync secret to Woodpecker.
@@ -76,7 +76,7 @@ func (r *CIOrganizationSecretReconciler) Reconcile(ctx context.Context, req ctrl
 		return r.failCIOrgSecret(ctx, &cis, fmt.Sprintf("EnsureSecret failed: %v", err))
 	}
 
-	logger.Info("CIOrganizationSecret synced", "name", cis.Name, "org", cis.Spec.Organization)
+	logger.Info("CIOrganizationSecret synced", "name", cis.Name, "org", cis.Spec.OrganizationRef)
 
 	cis.Status.RetryCount = 0
 	cis.Status.LastError = ""
