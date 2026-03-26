@@ -254,7 +254,7 @@ func TestTeamMemberReconciler_FinalizerAdded(t *testing.T) {
 		NamespacedName: types.NamespacedName{Name: "grace-platform"},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, ctrl.Result{}, result)
+	assert.Equal(t, ctrl.Result{Requeue: true}, result)
 	assert.False(t, fj.Called.EnsureOrgMembershipCalled, "EnsureOrgMembership should not be called on first reconcile")
 
 	var updated platformv1alpha1.TeamMember

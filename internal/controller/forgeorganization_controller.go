@@ -56,7 +56,7 @@ func (r *ForgeOrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Re
 		if err := r.Update(ctx, &org); err != nil {
 			return ctrl.Result{}, err
 		}
-		return ctrl.Result{}, nil
+		return ctrl.Result{Requeue: true}, nil
 	}
 
 	forgeClient, err := r.Clients.Forgejo()

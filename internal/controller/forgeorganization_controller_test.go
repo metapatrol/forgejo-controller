@@ -103,7 +103,7 @@ func TestForgeOrganizationReconciler_FinalizerAdded(t *testing.T) {
 		NamespacedName: types.NamespacedName{Name: "test-org"},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, ctrl.Result{}, result)
+	assert.Equal(t, ctrl.Result{Requeue: true}, result)
 	assert.False(t, fj.Called.EnsureOrgCalled, "EnsureOrg should not be called on first reconcile")
 
 	var updated platformv1alpha1.ForgeOrganization

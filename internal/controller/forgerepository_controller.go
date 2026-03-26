@@ -54,7 +54,7 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		if err := r.Update(ctx, &repo); err != nil {
 			return ctrl.Result{}, err
 		}
-		return ctrl.Result{}, nil
+		return ctrl.Result{Requeue: true}, nil
 	}
 
 	forgeClient, err := r.Clients.Forgejo()
