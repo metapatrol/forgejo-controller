@@ -3,7 +3,7 @@
 Kubernetes operator for managing platform-level resources as Kubernetes CRDs.
 
 Declaratively define your entire developer platform — code forge, CI, registry, users, teams,
-and secrets — and have the operator reconcile them into reality.
+secrets, webhooks, and cron jobs — and have the operator reconcile them into reality.
 
 → Read the full **[Vision](./docs/VISION.md)** for the big picture.
 
@@ -24,12 +24,14 @@ graph TD
         FO["ForgeOrganization"]
         FT["ForgeTeam"]
         FR["ForgeRepository"]
+        FW["ForgeWebhook"]
     end
 
-    subgraph CI Secrets
+    subgraph CI
         CGS["CIGlobalSecret"]
         COS["CIOrganizationSecret"]
         CRS["CIRepositorySecret"]
+        CCJ["CICronJob"]
     end
 
     subgraph "External Systems"
@@ -52,62 +54,63 @@ graph TD
     FT -->|"team + members"| Forgejo
     FR -->|"repo + CI activation"| Forgejo
     FR -->|"activate repo"| Woodpecker
+    FW -->|"webhook"| Forgejo
     CGS -->|"global secret"| Woodpecker
     COS -->|"org secret"| Woodpecker
     CRS -->|"repo secret"| Woodpecker
+    CCJ -->|"cron job"| Woodpecker
 ```
 
----
+## CRDs (11)
 
-## CRDs
+| CRD | Scope | Description |
+|---|---|---|
+| **Platform** | Cluster | Singleton root config — Forgejo, Woodpecker, Zot connection details |
+| **PlatformUser** | Cluster | User identity across all services (Forgejo account, SSH keys, registry keys) |
+| **TeamMember** | Cluster | Assigns a PlatformUser to an organization (and optionally a team) |
+| **ForgeOrganization** | Cluster | Forgejo organization |
+| **ForgeTeam** | Cluster | Team within a Forgejo organization (permissions, units, members) |
+| **ForgeRepository** | Cluster | Forgejo repository (org or personal, with CI activation and collaborators) |
+| **ForgeWebhook** | Cluster | Forgejo webhook on a repository or organization |
+| **CIGlobalSecret** | Cluster | Woodpecker global (instance-level) secrets |
+| **CIOrganizationSecret** | Cluster | Woodpecker organization-scoped secret |
+| **CIRepositorySecret** | Cluster | Woodpecker repository-scoped secret |
+| **CICronJob** | Cluster | Woodpecker cron pipeline |
 
-| Kind | API Group | Scope | Description |
-|---|---|---|---|
-| `Platform` | `metapatrol.local/v1alpha1` | Cluster | Root config — Forgejo, Woodpecker, Zot connection details |
-| `PlatformUser` | `metapatrol.local/v1alpha1` | Cluster | User identity: Forgejo account + SSH key + Zot registry key |
-| `TeamMember` | `metapatrol.local/v1alpha1` | Cluster | Assigns a PlatformUser to a ForgeOrganization / ForgeTeam |
-| `ForgeOrganization` | `metapatrol.local/v1alpha1` | Cluster | Forgejo organization |
-| `ForgeTeam` | `metapatrol.local/v1alpha1` | Cluster | Forgejo team within an organization |
-| `ForgeRepository` | `metapatrol.local/v1alpha1` | Cluster | Forgejo repository with optional CI activation |
-| `CIOrganizationSecret` | `metapatrol.local/v1alpha1` | Cluster | Woodpecker org-scoped secret |
-| `CIRepositorySecret` | `metapatrol.local/v1alpha1` | Cluster | Woodpecker repo-scoped secret |
-| `CIGlobalSecret` | `metapatrol.local/v1alpha1` | Cluster | Woodpecker instance-level global secret |
+→ Full field reference: **[CRD Reference](./docs/crd-reference.md)**
 
-See [docs/crd-reference.md](./docs/crd-reference.md) for full field documentation.
+## Quick Start
 
----
-
-## Components
-
-- **platformd** — operator daemon (controller-manager), runs all controllers
-- **platformctl** — CLI client for interacting with the operator (including self-update)
-
----
-
-## Quickstart
-
-### 1. Install via Helm
+### 1. Install the operator
 
 ```bash
-helm repo add platform-operator https://forgejo.metapatrol.local/platform/platform-operator/releases/download
-helm upgrade --install platform-operator platform-operator/platform-operator \
-  --namespace platform-system \
-  --create-namespace
+helm install platformd oci://zot.metapatrol.local/charts/platform/platformd \
+  --namespace platform-system --create-namespace \
+  --set image.tag=2.2.2
 ```
 
-### 2. Create the admin token secrets
+### 2. Create Platform secrets
 
-```bash
-kubectl create secret generic platform-forgejo-token \
-  --from-literal=token=<forgejo-admin-token> \
-  --namespace platform-system
-
-kubectl create secret generic platform-woodpecker-token \
-  --from-literal=token=<woodpecker-admin-token> \
-  --namespace platform-system
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: forgejo-admin-credentials
+  namespace: platform-system
+stringData:
+  username: admin
+  password: <your-forgejo-admin-password>
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: platform-woodpecker-token
+  namespace: platform-system
+stringData:
+  token: <your-woodpecker-api-token>
 ```
 
-### 3. Apply the Platform CR
+### 3. Create the Platform singleton
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
@@ -117,34 +120,18 @@ metadata:
 spec:
   forgejo:
     url: https://forgejo.example.com
-    insecure: false
-    tokenSecretRef:
-      name: platform-forgejo-token
-      key: token
+    insecure: true
+    credentialsSecretRef:
+      name: forgejo-admin-credentials
   woodpecker:
     url: https://woodpecker.example.com
-    insecure: false
+    insecure: true
     tokenSecretRef:
       name: platform-woodpecker-token
       key: token
 ```
 
-### 4. Create a user
-
-```yaml
-apiVersion: metapatrol.local/v1alpha1
-kind: PlatformUser
-metadata:
-  name: alice
-spec:
-  username: alice
-  email: alice@example.com
-  fullName: Alice Smith
-  sshPublicKey: "ssh-ed25519 AAAA..."
-  deletionPolicy: Retain
-```
-
-### 5. Create an organization and add the user
+### 4. Create resources
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
@@ -156,30 +143,61 @@ spec:
   visibility: public
 ---
 apiVersion: metapatrol.local/v1alpha1
-kind: TeamMember
+kind: PlatformUser
 metadata:
-  name: alice-my-org
+  name: alice
 spec:
-  userRef: alice
-  organization: my-org
-  role: member
-  deletionPolicy: Retain
+  username: alice
+  email: alice@example.com
+  fullName: Alice Smith
+  credentials:
+    secretRef: alice-credentials
+---
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeRepository
+metadata:
+  name: my-org-my-service
+spec:
+  ownerRef:
+    name: my-org
+  description: My service
+  autoInit: false
+  defaultBranch: main
+  ci:
+    enabled: true
+  collaborators:
+    - userRef: alice
+      permission: admin
 ```
 
----
+## Auth Modes
 
-## Documentation
+**Forgejo:**
+- `tokenSecretRef` — API token (classic)
+- `credentialsSecretRef` — username/password (Basic Auth, for SOPS secrets)
 
-| Document | Description |
+**Woodpecker:** `tokenSecretRef` only (Personal API Token)
+
+**Zot Registry:** `adminSecretRef` (optional, for API key provisioning)
+
+## Components
+
+| Binary | Description |
 |---|---|
-| [VISION.md](./docs/VISION.md) | Project vision, scope, and design principles |
-| [docs/architecture.md](./docs/architecture.md) | Component diagram and controller overview |
-| [docs/crd-reference.md](./docs/crd-reference.md) | Full CRD field reference with examples |
-| [docs/sequences/](./docs/sequences/) | Mermaid sequence diagrams for all controller reconcile flows |
-| [CHANGELOG.md](./CHANGELOG.md) | Release history |
+| `platformd` | The operator daemon (controller-manager) |
+| `platformctl` | CLI for interacting with the operator's REST API |
 
----
+## Development
 
-## Status
+```bash
+make generate          # deepcopy + API types
+make generate-crds     # CRD manifests → charts/platformd/crds/
+make build             # compile all binaries
+make test              # run all tests
+make lint              # golangci-lint
+make helm-docs         # regenerate chart READMEs
+```
 
-Active development — API group `metapatrol.local/v1alpha1` (pre-stable).
+## License
+
+Apache License 2.0

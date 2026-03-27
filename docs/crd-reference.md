@@ -1,46 +1,28 @@
 # CRD Reference — platform-operator
 
-All CRDs belong to the API group `metapatrol.local/v1alpha1`.
+All CRDs belong to the API group `metapatrol.local/v1alpha1`. All are cluster-scoped.
 
 ---
 
 ## Platform
 
-| Property | Value |
-|---|---|
-| **Kind** | `Platform` |
-| **Plural** | `platforms` |
-| **Group** | `metapatrol.local/v1alpha1` |
-| **Scope** | Cluster |
-| **Singleton** | Yes — use name `default` |
-
-The `Platform` CR is the root configuration object. It holds connection details for all
-integrated external services. All other controllers depend on it being in `phase=Ready`.
-
-### Spec Fields
+Singleton root configuration (name: `default`). Holds connection details for all integrated services.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `spec.forgejo.url` | string (URI) | ✅ | Base URL of the Forgejo instance |
-| `spec.forgejo.tokenSecretRef` | SecretKeySelector | ✅ | K8s Secret containing the Forgejo admin API token |
-| `spec.forgejo.insecure` | bool | ❌ | Skip TLS verification (internal CAs) |
-| `spec.woodpecker.url` | string (URI) | ✅ | Base URL of the Woodpecker CI instance |
-| `spec.woodpecker.tokenSecretRef` | SecretKeySelector | ✅ | K8s Secret containing the Woodpecker admin API token |
+| `spec.forgejo.tokenSecretRef` | *SecretKeySelector | ❌ | K8s Secret with Forgejo admin API token |
+| `spec.forgejo.credentialsSecretRef` | *SecretKeySelector | ❌ | K8s Secret with `username` + `password` keys (Basic Auth) |
+| `spec.forgejo.insecure` | bool | ❌ | Skip TLS verification |
+| `spec.woodpecker.url` | string (URI) | ✅ | Base URL of Woodpecker CI |
+| `spec.woodpecker.tokenSecretRef` | SecretKeySelector | ✅ | K8s Secret with Woodpecker admin API token |
 | `spec.woodpecker.insecure` | bool | ❌ | Skip TLS verification |
-| `spec.registry.url` | string (URI) | ❌ | Base URL of the Zot registry instance |
+| `spec.registry.url` | string (URI) | ❌ | Base URL of Zot registry |
 | `spec.registry.adminUsername` | string | ❌ | Zot admin username (default: `admin`) |
-| `spec.registry.adminSecretRef` | SecretKeySelector | ❌* | K8s Secret containing the Zot admin API key (*required if registry is set) |
+| `spec.registry.adminSecretRef` | SecretKeySelector | ❌ | K8s Secret with Zot admin API key |
 | `spec.registry.insecure` | bool | ❌ | Skip TLS verification |
 
-### Status Fields
-
-| Field | Type | Description |
-|---|---|---|
-| `status.phase` | string | `Ready` \| `Error` |
-| `status.conditions` | []Condition | Standard K8s conditions (`Synced`) |
-| `status.lastSyncedAt` | Time | Timestamp of last successful reconcile |
-| `status.lastError` | string | Most recent error message |
-| `status.retryCount` | int | Consecutive failure count |
+> Forgejo auth: exactly one of `tokenSecretRef` or `credentialsSecretRef` must be set.
 
 ### Example
 
@@ -52,62 +34,35 @@ metadata:
 spec:
   forgejo:
     url: https://forgejo.example.com
-    insecure: false
-    tokenSecretRef:
-      name: platform-forgejo-token
-      key: token
+    insecure: true
+    credentialsSecretRef:
+      name: forgejo-admin-credentials
   woodpecker:
     url: https://woodpecker.example.com
-    insecure: false
+    insecure: true
     tokenSecretRef:
       name: platform-woodpecker-token
       key: token
-  registry:
-    url: https://registry.example.com
-    adminUsername: admin
-    adminSecretRef:
-      name: platform-zot-admin-key
-      key: apikey
 ```
 
 ---
 
 ## PlatformUser
 
-| Property | Value |
-|---|---|
-| **Kind** | `PlatformUser` |
-| **Plural** | `platformusers` |
-| **Group** | `metapatrol.local/v1alpha1` |
-| **Scope** | Cluster |
-
-Represents a user identity across the entire platform. The controller provisions a Forgejo
-account, optionally registers an SSH key, and (if registry is configured) creates a Zot API
-key stored as a K8s Secret.
-
-### Spec Fields
+Provisions a user identity across Forgejo (and optionally Zot registry).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `spec.username` | string | ✅ | Login name used across all integrated services |
-| `spec.email` | string (email) | ✅ | User's email address |
+| `spec.username` | string | ✅ | Login name across all services |
+| `spec.email` | string (email) | ✅ | User email |
 | `spec.fullName` | string | ❌ | Display name |
-| `spec.sshPublicKey` | string | ❌ | SSH public key to register in Forgejo |
-| `spec.serviceAccount` | bool | ❌ | Marks the user as a service/bot account |
-| `spec.deletionPolicy` | `Retain` \| `Delete` | ❌ | What to do with external resources on CR deletion (default: `Retain`) |
-
-### Status Fields
-
-| Field | Type | Description |
-|---|---|---|
-| `status.phase` | string | `Ready` \| `Error` \| `Pending` |
-| `status.conditions` | []Condition | Standard K8s conditions (`Synced`) |
-| `status.lastSyncedAt` | Time | Timestamp of last successful reconcile |
-| `status.forgeUserCreated` | bool | Whether the Forgejo user was created by this operator |
-| `status.registryKeyID` | string | UUID of the Zot API key (used for key revocation on deletion) |
-| `status.registrySecretName` | string | Name of the K8s Secret holding the registry credentials |
-| `status.lastError` | string | Most recent error message |
-| `status.retryCount` | int | Consecutive failure count |
+| `spec.sshPublicKey` | string | ❌ | SSH public key to register in Forgejo (mutually exclusive with `ssh`) |
+| `spec.ssh.autoGenerate` | bool | ❌ | Auto-generate ed25519 keypair (for service accounts) |
+| `spec.ssh.privateKeySecretRef.name` | string | ❌ | Secret name for storing the generated private key |
+| `spec.ssh.privateKeySecretRef.key` | string | ❌ | Key within the Secret (default: `id_ed25519`) |
+| `spec.serviceAccount` | bool | ❌ | Whether this is a bot/service account |
+| `spec.credentials.secretRef` | string | ❌ | Secret name to store generated username + password |
+| `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | What happens to the Forgejo user on CR deletion |
 
 ### Example
 
@@ -115,95 +70,31 @@ key stored as a K8s Secret.
 apiVersion: metapatrol.local/v1alpha1
 kind: PlatformUser
 metadata:
-  name: alice
+  name: bot-ci
 spec:
-  username: alice
-  email: alice@example.com
-  fullName: Alice Smith
-  sshPublicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG..."
-  serviceAccount: false
-  deletionPolicy: Retain
-```
-
----
-
-## TeamMember
-
-| Property | Value |
-|---|---|
-| **Kind** | `TeamMember` |
-| **Plural** | `teammembers` |
-| **Group** | `metapatrol.local/v1alpha1` |
-| **Scope** | Cluster |
-
-Junction table that assigns a `PlatformUser` to a `ForgeOrganization` and optionally a
-`ForgeTeam`. The controller waits for the referenced `PlatformUser` to be `Ready` before
-attempting to sync the membership.
-
-### Spec Fields
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `spec.userRef` | string | ✅ | `metadata.name` of the referenced `PlatformUser` CR |
-| `spec.organization` | string | ✅ | `metadata.name` of the `ForgeOrganization` to add the user to |
-| `spec.team` | string | ❌ | `metadata.name` of the `ForgeTeam` within the organization |
-| `spec.role` | `member` \| `admin` | ❌ | Membership role in the organization (default: `member`) |
-| `spec.deletionPolicy` | `Retain` \| `Delete` | ❌ | What to do with external resources on CR deletion (default: `Retain`) |
-
-### Status Fields
-
-| Field | Type | Description |
-|---|---|---|
-| `status.phase` | string | `Ready` \| `Error` \| `Pending` |
-| `status.conditions` | []Condition | Standard K8s conditions (`Synced`) |
-| `status.lastSyncedAt` | Time | Timestamp of last successful reconcile |
-| `status.lastError` | string | Most recent error message |
-| `status.retryCount` | int | Consecutive failure count |
-
-### Example
-
-```yaml
-apiVersion: metapatrol.local/v1alpha1
-kind: TeamMember
-metadata:
-  name: alice-my-org
-spec:
-  userRef: alice
-  ownerRef:
-    name: my-org
-  team: dev-team       # optional
-  role: member
-  deletionPolicy: Retain
+  username: bot-ci
+  email: bot-ci@example.com
+  serviceAccount: true
+  ssh:
+    autoGenerate: true
+    privateKeySecretRef:
+      name: bot-ci-ssh-key
+  credentials:
+    secretRef: bot-ci-credentials
+  deletionPolicy: Delete
 ```
 
 ---
 
 ## ForgeOrganization
 
-| Property | Value |
-|---|---|
-| **Kind** | `ForgeOrganization` |
-| **Plural** | `forgeorganizations` |
-| **Group** | `metapatrol.local/v1alpha1` |
-| **Scope** | Cluster |
-
-### Spec Fields
+Creates and manages a Forgejo organization.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `spec.displayName` | string | ❌ | Human-readable organization name |
-| `spec.visibility` | `public` \| `limited` \| `private` | ❌ | Organization visibility (default: `public`) |
-| `spec.deletionPolicy` | `Retain` \| `Delete` | ❌ | Cleanup policy on CR deletion (default: `Retain`) |
-
-### Status Fields
-
-| Field | Type | Description |
-|---|---|---|
-| `status.phase` | string | `Ready` \| `Error` |
-| `status.conditions` | []Condition | Standard K8s conditions (`Synced`) |
-| `status.lastSyncedAt` | Time | Timestamp of last successful reconcile |
-| `status.lastError` | string | Most recent error message |
-| `status.retryCount` | int | Consecutive failure count |
+| `spec.displayName` | string | ❌ | Display name |
+| `spec.visibility` | `public` / `private` | ❌ | Organization visibility |
+| `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete org in Forgejo on CR deletion |
 
 ### Example
 
@@ -215,38 +106,22 @@ metadata:
 spec:
   displayName: My Organization
   visibility: public
-  deletionPolicy: Retain
 ```
 
 ---
 
 ## ForgeTeam
 
-| Property | Value |
-|---|---|
-| **Kind** | `ForgeTeam` |
-| **Plural** | `forgeteams` |
-| **Group** | `metapatrol.local/v1alpha1` |
-| **Scope** | Cluster |
-
-### Spec Fields
+Creates a team within a Forgejo organization.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `spec.organization` | string | ✅ | `metadata.name` of the `ForgeOrganization` this team belongs to |
-| `spec.permission` | `read` \| `write` \| `admin` \| `owner` | ✅ | Access level granted to team members (default: `read`) |
-| `spec.members` | []string | ❌ | List of Forgejo usernames to include in the team |
-| `spec.deletionPolicy` | `Retain` \| `Delete` | ❌ | Cleanup policy on CR deletion (default: `Retain`) |
-
-### Status Fields
-
-| Field | Type | Description |
-|---|---|---|
-| `status.phase` | string | `Ready` \| `Error` |
-| `status.conditions` | []Condition | Standard K8s conditions (`Synced`) |
-| `status.lastSyncedAt` | Time | Timestamp of last successful reconcile |
-| `status.lastError` | string | Most recent error message |
-| `status.retryCount` | int | Consecutive failure count |
+| `spec.organizationRef` | string | ✅ | Name of the ForgeOrganization CR |
+| `spec.permission` | `read` / `write` / `admin` / `owner` | ✅ | Access level (default: `read`) |
+| `spec.members` | []string | ❌ | Forgejo usernames |
+| `spec.units` | []string | ❌ | Repo units: `code`, `issues`, `pulls`, `releases`, `wiki`, `projects`, `packages` (default: code, issues, pulls, releases, wiki) |
+| `spec.includesAllRepositories` | *bool | ❌ | Access to all repos in the org (default: `true`) |
+| `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete team in Forgejo on CR deletion |
 
 ### Example
 
@@ -256,47 +131,37 @@ kind: ForgeTeam
 metadata:
   name: my-org-developers
 spec:
-  ownerRef:
-    name: my-org
+  organizationRef: my-org
   permission: write
   members:
     - alice
     - bob
-  deletionPolicy: Retain
+  units:
+    - code
+    - issues
+    - pulls
+  includesAllRepositories: true
 ```
 
 ---
 
 ## ForgeRepository
 
-| Property | Value |
-|---|---|
-| **Kind** | `ForgeRepository` |
-| **Plural** | `forgerepositories` |
-| **Group** | `metapatrol.local/v1alpha1` |
-| **Scope** | Cluster |
-
-### Spec Fields
+Creates a Forgejo repository under an organization or a user.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `spec.organization` | string | ✅ | `metadata.name` of the owning `ForgeOrganization` |
-| `spec.description` | string | ❌ | Short repository description |
-| `spec.private` | bool | ❌ | Whether the repository is private (default: `false`) |
-| `spec.ci.enabled` | bool | ❌ | Activate repository in Woodpecker CI (default: `true` when block is present) |
-| `spec.deletionPolicy` | `Retain` \| `Delete` | ❌ | Cleanup policy on CR deletion (default: `Retain`) |
-
-### Status Fields
-
-| Field | Type | Description |
-|---|---|---|
-| `status.phase` | string | `Ready` \| `Syncing` \| `Error` |
-| `status.conditions` | []Condition | Standard K8s conditions (`Synced`) |
-| `status.lastSyncedAt` | Time | Timestamp of last successful reconcile |
-| `status.forgeRepoID` | int64 | Numeric Forgejo repository ID (used for Woodpecker activation) |
-| `status.htmlURL` | string | Web URL of the Forgejo repository |
-| `status.lastError` | string | Most recent error message |
-| `status.retryCount` | int | Consecutive failure count |
+| `spec.ownerRef.name` | string | ✅ | Name of ForgeOrganization or PlatformUser CR |
+| `spec.ownerRef.kind` | `ForgeOrganization` / `PlatformUser` | ❌ | If omitted, auto-lookup (org first, then user) |
+| `spec.description` | string | ❌ | Repository description |
+| `spec.private` | bool | ❌ | Private repository |
+| `spec.defaultBranch` | string | ❌ | Default branch (default: `main`) |
+| `spec.autoInit` | bool | ❌ | Initialize with README (default: `false`) |
+| `spec.topics` | []string | ❌ | Repository topics/labels |
+| `spec.ci.enabled` | bool | ❌ | Activate in Woodpecker CI |
+| `spec.collaborators[].userRef` | string | ❌ | PlatformUser CR name |
+| `spec.collaborators[].permission` | `read` / `write` / `admin` | ❌ | Access level |
+| `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete repo in Forgejo on CR deletion |
 
 ### Example
 
@@ -308,47 +173,133 @@ metadata:
 spec:
   ownerRef:
     name: my-org
-  description: My service repository
-  private: false
+  description: My service
+  defaultBranch: main
+  autoInit: false
+  topics:
+    - golang
+    - platform
   ci:
     enabled: true
-  deletionPolicy: Retain
+  collaborators:
+    - userRef: alice
+      permission: admin
+```
+
+---
+
+## ForgeWebhook
+
+Creates a Forgejo webhook on a repository or organization.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `spec.ownerRef.name` | string | ❌ | Org name (for org-level webhooks) |
+| `spec.ownerRef.kind` | string | ❌ | Owner kind |
+| `spec.repositoryRef` | string | ❌ | Full repo name `owner/repo` (for repo-level webhooks) |
+| `spec.url` | string (URI) | ✅ | Webhook target URL |
+| `spec.contentType` | `json` / `form` | ❌ | Payload format (default: `json`) |
+| `spec.events` | []string | ❌ | Forgejo events (default: `["push"]`) |
+| `spec.active` | bool | ❌ | Enabled (default: `true`) |
+| `spec.secretRef` | *SecretKeySelector | ❌ | K8s Secret with webhook token |
+
+> Exactly one of `ownerRef` or `repositoryRef` must be set.
+
+### Supported Events
+
+`create`, `delete`, `fork`, `push`, `issues`, `issue_assign`, `issue_label`, `issue_milestone`, `issue_comment`, `pull_request`, `pull_request_assign`, `pull_request_label`, `pull_request_milestone`, `pull_request_comment`, `pull_request_review`, `pull_request_sync`, `repository`, `release`, `package`, `wiki`
+
+### Example
+
+```yaml
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeWebhook
+metadata:
+  name: my-org-ci-webhook
+spec:
+  ownerRef:
+    name: my-org
+    kind: ForgeOrganization
+  url: https://woodpecker.example.com/hook
+  events:
+    - push
+    - pull_request
+    - tag
+  secretRef:
+    name: webhook-secret
+    key: token
+```
+
+---
+
+## TeamMember
+
+Assigns a PlatformUser to a ForgeOrganization (and optionally a ForgeTeam).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `spec.userRef` | string | ✅ | PlatformUser CR name |
+| `spec.organizationRef` | string | ✅ | ForgeOrganization CR name |
+| `spec.team` | string | ❌ | ForgeTeam name (adds to team in addition to org) |
+| `spec.role` | `member` / `admin` | ❌ | Org membership role |
+| `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Remove membership on CR deletion |
+
+### Example
+
+```yaml
+apiVersion: metapatrol.local/v1alpha1
+kind: TeamMember
+metadata:
+  name: alice-my-org
+spec:
+  userRef: alice
+  organizationRef: my-org
+  team: developers
+  role: member
+```
+
+---
+
+## CIGlobalSecret
+
+Manages Woodpecker global (instance-level) secrets. A single CR can hold multiple secret entries.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `spec.secrets[].name` | string | ✅ | Secret name in Woodpecker pipelines |
+| `spec.secrets[].value` | string | ❌ | Inline value |
+| `spec.secrets[].valueFrom.secretRef` | SecretKeySelector | ❌ | K8s Secret reference |
+| `spec.secrets[].valueFrom.platformUserRef.name` | string | ❌ | PlatformUser CR name |
+| `spec.secrets[].valueFrom.platformUserRef.field` | string | ❌ | User field (`username`, `registryToken`) |
+
+### Example
+
+```yaml
+apiVersion: metapatrol.local/v1alpha1
+kind: CIGlobalSecret
+metadata:
+  name: global-secrets
+spec:
+  secrets:
+    - name: REGISTRY_PASSWORD
+      valueFrom:
+        secretRef:
+          name: registry-credentials
+          key: password
 ```
 
 ---
 
 ## CIOrganizationSecret
 
-| Property | Value |
-|---|---|
-| **Kind** | `CIOrganizationSecret` |
-| **Plural** | `ciorganizationsecrets` |
-| **Group** | `metapatrol.local/v1alpha1` |
-| **Scope** | Cluster |
-
-Syncs a Kubernetes Secret value to a Woodpecker organization-scoped secret. Uses SHA-256 hash
-comparison to avoid unnecessary Woodpecker API calls.
-
-### Spec Fields
+Manages a Woodpecker organization-scoped secret.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `spec.organization` | string | ✅ | Woodpecker organization name |
-| `spec.secretRef` | SecretKeySelector | ✅ | K8s Secret containing the secret value |
-| `spec.woodpecker.name` | string | ✅ | Secret name as it appears in Woodpecker pipelines |
-| `spec.woodpecker.events` | []string | ❌ | Restrict to specific pipeline events (`push`, `tag`, `pull_request`, `deploy`, `manual`, `cron`) |
-
-### Status Fields
-
-| Field | Type | Description |
-|---|---|---|
-| `status.phase` | string | `Ready` \| `Error` |
-| `status.conditions` | []Condition | Standard K8s conditions (`Synced`) |
-| `status.lastSyncedAt` | Time | Timestamp of last successful sync |
-| `status.secretHash` | string | SHA-256 hash prefix of synced value (change detection) |
-| `status.syncedTo` | string | Woodpecker URL this secret was last synced to |
-| `status.lastError` | string | Most recent error message |
-| `status.retryCount` | int | Consecutive failure count |
+| `spec.organizationRef` | string | ✅ | Woodpecker organization name |
+| `spec.secretRef` | SecretKeySelector | ✅ | K8s Secret containing the value |
+| `spec.woodpecker.name` | string | ✅ | Secret name in Woodpecker |
+| `spec.woodpecker.events` | []string | ❌ | Pipeline events (default: all) |
 
 ### Example
 
@@ -356,12 +307,11 @@ comparison to avoid unnecessary Woodpecker API calls.
 apiVersion: metapatrol.local/v1alpha1
 kind: CIOrganizationSecret
 metadata:
-  name: my-org-registry-creds
+  name: my-org-registry-token
 spec:
-  ownerRef:
-    name: my-org
+  organizationRef: my-org
   secretRef:
-    name: registry-push-token
+    name: registry-credentials
     key: token
   woodpecker:
     name: REGISTRY_TOKEN
@@ -374,27 +324,14 @@ spec:
 
 ## CIRepositorySecret
 
-| Property | Value |
-|---|---|
-| **Kind** | `CIRepositorySecret` |
-| **Plural** | `cirepositorysecrets` |
-| **Group** | `metapatrol.local/v1alpha1` |
-| **Scope** | Cluster |
-
-Syncs a Kubernetes Secret value to a Woodpecker repository-scoped secret.
-
-### Spec Fields
+Manages a Woodpecker repository-scoped secret.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `spec.repository` | string | ✅ | Full repository name (`owner/name`), matching a `ForgeRepository` resource name |
-| `spec.secretRef` | SecretKeySelector | ✅ | K8s Secret containing the secret value |
-| `spec.woodpecker.name` | string | ✅ | Secret name as it appears in Woodpecker pipelines |
-| `spec.woodpecker.events` | []string | ❌ | Restrict to specific pipeline events |
-
-### Status Fields
-
-Same as `CIOrganizationSecret`.
+| `spec.repositoryRef` | string | ✅ | Full repo name (`owner/repo`) |
+| `spec.secretRef` | SecretKeySelector | ✅ | K8s Secret containing the value |
+| `spec.woodpecker.name` | string | ✅ | Secret name in Woodpecker |
+| `spec.woodpecker.events` | []string | ❌ | Pipeline events (default: all) |
 
 ### Example
 
@@ -417,72 +354,27 @@ spec:
 
 ---
 
-## CIGlobalSecret
+## CICronJob
 
-| Property | Value |
-|---|---|
-| **Kind** | `CIGlobalSecret` |
-| **Plural** | `ciglobalsecrets` |
-| **Group** | `metapatrol.local/v1alpha1` |
-| **Scope** | Cluster |
-
-Syncs one or more secrets to Woodpecker as instance-level (global) secrets. Supports
-resolving values from Kubernetes Secrets or from `PlatformUser` fields (e.g. `registryToken`).
-
-### Spec Fields
+Manages a Woodpecker cron pipeline.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `spec.platform` | string | ✅ | `metadata.name` of the `Platform` CR to use for Woodpecker connection |
-| `spec.secrets` | []SecretEntry | ✅ | List of global secrets to sync (minimum 1) |
-| `spec.secrets[].name` | string | ✅ | Secret name as it appears in Woodpecker pipelines |
-| `spec.secrets[].value` | string | ❌ | Inline plaintext value |
-| `spec.secrets[].valueFrom.secretRef` | SecretKeySelector | ❌ | Resolve value from a K8s Secret |
-| `spec.secrets[].valueFrom.platformUserRef.name` | string | ❌ | `PlatformUser` CR name to read value from |
-| `spec.secrets[].valueFrom.platformUserRef.field` | `username` \| `registryToken` \| `registrySecretName` | ❌ | Field to extract from the `PlatformUser` |
-
-### Status Fields
-
-| Field | Type | Description |
-|---|---|---|
-| `status.conditions` | []Condition | Standard K8s conditions (`Synced`) |
-| `status.lastError` | string | Most recent error message |
-| `status.retryCount` | int32 | Consecutive failure count |
+| `spec.repositoryRef` | string | ✅ | Full repo name (`owner/repo`) |
+| `spec.name` | string | ✅ | Cron job name in Woodpecker |
+| `spec.schedule` | string (cron) | ✅ | Cron expression (e.g. `0 2 * * *`) |
+| `spec.branch` | string | ❌ | Branch to run on (default: `main`) |
 
 ### Example
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: CIGlobalSecret
+kind: CICronJob
 metadata:
-  name: platform-registry-secrets
-  namespace: platform-system
+  name: nightly-build
 spec:
-  platform: default
-  secrets:
-    - name: REGISTRY_URL
-      value: https://registry.example.com
-    - name: CI_REGISTRY_TOKEN
-      valueFrom:
-        platformUserRef:
-          name: ci-bot
-          field: registryToken
-    - name: DEPLOY_KEY
-      valueFrom:
-        secretRef:
-          name: platform-deploy-key
-          key: private-key
+  repositoryRef: my-org/my-service
+  name: nightly-build
+  schedule: "0 2 * * *"
+  branch: main
 ```
-
----
-
-## DeletionPolicy
-
-Most CRDs support a `spec.deletionPolicy` field:
-
-| Value | Behaviour |
-|---|---|
-| `Retain` (default) | External resource is kept when the CR is deleted |
-| `Delete` | External resource is deleted when the CR is deleted |
-
-Use `Delete` with caution — it permanently removes the resource from the external system.

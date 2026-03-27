@@ -6,14 +6,13 @@ spec:
   forgejo:
     url: https://forgejo.metapatrol.local
     insecure: true
-    # Option A: API token auth
+    # Option A: Basic auth (username/password from SOPS secret)
+    credentialsSecretRef:
+      name: forgejo-admin-credentials
+    # Option B: API token auth
     # tokenSecretRef:
     #   name: platform-forgejo-token
     #   key: token
-    # Option B: Basic auth (username/password from SOPS secret)
-    credentialsSecretRef:
-      name: forgejo-admin-credentials
-      # Secret must contain "username" and "password" keys
   woodpecker:
     url: https://woodpecker.metapatrol.local
     insecure: true

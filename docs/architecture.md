@@ -26,12 +26,14 @@ graph TB
                 ForgeOrg["ForgeOrganization"]
                 ForgeTeam["ForgeTeam"]
                 ForgeRepo["ForgeRepository"]
+                ForgeWebhook["ForgeWebhook"]
             end
 
             subgraph "CI Secret CRDs"
                 CIGlobal["CIGlobalSecret"]
                 CIOrg["CIOrganizationSecret"]
                 CIRepo["CIRepositorySecret"]
+                CICronJob["CICronJob"]
             end
         end
     end
@@ -52,6 +54,8 @@ graph TB
     platformd -->|reconciles| CIGlobal
     platformd -->|reconciles| CIOrg
     platformd -->|reconciles| CIRepo
+    platformd -->|reconciles| CICronJob
+    platformd -->|reconciles| ForgeWebhook
 
     %% Platform is root config
     Platform -.->|provides clients to| platformd
