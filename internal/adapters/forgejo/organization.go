@@ -155,7 +155,9 @@ func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permissio
 	}
 	team, _, err := c.inner.CreateTeam(orgName, opt)
 	if err != nil {
-		// Handle "already exists" as idempotent — re-list and return the existing team.
+		// Handle "already exists" as idempotent — the team was created concurrently or already
+		// existed before this reconcile loop ran. Try to retrieve the ID, but even if we can't,
+		// return nil so the reconciler does not get stuck in an error loop.
 		if strings.Contains(err.Error(), "already exists") {
 			teams2, _, listErr := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{ListOptions: gitea.ListOptions{PageSize: 50}})
 			if listErr == nil {
@@ -165,6 +167,9 @@ func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permissio
 					}
 				}
 			}
+			// Team exists in Forgejo but we couldn't retrieve its ID — treat as success.
+			// The caller (EnsureTeam) discards the ID; SyncNamedTeamMembers does its own lookup.
+			return 0, nil
 		}
 		return 0, fmt.Errorf("creating team %s in org %s: %w", teamName, orgName, err)
 	}
