@@ -230,6 +230,11 @@ spec:
                 description: SSHSecretName is the name of the K8s Secret holding the
                   generated private key.
                 type: string
+              woodpeckerTokenSecretName:
+                description: |-
+                  WoodpeckerTokenSecretName is the name of the K8s Secret holding the Woodpecker API token.
+                  Only set for service accounts (spec.serviceAccount=true).
+                type: string
             type: object
         type: object
     served: true
