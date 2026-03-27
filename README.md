@@ -187,6 +187,16 @@ spec:
 | `platformd` | The operator daemon (controller-manager) |
 | `platformctl` | CLI for interacting with the operator's REST API |
 
+## Known Limitations
+
+### Woodpecker Token Sharing
+
+When the operator provisions Woodpecker tokens for service accounts (`spec.serviceAccount: true`), all service accounts receive a **copy of the Woodpecker admin token** from `spec.woodpecker.tokenSecretRef`. This is because Woodpecker does not expose an API for per-user token generation (`user.Hash` is `json:"-"`).
+
+**Impact:** Every service account Secret `<username>-woodpecker-token` contains an admin-level Woodpecker token. Restrict Secret access via RBAC.
+
+See [CRD Reference — Service Account Behaviour](docs/crd-reference.md#service-account-behaviour) for details.
+
 ## Development
 
 ```bash

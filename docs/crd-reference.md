@@ -64,6 +64,22 @@ Provisions a user identity across Forgejo (and optionally Zot registry).
 | `spec.credentials.secretRef` | string | ❌ | Secret name to store generated username + password |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | What happens to the Forgejo user on CR deletion |
 
+### Service Account Behaviour
+
+When `spec.serviceAccount: true`:
+
+1. **Forgejo**: User is created as usual (username + email + password)
+2. **Woodpecker**: User is created via Woodpecker API (`EnsureUser`)
+3. **Woodpecker Token**: A Secret `<username>-woodpecker-token` is created containing a Woodpecker API token
+
+> ⚠️ **Security Warning — Shared Admin Token**
+>
+> The Woodpecker token stored in `<username>-woodpecker-token` is a **copy of the Woodpecker admin token** from the Platform CR (`spec.woodpecker.tokenSecretRef`). All service accounts share the same admin-level token.
+>
+> This is a workaround because Woodpecker does not expose an API to generate per-user tokens (`user.Hash` is not accessible via API). If Woodpecker adds `POST /api/users/{login}/token` in the future, this should be replaced with per-user token generation.
+>
+> **Implications:** Any service account with access to its Woodpecker token Secret has full Woodpecker admin privileges. Restrict Secret access via RBAC accordingly.
+
 ### Example
 
 ```yaml
