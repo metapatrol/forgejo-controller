@@ -2,8 +2,8 @@ apiVersion: v2
 name: platformd
 description: Kubernetes operator for managing Forgejo, Woodpecker CI, and Mattermost platform resources.
 type: application
-version: 2.2.1
-appVersion: "2.2.1"
+version: 2.2.2
+appVersion: "2.2.2"
 keywords:
   - platform
   - operator

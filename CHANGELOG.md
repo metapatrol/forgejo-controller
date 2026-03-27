@@ -1,3 +1,10 @@
+## [2.2.2](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.2.1...v2.2.2) (2026-03-27)
+
+
+### Bug Fixes
+
+* support personal repos with ownerRef kind PlatformUser ([c7b93ca](https://forgejo.metapatrol.local/platform/platform-operator/commit/c7b93ca1d17eef79d4e967bff9baea36148a1f04))
+
 ## [2.2.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.2.0...v2.2.1) (2026-03-27)
 
 
