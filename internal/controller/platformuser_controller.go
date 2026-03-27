@@ -467,7 +467,14 @@ func (r *PlatformUserReconciler) ensureSSHKeypair(ctx context.Context, user *pla
 
 // ensureWoodpeckerToken copies the Woodpecker admin token from the Platform CR's
 // tokenSecretRef into a per-user Secret (<username>-woodpecker-token).
-// All service accounts share the same admin token.
+//
+// ⚠️  SECURITY WARNING: All service account Secrets share the SAME admin token.
+// This means every service account effectively has full Woodpecker admin privileges.
+// This is a workaround because Woodpecker does not expose an API to generate
+// per-user tokens (user.Hash is json:"-" and not accessible via API).
+// If Woodpecker adds POST /api/users/{login}/token in the future, this should
+// be replaced with per-user token generation.
+// See: https://forgejo.metapatrol.local/platform/platform-operator/issues/166
 func (r *PlatformUserReconciler) ensureWoodpeckerToken(ctx context.Context, user *platformv1alpha1.PlatformUser) error {
 	logger := log.FromContext(ctx)
 
