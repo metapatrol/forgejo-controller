@@ -431,3 +431,77 @@ func TestPlatformUserReconciler_RegistryKeyRevocationOnDeletion(t *testing.T) {
 	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testOperatorNamespace, Name: "karl-registry-token"}, &secret)
 	assert.True(t, apierrors.IsNotFound(getErr), "registry secret should be deleted")
 }
+
+func TestPlatformUserReconciler_ServiceAccountWoodpeckerProvisioned(t *testing.T) {
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "bot"},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:       "bot",
+			Email:          "bot@example.com",
+			ServiceAccount: true,
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	wp := &mocks.WoodpeckerMock{}
+	s := clients.NewStore()
+	s.SetForTest(fj, wp)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
+	result, err := reconcileUserTwice(t, r, "bot")
+
+	require.NoError(t, err)
+	assert.Equal(t, ctrl.Result{}, result)
+	assert.True(t, fj.Called.EnsureUserCalled, "Forgejo EnsureUser should be called")
+	assert.True(t, wp.EnsureUserCalled, "Woodpecker EnsureUser should be called for serviceAccount=true")
+	assert.Equal(t, "bot", wp.EnsureUserLogin)
+}
+
+func TestPlatformUserReconciler_NonServiceAccountNoWoodpecker(t *testing.T) {
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "alice"},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:       "alice",
+			Email:          "alice@example.com",
+			ServiceAccount: false,
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	wp := &mocks.WoodpeckerMock{}
+	s := clients.NewStore()
+	s.SetForTest(fj, wp)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
+	_, err := reconcileUserTwice(t, r, "alice")
+
+	require.NoError(t, err)
+	assert.False(t, wp.EnsureUserCalled, "Woodpecker EnsureUser should NOT be called for regular users")
+}
+
+func TestPlatformUserReconciler_ServiceAccountWoodpeckerDeletedOnDeletion(t *testing.T) {
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              "bot",
+			Finalizers:        []string{platformUserFinalizerName},
+			DeletionTimestamp: &metav1.Time{Time: metav1.Now().Time},
+		},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:       "bot",
+			Email:          "bot@example.com",
+			ServiceAccount: true,
+			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	wp := &mocks.WoodpeckerMock{}
+	s := clients.NewStore()
+	s.SetForTest(fj, wp)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "bot"}})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"bot"}, wp.DeleteUserCalled, "Woodpecker DeleteUser should be called on deletion")
+}

@@ -104,6 +104,18 @@ func (r *PlatformUserReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		}
 	}
 
+	// --- Woodpecker: provision service account if flagged ---
+	if user.Spec.ServiceAccount {
+		wpClient, err := r.Clients.Woodpecker()
+		if err != nil {
+			logger.Info("Woodpecker client not ready, requeuing", "reason", err.Error())
+			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		}
+		if _, err := wpClient.EnsureUser(ctx, user.Spec.Username); err != nil {
+			return r.fail(ctx, &user, fmt.Sprintf("EnsureUser (Woodpecker) failed: %v", err))
+		}
+	}
+
 	// --- Registry: provision API key if configured ---
 	platform, err := r.getPlatform(ctx)
 	if err != nil {
@@ -186,6 +198,20 @@ func (r *PlatformUserReconciler) handleUserDeletion(ctx context.Context, user *p
 				}
 			} else {
 				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal")
+			}
+
+			// Also remove from Woodpecker if this was a service account.
+			if user.Spec.ServiceAccount {
+				if wpc, wpErr := r.Clients.Woodpecker(); wpErr == nil {
+					if delErr := wpc.DeleteUser(ctx, user.Spec.Username); delErr != nil {
+						logger.Error(delErr, "failed to delete Woodpecker user, continuing with finalizer removal",
+							"username", user.Spec.Username)
+					} else {
+						logger.Info("Woodpecker user deleted", "username", user.Spec.Username)
+					}
+				} else {
+					logger.Error(wpErr, "Woodpecker client not ready during deletion, continuing")
+				}
 			}
 		}
 

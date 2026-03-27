@@ -121,6 +121,12 @@ type WoodpeckerMock struct {
 	EnsureGlobalSecretError  error
 	DeleteGlobalSecretCalled []string
 	DeleteGlobalSecretError  error
+	EnsureUserCalled         bool
+	EnsureUserLogin          string
+	EnsureUserCreated        bool
+	EnsureUserError          error
+	DeleteUserCalled         []string
+	DeleteUserError          error
 }
 
 var _ woodpecker.Interface = (*WoodpeckerMock)(nil)
@@ -230,6 +236,17 @@ func (m *WoodpeckerMock) EnsureCron(repoID int64, name, schedule, branch string)
 
 func (m *WoodpeckerMock) DeleteCron(repoID, cronID int64) error {
 	return nil
+}
+
+func (m *WoodpeckerMock) EnsureUser(_ context.Context, login string) (bool, error) {
+	m.EnsureUserCalled = true
+	m.EnsureUserLogin = login
+	return m.EnsureUserCreated, m.EnsureUserError
+}
+
+func (m *WoodpeckerMock) DeleteUser(_ context.Context, login string) error {
+	m.DeleteUserCalled = append(m.DeleteUserCalled, login)
+	return m.DeleteUserError
 }
 
 func (m *ForgejoMock) EnsureRepoWebhook(_ context.Context, _, _ string, _ forgejo.WebhookSpec) (int64, error) {

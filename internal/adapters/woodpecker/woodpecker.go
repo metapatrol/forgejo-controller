@@ -41,6 +41,13 @@ type Interface interface {
 
 	// RepoIDByName resolves a Woodpecker repo ID by full name (owner/repo).
 	RepoIDByName(fullName string) (int64, error)
+
+	// EnsureUser creates a Woodpecker user with the given login if it does not exist.
+	// Returns true if the user was created, false if it already existed.
+	EnsureUser(ctx context.Context, login string) (bool, error)
+
+	// DeleteUser removes a Woodpecker user by login. Returns nil if user does not exist.
+	DeleteUser(ctx context.Context, login string) error
 }
 
 // compile-time interface check
@@ -109,4 +116,42 @@ func (c *Client) EnsureRepoInactive(_ context.Context, owner, name string) error
 		}
 	}
 	return nil // not found — already inactive
+}
+
+// EnsureUser creates a Woodpecker user for the given login if it does not exist.
+// Returns (true, nil) if created, (false, nil) if already present.
+func (c *Client) EnsureUser(_ context.Context, login string) (bool, error) {
+	// Check if user already exists.
+	existing, err := c.inner.UserList(wp.UserListOptions{})
+	if err != nil {
+		return false, fmt.Errorf("listing woodpecker users: %w", err)
+	}
+	for _, u := range existing {
+		if u.Login == login {
+			return false, nil
+		}
+	}
+
+	// Create the user.
+	if _, err := c.inner.UserPost(&wp.User{Login: login}); err != nil {
+		return false, fmt.Errorf("creating woodpecker user %s: %w", login, err)
+	}
+	return true, nil
+}
+
+// DeleteUser removes a Woodpecker user by login. Returns nil if the user does not exist.
+func (c *Client) DeleteUser(_ context.Context, login string) error {
+	users, err := c.inner.UserList(wp.UserListOptions{})
+	if err != nil {
+		return fmt.Errorf("listing woodpecker users: %w", err)
+	}
+	for _, u := range users {
+		if u.Login == login {
+			if err := c.inner.UserDel(login); err != nil {
+				return fmt.Errorf("deleting woodpecker user %s: %w", login, err)
+			}
+			return nil
+		}
+	}
+	return nil // already absent
 }
