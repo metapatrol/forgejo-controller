@@ -1,3 +1,10 @@
+## [2.2.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.2.0...v2.2.1) (2026-03-27)
+
+
+### Bug Fixes
+
+* add RBAC permissions for CICronJob + ForgeWebhook CRDs ([9325b52](https://forgejo.metapatrol.local/platform/platform-operator/commit/9325b52aaf29b508efa4adb923bd1e22d3dc347c)), closes [#119](https://forgejo.metapatrol.local/platform/platform-operator/issues/119)
+
 # [2.2.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.1.0...v2.2.0) (2026-03-26)
 
 
