@@ -138,6 +138,9 @@ type RepoSpec struct {
 	Description   string
 	Private       bool
 	DefaultBranch string
+	// IsUserRepo indicates the owner is a user, not an organization.
+	// Uses AdminCreateRepo instead of CreateOrgRepo.
+	IsUserRepo    bool
 	AutoInit      bool
 	Topics        []string
 }
@@ -291,13 +294,21 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 		if defaultBranch == "" {
 			defaultBranch = "main"
 		}
-		created, _, err := g.inner.CreateOrgRepo(spec.Owner, gitea.CreateRepoOption{
+		var created *gitea.Repository
+		var createErr error
+		createOpt := gitea.CreateRepoOption{
 			Name:          spec.Name,
 			Description:   spec.Description,
 			Private:       spec.Private,
 			AutoInit:      spec.AutoInit,
 			DefaultBranch: defaultBranch,
-		})
+		}
+		if spec.IsUserRepo {
+			created, _, createErr = g.inner.AdminCreateRepo(spec.Owner, createOpt)
+		} else {
+			created, _, createErr = g.inner.CreateOrgRepo(spec.Owner, createOpt)
+		}
+		err = createErr
 		if err != nil {
 			return RepoResult{}, fmt.Errorf("creating repo %s/%s: %w", spec.Owner, spec.Name, err)
 		}

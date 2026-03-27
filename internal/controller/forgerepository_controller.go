@@ -65,7 +65,7 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	}
 
 	// Resolve ownerRef to the Forgejo username/org name
-	ownerName, err := r.resolveOwnerRef(ctx, &repo)
+	ownerName, isUserRepo, err := r.resolveOwnerRef(ctx, &repo)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
 			logger.Info("owner not found, waiting", "ownerRef", repo.Spec.OwnerRef.Name)
@@ -91,6 +91,7 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		DefaultBranch: repo.Spec.DefaultBranch,
 		AutoInit:      repo.Spec.AutoInit,
 		Topics:        repo.Spec.Topics,
+		IsUserRepo:    isUserRepo,
 	})
 	if err != nil {
 		logger.Error(err, "failed to ensure ForgeRepository", "repo", repo.Name, "org", ownerName)
@@ -213,39 +214,39 @@ func (r *ForgeRepositoryReconciler) setRepoStatus(
 
 // syncCollaborators ensures the desired collaborators are set on the Forgejo repo,
 // removing any that are no longer listed.
-// resolveOwnerRef resolves the ownerRef to a Forgejo owner name.
 // If kind is specified, looks up that specific resource type.
 // If kind is omitted, tries ForgeOrganization first, then PlatformUser.
-func (r *ForgeRepositoryReconciler) resolveOwnerRef(ctx context.Context, repo *platformv1alpha1.ForgeRepository) (string, error) {
+// resolveOwnerRef resolves the ownerRef to a Forgejo owner name and whether it's a user.
+func (r *ForgeRepositoryReconciler) resolveOwnerRef(ctx context.Context, repo *platformv1alpha1.ForgeRepository) (name string, isUser bool, err error) {
 	ref := repo.Spec.OwnerRef
 
 	if ref.Kind == "PlatformUser" {
 		var user platformv1alpha1.PlatformUser
 		if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &user); err != nil {
-			return "", err
+			return "", false, err
 		}
-		return user.Spec.Username, nil
+		return user.Spec.Username, true, nil
 	}
 
 	if ref.Kind == "ForgeOrganization" {
 		var org platformv1alpha1.ForgeOrganization
 		if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &org); err != nil {
-			return "", err
+			return "", false, err
 		}
-		return org.Name, nil
+		return org.Name, false, nil
 	}
 
 	// Auto-lookup: ForgeOrganization first, then PlatformUser
 	var org platformv1alpha1.ForgeOrganization
 	if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &org); err == nil {
-		return org.Name, nil
+		return org.Name, false, nil
 	}
 
 	var user platformv1alpha1.PlatformUser
 	if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &user); err != nil {
-		return "", err
+		return "", false, err
 	}
-	return user.Spec.Username, nil
+	return user.Spec.Username, true, nil
 }
 
 func (r *ForgeRepositoryReconciler) syncCollaborators(ctx context.Context, repo *platformv1alpha1.ForgeRepository, forgeClient forgejoAdapter.Client) error {
