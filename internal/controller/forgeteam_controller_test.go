@@ -195,6 +195,33 @@ func TestForgeTeamReconciler_EnsureTeamError(t *testing.T) {
 	assert.NotEmpty(t, updated.Status.LastError, "LastError should be set on error")
 }
 
+func TestForgeTeamReconciler_SpecNameOverridesMetadataName(t *testing.T) {
+	team := &platformv1alpha1.ForgeTeam{
+		ObjectMeta: metav1.ObjectMeta{Name: "bots"},
+		Spec: platformv1alpha1.ForgeTeamSpec{
+			Name:            "Bots",
+			OrganizationRef: "bots",
+			Permission:      "admin",
+		},
+	}
+	fakeClient := newFakeClient(team)
+	fj := &mocks.ForgejoMock{}
+	store := newStore(fj, &mocks.WoodpeckerMock{})
+
+	r := &ForgeTeamReconciler{
+		Client:  fakeClient,
+		Scheme:  fakeClient.Scheme(),
+		Clients: store,
+	}
+	result, err := reconcileTeamTwice(t, r, "bots")
+
+	assert.NoError(t, err)
+	assert.Equal(t, ctrl.Result{}, result)
+	assert.True(t, fj.Called.EnsureTeamCalled)
+	// EnsureTeam must be called with the spec.name value ("Bots"), not metadata.name ("bots")
+	assert.Equal(t, "Bots", fj.Called.EnsureTeamName)
+}
+
 func TestForgeTeamReconciler_ClientsNotReady(t *testing.T) {
 	team := &platformv1alpha1.ForgeTeam{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},

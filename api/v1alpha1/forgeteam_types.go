@@ -6,6 +6,12 @@ import (
 
 // ForgeTeamSpec defines the desired state of a Forgejo organization team.
 type ForgeTeamSpec struct {
+	// Name is the Forgejo team name. If omitted, defaults to metadata.name.
+	// Use this when the Forgejo team name contains uppercase or special characters
+	// that are not valid in Kubernetes resource names (which must be lowercase RFC 1123).
+	// +optional
+	Name string `json:"name,omitempty"`
+
 	// Organization is the Forgejo organization this team belongs to.
 	// Must match the name of a ForgeOrganization resource.
 	OrganizationRef string `json:"organizationRef"`
@@ -84,6 +90,14 @@ type ForgeTeamList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata,omitempty"`
 	Items           []ForgeTeam `json:"items"`
+}
+
+// TeamName returns the Forgejo team name to use: spec.name if set, otherwise metadata.name.
+func (t *ForgeTeam) TeamName() string {
+	if t.Spec.Name != "" {
+		return t.Spec.Name
+	}
+	return t.Name
 }
 
 func init() {

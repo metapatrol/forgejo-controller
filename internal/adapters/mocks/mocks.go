@@ -13,6 +13,7 @@ type ForgejoCalled struct {
 	EnsureOrgCalled              bool
 	EnsureOrgSpec                forgejo.OrgSpec
 	EnsureTeamCalled             bool
+	EnsureTeamName               string
 	SyncNamedTeamMembersCalled   bool
 	EnsureTeamMembershipCalled   bool
 	EnsureRepoCalled             bool
@@ -65,8 +66,9 @@ func (m *ForgejoMock) SyncOrgMembers(_ context.Context, _ string, _ []forgejo.Or
 	return m.Called.Error
 }
 
-func (m *ForgejoMock) EnsureTeam(_ context.Context, _, _, _ string, _ []string, _ *bool) (int64, error) {
+func (m *ForgejoMock) EnsureTeam(_ context.Context, _, teamName, _ string, _ []string, _ *bool) (int64, error) {
 	m.Called.EnsureTeamCalled = true
+	m.Called.EnsureTeamName = teamName
 	return 1, m.Called.Error
 }
 
