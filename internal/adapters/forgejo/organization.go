@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"code.gitea.io/sdk/gitea"
 )
@@ -117,7 +118,7 @@ func permissionToAccessMode(perm string) gitea.AccessMode {
 // EnsureTeam ensures a named team exists in the given org with the given permission.
 // Returns the team ID.
 func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permission string, units []string, includesAllRepos *bool) (int64, error) {
-	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{})
+	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{ListOptions: gitea.ListOptions{PageSize: 50}})
 	if err != nil {
 		return 0, fmt.Errorf("listing teams for org %s: %w", orgName, err)
 	}
@@ -154,6 +155,17 @@ func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permissio
 	}
 	team, _, err := c.inner.CreateTeam(orgName, opt)
 	if err != nil {
+		// Handle "already exists" as idempotent — re-list and return the existing team.
+		if strings.Contains(err.Error(), "already exists") {
+			teams2, _, listErr := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{ListOptions: gitea.ListOptions{PageSize: 50}})
+			if listErr == nil {
+				for _, t := range teams2 {
+					if t.Name == teamName {
+						return t.ID, nil
+					}
+				}
+			}
+		}
 		return 0, fmt.Errorf("creating team %s in org %s: %w", teamName, orgName, err)
 	}
 	return team.ID, nil
