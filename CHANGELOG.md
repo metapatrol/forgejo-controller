@@ -1,3 +1,10 @@
+## [2.2.3](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.2.2...v2.2.3) (2026-03-27)
+
+
+### Bug Fixes
+
+* handle 'team already exists' as idempotent in EnsureTeam ([faf752a](https://forgejo.metapatrol.local/platform/platform-operator/commit/faf752a2c6748514d8933953e17eda4f6b0990b8))
+
 ## [2.2.2](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.2.1...v2.2.2) (2026-03-27)
 
 
