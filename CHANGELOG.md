@@ -1,3 +1,10 @@
+# [2.4.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.3.0...v2.4.0) (2026-03-27)
+
+
+### Features
+
+* provision Woodpecker user for PlatformUser with serviceAccount=true ([e5d6af3](https://forgejo.metapatrol.local/platform/platform-operator/commit/e5d6af310268844d96c924aeb19c6ccd34dcd426)), closes [#164](https://forgejo.metapatrol.local/platform/platform-operator/issues/164)
+
 # [2.3.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.2.4...v2.3.0) (2026-03-27)
 
 
