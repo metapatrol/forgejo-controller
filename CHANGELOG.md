@@ -1,3 +1,10 @@
+# [2.3.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.2.4...v2.3.0) (2026-03-27)
+
+
+### Features
+
+* add spec.name to ForgeTeam for case-sensitive Forgejo team names ([d8a282e](https://forgejo.metapatrol.local/platform/platform-operator/commit/d8a282e5c49ee61a2ca31c0508aab37834c17aba)), closes [#162](https://forgejo.metapatrol.local/platform/platform-operator/issues/162)
+
 ## [2.2.4](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.2.3...v2.2.4) (2026-03-27)
 
 
