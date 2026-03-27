@@ -48,7 +48,7 @@ func ObtainUserToken(_ context.Context, woodpeckerServer, forgejoUsername, forge
 	if err != nil {
 		return "", fmt.Errorf("initiating woodpecker oauth: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	finalURL := resp.Request.URL.String()
 
@@ -73,14 +73,14 @@ func ObtainUserToken(_ context.Context, woodpeckerServer, forgejoUsername, forge
 		if err != nil {
 			return "", fmt.Errorf("forgejo login post: %w", err)
 		}
-		defer loginResp.Body.Close()
+		defer func() { _ = loginResp.Body.Close() }()
 
 		// Now we should be logged into Forgejo. Re-visit the OAuth authorize endpoint.
 		oauthResp, err := client.Get(finalURL)
 		if err != nil {
 			return "", fmt.Errorf("re-visiting oauth authorize: %w", err)
 		}
-		defer oauthResp.Body.Close()
+		defer func() { _ = oauthResp.Body.Close() }()
 
 		// Check if we need to approve the OAuth app.
 		oauthBody, _ := io.ReadAll(oauthResp.Body)
@@ -96,7 +96,7 @@ func ObtainUserToken(_ context.Context, woodpeckerServer, forgejoUsername, forge
 			if err != nil {
 				return "", fmt.Errorf("approving oauth app: %w", err)
 			}
-			defer approveResp.Body.Close()
+			defer func() { _ = approveResp.Body.Close() }()
 		}
 	}
 
@@ -107,7 +107,7 @@ func ObtainUserToken(_ context.Context, woodpeckerServer, forgejoUsername, forge
 	if err != nil {
 		return "", fmt.Errorf("requesting woodpecker token: %w", err)
 	}
-	defer tokenResp.Body.Close()
+	defer func() { _ = tokenResp.Body.Close() }()
 
 	if tokenResp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(tokenResp.Body)
