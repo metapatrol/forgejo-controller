@@ -112,6 +112,11 @@ type PlatformUserStatus struct {
 	// +optional
 	SSHSecretName string `json:"sshSecretName,omitempty"`
 
+	// WoodpeckerTokenSecretName is the name of the K8s Secret holding the Woodpecker API token.
+	// Only set for service accounts (spec.serviceAccount=true).
+	// +optional
+	WoodpeckerTokenSecretName string `json:"woodpeckerTokenSecretName,omitempty"`
+
 	// RetryCount tracks consecutive failed reconciliation attempts.
 	// +optional
 	RetryCount int `json:"retryCount,omitempty"`

@@ -127,6 +127,8 @@ type WoodpeckerMock struct {
 	EnsureUserError          error
 	DeleteUserCalled         []string
 	DeleteUserError          error
+	ObtainTokenResult        string
+	ObtainTokenError         error
 }
 
 var _ woodpecker.Interface = (*WoodpeckerMock)(nil)
@@ -247,6 +249,10 @@ func (m *WoodpeckerMock) EnsureUser(_ context.Context, login string) (bool, erro
 func (m *WoodpeckerMock) DeleteUser(_ context.Context, login string) error {
 	m.DeleteUserCalled = append(m.DeleteUserCalled, login)
 	return m.DeleteUserError
+}
+
+func (m *WoodpeckerMock) ObtainToken(_ context.Context, _, _ string) (string, error) {
+	return m.ObtainTokenResult, m.ObtainTokenError
 }
 
 func (m *ForgejoMock) EnsureRepoWebhook(_ context.Context, _, _ string, _ forgejo.WebhookSpec) (int64, error) {

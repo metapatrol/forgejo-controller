@@ -48,6 +48,10 @@ type Interface interface {
 
 	// DeleteUser removes a Woodpecker user by login. Returns nil if user does not exist.
 	DeleteUser(ctx context.Context, login string) error
+
+	// ObtainToken performs a headless OAuth flow using the bot's Forgejo credentials
+	// and returns a Woodpecker API token for the given user.
+	ObtainToken(ctx context.Context, forgejoUsername, forgejoPassword string) (string, error)
 }
 
 // compile-time interface check
@@ -55,7 +59,8 @@ var _ Interface = (*Client)(nil)
 
 // Client wraps the Woodpecker API client for forge-operator operations.
 type Client struct {
-	inner wp.Client
+	inner  wp.Client
+	server string
 }
 
 // tokenTransport injects the Bearer token into every request.
@@ -78,7 +83,7 @@ func NewClient(server, token string) *Client {
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // internal CA
 		},
 	}
-	return &Client{inner: wp.NewClient(server, &http.Client{Transport: transport})}
+	return &Client{inner: wp.NewClient(server, &http.Client{Transport: transport}), server: server}
 }
 
 // EnsureRepoActive ensures a repository is activated in Woodpecker CI.
@@ -154,4 +159,10 @@ func (c *Client) DeleteUser(_ context.Context, login string) error {
 		}
 	}
 	return nil // already absent
+}
+
+// ObtainToken performs a headless Woodpecker OAuth flow for the given Forgejo user.
+// Returns the Woodpecker API token.
+func (c *Client) ObtainToken(ctx context.Context, forgejoUsername, forgejoPassword string) (string, error) {
+	return ObtainUserToken(ctx, c.server, forgejoUsername, forgejoPassword, true)
 }

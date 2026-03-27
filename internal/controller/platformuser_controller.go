@@ -21,6 +21,7 @@ import (
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
+	woodpeckerAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/woodpecker"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
 )
@@ -113,6 +114,14 @@ func (r *PlatformUserReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		}
 		if _, err := wpClient.EnsureUser(ctx, user.Spec.Username); err != nil {
 			return r.fail(ctx, &user, fmt.Sprintf("EnsureUser (Woodpecker) failed: %v", err))
+		}
+
+		// Provision Woodpecker token if we have the bot's password.
+		if password != "" && user.Status.WoodpeckerTokenSecretName == "" {
+			if err := r.ensureWoodpeckerToken(ctx, &user, wpClient, password); err != nil {
+				// Non-fatal: log and continue. Token can be retried on next reconcile.
+				logger.Info("Woodpecker token provisioning failed (non-fatal)", "error", err.Error(), "username", user.Spec.Username)
+			}
 		}
 	}
 
@@ -223,6 +232,10 @@ func (r *PlatformUserReconciler) handleUserDeletion(ctx context.Context, user *p
 		if user.Status.RegistrySecretName != "" {
 			r.deleteRegistrySecret(ctx, user)
 		}
+		// Delete the Woodpecker token Secret if one was created.
+		if user.Status.WoodpeckerTokenSecretName != "" {
+			r.deleteWoodpeckerTokenSecret(ctx, user)
+		}
 
 		controllerutil.RemoveFinalizer(user, platformUserFinalizerName)
 		if err := r.Update(ctx, user); err != nil {
@@ -268,6 +281,28 @@ func (r *PlatformUserReconciler) deleteRegistrySecret(ctx context.Context, user 
 			"secret", user.Status.RegistrySecretName)
 	} else {
 		logger.Info("Registry secret deleted", "secret", user.Status.RegistrySecretName)
+	}
+}
+
+// deleteWoodpeckerTokenSecret deletes the K8s Secret holding the Woodpecker token. Non-fatal.
+func (r *PlatformUserReconciler) deleteWoodpeckerTokenSecret(ctx context.Context, user *platformv1alpha1.PlatformUser) {
+	logger := log.FromContext(ctx)
+	ns := clients.OperatorNamespace()
+	secret := &corev1.Secret{}
+	err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: user.Status.WoodpeckerTokenSecretName}, secret)
+	if apierrors.IsNotFound(err) {
+		return
+	}
+	if err != nil {
+		logger.Error(err, "failed to get woodpecker token secret for deletion (continuing)",
+			"secret", user.Status.WoodpeckerTokenSecretName)
+		return
+	}
+	if err := r.Delete(ctx, secret); err != nil && !apierrors.IsNotFound(err) {
+		logger.Error(err, "failed to delete woodpecker token secret (continuing)",
+			"secret", user.Status.WoodpeckerTokenSecretName)
+	} else {
+		logger.Info("Woodpecker token secret deleted", "secret", user.Status.WoodpeckerTokenSecretName)
 	}
 }
 
@@ -430,6 +465,53 @@ func (r *PlatformUserReconciler) ensureSSHKeypair(ctx context.Context, user *pla
 	user.Status.SSHSecretName = ref.Name
 	logger.Info("generated SSH keypair", "secret", ref.Name, "fingerprint", fingerprint)
 	return pubKeyStr, nil
+}
+
+// ensureWoodpeckerToken provisions a Woodpecker API token for a service account
+// via the headless OAuth flow and stores it in a K8s Secret.
+func (r *PlatformUserReconciler) ensureWoodpeckerToken(ctx context.Context, user *platformv1alpha1.PlatformUser, wpClient woodpeckerAdapter.Interface, password string) error {
+	logger := log.FromContext(ctx)
+
+	token, err := wpClient.ObtainToken(ctx, user.Spec.Username, password)
+	if err != nil {
+		return fmt.Errorf("obtaining woodpecker token via oauth: %w", err)
+	}
+
+	ns := clients.OperatorNamespace()
+	secretName := fmt.Sprintf("%s-woodpecker-token", user.Spec.Username)
+
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      secretName,
+			Namespace: ns,
+			Labels: map[string]string{
+				"app.kubernetes.io/managed-by": "platform-operator",
+				"platform.metapatrol.local/user": user.Name,
+			},
+		},
+		StringData: map[string]string{
+			"token": token,
+		},
+	}
+
+	existing := &corev1.Secret{}
+	if err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: secretName}, existing); err != nil {
+		if !apierrors.IsNotFound(err) {
+			return fmt.Errorf("checking existing woodpecker token secret: %w", err)
+		}
+		if err := r.Create(ctx, secret); err != nil {
+			return fmt.Errorf("creating woodpecker token secret: %w", err)
+		}
+	} else {
+		existing.StringData = map[string]string{"token": token}
+		if err := r.Update(ctx, existing); err != nil {
+			return fmt.Errorf("updating woodpecker token secret: %w", err)
+		}
+	}
+
+	user.Status.WoodpeckerTokenSecretName = secretName
+	logger.Info("Woodpecker token provisioned", "username", user.Spec.Username, "secret", secretName)
+	return nil
 }
 
 // resolvePassword gets or generates a password for the user.
