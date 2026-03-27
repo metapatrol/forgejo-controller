@@ -1,3 +1,10 @@
+## [2.2.4](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.2.3...v2.2.4) (2026-03-27)
+
+
+### Bug Fixes
+
+* handle EnsureTeam 'already exists' fallthrough without panicking ([65ccf55](https://forgejo.metapatrol.local/platform/platform-operator/commit/65ccf55f9669cfabf0348e3a5c39798164ef0830))
+
 ## [2.2.3](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.2.2...v2.2.3) (2026-03-27)
 
 
