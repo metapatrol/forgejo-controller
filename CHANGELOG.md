@@ -1,3 +1,15 @@
+# [2.5.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.4.0...v2.5.0) (2026-03-27)
+
+
+### Bug Fixes
+
+* resolve errcheck warnings in oauth.go (defer Body.Close) ([fdf931d](https://forgejo.metapatrol.local/platform/platform-operator/commit/fdf931dfe8935e880ba05b7233dcce57020b9522))
+
+
+### Features
+
+* provision Woodpecker token for service accounts via OAuth flow ([4ad9785](https://forgejo.metapatrol.local/platform/platform-operator/commit/4ad9785b280b3aef1660e7e95aa493274598b6e5)), closes [#166](https://forgejo.metapatrol.local/platform/platform-operator/issues/166)
+
 # [2.4.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.3.0...v2.4.0) (2026-03-27)
 
 
