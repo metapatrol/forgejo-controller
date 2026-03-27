@@ -21,7 +21,6 @@ import (
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
-	woodpeckerAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/woodpecker"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
 )
@@ -116,10 +115,9 @@ func (r *PlatformUserReconciler) Reconcile(ctx context.Context, req ctrl.Request
 			return r.fail(ctx, &user, fmt.Sprintf("EnsureUser (Woodpecker) failed: %v", err))
 		}
 
-		// Provision Woodpecker token if we have the bot's password.
-		if password != "" && user.Status.WoodpeckerTokenSecretName == "" {
-			if err := r.ensureWoodpeckerToken(ctx, &user, wpClient, password); err != nil {
-				// Non-fatal: log and continue. Token can be retried on next reconcile.
+		// Provision Woodpecker token (copy admin token to per-user secret).
+		if user.Status.WoodpeckerTokenSecretName == "" {
+			if err := r.ensureWoodpeckerToken(ctx, &user); err != nil {
 				logger.Info("Woodpecker token provisioning failed (non-fatal)", "error", err.Error(), "username", user.Spec.Username)
 			}
 		}
@@ -467,17 +465,35 @@ func (r *PlatformUserReconciler) ensureSSHKeypair(ctx context.Context, user *pla
 	return pubKeyStr, nil
 }
 
-// ensureWoodpeckerToken provisions a Woodpecker API token for a service account
-// via the headless OAuth flow and stores it in a K8s Secret.
-func (r *PlatformUserReconciler) ensureWoodpeckerToken(ctx context.Context, user *platformv1alpha1.PlatformUser, wpClient woodpeckerAdapter.Interface, password string) error {
+// ensureWoodpeckerToken copies the Woodpecker admin token from the Platform CR's
+// tokenSecretRef into a per-user Secret (<username>-woodpecker-token).
+// All service accounts share the same admin token.
+func (r *PlatformUserReconciler) ensureWoodpeckerToken(ctx context.Context, user *platformv1alpha1.PlatformUser) error {
 	logger := log.FromContext(ctx)
 
-	token, err := wpClient.ObtainToken(ctx, user.Spec.Username, password)
-	if err != nil {
-		return fmt.Errorf("obtaining woodpecker token via oauth: %w", err)
+	// Read the admin token from the Platform CR's Woodpecker config.
+	platform, err := r.getPlatform(ctx)
+	if err != nil || platform == nil {
+		return fmt.Errorf("getting platform CR: %w", err)
 	}
 
 	ns := clients.OperatorNamespace()
+	tokenRef := platform.Spec.Woodpecker.TokenSecretRef
+
+	adminSecret := &corev1.Secret{}
+	if err := r.Get(ctx, types.NamespacedName{
+		Namespace: ns,
+		Name:      tokenRef.Name,
+	}, adminSecret); err != nil {
+		return fmt.Errorf("reading woodpecker admin token secret %s: %w", tokenRef.Name, err)
+	}
+
+	adminToken := string(adminSecret.Data[tokenRef.Key])
+	if adminToken == "" {
+		return fmt.Errorf("woodpecker admin token secret %s has no key %s", tokenRef.Name, tokenRef.Key)
+	}
+
+	// Create or update the per-user token secret.
 	secretName := fmt.Sprintf("%s-woodpecker-token", user.Spec.Username)
 
 	secret := &corev1.Secret{
@@ -485,12 +501,12 @@ func (r *PlatformUserReconciler) ensureWoodpeckerToken(ctx context.Context, user
 			Name:      secretName,
 			Namespace: ns,
 			Labels: map[string]string{
-				"app.kubernetes.io/managed-by": "platform-operator",
+				"app.kubernetes.io/managed-by":   "platform-operator",
 				"platform.metapatrol.local/user": user.Name,
 			},
 		},
 		StringData: map[string]string{
-			"token": token,
+			"token": adminToken,
 		},
 	}
 
@@ -503,7 +519,7 @@ func (r *PlatformUserReconciler) ensureWoodpeckerToken(ctx context.Context, user
 			return fmt.Errorf("creating woodpecker token secret: %w", err)
 		}
 	} else {
-		existing.StringData = map[string]string{"token": token}
+		existing.StringData = map[string]string{"token": adminToken}
 		if err := r.Update(ctx, existing); err != nil {
 			return fmt.Errorf("updating woodpecker token secret: %w", err)
 		}

@@ -49,9 +49,6 @@ type Interface interface {
 	// DeleteUser removes a Woodpecker user by login. Returns nil if user does not exist.
 	DeleteUser(ctx context.Context, login string) error
 
-	// ObtainToken performs a headless OAuth flow using the bot's Forgejo credentials
-	// and returns a Woodpecker API token for the given user.
-	ObtainToken(ctx context.Context, forgejoUsername, forgejoPassword string) (string, error)
 }
 
 // compile-time interface check
@@ -161,8 +158,4 @@ func (c *Client) DeleteUser(_ context.Context, login string) error {
 	return nil // already absent
 }
 
-// ObtainToken performs a headless Woodpecker OAuth flow for the given Forgejo user.
-// Returns the Woodpecker API token.
-func (c *Client) ObtainToken(ctx context.Context, forgejoUsername, forgejoPassword string) (string, error) {
-	return ObtainUserToken(ctx, c.server, forgejoUsername, forgejoPassword, true)
-}
+
