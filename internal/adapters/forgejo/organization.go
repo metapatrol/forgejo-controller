@@ -64,9 +64,12 @@ func permissionToAccessMode(perm string) gitea.AccessMode {
 // EnsureTeam ensures a named team exists in the given org with the given permission.
 // Returns the team ID.
 func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permission string, units []string, includesAllRepos *bool) (int64, error) {
-	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{ListOptions: gitea.ListOptions{PageSize: 50}})
+	teams, resp, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{ListOptions: gitea.ListOptions{PageSize: 50}})
 	if err != nil {
-		return 0, fmt.Errorf("listing teams for org %s: %w", orgName, err)
+		if resp != nil && resp.StatusCode == http.StatusNotFound {
+			return 0, fmt.Errorf("organization %q does not exist in Forgejo", orgName)
+		}
+		return 0, fmt.Errorf("listing teams for org %q: %w", orgName, err)
 	}
 
 	access := permissionToAccessMode(permission)
