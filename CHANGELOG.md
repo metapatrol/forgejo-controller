@@ -1,3 +1,10 @@
+## [4.1.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.1.0...v4.1.1) (2026-05-17)
+
+
+### Bug Fixes
+
+* faster TeamMember reconvergence + clearer Forgejo errors ([0ffcabf](https://forgejo.metapatrol.local/platform/platform-operator/commit/0ffcabfa14129f5b5cc1a23a5cc6bc438ea26ea3))
+
 # [4.1.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.0.0...v4.1.0) (2026-05-17)
 
 
