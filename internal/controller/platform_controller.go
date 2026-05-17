@@ -97,7 +97,13 @@ func (r *PlatformReconciler) setStatus(ctx context.Context, platform *platformv1
 	}
 	meta.SetStatusCondition(&platform.Status.Conditions, condition)
 
-	return r.Status().Update(ctx, platform)
+	var latest platformv1alpha1.Platform
+	if err := r.Get(ctx, client.ObjectKeyFromObject(platform), &latest); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	base := latest.DeepCopy()
+	latest.Status = platform.Status
+	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
 // findPlatformsForSecret maps a Secret to all Platform CRs that reference it.

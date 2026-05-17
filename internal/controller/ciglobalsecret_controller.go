@@ -184,7 +184,13 @@ func (r *CIGlobalSecretReconciler) setCIGlobalSecretStatus(
 	}
 	meta.SetStatusCondition(&cgs.Status.Conditions, condition)
 
-	return r.Status().Update(ctx, cgs)
+	var latest platformv1alpha1.CIGlobalSecret
+	if err := r.Get(ctx, client.ObjectKeyFromObject(cgs), &latest); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	base := latest.DeepCopy()
+	latest.Status = cgs.Status
+	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
 func (r *CIGlobalSecretReconciler) SetupWithManager(mgr ctrl.Manager) error {

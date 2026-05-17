@@ -13,6 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
@@ -137,12 +138,41 @@ func (r *ForgeTeamReconciler) setTeamStatus(ctx context.Context, team *platformv
 	}
 	meta.SetStatusCondition(&team.Status.Conditions, condition)
 
-	return r.Status().Update(ctx, team)
+	var latest platformv1alpha1.ForgeTeam
+	if err := r.Get(ctx, client.ObjectKeyFromObject(team), &latest); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	base := latest.DeepCopy()
+	latest.Status = team.Status
+	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
 func (r *ForgeTeamReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&platformv1alpha1.ForgeTeam{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		Watches(
+			&platformv1alpha1.ForgeOrganization{},
+			handler.EnqueueRequestsFromMapFunc(r.findTeamsForOrg),
+		).
 		Named("forgeteam").
 		Complete(r)
+}
+
+// findTeamsForOrg returns reconcile requests for ForgeTeams whose
+// spec.organizationRef points at the given ForgeOrganization. This unblocks
+// teams that lost the create race (org reconciled after the team CR was
+// applied) without depending on the exponential backoff retry interval.
+func (r *ForgeTeamReconciler) findTeamsForOrg(ctx context.Context, obj client.Object) []ctrl.Request {
+	var teams platformv1alpha1.ForgeTeamList
+	if err := r.List(ctx, &teams); err != nil {
+		return nil
+	}
+	orgRef := obj.GetName()
+	var requests []ctrl.Request
+	for _, t := range teams.Items {
+		if t.Spec.OrganizationRef == orgRef {
+			requests = append(requests, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(&t)})
+		}
+	}
+	return requests
 }

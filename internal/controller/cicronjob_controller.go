@@ -139,7 +139,13 @@ func (r *CICronJobReconciler) setCronStatus(ctx context.Context, cron *platformv
 	}
 	meta.SetStatusCondition(&cron.Status.Conditions, condition)
 
-	return r.Status().Update(ctx, cron)
+	var latest platformv1alpha1.CICronJob
+	if err := r.Get(ctx, client.ObjectKeyFromObject(cron), &latest); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	base := latest.DeepCopy()
+	latest.Status = cron.Status
+	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
 func (r *CICronJobReconciler) SetupWithManager(mgr ctrl.Manager) error {

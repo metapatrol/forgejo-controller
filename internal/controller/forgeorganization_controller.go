@@ -140,7 +140,13 @@ func (r *ForgeOrganizationReconciler) setOrgStatus(ctx context.Context, org *pla
 	}
 	meta.SetStatusCondition(&org.Status.Conditions, condition)
 
-	return r.Status().Update(ctx, org)
+	var latest platformv1alpha1.ForgeOrganization
+	if err := r.Get(ctx, client.ObjectKeyFromObject(org), &latest); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	base := latest.DeepCopy()
+	latest.Status = org.Status
+	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
 func (r *ForgeOrganizationReconciler) SetupWithManager(mgr ctrl.Manager) error {

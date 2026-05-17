@@ -181,7 +181,13 @@ func (r *ForgeWebhookReconciler) setWebhookStatus(ctx context.Context, hook *pla
 	}
 	meta.SetStatusCondition(&hook.Status.Conditions, condition)
 
-	return r.Status().Update(ctx, hook)
+	var latest platformv1alpha1.ForgeWebhook
+	if err := r.Get(ctx, client.ObjectKeyFromObject(hook), &latest); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	base := latest.DeepCopy()
+	latest.Status = hook.Status
+	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
 // resolveWebhookSecret reads the webhook secret from a K8s Secret.

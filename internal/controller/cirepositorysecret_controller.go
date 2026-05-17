@@ -138,7 +138,13 @@ func (r *CIRepositorySecretReconciler) setCIRepoSecretStatus(
 	}
 	meta.SetStatusCondition(&crs.Status.Conditions, condition)
 
-	return r.Status().Update(ctx, crs)
+	var latest platformv1alpha1.CIRepositorySecret
+	if err := r.Get(ctx, client.ObjectKeyFromObject(crs), &latest); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	base := latest.DeepCopy()
+	latest.Status = crs.Status
+	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
 func (r *CIRepositorySecretReconciler) SetupWithManager(mgr ctrl.Manager) error {

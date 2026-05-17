@@ -12,6 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
@@ -260,4 +261,35 @@ func TestForgeTeamReconciler_ClientsNotReady(t *testing.T) {
 
 	assert.NoError(t, err)
 	assert.Equal(t, requeueNotReady, result.RequeueAfter)
+}
+
+// TestForgeTeamReconciler_FindTeamsForOrg verifies the Watch on ForgeOrganization:
+// applying or updating an Org enqueues only the ForgeTeams that reference it.
+func TestForgeTeamReconciler_FindTeamsForOrg(t *testing.T) {
+	teams := []client.Object{
+		&platformv1alpha1.ForgeTeam{
+			ObjectMeta: metav1.ObjectMeta{Name: "alpha-devs"},
+			Spec:       platformv1alpha1.ForgeTeamSpec{OrganizationRef: "alpha", Permission: "write"},
+		},
+		&platformv1alpha1.ForgeTeam{
+			ObjectMeta: metav1.ObjectMeta{Name: "alpha-qa"},
+			Spec:       platformv1alpha1.ForgeTeamSpec{OrganizationRef: "alpha", Permission: "read"},
+		},
+		&platformv1alpha1.ForgeTeam{
+			ObjectMeta: metav1.ObjectMeta{Name: "beta-devs"},
+			Spec:       platformv1alpha1.ForgeTeamSpec{OrganizationRef: "beta", Permission: "write"},
+		},
+	}
+	fakeClient := newFakeClient(teams...)
+	r := &ForgeTeamReconciler{Client: fakeClient, Scheme: fakeClient.Scheme()}
+
+	requests := r.findTeamsForOrg(context.Background(), &platformv1alpha1.ForgeOrganization{
+		ObjectMeta: metav1.ObjectMeta{Name: "alpha"},
+	})
+	got := make([]string, len(requests))
+	for i, req := range requests {
+		got[i] = req.Name
+	}
+	assert.ElementsMatch(t, []string{"alpha-devs", "alpha-qa"}, got,
+		"only ForgeTeams with organizationRef=alpha should be enqueued")
 }

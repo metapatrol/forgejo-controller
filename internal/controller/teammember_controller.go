@@ -144,7 +144,13 @@ func (r *TeamMemberReconciler) setStatus(
 	}
 	meta.SetStatusCondition(&member.Status.Conditions, condition)
 
-	return r.Status().Update(ctx, member)
+	var latest platformv1alpha1.TeamMember
+	if err := r.Get(ctx, client.ObjectKeyFromObject(member), &latest); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	base := latest.DeepCopy()
+	latest.Status = member.Status
+	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
 func (r *TeamMemberReconciler) handleMemberDeletion(ctx context.Context, member *platformv1alpha1.TeamMember) (ctrl.Result, error) {

@@ -209,7 +209,13 @@ func (r *ForgeRepositoryReconciler) setRepoStatus(
 	}
 	meta.SetStatusCondition(&repo.Status.Conditions, condition)
 
-	return r.Status().Update(ctx, repo)
+	var latest platformv1alpha1.ForgeRepository
+	if err := r.Get(ctx, client.ObjectKeyFromObject(repo), &latest); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	base := latest.DeepCopy()
+	latest.Status = repo.Status
+	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
 // syncCollaborators ensures the desired collaborators are set on the Forgejo repo,

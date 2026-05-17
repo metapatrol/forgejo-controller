@@ -139,7 +139,13 @@ func (r *CIOrganizationSecretReconciler) setCIOrgSecretStatus(
 	}
 	meta.SetStatusCondition(&cis.Status.Conditions, condition)
 
-	return r.Status().Update(ctx, cis)
+	var latest platformv1alpha1.CIOrganizationSecret
+	if err := r.Get(ctx, client.ObjectKeyFromObject(cis), &latest); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	base := latest.DeepCopy()
+	latest.Status = cis.Status
+	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
 func (r *CIOrganizationSecretReconciler) SetupWithManager(mgr ctrl.Manager) error {

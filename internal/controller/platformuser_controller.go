@@ -172,7 +172,13 @@ func (r *PlatformUserReconciler) setStatus(
 	}
 	meta.SetStatusCondition(&user.Status.Conditions, condition)
 
-	return r.Status().Update(ctx, user)
+	var latest platformv1alpha1.PlatformUser
+	if err := r.Get(ctx, client.ObjectKeyFromObject(user), &latest); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	base := latest.DeepCopy()
+	latest.Status = user.Status
+	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
 func (r *PlatformUserReconciler) handleUserDeletion(ctx context.Context, user *platformv1alpha1.PlatformUser) (ctrl.Result, error) {
