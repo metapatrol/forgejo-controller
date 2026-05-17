@@ -79,3 +79,43 @@ func TestPlatformUserValidator_ValidateDelete_AlwaysNil(t *testing.T) {
 		t.Fatalf("expected nil error on delete, got: %v", err)
 	}
 }
+
+// TestPlatformUserValidator_ForgejoTokenRequiresCredentials ensures the
+// webhook rejects spec.forgejoToken when spec.credentials.secretRef is not
+// set — the operator needs a persistent password to authenticate against
+// Forgejo's per-user token endpoint (no admin sudo available).
+func TestPlatformUserValidator_ForgejoTokenRequiresCredentials(t *testing.T) {
+	v := &webhook.PlatformUserValidator{}
+	u := validPlatformUser()
+	u.Spec.ForgejoToken = &platformv1alpha1.ForgejoTokenSpec{}
+	_, err := v.ValidateCreate(context.Background(), u)
+	if err == nil {
+		t.Fatal("expected validation error when forgejoToken is set without credentials")
+	}
+	if !contains(err.Error(), "spec.credentials.secretRef") {
+		t.Fatalf("error should mention the missing field, got: %v", err)
+	}
+}
+
+func TestPlatformUserValidator_ForgejoTokenWithCredentials_OK(t *testing.T) {
+	v := &webhook.PlatformUserValidator{}
+	u := validPlatformUser()
+	u.Spec.Credentials = &platformv1alpha1.CredentialsSecretSpec{SecretRef: "alice-credentials"}
+	u.Spec.ForgejoToken = &platformv1alpha1.ForgejoTokenSpec{}
+	if _, err := v.ValidateCreate(context.Background(), u); err != nil {
+		t.Fatalf("expected forgejoToken+credentials combo to validate, got: %v", err)
+	}
+}
+
+func contains(haystack, needle string) bool {
+	return len(haystack) >= len(needle) && (haystack == needle ||
+		len(needle) == 0 ||
+		(func() bool {
+			for i := 0; i+len(needle) <= len(haystack); i++ {
+				if haystack[i:i+len(needle)] == needle {
+					return true
+				}
+			}
+			return false
+		})())
+}

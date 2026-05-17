@@ -58,6 +58,10 @@ Provisions a user identity in Forgejo (and Woodpecker for service accounts).
 | `spec.ssh.privateKeySecretRef.key` | string | ❌ | Key within the Secret (default: `id_ed25519`) |
 | `spec.serviceAccount` | bool | ❌ | Whether this is a bot/service account |
 | `spec.credentials.secretRef` | string | ❌ | Secret name to store generated username + password |
+| `spec.forgejoToken` | object | ❌ | Provision a Forgejo PAT for the user (requires `credentials.secretRef`) |
+| `spec.forgejoToken.scopes` | []string | ❌ | OAuth2 scopes; default: `write:repository write:issue write:package read:user read:organization` |
+| `spec.forgejoToken.secretRef.name` | string | ❌ | Target Secret name (default: `<username>-forgejo-token`) |
+| `spec.forgejoToken.secretRef.key` | string | ❌ | Key within the Secret (default: `token`) |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | What happens to the Forgejo user on CR deletion |
 
 ### Service Account Behaviour
@@ -67,6 +71,19 @@ When `spec.serviceAccount: true`:
 1. **Forgejo**: User is created as usual (username + email + password)
 2. **Woodpecker**: User is created via Woodpecker API (`EnsureUser`)
 3. **Woodpecker Token**: A Secret `<username>-woodpecker-token` is created containing a Woodpecker API token
+
+### Forgejo Personal Access Token (`spec.forgejoToken`)
+
+If `spec.forgejoToken` is set, the operator provisions a Forgejo PAT for the user
+and stores it in a K8s Secret (default name `<username>-forgejo-token`, key `token`).
+
+**Requires `spec.credentials.secretRef`** — Forgejo's per-user token endpoint
+(`POST /api/v1/users/{user}/tokens`) only accepts Basic Auth as the target user
+and there is no admin sudo. The operator therefore needs the user's password to
+be persisted in the K8s Secret you provide.
+
+Rotation: delete the target Secret. On the next reconcile the operator revokes
+the orphaned PAT in Forgejo (using the stored password) and issues a fresh one.
 
 > ⚠️ **Security Warning — Shared Admin Token**
 >

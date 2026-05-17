@@ -123,6 +123,13 @@ func (r *PlatformUserReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		}
 	}
 
+	// --- Forgejo: provision per-user PAT if requested ---
+	if user.Spec.ForgejoToken != nil {
+		if err := r.ensureForgejoPAT(ctx, &user, password, forgeClient); err != nil {
+			return r.fail(ctx, &user, fmt.Sprintf("forgejo PAT provisioning failed: %v", err))
+		}
+	}
+
 	logger.Info("PlatformUser synced", "username", user.Spec.Username)
 
 	user.Status.RetryCount = 0
@@ -213,7 +220,7 @@ func (r *PlatformUserReconciler) handleUserDeletion(ctx context.Context, user *p
 			}
 		}
 
-		// Clean up operator-owned Secrets (Woodpecker token, SSH private key, credentials).
+		// Clean up operator-owned Secrets (Woodpecker token, SSH private key, credentials, Forgejo PAT).
 		// We only delete Secrets that carry our managed-by label so user-provided
 		// Secrets (e.g. a pre-created credentials Secret) are never touched.
 		if user.Status.WoodpeckerTokenSecretName != "" {
@@ -221,6 +228,9 @@ func (r *PlatformUserReconciler) handleUserDeletion(ctx context.Context, user *p
 		}
 		if user.Status.SSHSecretName != "" {
 			r.deleteManagedSecret(ctx, user.Status.SSHSecretName, "ssh keypair")
+		}
+		if user.Status.ForgejoTokenSecretName != "" {
+			r.deleteManagedSecret(ctx, user.Status.ForgejoTokenSecretName, "forgejo PAT")
 		}
 		if user.Spec.Credentials != nil && user.Spec.Credentials.SecretRef != "" {
 			r.deleteManagedSecret(ctx, user.Spec.Credentials.SecretRef, "credentials")
@@ -475,4 +485,124 @@ func generateSecurePassword() (string, error) {
 		return "", fmt.Errorf("generating random password: %w", err)
 	}
 	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+// defaultForgejoTokenScopes is the CI-oriented scope set used when the user
+// doesn't specify spec.forgejoToken.scopes explicitly.
+var defaultForgejoTokenScopes = []string{
+	"write:repository",
+	"write:issue",
+	"write:package",
+	"read:user",
+	"read:organization",
+}
+
+// ensureForgejoPAT provisions a Personal Access Token in Forgejo for the user
+// and stores it in a K8s Secret. Idempotent: if status.ForgejoTokenID is set
+// and the Secret exists, returns immediately. If the Secret was deleted, the
+// token is rotated (old PAT revoked, new one created).
+//
+// Requires spec.credentials.secretRef to be set so the operator can
+// authenticate as the user (Forgejo's token API has no admin sudo).
+func (r *PlatformUserReconciler) ensureForgejoPAT(
+	ctx context.Context,
+	user *platformv1alpha1.PlatformUser,
+	password string,
+	fc forgejoAdapter.Client,
+) error {
+	logger := log.FromContext(ctx)
+
+	if user.Spec.Credentials == nil || user.Spec.Credentials.SecretRef == "" {
+		return fmt.Errorf("spec.forgejoToken requires spec.credentials.secretRef to be set")
+	}
+
+	secretName, secretKey := resolveForgejoTokenTarget(user)
+	ns := clients.OperatorNamespace()
+
+	// Idempotency check: if we already provisioned a PAT AND the Secret still
+	// exists, there's nothing to do.
+	if user.Status.ForgejoTokenID != 0 && user.Status.ForgejoTokenSecretName == secretName {
+		existing := &corev1.Secret{}
+		err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: secretName}, existing)
+		if err == nil {
+			if _, ok := existing.Data[secretKey]; ok {
+				return nil
+			}
+		} else if !apierrors.IsNotFound(err) {
+			return fmt.Errorf("reading existing PAT secret: %w", err)
+		}
+		// Secret gone or key missing → rotate. Revoke the orphaned token first.
+		if revokeErr := fc.RevokeUserPAT(ctx, user.Spec.Username, password, user.Status.ForgejoTokenID); revokeErr != nil {
+			logger.Info("revoking orphaned Forgejo PAT failed (continuing)",
+				"username", user.Spec.Username, "tokenID", user.Status.ForgejoTokenID, "error", revokeErr.Error())
+		}
+		user.Status.ForgejoTokenID = 0
+		user.Status.ForgejoTokenSecretName = ""
+	}
+
+	scopes := user.Spec.ForgejoToken.Scopes
+	if len(scopes) == 0 {
+		scopes = defaultForgejoTokenScopes
+	}
+
+	tokenName := fmt.Sprintf("operator-managed:%s", user.Spec.Username)
+	pat, patID, err := fc.CreateUserPAT(ctx, user.Spec.Username, password, tokenName, scopes)
+	if err != nil {
+		return fmt.Errorf("creating PAT: %w", err)
+	}
+
+	// Persist the PAT in the K8s Secret. On any failure, revoke the token so
+	// it doesn't dangle in Forgejo.
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      secretName,
+			Namespace: ns,
+			Labels: map[string]string{
+				"app.kubernetes.io/managed-by":   "platform-operator",
+				"platform.metapatrol.local/user": user.Spec.Username,
+			},
+		},
+		Data: map[string][]byte{secretKey: []byte(pat)},
+	}
+
+	existing := &corev1.Secret{}
+	if getErr := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: secretName}, existing); getErr != nil {
+		if !apierrors.IsNotFound(getErr) {
+			_ = fc.RevokeUserPAT(ctx, user.Spec.Username, password, patID)
+			return fmt.Errorf("checking PAT secret: %w", getErr)
+		}
+		if createErr := r.Create(ctx, secret); createErr != nil {
+			_ = fc.RevokeUserPAT(ctx, user.Spec.Username, password, patID)
+			return fmt.Errorf("creating PAT secret: %w", createErr)
+		}
+	} else {
+		existing.Labels = secret.Labels
+		existing.Data = secret.Data
+		if updateErr := r.Update(ctx, existing); updateErr != nil {
+			_ = fc.RevokeUserPAT(ctx, user.Spec.Username, password, patID)
+			return fmt.Errorf("updating PAT secret: %w", updateErr)
+		}
+	}
+
+	user.Status.ForgejoTokenID = patID
+	user.Status.ForgejoTokenSecretName = secretName
+	logger.Info("Forgejo PAT provisioned",
+		"username", user.Spec.Username, "tokenID", patID, "secret", secretName)
+	return nil
+}
+
+// resolveForgejoTokenTarget returns the Secret name + data key where the
+// Forgejo PAT should live, applying defaults.
+func resolveForgejoTokenTarget(user *platformv1alpha1.PlatformUser) (name, key string) {
+	name = fmt.Sprintf("%s-forgejo-token", user.Spec.Username)
+	key = "token"
+	if ref := user.Spec.ForgejoToken.SecretRef; ref != nil {
+		if ref.Name != "" {
+			name = ref.Name
+		}
+		if ref.Key != "" {
+			key = ref.Key
+		}
+	}
+	return name, key
 }

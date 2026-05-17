@@ -402,3 +402,178 @@ func TestPlatformUserReconciler_DeletionLeavesUnmanagedSecrets(t *testing.T) {
 		"unmanaged secret must NOT be deleted by the operator")
 	assert.Equal(t, "hand-rolled", string(got.Data["password"]))
 }
+
+// TestPlatformUserReconciler_ForgejoTokenProvisioned verifies that opting into
+// spec.forgejoToken triggers PAT creation on Forgejo with the stored password,
+// stores the value in the default Secret name <username>-forgejo-token, and
+// records ID+secretName in status.
+func TestPlatformUserReconciler_ForgejoTokenProvisioned(t *testing.T) {
+	const ns = testOperatorNamespace
+	// Pre-create the credentials Secret with a known password so the operator
+	// can authenticate as the user (no password generation in this test).
+	credSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "pat-bot-credentials", Namespace: ns},
+		Data: map[string][]byte{
+			"username": []byte("pat-bot"),
+			"password": []byte("hunter2"),
+		},
+	}
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "pat-bot"},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username: "pat-bot",
+			Email:    "pat-bot@example.com",
+			Credentials: &platformv1alpha1.CredentialsSecretSpec{
+				SecretRef: "pat-bot-credentials",
+			},
+			ForgejoToken: &platformv1alpha1.ForgejoTokenSpec{},
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user, credSecret)
+	fj := &mocks.ForgejoMock{}
+	fj.Called.CreateUserPATResult.Token = "f82510abcdef"
+	fj.Called.CreateUserPATResult.ID = 99
+	store := newPlatformUserStore(fj)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	_, err := reconcileUserTwice(t, r, "pat-bot")
+	require.NoError(t, err)
+
+	assert.True(t, fj.Called.CreateUserPATCalled, "CreateUserPAT must be called")
+	assert.Equal(t, "pat-bot", fj.Called.CreateUserPATArgs.Username)
+	assert.Equal(t, "hunter2", fj.Called.CreateUserPATArgs.Password,
+		"operator must use the stored password, not a generated one")
+	assert.Equal(t, "operator-managed:pat-bot", fj.Called.CreateUserPATArgs.TokenName)
+	assert.Equal(t, defaultForgejoTokenScopes, fj.Called.CreateUserPATArgs.Scopes,
+		"empty spec.forgejoToken.scopes uses the operator default")
+
+	// Token landed in the default-named Secret.
+	var patSecret corev1.Secret
+	require.NoError(t, fakeClient.Get(context.Background(),
+		types.NamespacedName{Namespace: ns, Name: "pat-bot-forgejo-token"}, &patSecret))
+	assert.Equal(t, "f82510abcdef", string(patSecret.Data["token"]))
+	assert.Equal(t, "platform-operator", patSecret.Labels["app.kubernetes.io/managed-by"])
+
+	// Status reflects the provisioning.
+	var updatedUser platformv1alpha1.PlatformUser
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "pat-bot"}, &updatedUser))
+	assert.Equal(t, int64(99), updatedUser.Status.ForgejoTokenID)
+	assert.Equal(t, "pat-bot-forgejo-token", updatedUser.Status.ForgejoTokenSecretName)
+}
+
+// TestPlatformUserReconciler_ForgejoTokenIdempotent confirms that a second
+// reconcile pass does NOT issue another PAT when status + Secret are intact.
+func TestPlatformUserReconciler_ForgejoTokenIdempotent(t *testing.T) {
+	const ns = testOperatorNamespace
+	credSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "pat-bot-credentials", Namespace: ns},
+		Data:       map[string][]byte{"username": []byte("pat-bot"), "password": []byte("hunter2")},
+	}
+	patSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "pat-bot-forgejo-token",
+			Namespace: ns,
+			Labels:    map[string]string{"app.kubernetes.io/managed-by": "platform-operator"},
+		},
+		Data: map[string][]byte{"token": []byte("existing-pat")},
+	}
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:       "pat-bot",
+			Finalizers: []string{platformUserFinalizerName},
+		},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:     "pat-bot",
+			Email:        "pat-bot@example.com",
+			Credentials:  &platformv1alpha1.CredentialsSecretSpec{SecretRef: "pat-bot-credentials"},
+			ForgejoToken: &platformv1alpha1.ForgejoTokenSpec{},
+		},
+		Status: platformv1alpha1.PlatformUserStatus{
+			ForgejoTokenID:         42,
+			ForgejoTokenSecretName: "pat-bot-forgejo-token",
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user, credSecret, patSecret)
+	fj := &mocks.ForgejoMock{}
+	store := newPlatformUserStore(fj)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "pat-bot"}})
+	require.NoError(t, err)
+
+	assert.False(t, fj.Called.CreateUserPATCalled,
+		"operator must not issue a new PAT when status + Secret already exist")
+}
+
+// TestPlatformUserReconciler_ForgejoTokenRotatesOnSecretLoss verifies that a
+// missing target Secret triggers a re-issue (after revoking the orphan).
+func TestPlatformUserReconciler_ForgejoTokenRotatesOnSecretLoss(t *testing.T) {
+	const ns = testOperatorNamespace
+	credSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "pat-bot-credentials", Namespace: ns},
+		Data:       map[string][]byte{"username": []byte("pat-bot"), "password": []byte("hunter2")},
+	}
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "pat-bot", Finalizers: []string{platformUserFinalizerName}},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:     "pat-bot",
+			Email:        "pat-bot@example.com",
+			Credentials:  &platformv1alpha1.CredentialsSecretSpec{SecretRef: "pat-bot-credentials"},
+			ForgejoToken: &platformv1alpha1.ForgejoTokenSpec{},
+		},
+		Status: platformv1alpha1.PlatformUserStatus{
+			ForgejoTokenID:         42, // points to an old token
+			ForgejoTokenSecretName: "pat-bot-forgejo-token",
+			// note: NO patSecret in cluster → operator must revoke + re-issue
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user, credSecret)
+	fj := &mocks.ForgejoMock{}
+	fj.Called.CreateUserPATResult.Token = "new-pat"
+	fj.Called.CreateUserPATResult.ID = 100
+	store := newPlatformUserStore(fj)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "pat-bot"}})
+	require.NoError(t, err)
+
+	require.Len(t, fj.Called.RevokeUserPATCalled, 1, "old PAT must be revoked")
+	assert.Equal(t, int64(42), fj.Called.RevokeUserPATCalled[0].ID)
+	assert.True(t, fj.Called.CreateUserPATCalled, "new PAT must be issued")
+
+	var updated platformv1alpha1.PlatformUser
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "pat-bot"}, &updated))
+	assert.Equal(t, int64(100), updated.Status.ForgejoTokenID)
+}
+
+// TestPlatformUserReconciler_ForgejoTokenCustomScopes verifies that
+// spec.forgejoToken.scopes overrides the default scope set.
+func TestPlatformUserReconciler_ForgejoTokenCustomScopes(t *testing.T) {
+	const ns = testOperatorNamespace
+	credSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "narrow-credentials", Namespace: ns},
+		Data:       map[string][]byte{"username": []byte("narrow"), "password": []byte("pw")},
+	}
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "narrow"},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:    "narrow",
+			Email:       "narrow@example.com",
+			Credentials: &platformv1alpha1.CredentialsSecretSpec{SecretRef: "narrow-credentials"},
+			ForgejoToken: &platformv1alpha1.ForgejoTokenSpec{
+				Scopes: []string{"read:repository", "read:user"},
+			},
+		},
+	}
+	fakeClient := newPlatformUserFakeClient(user, credSecret)
+	fj := &mocks.ForgejoMock{}
+	fj.Called.CreateUserPATResult.Token = "narrow-pat"
+	fj.Called.CreateUserPATResult.ID = 7
+	store := newPlatformUserStore(fj)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	_, err := reconcileUserTwice(t, r, "narrow")
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"read:repository", "read:user"}, fj.Called.CreateUserPATArgs.Scopes)
+}

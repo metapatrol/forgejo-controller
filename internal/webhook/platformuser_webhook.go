@@ -52,5 +52,13 @@ func (v *PlatformUserValidator) validate(u *platformv1alpha1.PlatformUser) error
 	if u.Spec.Email == "" {
 		return fmt.Errorf("spec.email must not be empty")
 	}
+	// Forgejo's token API (POST /api/v1/users/{user}/tokens) only accepts Basic
+	// Auth as the target user. The operator therefore needs a persistent
+	// password — which only exists when spec.credentials.secretRef is set.
+	if u.Spec.ForgejoToken != nil {
+		if u.Spec.Credentials == nil || u.Spec.Credentials.SecretRef == "" {
+			return fmt.Errorf("spec.forgejoToken requires spec.credentials.secretRef (operator needs the user's password to authenticate against Forgejo's per-user token endpoint)")
+		}
+	}
 	return nil
 }

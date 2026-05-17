@@ -37,10 +37,44 @@ type PlatformUserSpec struct {
 	// +optional
 	Credentials *CredentialsSecretSpec `json:"credentials,omitempty"`
 
+	// ForgejoToken configures automatic Forgejo Personal Access Token (PAT)
+	// provisioning for the user. Requires spec.credentials.secretRef to be set:
+	// Forgejo's token API (POST /api/v1/users/{user}/tokens) only accepts Basic
+	// Auth as the target user — there is no admin sudo — so the operator needs
+	// a stored password to authenticate. Intended for service accounts.
+	// +optional
+	ForgejoToken *ForgejoTokenSpec `json:"forgejoToken,omitempty"`
+
 	// DeletionPolicy controls whether the external resources (e.g. Forgejo user)
 	// are cleaned up when the CR is deleted. Defaults to Retain.
 	// +optional
 	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
+}
+
+// ForgejoTokenSpec configures automatic provisioning of a Forgejo Personal
+// Access Token for a PlatformUser.
+type ForgejoTokenSpec struct {
+	// Scopes is the list of Forgejo OAuth2 scope strings to grant the token.
+	// If empty, the operator uses a CI-oriented default set:
+	// write:repository, write:issue, write:package, read:user, read:organization.
+	// +optional
+	Scopes []string `json:"scopes,omitempty"`
+
+	// SecretRef configures where the operator stores the generated token.
+	// If unset, defaults to a Secret named "<username>-forgejo-token" with key "token".
+	// +optional
+	SecretRef *ForgejoTokenSecretRef `json:"secretRef,omitempty"`
+}
+
+// ForgejoTokenSecretRef points to the K8s Secret used to store a Forgejo PAT.
+type ForgejoTokenSecretRef struct {
+	// Name of the K8s Secret in the operator's namespace.
+	Name string `json:"name"`
+
+	// Key inside the Secret. Defaults to "token".
+	// +optional
+	// +kubebuilder:default=token
+	Key string `json:"key,omitempty"`
 }
 
 // SSHKeyGenSpec configures automatic SSH keypair generation.
@@ -110,6 +144,15 @@ type PlatformUserStatus struct {
 	// Woodpecker not supporting per-user token generation via API.
 	// +optional
 	WoodpeckerTokenSecretName string `json:"woodpeckerTokenSecretName,omitempty"`
+
+	// ForgejoTokenID is the numeric ID of the Forgejo Personal Access Token created
+	// for this user. Used for revocation on rotation or user deletion.
+	// +optional
+	ForgejoTokenID int64 `json:"forgejoTokenID,omitempty"`
+
+	// ForgejoTokenSecretName is the name of the K8s Secret holding the Forgejo PAT.
+	// +optional
+	ForgejoTokenSecretName string `json:"forgejoTokenSecretName,omitempty"`
 
 	// RetryCount tracks consecutive failed reconciliation attempts.
 	// +optional

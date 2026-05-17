@@ -82,6 +82,38 @@ spec:
                 description: Email is the user's email address.
                 format: email
                 type: string
+              forgejoToken:
+                description: |-
+                  ForgejoToken configures automatic Forgejo Personal Access Token (PAT)
+                  provisioning for the user. Requires spec.credentials.secretRef to be set:
+                  Forgejo's token API (POST /api/v1/users/{user}/tokens) only accepts Basic
+                  Auth as the target user — there is no admin sudo — so the operator needs
+                  a stored password to authenticate. Intended for service accounts.
+                properties:
+                  scopes:
+                    description: |-
+                      Scopes is the list of Forgejo OAuth2 scope strings to grant the token.
+                      If empty, the operator uses a CI-oriented default set:
+                      write:repository, write:issue, write:package, read:user, read:organization.
+                    items:
+                      type: string
+                    type: array
+                  secretRef:
+                    description: |-
+                      SecretRef configures where the operator stores the generated token.
+                      If unset, defaults to a Secret named "<username>-forgejo-token" with key "token".
+                    properties:
+                      key:
+                        default: token
+                        description: Key inside the Secret. Defaults to "token".
+                        type: string
+                      name:
+                        description: Name of the K8s Secret in the operator's namespace.
+                        type: string
+                    required:
+                    - name
+                    type: object
+                type: object
               fullName:
                 description: FullName is the display name of the user.
                 type: string
@@ -198,6 +230,16 @@ spec:
                 description: ForgeUserCreated indicates whether the Forgejo user was
                   created by this operator.
                 type: boolean
+              forgejoTokenID:
+                description: |-
+                  ForgejoTokenID is the numeric ID of the Forgejo Personal Access Token created
+                  for this user. Used for revocation on rotation or user deletion.
+                format: int64
+                type: integer
+              forgejoTokenSecretName:
+                description: ForgejoTokenSecretName is the name of the K8s Secret holding
+                  the Forgejo PAT.
+                type: string
               lastError:
                 description: LastError holds the most recent error message from a
                   failed reconciliation.

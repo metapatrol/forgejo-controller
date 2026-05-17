@@ -54,6 +54,20 @@ type Client interface {
 	// EnsureSSHKey registers the given SSH public key for the user (idempotent by title).
 	EnsureSSHKey(ctx context.Context, username, keyTitle, publicKey string) error
 
+	// CreateUserPAT issues a Personal Access Token for the named user. Forgejo
+	// requires Basic Auth as the user themselves (no admin sudo), so the caller
+	// must provide the user's password. The returned token value is only
+	// available at creation time. Use the returned ID for later revocation.
+	CreateUserPAT(ctx context.Context, username, password, tokenName string, scopes []string) (token string, id int64, err error)
+
+	// RevokeUserPAT deletes a previously-created PAT by ID. Idempotent: returns
+	// nil if the token or user is already gone.
+	RevokeUserPAT(ctx context.Context, username, password string, id int64) error
+
+	// ListUserPATs returns all PATs for the named user. Used to detect orphaned
+	// operator-managed tokens after a status loss.
+	ListUserPATs(ctx context.Context, username, password string) ([]UserPAT, error)
+
 	// --- Organization management ---
 
 	// EnsureOrg creates or updates a Forgejo organization to match the desired spec.
@@ -124,6 +138,13 @@ type UserSpec struct {
 	Password string
 }
 
+// UserPAT describes a Personal Access Token entry as returned by Forgejo.
+type UserPAT struct {
+	ID     int64
+	Name   string
+	Scopes []string
+}
+
 // RepoSpec describes the desired state of a Forgejo repository.
 type RepoSpec struct {
 	Owner         string
@@ -148,6 +169,10 @@ type RepoResult struct {
 // GiteaClient implements Client using the Forgejo/Gitea SDK.
 type GiteaClient struct {
 	inner *gitea.Client
+	// baseURL and insecure are retained for endpoints not covered by the SDK
+	// (notably the per-user PAT endpoints that need Basic Auth as that user).
+	baseURL  string
+	insecure bool
 }
 
 // New creates a new GiteaClient from the given config.
@@ -173,7 +198,7 @@ func New(cfg Config) (*GiteaClient, error) {
 	if err != nil {
 		return nil, fmt.Errorf("creating forgejo client: %w", err)
 	}
-	return &GiteaClient{inner: c}, nil
+	return &GiteaClient{inner: c, baseURL: cfg.URL, insecure: cfg.Insecure}, nil
 }
 
 // EnsureUser creates the user if it does not exist.

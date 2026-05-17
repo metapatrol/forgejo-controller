@@ -21,10 +21,24 @@ type ForgejoCalled struct {
 	EnsureRepoResult           forgejo.RepoResult
 	EnsureUserCalled           bool
 	EnsureSSHKeyCalled         bool
-	Error                      error
-	DeleteOrgCalled            []string
-	DeleteTeamCalled           []struct{ Org, Team string }
-	DeleteRepoCalled           []struct{ Org, Repo string }
+	CreateUserPATCalled        bool
+	CreateUserPATArgs          struct {
+		Username, Password, TokenName string
+		Scopes                        []string
+	}
+	CreateUserPATResult struct {
+		Token string
+		ID    int64
+	}
+	RevokeUserPATCalled []struct {
+		Username string
+		ID       int64
+	}
+	ListUserPATsResult []forgejo.UserPAT
+	Error              error
+	DeleteOrgCalled    []string
+	DeleteTeamCalled   []struct{ Org, Team string }
+	DeleteRepoCalled   []struct{ Org, Repo string }
 }
 
 // ForgejoMock implements forgejo.Client for testing.
@@ -42,6 +56,30 @@ func (m *ForgejoMock) EnsureUser(_ context.Context, _ forgejo.UserSpec) (bool, e
 func (m *ForgejoMock) EnsureSSHKey(_ context.Context, _, _, _ string) error {
 	m.Called.EnsureSSHKeyCalled = true
 	return m.Called.Error
+}
+
+func (m *ForgejoMock) CreateUserPAT(_ context.Context, username, password, tokenName string, scopes []string) (string, int64, error) {
+	m.Called.CreateUserPATCalled = true
+	m.Called.CreateUserPATArgs = struct {
+		Username, Password, TokenName string
+		Scopes                        []string
+	}{username, password, tokenName, scopes}
+	if m.Called.Error != nil {
+		return "", 0, m.Called.Error
+	}
+	return m.Called.CreateUserPATResult.Token, m.Called.CreateUserPATResult.ID, nil
+}
+
+func (m *ForgejoMock) RevokeUserPAT(_ context.Context, username, _ string, id int64) error {
+	m.Called.RevokeUserPATCalled = append(m.Called.RevokeUserPATCalled, struct {
+		Username string
+		ID       int64
+	}{username, id})
+	return m.Called.Error
+}
+
+func (m *ForgejoMock) ListUserPATs(_ context.Context, _, _ string) ([]forgejo.UserPAT, error) {
+	return m.Called.ListUserPATsResult, m.Called.Error
 }
 
 func (m *ForgejoMock) EnsureOrg(_ context.Context, spec forgejo.OrgSpec) error {
