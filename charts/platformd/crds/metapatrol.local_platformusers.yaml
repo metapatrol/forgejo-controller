@@ -237,8 +237,8 @@ spec:
                 format: int64
                 type: integer
               forgejoTokenSecretName:
-                description: ForgejoTokenSecretName is the name of the K8s Secret holding
-                  the Forgejo PAT.
+                description: ForgejoTokenSecretName is the name of the K8s Secret
+                  holding the Forgejo PAT.
                 type: string
               lastError:
                 description: LastError holds the most recent error message from a
