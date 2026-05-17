@@ -157,18 +157,22 @@ func (c *GiteaClient) RemoveTeamMembership(_ context.Context, orgName, teamName,
 }
 
 // findTeamID resolves the Forgejo team ID for a given org/team-name pair.
-// Returns an error if the team does not exist.
+// Distinguishes "org does not exist" from "team does not exist in org" so that
+// reconcilers can surface the actual root cause without leaking SDK internals.
 func (c *GiteaClient) findTeamID(orgName, teamName string) (int64, error) {
-	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{ListOptions: gitea.ListOptions{PageSize: 50}})
+	teams, resp, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{ListOptions: gitea.ListOptions{PageSize: 50}})
 	if err != nil {
-		return 0, fmt.Errorf("listing teams for org %s: %w", orgName, err)
+		if resp != nil && resp.StatusCode == http.StatusNotFound {
+			return 0, fmt.Errorf("organization %q does not exist in Forgejo", orgName)
+		}
+		return 0, fmt.Errorf("listing teams for org %q: %w", orgName, err)
 	}
 	for _, t := range teams {
 		if t.Name == teamName {
 			return t.ID, nil
 		}
 	}
-	return 0, fmt.Errorf("team %s not found in org %s", teamName, orgName)
+	return 0, fmt.Errorf("team %q not found in org %q", teamName, orgName)
 }
 
 // DeleteOrg deletes a Forgejo organization by name.

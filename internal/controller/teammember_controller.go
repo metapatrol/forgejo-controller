@@ -12,6 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
@@ -186,6 +187,56 @@ func (r *TeamMemberReconciler) handleMemberDeletion(ctx context.Context, member 
 func (r *TeamMemberReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&platformv1alpha1.TeamMember{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		Watches(
+			&platformv1alpha1.PlatformUser{},
+			handler.EnqueueRequestsFromMapFunc(r.findMembersForUser),
+		).
+		Watches(
+			&platformv1alpha1.ForgeTeam{},
+			handler.EnqueueRequestsFromMapFunc(r.findMembersForTeam),
+		).
 		Named("teammember").
 		Complete(r)
+}
+
+// findMembersForUser returns reconcile requests for all TeamMembers whose
+// spec.userRef points at the given PlatformUser. This unblocks TeamMembers that
+// were waiting for a missing or not-yet-Ready PlatformUser without depending on
+// the exponential backoff retry interval.
+func (r *TeamMemberReconciler) findMembersForUser(ctx context.Context, obj client.Object) []ctrl.Request {
+	var members platformv1alpha1.TeamMemberList
+	if err := r.List(ctx, &members); err != nil {
+		return nil
+	}
+	userRef := obj.GetName()
+	var requests []ctrl.Request
+	for _, m := range members.Items {
+		if m.Spec.UserRef == userRef {
+			requests = append(requests, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(&m)})
+		}
+	}
+	return requests
+}
+
+// findMembersForTeam returns reconcile requests for all TeamMembers that
+// reference the given ForgeTeam (matched by the team's effective Forgejo name —
+// spec.name if set, otherwise metadata.name — and its organizationRef).
+func (r *TeamMemberReconciler) findMembersForTeam(ctx context.Context, obj client.Object) []ctrl.Request {
+	team, ok := obj.(*platformv1alpha1.ForgeTeam)
+	if !ok {
+		return nil
+	}
+	var members platformv1alpha1.TeamMemberList
+	if err := r.List(ctx, &members); err != nil {
+		return nil
+	}
+	teamName := team.TeamName()
+	orgRef := team.Spec.OrganizationRef
+	var requests []ctrl.Request
+	for _, m := range members.Items {
+		if m.Spec.Team == teamName && m.Spec.OrganizationRef == orgRef {
+			requests = append(requests, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(&m)})
+		}
+	}
+	return requests
 }

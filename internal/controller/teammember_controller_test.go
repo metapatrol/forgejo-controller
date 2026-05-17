@@ -314,3 +314,76 @@ func TestTeamMemberReconciler_DeletionPolicyRetain(t *testing.T) {
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, teamMemberFinalizerName),
 		"finalizer should be removed after deletion")
 }
+
+// TestTeamMemberReconciler_FindMembersForUser verifies that a watch event on a
+// PlatformUser only enqueues TeamMembers that reference it by metadata.name —
+// not by Forgejo username, not unrelated members.
+func TestTeamMemberReconciler_FindMembersForUser(t *testing.T) {
+	members := []client.Object{
+		&platformv1alpha1.TeamMember{
+			ObjectMeta: metav1.ObjectMeta{Name: "alice-devs"},
+			Spec:       platformv1alpha1.TeamMemberSpec{UserRef: "alice", OrganizationRef: "org-a", Team: "devs"},
+		},
+		&platformv1alpha1.TeamMember{
+			ObjectMeta: metav1.ObjectMeta{Name: "alice-qa"},
+			Spec:       platformv1alpha1.TeamMemberSpec{UserRef: "alice", OrganizationRef: "org-a", Team: "qa"},
+		},
+		&platformv1alpha1.TeamMember{
+			ObjectMeta: metav1.ObjectMeta{Name: "bob-devs"},
+			Spec:       platformv1alpha1.TeamMemberSpec{UserRef: "bob", OrganizationRef: "org-a", Team: "devs"},
+		},
+	}
+	fakeClient := newTeamMemberFakeClient(members...)
+	r := &TeamMemberReconciler{Client: fakeClient, Scheme: fakeClient.Scheme()}
+
+	requests := r.findMembersForUser(context.Background(), &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "alice"},
+	})
+	got := namesOf(requests)
+	assert.ElementsMatch(t, []string{"alice-devs", "alice-qa"}, got,
+		"only TeamMembers with userRef=alice should be enqueued")
+}
+
+// TestTeamMemberReconciler_FindMembersForTeam verifies that a watch event on a
+// ForgeTeam enqueues TeamMembers matched on the effective Forgejo team name
+// (spec.name overrides metadata.name) plus organizationRef.
+func TestTeamMemberReconciler_FindMembersForTeam(t *testing.T) {
+	// ForgeTeam with metadata.name=bots-team but spec.name="Bots" — TeamMembers
+	// must reference the Forgejo-side name, not the CR name.
+	team := &platformv1alpha1.ForgeTeam{
+		ObjectMeta: metav1.ObjectMeta{Name: "bots-team"},
+		Spec:       platformv1alpha1.ForgeTeamSpec{Name: "Bots", OrganizationRef: "bots", Permission: "admin"},
+	}
+	members := []client.Object{
+		// Match: same org + same effective team name.
+		&platformv1alpha1.TeamMember{
+			ObjectMeta: metav1.ObjectMeta{Name: "ci-bots"},
+			Spec:       platformv1alpha1.TeamMemberSpec{UserRef: "ci", OrganizationRef: "bots", Team: "Bots"},
+		},
+		// Same team name but different org → must NOT match.
+		&platformv1alpha1.TeamMember{
+			ObjectMeta: metav1.ObjectMeta{Name: "ci-other-bots"},
+			Spec:       platformv1alpha1.TeamMemberSpec{UserRef: "ci", OrganizationRef: "other-org", Team: "Bots"},
+		},
+		// Same org but team name uses metadata.name → must NOT match.
+		&platformv1alpha1.TeamMember{
+			ObjectMeta: metav1.ObjectMeta{Name: "ci-bots-team"},
+			Spec:       platformv1alpha1.TeamMemberSpec{UserRef: "ci", OrganizationRef: "bots", Team: "bots-team"},
+		},
+	}
+	fakeClient := newTeamMemberFakeClient(members...)
+	r := &TeamMemberReconciler{Client: fakeClient, Scheme: fakeClient.Scheme()}
+
+	requests := r.findMembersForTeam(context.Background(), team)
+	got := namesOf(requests)
+	assert.Equal(t, []string{"ci-bots"}, got,
+		"only the TeamMember with org=bots AND team=Bots (spec.name) should be enqueued")
+}
+
+func namesOf(reqs []ctrl.Request) []string {
+	out := make([]string, len(reqs))
+	for i, r := range reqs {
+		out[i] = r.Name
+	}
+	return out
+}
