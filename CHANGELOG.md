@@ -1,3 +1,10 @@
+# [4.2.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.1.3...v4.2.0) (2026-05-17)
+
+
+### Features
+
+* provision Forgejo PAT per PlatformUser via spec.forgejoToken ([a9cb0d6](https://forgejo.metapatrol.local/platform/platform-operator/commit/a9cb0d616a18fdaab2b4e67750b3285d12d1054a))
+
 ## [4.1.3](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.1.2...v4.1.3) (2026-05-17)
 
 
