@@ -1,3 +1,10 @@
+# [4.1.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.0.0...v4.1.0) (2026-05-17)
+
+
+### Features
+
+* support per-entry events on CIGlobalSecret ([77d6f7e](https://forgejo.metapatrol.local/platform/platform-operator/commit/77d6f7ed291da87b204b6af6c9993c9d869f0dae))
+
 # [4.0.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v3.0.0...v4.0.0) (2026-05-17)
 
 
