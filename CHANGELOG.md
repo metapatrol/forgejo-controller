@@ -1,3 +1,18 @@
+# [3.0.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.5.0...v3.0.0) (2026-05-17)
+
+
+* refactor!: remove Zot registry integration ([20e2900](https://forgejo.metapatrol.local/platform/platform-operator/commit/20e290062ad24bfeb3ed9af91dadbb1a76882450))
+
+
+### BREAKING CHANGES
+
+* removes Platform.spec.registry, PlatformUser.status.registryKeyID
+and PlatformUser.status.registrySecretName, the zot adapter package, and the
+CIGlobalSecret PlatformUserField enum values "registryToken" and
+"registrySecretName". Only "username" remains for spec.secrets[].valueFrom.platformUserRef.field.
+
+Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
+
 # [2.5.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.4.0...v2.5.0) (2026-03-27)
 
 
