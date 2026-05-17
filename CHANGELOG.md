@@ -1,3 +1,10 @@
+## [4.1.2](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.1.1...v4.1.2) (2026-05-17)
+
+
+### Bug Fixes
+
+* conflict-free status updates + ForgeTeam watches ForgeOrganization ([b5399ce](https://forgejo.metapatrol.local/platform/platform-operator/commit/b5399ce055239a608dcf70db1959c692de8b8362))
+
 ## [4.1.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.1.0...v4.1.1) (2026-05-17)
 
 
