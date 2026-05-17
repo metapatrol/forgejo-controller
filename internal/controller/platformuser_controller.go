@@ -123,19 +123,6 @@ func (r *PlatformUserReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		}
 	}
 
-	// --- Registry: provision API key if configured ---
-	platform, err := r.getPlatform(ctx)
-	if err != nil {
-		return r.fail(ctx, &user, fmt.Sprintf("getting Platform: %v", err))
-	}
-	if platform != nil && platform.Spec.Registry != nil {
-		if err := r.ensureRegistryKey(ctx, &user, platform); err != nil {
-			// Treat registry provisioning as non-fatal — log warning and continue.
-			// This handles cases like Zot running without auth (405) or being unreachable.
-			logger.Info("registry provisioning failed (non-fatal, continuing)", "error", err.Error(), "username", user.Spec.Username)
-		}
-	}
-
 	logger.Info("PlatformUser synced", "username", user.Spec.Username)
 
 	user.Status.RetryCount = 0
@@ -168,8 +155,6 @@ func (r *PlatformUserReconciler) setStatus(
 	user.Status.Phase = phase
 	user.Status.LastSyncedAt = &now
 	user.Status.ForgeUserCreated = forgeUserCreated
-	// RegistryKeyID and RegistrySecretName are set directly on user.Status
-	// by ensureRegistryKey before this call, so they are preserved here.
 
 	condition := metav1.Condition{
 		Type:               conditionTypeSynced,
@@ -222,14 +207,6 @@ func (r *PlatformUserReconciler) handleUserDeletion(ctx context.Context, user *p
 			}
 		}
 
-		// Revoke registry API key if one was provisioned.
-		if user.Status.RegistryKeyID != "" {
-			r.revokeRegistryKey(ctx, user)
-		}
-		// Delete the registry Secret if it was created.
-		if user.Status.RegistrySecretName != "" {
-			r.deleteRegistrySecret(ctx, user)
-		}
 		// Delete the Woodpecker token Secret if one was created.
 		if user.Status.WoodpeckerTokenSecretName != "" {
 			r.deleteWoodpeckerTokenSecret(ctx, user)
@@ -241,45 +218,6 @@ func (r *PlatformUserReconciler) handleUserDeletion(ctx context.Context, user *p
 		}
 	}
 	return ctrl.Result{}, nil
-}
-
-// revokeRegistryKey revokes the Zot API key for a user. Errors are logged but not fatal.
-func (r *PlatformUserReconciler) revokeRegistryKey(ctx context.Context, user *platformv1alpha1.PlatformUser) {
-	logger := log.FromContext(ctx)
-	zotClient, err := r.Clients.Zot()
-	if err != nil || zotClient == nil {
-		logger.Info("Zot client not available, skipping registry key revocation",
-			"username", user.Spec.Username)
-		return
-	}
-	if err := zotClient.RevokeAPIKey(ctx, user.Status.RegistryKeyID); err != nil {
-		logger.Error(err, "failed to revoke registry API key (continuing)",
-			"username", user.Spec.Username, "keyID", user.Status.RegistryKeyID)
-	} else {
-		logger.Info("Registry API key revoked", "username", user.Spec.Username)
-	}
-}
-
-// deleteRegistrySecret deletes the K8s Secret holding registry credentials. Errors are logged but not fatal.
-func (r *PlatformUserReconciler) deleteRegistrySecret(ctx context.Context, user *platformv1alpha1.PlatformUser) {
-	logger := log.FromContext(ctx)
-	ns := clients.OperatorNamespace()
-	secret := &corev1.Secret{}
-	err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: user.Status.RegistrySecretName}, secret)
-	if apierrors.IsNotFound(err) {
-		return // already gone
-	}
-	if err != nil {
-		logger.Error(err, "failed to get registry secret for deletion (continuing)",
-			"secret", user.Status.RegistrySecretName)
-		return
-	}
-	if err := r.Delete(ctx, secret); err != nil && !apierrors.IsNotFound(err) {
-		logger.Error(err, "failed to delete registry secret (continuing)",
-			"secret", user.Status.RegistrySecretName)
-	} else {
-		logger.Info("Registry secret deleted", "secret", user.Status.RegistrySecretName)
-	}
 }
 
 // deleteWoodpeckerTokenSecret deletes the K8s Secret holding the Woodpecker token. Non-fatal.
@@ -315,83 +253,6 @@ func (r *PlatformUserReconciler) getPlatform(ctx context.Context) (*platformv1al
 		return nil, err
 	}
 	return &platform, nil
-}
-
-// ensureRegistryKey creates a Zot API key for the user and stores it in a K8s Secret.
-// It is idempotent: if a keyID is already in status, the key already exists.
-func (r *PlatformUserReconciler) ensureRegistryKey(
-	ctx context.Context,
-	user *platformv1alpha1.PlatformUser,
-	platform *platformv1alpha1.Platform,
-) error {
-	logger := log.FromContext(ctx)
-
-	// If we already provisioned a key, nothing to do.
-	if user.Status.RegistryKeyID != "" {
-		return nil
-	}
-
-	zotClient, err := r.Clients.Zot()
-	if err != nil {
-		return fmt.Errorf("getting zot client: %w", err)
-	}
-	if zotClient == nil {
-		return fmt.Errorf("zot client is nil despite registry being configured")
-	}
-
-	label := fmt.Sprintf("platform-operator:%s", user.Spec.Username)
-	apiKey, keyID, err := zotClient.CreateAPIKey(ctx, label)
-	if err != nil {
-		return fmt.Errorf("creating zot API key: %w", err)
-	}
-
-	adminUsername := platform.Spec.Registry.AdminUsername
-	if adminUsername == "" {
-		adminUsername = "admin"
-	}
-
-	secretName := fmt.Sprintf("%s-registry-token", user.Spec.Username)
-	ns := clients.OperatorNamespace()
-
-	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secretName,
-			Namespace: ns,
-			Labels: map[string]string{
-				"metapatrol.local/managed-by":    "platform-operator",
-				"metapatrol.local/platform-user": user.Spec.Username,
-			},
-		},
-		Type: corev1.SecretTypeOpaque,
-		Data: map[string][]byte{
-			"registry-url": []byte(platform.Spec.Registry.URL),
-			"username":     []byte(adminUsername),
-			"api-key":      []byte(apiKey),
-		},
-	}
-
-	// Try to create; if it already exists, update it.
-	if err := r.Create(ctx, secret); err != nil {
-		if !apierrors.IsAlreadyExists(err) {
-			return fmt.Errorf("creating registry secret: %w", err)
-		}
-		// Secret already exists — update it.
-		existing := &corev1.Secret{}
-		if err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: secretName}, existing); err != nil {
-			return fmt.Errorf("getting existing registry secret: %w", err)
-		}
-		existing.Data = secret.Data
-		existing.Labels = secret.Labels
-		if err := r.Update(ctx, existing); err != nil {
-			return fmt.Errorf("updating registry secret: %w", err)
-		}
-	}
-
-	// Persist key metadata in status.
-	user.Status.RegistryKeyID = keyID
-	user.Status.RegistrySecretName = secretName
-	logger.Info("Registry API key provisioned", "username", user.Spec.Username, "keyID", keyID, "secret", secretName)
-	return nil
 }
 
 func (r *PlatformUserReconciler) SetupWithManager(mgr ctrl.Manager) error {

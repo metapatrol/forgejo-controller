@@ -1,7 +1,7 @@
 # Vision — platform-operator
 
 > **The platform-operator is the glue layer** for all platform-relevant components and user
-> enablement. It lets you define your entire developer platform — forge, CI, registry, users,
+> enablement. It lets you define your entire developer platform — forge, CI, users,
 > teams, and secrets — as Kubernetes custom resources and have the operator reconcile them into
 > reality.
 
@@ -10,7 +10,7 @@
 ## Core Idea
 
 Modern developer platforms consist of many interconnected services: a code forge, a CI system,
-an OCI registry, team structures, user identities, and secrets. Managing these manually is
+team structures, user identities, and secrets. Managing these manually is
 error-prone, hard to audit, and impossible to reproduce reliably.
 
 The platform-operator solves this by providing a **declarative, Kubernetes-native API** for
@@ -18,7 +18,7 @@ the entire platform layer. You describe the desired state of your platform in YA
 continuously reconciles that state across all integrated systems.
 
 ```
-Desired State (CRDs in K8s)  ──►  platform-operator  ──►  Actual State (Forgejo, Woodpecker, Zot)
+Desired State (CRDs in K8s)  ──►  platform-operator  ──►  Actual State (Forgejo, Woodpecker)
 ```
 
 Think of it as Crossplane or ACK — but purpose-built for your self-hosted developer platform.
@@ -27,7 +27,7 @@ Think of it as Crossplane or ACK — but purpose-built for your self-hosted deve
 
 ## What's In Scope
 
-The platform-operator manages resources across three external systems:
+The platform-operator manages resources across two external systems:
 
 ### Forge — Forgejo
 
@@ -44,22 +44,17 @@ The platform-operator manages resources across three external systems:
 - **Repository-scoped secrets** (`CIRepositorySecret`) — sync K8s Secrets to Woodpecker repo
   secrets
 - **Global secrets** (`CIGlobalSecret`) — sync K8s Secrets to instance-wide Woodpecker global
-  secrets; also supports resolving values from `PlatformUser` fields (e.g. registry tokens)
-
-### Registry — Zot
-
-- **Registry credentials** — provisioned automatically per `PlatformUser` when a `Platform` CR
-  has a `spec.registry` block. Each user gets a dedicated Zot API key stored as a K8s Secret.
+  secrets; also supports resolving values from `PlatformUser` fields (e.g. `username`)
 
 ### Platform Root Config
 
 - **Platform** (`Platform`) — the singleton root config CR. Holds connection details (URLs,
-  admin token references) for Forgejo, Woodpecker, and Zot. All other CRDs depend on it.
+  admin token references) for Forgejo and Woodpecker. All other CRDs depend on it.
 
 ### Identity & Membership
 
 - **PlatformUser** — represents a user identity across all integrated services. One CR,
-  one user in Forgejo + one registry API key in Zot.
+  one user in Forgejo (and one Woodpecker service account when `serviceAccount: true`).
 - **TeamMember** — junction table that assigns a `PlatformUser` to a `ForgeOrganization`
   and optionally a `ForgeTeam`.
 
@@ -133,7 +128,6 @@ External resources (Forgejo orgs, users, repos) are **retained** when a CR is de
 | CRD API group | `metapatrol.local/v1alpha1` |
 | Forgejo client | `code.gitea.io/sdk/gitea` |
 | Woodpecker client | `go.woodpecker-ci.org/woodpecker/v3/woodpecker-go` |
-| Zot client | Custom HTTP client against Zot API v2 |
 | Packaging | Helm chart |
 | CI | Woodpecker CI |
 

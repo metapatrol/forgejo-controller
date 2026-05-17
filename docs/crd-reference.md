@@ -17,10 +17,6 @@ Singleton root configuration (name: `default`). Holds connection details for all
 | `spec.woodpecker.url` | string (URI) | ✅ | Base URL of Woodpecker CI |
 | `spec.woodpecker.tokenSecretRef` | SecretKeySelector | ✅ | K8s Secret with Woodpecker admin API token |
 | `spec.woodpecker.insecure` | bool | ❌ | Skip TLS verification |
-| `spec.registry.url` | string (URI) | ❌ | Base URL of Zot registry |
-| `spec.registry.adminUsername` | string | ❌ | Zot admin username (default: `admin`) |
-| `spec.registry.adminSecretRef` | SecretKeySelector | ❌ | K8s Secret with Zot admin API key |
-| `spec.registry.insecure` | bool | ❌ | Skip TLS verification |
 
 > Forgejo auth: exactly one of `tokenSecretRef` or `credentialsSecretRef` must be set.
 
@@ -49,7 +45,7 @@ spec:
 
 ## PlatformUser
 
-Provisions a user identity across Forgejo (and optionally Zot registry).
+Provisions a user identity in Forgejo (and Woodpecker for service accounts).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -286,7 +282,7 @@ Manages Woodpecker global (instance-level) secrets. A single CR can hold multipl
 | `spec.secrets[].value` | string | ❌ | Inline value |
 | `spec.secrets[].valueFrom.secretRef` | SecretKeySelector | ❌ | K8s Secret reference |
 | `spec.secrets[].valueFrom.platformUserRef.name` | string | ❌ | PlatformUser CR name |
-| `spec.secrets[].valueFrom.platformUserRef.field` | string | ❌ | User field (`username`, `registryToken`) |
+| `spec.secrets[].valueFrom.platformUserRef.field` | string | ❌ | User field (`username`) |
 
 ### Example
 
@@ -297,11 +293,11 @@ metadata:
   name: global-secrets
 spec:
   secrets:
-    - name: REGISTRY_PASSWORD
+    - name: SHARED_API_TOKEN
       valueFrom:
         secretRef:
-          name: registry-credentials
-          key: password
+          name: shared-api-credentials
+          key: token
 ```
 
 ---
@@ -323,14 +319,14 @@ Manages a Woodpecker organization-scoped secret.
 apiVersion: metapatrol.local/v1alpha1
 kind: CIOrganizationSecret
 metadata:
-  name: my-org-registry-token
+  name: my-org-deploy-token
 spec:
   organizationRef: my-org
   secretRef:
-    name: registry-credentials
+    name: deploy-credentials
     key: token
   woodpecker:
-    name: REGISTRY_TOKEN
+    name: DEPLOY_TOKEN
     events:
       - push
       - tag

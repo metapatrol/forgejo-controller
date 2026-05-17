@@ -41,7 +41,6 @@ graph TB
     subgraph "External Systems"
         Forgejo["Forgejo\n(code forge)"]
         Woodpecker["Woodpecker CI"]
-        Zot["Zot\n(OCI registry)"]
     end
 
     %% Controller-CRD relationships
@@ -63,7 +62,6 @@ graph TB
     %% External system calls
     platformd -->|"users, SSH keys"| Forgejo
     platformd -->|"orgs, teams, repos"| Forgejo
-    platformd -->|"registry API keys"| Zot
     platformd -->|"global/org/repo secrets"| Woodpecker
 
     %% platformctl self-update
@@ -79,8 +77,8 @@ The operator runs one reconciler per CRD kind. All reconcilers share a single
 
 | Controller | CRD | External System | Key Operation |
 |---|---|---|---|
-| `PlatformReconciler` | `Platform` | — | Initialises `clients.Store` with Forgejo, Woodpecker, Zot clients |
-| `PlatformUserReconciler` | `PlatformUser` | Forgejo, Zot | `EnsureUser`, `EnsureSSHKey`, `EnsureRegistryKey` |
+| `PlatformReconciler` | `Platform` | — | Initialises `clients.Store` with Forgejo and Woodpecker clients |
+| `PlatformUserReconciler` | `PlatformUser` | Forgejo, Woodpecker | `EnsureUser`, `EnsureSSHKey`, service-account Woodpecker provisioning |
 | `TeamMemberReconciler` | `TeamMember` | Forgejo | `EnsureOrgMembership`, `EnsureTeamMembership` |
 | `ForgeOrganizationReconciler` | `ForgeOrganization` | Forgejo | `EnsureOrg` |
 | `ForgeTeamReconciler` | `ForgeTeam` | Forgejo | `EnsureTeam`, `SyncNamedTeamMembers` |
@@ -103,20 +101,17 @@ sequenceDiagram
     participant K8s as Kubernetes Secrets
     participant Forgejo
     participant Woodpecker
-    participant Zot
 
     PlatformReconciler->>Store: Refresh(ctx, k8sClient, platform)
     Store->>K8s: Get forgejo token secret
     Store->>K8s: Get woodpecker token secret
-    Store->>K8s: Get zot admin secret (if registry configured)
     Store->>Forgejo: Initialise forgejo.Client
     Store->>Woodpecker: Initialise woodpecker.Client
-    Store->>Zot: Initialise zot.Client (optional)
     Store-->>PlatformReconciler: clients ready
 ```
 
-All other reconcilers call `clients.Store.Forgejo()` / `clients.Store.Woodpecker()` /
-`clients.Store.Registry()`. If the store is not yet initialised (Platform not yet synced),
+All other reconcilers call `clients.Store.Forgejo()` / `clients.Store.Woodpecker()`.
+If the store is not yet initialised (Platform not yet synced),
 they requeue with a fixed `requeueNotReady = 10s` delay — **without** incrementing the
 retry counter.
 

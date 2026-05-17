@@ -2,7 +2,7 @@
 
 Kubernetes operator for managing platform-level resources as Kubernetes CRDs.
 
-Declaratively define your entire developer platform — code forge, CI, registry, users, teams,
+Declaratively define your entire developer platform — code forge, CI, users, teams,
 secrets, webhooks, and cron jobs — and have the operator reconcile them into reality.
 
 → Read the full **[Vision](./docs/VISION.md)** for the big picture.
@@ -37,7 +37,6 @@ graph TD
     subgraph "External Systems"
         Forgejo["Forgejo"]
         Woodpecker["Woodpecker CI"]
-        Zot["Zot Registry"]
     end
 
     Platform --> PU
@@ -47,7 +46,6 @@ graph TD
     Platform --> CRS
 
     PU -->|"user + SSH key"| Forgejo
-    PU -->|"registry API key"| Zot
     TM -->|"org membership"| FO
     TM -->|"team membership"| FT
     FO -->|"org"| Forgejo
@@ -65,8 +63,8 @@ graph TD
 
 | CRD | Scope | Description |
 |---|---|---|
-| **Platform** | Cluster | Singleton root config — Forgejo, Woodpecker, Zot connection details |
-| **PlatformUser** | Cluster | User identity across all services (Forgejo account, SSH keys, registry keys) |
+| **Platform** | Cluster | Singleton root config — Forgejo and Woodpecker connection details |
+| **PlatformUser** | Cluster | User identity across all services (Forgejo account, SSH keys) |
 | **TeamMember** | Cluster | Assigns a PlatformUser to an organization (and optionally a team) |
 | **ForgeOrganization** | Cluster | Forgejo organization |
 | **ForgeTeam** | Cluster | Team within a Forgejo organization (permissions, units, members) |
@@ -177,8 +175,6 @@ spec:
 - `credentialsSecretRef` — username/password (Basic Auth, for SOPS secrets)
 
 **Woodpecker:** `tokenSecretRef` only (Personal API Token)
-
-**Zot Registry:** `adminSecretRef` (optional, for API key provisioning)
 
 ## Components
 

@@ -149,29 +149,8 @@ func (r *CIGlobalSecretReconciler) resolvePlatformUserField(ctx context.Context,
 	case "username":
 		return pu.Spec.Username, nil
 
-	case "registrySecretName":
-		if pu.Status.RegistrySecretName == "" {
-			return "", fmt.Errorf("PlatformUser %q has no registrySecretName in status", ref.Name)
-		}
-		return pu.Status.RegistrySecretName, nil
-
-	case "registryToken":
-		if pu.Status.RegistrySecretName == "" {
-			return "", fmt.Errorf("PlatformUser %q has no registrySecretName in status", ref.Name)
-		}
-		ns := clients.OperatorNamespace()
-		var secret corev1.Secret
-		if err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: pu.Status.RegistrySecretName}, &secret); err != nil {
-			return "", fmt.Errorf("getting registry secret %s/%s: %w", ns, pu.Status.RegistrySecretName, err)
-		}
-		val, ok := secret.Data["api-key"]
-		if !ok {
-			return "", fmt.Errorf("key \"api-key\" not found in secret %s/%s", ns, pu.Status.RegistrySecretName)
-		}
-		return string(val), nil
-
 	default:
-		return "", fmt.Errorf("unknown PlatformUser field %q (supported: username, registryToken, registrySecretName)", ref.Field)
+		return "", fmt.Errorf("unknown PlatformUser field %q (supported: username)", ref.Field)
 	}
 }
 

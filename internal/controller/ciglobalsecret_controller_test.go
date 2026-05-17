@@ -144,40 +144,6 @@ func TestCIGlobalSecretReconciler_PlatformUserRef_Username(t *testing.T) {
 	assert.Equal(t, "alice-username", wp.SecretValue)
 }
 
-func TestCIGlobalSecretReconciler_PlatformUserRef_RegistryToken(t *testing.T) {
-	const ns = testOperatorNamespace
-	regSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "alice-registry-secret", Namespace: ns},
-		Data:       map[string][]byte{"api-key": []byte("my-api-token")},
-	}
-	pu := &platformv1alpha1.PlatformUser{
-		ObjectMeta: metav1.ObjectMeta{Name: "alice"}, // cluster-scoped, no namespace
-		Spec:       platformv1alpha1.PlatformUserSpec{Username: "alice"},
-		Status:     platformv1alpha1.PlatformUserStatus{RegistrySecretName: "alice-registry-secret"},
-	}
-	cgs := newCIGlobalSecret("global-pu-token",
-		platformv1alpha1.SecretEntry{
-			Name: "REGISTRY_TOKEN",
-			ValueFrom: &platformv1alpha1.ValueSource{
-				PlatformUserRef: &platformv1alpha1.PlatformUserField{
-					Name:  "alice",
-					Field: "registryToken",
-				},
-			},
-		},
-	)
-	fakeClient := newCGSFakeClient(cgs, pu, regSecret)
-	wp := &mocks.WoodpeckerMock{}
-
-	result, err := reconcileCGS(t, fakeClient, wp, "global-pu-token")
-
-	require.NoError(t, err)
-	assert.Equal(t, ctrl.Result{}, result)
-	assert.True(t, wp.EnsureGlobalSecretCalled)
-	assert.Equal(t, "REGISTRY_TOKEN", wp.SecretName)
-	assert.Equal(t, "my-api-token", wp.SecretValue)
-}
-
 func TestCIGlobalSecretReconciler_Delete(t *testing.T) {
 	now := metav1.Now()
 	cgs := &platformv1alpha1.CIGlobalSecret{

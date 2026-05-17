@@ -46,8 +46,8 @@ type PlatformUserField struct {
 	Name string `json:"name"`
 
 	// Field is the field to extract from the PlatformUser.
-	// Supported values: "username", "registryToken", "registrySecretName".
-	// +kubebuilder:validation:Enum=username;registryToken;registrySecretName
+	// Supported values: "username".
+	// +kubebuilder:validation:Enum=username
 	Field string `json:"field"`
 }
 

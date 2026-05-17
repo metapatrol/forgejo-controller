@@ -3,9 +3,10 @@
 This document contains Mermaid sequence diagrams for all lifecycle scenarios of the
 `PlatformUserReconciler`.
 
-The `PlatformUser` controller provisions a user identity across all integrated services:
+The `PlatformUser` controller provisions a user identity in the integrated services:
 - **Forgejo** — creates the user account and registers SSH keys
-- **Zot Registry** — creates a per-user API key (if `spec.registry` is configured in `Platform`)
+- **Woodpecker** (only when `spec.serviceAccount: true`) — creates the matching Woodpecker
+  user and stores an admin-level API token in `<username>-woodpecker-token` Secret
 
 `TeamMember` resources reference a `PlatformUser` via `spec.userRef`. See
 [teammember.md](teammember.md) for the junction-table pattern.
@@ -18,15 +19,15 @@ Participants used throughout:
 | `R` | `PlatformUserReconciler` |
 | `CS` | `clients.Store` (client factory) |
 | `FC` | `forgejo.Client` (Forgejo API wrapper) |
-| `ZC` | `zot.Client` (Zot registry API client) |
+| `WC` | `woodpecker.Client` (Woodpecker API wrapper) |
 
 ---
 
-## 1. Create — Forgejo user + SSH key + Registry key
+## 1. Create — Forgejo user + SSH key
 
 A new `PlatformUser` CR is applied. On the **first pass** the reconciler adds the finalizer.
-On the **second pass** it ensures the Forgejo user exists, registers the SSH key (if set),
-and provisions a Zot API key (if registry is configured).
+On the **second pass** it ensures the Forgejo user exists and registers the SSH key (if set).
+For service accounts it additionally provisions the matching Woodpecker user + token.
 
 ```mermaid
 sequenceDiagram
@@ -36,7 +37,7 @@ sequenceDiagram
     participant R as PlatformUserReconciler
     participant CS as clients.Store
     participant FC as forgejo.Client
-    participant ZC as zot.Client
+    participant WC as woodpecker.Client
 
     User->>K8s: apply PlatformUser CR
     K8s->>R: Reconcile(req) [CREATE — first pass]
@@ -52,8 +53,8 @@ sequenceDiagram
     R->>CS: Forgejo()
     CS-->>R: forgejo.Client
 
-    R->>FC: EnsureUser(username, email, fullName, serviceAccount)
-    FC-->>R: EnsureUserResult{Created: true/false}
+    R->>FC: EnsureUser(username, email, fullName, password)
+    FC-->>R: created=true/false
     R->>K8s: Status().Update — forgeUserCreated=true/false
 
     opt spec.sshPublicKey != ""
@@ -61,14 +62,13 @@ sequenceDiagram
         FC-->>R: nil
     end
 
-    opt Platform has spec.registry configured
-        R->>CS: Registry()
-        CS-->>R: zot.Client
-        R->>ZC: EnsureUserAPIKey(username)
-        ZC-->>R: APIKeyResult{KeyID, Token}
-        R->>K8s: Create/Update Secret (registry credentials)
-        K8s-->>R: ok
-        R->>K8s: Status().Update — registryKeyID=<uuid>, registrySecretName=<name>
+    opt spec.serviceAccount == true
+        R->>CS: Woodpecker()
+        CS-->>R: woodpecker.Client
+        R->>WC: EnsureUser(username)
+        WC-->>R: created=true/false
+        R->>K8s: Create/Update Secret "<username>-woodpecker-token"<br/>{token: <copy of admin token>}
+        R->>K8s: Status().Update — woodpeckerTokenSecretName=<name>
     end
 
     R->>K8s: Status().Update — phase=Ready, condition Synced=True, lastSyncedAt=now
@@ -97,9 +97,9 @@ sequenceDiagram
     R->>CS: Forgejo()
     CS-->>R: forgejo.Client
 
-    R->>FC: EnsureUser(username, email, fullName, serviceAccount)
+    R->>FC: EnsureUser(username, email, fullName, password)
     Note over FC: Idempotent — updates user fields if changed
-    FC-->>R: EnsureUserResult{Created: false}
+    FC-->>R: created=false
 
     opt spec.sshPublicKey != ""
         R->>FC: EnsureSSHKey(username, title, publicKey)
@@ -134,15 +134,15 @@ sequenceDiagram
     K8s-->>R: ok
     R-->>K8s: Result{}
 
-    Note over K8s: Kubernetes removes the CR.<br/>Forgejo user and Zot API key remain intact.
+    Note over K8s: Kubernetes removes the CR.<br/>Forgejo user remains intact.
 ```
 
 ---
 
 ## 4. Delete — DeletionPolicy=Delete
 
-The CR is deleted with `deletionPolicy: Delete`. The reconciler revokes the Zot API key
-(if provisioned) and removes the Forgejo user.
+The CR is deleted with `deletionPolicy: Delete`. The reconciler removes the Forgejo user,
+and the matching Woodpecker user for service accounts.
 
 ```mermaid
 sequenceDiagram
@@ -151,19 +151,11 @@ sequenceDiagram
     participant R as PlatformUserReconciler
     participant CS as clients.Store
     participant FC as forgejo.Client
-    participant ZC as zot.Client
+    participant WC as woodpecker.Client
 
     K8s->>R: Reconcile(req) [DELETE event]
     R->>K8s: Get PlatformUser
     K8s-->>R: PlatformUser (DeletionTimestamp set, DeletionPolicy=Delete)
-
-    opt status.registryKeyID != ""
-        R->>CS: Registry()
-        CS-->>R: zot.Client
-        R->>ZC: RevokeAPIKey(username, registryKeyID)
-        ZC-->>R: nil (error logged, non-fatal)
-        R->>K8s: Delete registry credentials Secret
-    end
 
     R->>CS: Forgejo()
     CS-->>R: forgejo.Client
@@ -171,38 +163,20 @@ sequenceDiagram
     Note over FC: Errors are logged but do not block finalizer removal
     FC-->>R: nil (or error, logged)
 
+    opt spec.serviceAccount == true
+        R->>CS: Woodpecker()
+        CS-->>R: woodpecker.Client
+        R->>WC: DeleteUser(username)
+        WC-->>R: nil (or error, logged)
+    end
+
+    opt status.woodpeckerTokenSecretName != ""
+        R->>K8s: Delete Secret <woodpeckerTokenSecretName>
+    end
+
     R->>K8s: Update — remove finalizer "metapatrol.local/platformuser-cleanup"
     K8s-->>R: ok
     R-->>K8s: Result{}
 
-    Note over K8s: Kubernetes removes the CR.<br/>Forgejo user and Zot API key have been deleted.
-```
-
----
-
-## 5. Registry Key Provisioning Detail
-
-When `Platform.spec.registry` is configured, the reconciler creates a per-user Zot API key
-and stores it in a K8s Secret in the operator namespace.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant R as PlatformUserReconciler
-    participant ZC as zot.Client
-    participant K8s as Kubernetes API
-
-    R->>ZC: EnsureUserAPIKey(username)
-    Note over ZC: Creates API key if status.registryKeyID is empty;<br/>otherwise verifies key still exists
-
-    alt Key created successfully
-        ZC-->>R: {KeyID: "uuid-...", Token: "zot-token-..."}
-        R->>K8s: Create/Update Secret "<username>-registry-credentials"<br/>{.dockerconfigjson: base64(registry auth)}
-        K8s-->>R: Secret name
-        R->>K8s: Status().Update — registryKeyID, registrySecretName
-    else Key creation failed
-        ZC-->>R: error
-        R->>K8s: Status().Update — phase=Error, lastError=<msg>, retryCount++
-        R-->>K8s: Result{RequeueAfter: requeueBackoff(retryCount)}
-    end
+    Note over K8s: Kubernetes removes the CR.<br/>Forgejo user (and Woodpecker user) have been deleted.
 ```

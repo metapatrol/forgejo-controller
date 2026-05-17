@@ -95,15 +95,6 @@ type PlatformUserStatus struct {
 	// +optional
 	LastError string `json:"lastError,omitempty"`
 
-	// RegistryKeyID is the UUID of the Zot API key created for this user.
-	// Used to revoke the key on deletion.
-	// +optional
-	RegistryKeyID string `json:"registryKeyID,omitempty"`
-
-	// RegistrySecretName is the name of the Kubernetes Secret holding the registry credentials.
-	// +optional
-	RegistrySecretName string `json:"registrySecretName,omitempty"`
-
 	// SSHKeyFingerprint is the fingerprint of the auto-generated SSH key.
 	// +optional
 	SSHKeyFingerprint string `json:"sshKeyFingerprint,omitempty"`

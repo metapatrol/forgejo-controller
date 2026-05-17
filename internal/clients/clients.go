@@ -13,7 +13,6 @@ import (
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/woodpecker"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/zot"
 )
 
 // Store holds the shared adapter clients built from the Platform singleton.
@@ -22,7 +21,6 @@ type Store struct {
 	mu         sync.RWMutex
 	forgejo    forgejo.Client
 	woodpecker woodpecker.Interface
-	zot        zot.Interface
 	ready      bool
 }
 
@@ -60,18 +58,6 @@ func (s *Store) Woodpecker() (woodpecker.Interface, error) {
 	return s.woodpecker, nil
 }
 
-// Zot returns the Zot registry adapter client.
-// Returns nil, nil if no registry is configured in the Platform CR.
-// Returns an error if the store is not ready.
-func (s *Store) Zot() (zot.Interface, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if !s.ready {
-		return nil, fmt.Errorf("platform not ready: clients not initialized")
-	}
-	return s.zot, nil // may be nil if registry not configured
-}
-
 // SetForTest injects mock clients directly (for use in unit tests only).
 func (s *Store) SetForTest(fg forgejo.Client, wp woodpecker.Interface) {
 	s.mu.Lock()
@@ -79,13 +65,6 @@ func (s *Store) SetForTest(fg forgejo.Client, wp woodpecker.Interface) {
 	s.forgejo = fg
 	s.woodpecker = wp
 	s.ready = true
-}
-
-// SetZotForTest injects a mock Zot client (for use in unit tests only).
-func (s *Store) SetZotForTest(z zot.Interface) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.zot = z
 }
 
 // Refresh rebuilds all adapter clients from the current Platform spec.
@@ -128,21 +107,10 @@ func (s *Store) Refresh(ctx context.Context, k8s client.Client, platform *platfo
 
 	wpClient := woodpecker.NewClient(platform.Spec.Woodpecker.URL, woodpeckerToken)
 
-	// Build Zot client if registry is configured.
-	var zotClient zot.Interface
-	if platform.Spec.Registry != nil {
-		registryToken, err := resolveSecret(ctx, k8s, ns, platform.Spec.Registry.AdminSecretRef)
-		if err != nil {
-			return fmt.Errorf("resolving zot admin token: %w", err)
-		}
-		zotClient = zot.New(platform.Spec.Registry.URL, registryToken, platform.Spec.Registry.Insecure)
-	}
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.forgejo = forgejoClient
 	s.woodpecker = wpClient
-	s.zot = zotClient
 	s.ready = true
 	return nil
 }

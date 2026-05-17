@@ -2,7 +2,6 @@ package controller
 
 import (
 	"context"
-	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -64,20 +63,6 @@ func (r *PlatformReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 
 	logger.Info("Platform clients refreshed", "name", platform.Name)
 
-	// If a registry is configured, push Woodpecker global secrets for CI pipeline access.
-	if platform.Spec.Registry != nil {
-		if err := r.ensureRegistryGlobalSecrets(ctx, &platform); err != nil {
-			logger.Error(err, "failed to sync Woodpecker global registry secrets")
-			platform.Status.RetryCount++
-			platform.Status.LastError = err.Error()
-			if statusErr := r.setStatus(ctx, &platform, phaseError, err.Error()); statusErr != nil {
-				logger.Error(statusErr, "failed to update Platform status")
-			}
-			return ctrl.Result{RequeueAfter: requeueBackoff(platform.Status.RetryCount)}, nil
-		}
-		logger.Info("Woodpecker global registry secrets synced")
-	}
-
 	platform.Status.RetryCount = 0
 	platform.Status.LastError = ""
 	if err := r.setStatus(ctx, &platform, phaseReady, "Clients initialized successfully"); err != nil {
@@ -89,38 +74,6 @@ func (r *PlatformReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 		operator.SetManagedObjects("Platform", len(platformList.Items))
 	}
 	return ctrl.Result{}, nil
-}
-
-// ensureRegistryGlobalSecrets pushes zot_url, zot_username, and zot_token as
-// Woodpecker global secrets so CI pipelines can authenticate with the registry.
-func (r *PlatformReconciler) ensureRegistryGlobalSecrets(ctx context.Context, platform *platformv1alpha1.Platform) error {
-	wp, err := r.Clients.Woodpecker()
-	if err != nil {
-		return fmt.Errorf("getting woodpecker client: %w", err)
-	}
-
-	ns := clients.OperatorNamespace()
-	token, err := resolveSecret(ctx, r.Client, ns, platform.Spec.Registry.AdminSecretRef)
-	if err != nil {
-		return fmt.Errorf("resolving registry admin token: %w", err)
-	}
-
-	adminUsername := platform.Spec.Registry.AdminUsername
-	if adminUsername == "" {
-		adminUsername = "admin"
-	}
-
-	secrets := map[string]string{
-		"zot_url":      platform.Spec.Registry.URL,
-		"zot_username": adminUsername,
-		"zot_token":    token,
-	}
-	for name, value := range secrets {
-		if err := wp.EnsureGlobalSecret(name, value, nil); err != nil {
-			return fmt.Errorf("ensuring woodpecker global secret %s: %w", name, err)
-		}
-	}
-	return nil
 }
 
 func (r *PlatformReconciler) setStatus(ctx context.Context, platform *platformv1alpha1.Platform, phase, message string) error {
@@ -178,19 +131,6 @@ func (r *PlatformReconciler) findPlatformsForSecret(ctx context.Context, obj cli
 	return requests
 }
 
-// resolveSecret reads a secret value from a Kubernetes Secret in the given namespace.
-func resolveSecret(ctx context.Context, k8s client.Client, namespace string, ref corev1.SecretKeySelector) (string, error) {
-	var secret corev1.Secret
-	if err := k8s.Get(ctx, client.ObjectKey{Namespace: namespace, Name: ref.Name}, &secret); err != nil {
-		return "", fmt.Errorf("getting secret %s/%s: %w", namespace, ref.Name, err)
-	}
-	val, ok := secret.Data[ref.Key]
-	if !ok {
-		return "", fmt.Errorf("key %q not found in secret %s/%s", ref.Key, namespace, ref.Name)
-	}
-	return string(val), nil
-}
-
 // referencesSecret returns true if the Platform references the given secret name
 // in any of its secretRef fields.
 func referencesSecret(platform *platformv1alpha1.Platform, secretName string) bool {
@@ -202,9 +142,6 @@ func referencesSecret(platform *platformv1alpha1.Platform, secretName string) bo
 		refs = append(refs, *platform.Spec.Forgejo.CredentialsSecretRef)
 	}
 	refs = append(refs, platform.Spec.Woodpecker.TokenSecretRef)
-	if platform.Spec.Registry != nil {
-		refs = append(refs, platform.Spec.Registry.AdminSecretRef)
-	}
 	for _, ref := range refs {
 		if ref.Name == secretName {
 			return true
