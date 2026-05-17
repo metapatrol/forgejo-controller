@@ -1,3 +1,17 @@
+# [4.0.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v3.0.0...v4.0.0) (2026-05-17)
+
+
+* fix!: TeamMember is the authoritative source for team membership ([5343f8c](https://forgejo.metapatrol.local/platform/platform-operator/commit/5343f8cf63feb8b0f3530fd64a5df89bac874943))
+
+
+### BREAKING CHANGES
+
+* ForgeTeam.spec.members and TeamMember.spec.role are removed.
+TeamMember.spec.team is now required. Existing TeamMember CRs that omitted
+spec.team must be updated before upgrading.
+
+Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
+
 # [3.0.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v2.5.0...v3.0.0) (2026-05-17)
 
 
