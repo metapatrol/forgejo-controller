@@ -207,9 +207,17 @@ func (r *PlatformUserReconciler) handleUserDeletion(ctx context.Context, user *p
 			}
 		}
 
-		// Delete the Woodpecker token Secret if one was created.
+		// Clean up operator-owned Secrets (Woodpecker token, SSH private key, credentials).
+		// We only delete Secrets that carry our managed-by label so user-provided
+		// Secrets (e.g. a pre-created credentials Secret) are never touched.
 		if user.Status.WoodpeckerTokenSecretName != "" {
-			r.deleteWoodpeckerTokenSecret(ctx, user)
+			r.deleteManagedSecret(ctx, user.Status.WoodpeckerTokenSecretName, "woodpecker token")
+		}
+		if user.Status.SSHSecretName != "" {
+			r.deleteManagedSecret(ctx, user.Status.SSHSecretName, "ssh keypair")
+		}
+		if user.Spec.Credentials != nil && user.Spec.Credentials.SecretRef != "" {
+			r.deleteManagedSecret(ctx, user.Spec.Credentials.SecretRef, "credentials")
 		}
 
 		controllerutil.RemoveFinalizer(user, platformUserFinalizerName)
@@ -220,26 +228,30 @@ func (r *PlatformUserReconciler) handleUserDeletion(ctx context.Context, user *p
 	return ctrl.Result{}, nil
 }
 
-// deleteWoodpeckerTokenSecret deletes the K8s Secret holding the Woodpecker token. Non-fatal.
-func (r *PlatformUserReconciler) deleteWoodpeckerTokenSecret(ctx context.Context, user *platformv1alpha1.PlatformUser) {
+// deleteManagedSecret deletes a K8s Secret in the operator namespace, but only if it
+// carries the "app.kubernetes.io/managed-by: platform-operator" label. User-provided
+// Secrets that happen to share a name are never touched. Errors are logged but non-fatal.
+func (r *PlatformUserReconciler) deleteManagedSecret(ctx context.Context, name, kind string) {
 	logger := log.FromContext(ctx)
 	ns := clients.OperatorNamespace()
 	secret := &corev1.Secret{}
-	err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: user.Status.WoodpeckerTokenSecretName}, secret)
-	if apierrors.IsNotFound(err) {
+	if err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, secret); err != nil {
+		if apierrors.IsNotFound(err) {
+			return
+		}
+		logger.Error(err, "failed to get secret for deletion (continuing)", "kind", kind, "secret", name)
 		return
 	}
-	if err != nil {
-		logger.Error(err, "failed to get woodpecker token secret for deletion (continuing)",
-			"secret", user.Status.WoodpeckerTokenSecretName)
+	if secret.Labels["app.kubernetes.io/managed-by"] != "platform-operator" &&
+		secret.Labels["metapatrol.local/managed-by"] != "platform-operator" {
+		logger.Info("skipping deletion of unmanaged secret", "kind", kind, "secret", name)
 		return
 	}
 	if err := r.Delete(ctx, secret); err != nil && !apierrors.IsNotFound(err) {
-		logger.Error(err, "failed to delete woodpecker token secret (continuing)",
-			"secret", user.Status.WoodpeckerTokenSecretName)
-	} else {
-		logger.Info("Woodpecker token secret deleted", "secret", user.Status.WoodpeckerTokenSecretName)
+		logger.Error(err, "failed to delete secret (continuing)", "kind", kind, "secret", name)
+		return
 	}
+	logger.Info("Secret deleted", "kind", kind, "secret", name)
 }
 
 // getPlatform fetches the singleton Platform CR named "default".

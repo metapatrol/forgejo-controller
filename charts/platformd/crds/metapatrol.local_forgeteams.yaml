@@ -15,7 +15,7 @@ spec:
   scope: Cluster
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.organization
+    - jsonPath: .spec.organizationRef
       name: Organization
       type: string
     - jsonPath: .spec.permission
@@ -67,12 +67,6 @@ spec:
                   IncludesAllRepositories grants the team access to all repositories in the
                   organization, including repositories created in the future.
                 type: boolean
-              members:
-                description: Members is the list of Forgejo usernames that should
-                  be in this team.
-                items:
-                  type: string
-                type: array
               name:
                 description: |-
                   Name is the Forgejo team name. If omitted, defaults to metadata.name.

@@ -16,12 +16,6 @@ type OrgSpec struct {
 	Visibility  string // "public", "limited", "private"
 }
 
-// OrgMember describes a member and their desired role in the org.
-type OrgMember struct {
-	Username string
-	Owner    bool // true = Owners team, false = regular member team
-}
-
 // EnsureOrg creates or updates a Forgejo organization to match the desired spec.
 func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) error {
 	_, resp, err := c.inner.GetOrg(spec.Name)
@@ -50,54 +44,6 @@ func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) error {
 	}); err != nil {
 		return fmt.Errorf("updating org %s: %w", spec.Name, err)
 	}
-	return nil
-}
-
-// SyncOrgMembers ensures org membership matches the desired list via the Owners team.
-// Members not in the desired list are removed; missing members are added.
-func (c *GiteaClient) SyncOrgMembers(ctx context.Context, orgName string, desired []OrgMember) error {
-	// Find the Owners team
-	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{})
-	if err != nil {
-		return fmt.Errorf("listing teams for org %s: %w", orgName, err)
-	}
-
-	var ownersTeamID int64
-	var membersTeamID int64
-	for _, t := range teams {
-		switch t.Name {
-		case "Owners":
-			ownersTeamID = t.ID
-		case "Members":
-			membersTeamID = t.ID
-		}
-	}
-
-	// Build desired sets
-	desiredOwners := map[string]bool{}
-	desiredMembers := map[string]bool{}
-	for _, m := range desired {
-		if m.Owner {
-			desiredOwners[m.Username] = true
-		} else {
-			desiredMembers[m.Username] = true
-		}
-	}
-
-	// Sync Owners team
-	if ownersTeamID != 0 {
-		if err := c.syncTeamMembers(ctx, ownersTeamID, desiredOwners); err != nil {
-			return fmt.Errorf("syncing owners team: %w", err)
-		}
-	}
-
-	// Sync Members team (if it exists)
-	if membersTeamID != 0 {
-		if err := c.syncTeamMembers(ctx, membersTeamID, desiredMembers); err != nil {
-			return fmt.Errorf("syncing members team: %w", err)
-		}
-	}
-
 	return nil
 }
 
@@ -176,53 +122,53 @@ func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permissio
 	return team.ID, nil
 }
 
-// SyncNamedTeamMembers ensures a named team in the given org has exactly the desired members.
-func (c *GiteaClient) SyncNamedTeamMembers(ctx context.Context, orgName, teamName string, members []string) error {
-	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{})
-	if err != nil {
-		return fmt.Errorf("listing teams for org %s: %w", orgName, err)
-	}
-
-	var teamID int64
-	for _, t := range teams {
-		if t.Name == teamName {
-			teamID = t.ID
-			break
-		}
-	}
-	if teamID == 0 {
-		return fmt.Errorf("team %s not found in org %s", teamName, orgName)
-	}
-
-	desired := make(map[string]bool, len(members))
-	for _, m := range members {
-		desired[m] = true
-	}
-	return c.syncTeamMembers(ctx, teamID, desired)
-}
-
 // EnsureTeamMembership adds a single user to the named team in the given org (idempotent).
+// Team membership in Forgejo is the authoritative grant of org membership.
 func (c *GiteaClient) EnsureTeamMembership(_ context.Context, orgName, teamName, username string) error {
-	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{})
+	teamID, err := c.findTeamID(orgName, teamName)
 	if err != nil {
-		return fmt.Errorf("listing teams for org %s: %w", orgName, err)
+		return err
 	}
-
-	var teamID int64
-	for _, t := range teams {
-		if t.Name == teamName {
-			teamID = t.ID
-			break
-		}
-	}
-	if teamID == 0 {
-		return fmt.Errorf("team %s not found in org %s", teamName, orgName)
-	}
-
 	if _, err := c.inner.AddTeamMember(teamID, username); err != nil {
 		return fmt.Errorf("adding %s to team %s in org %s: %w", username, teamName, orgName, err)
 	}
 	return nil
+}
+
+// RemoveTeamMembership removes a user from the named team (idempotent).
+// If the team is gone or the user is not a member, returns nil.
+func (c *GiteaClient) RemoveTeamMembership(_ context.Context, orgName, teamName, username string) error {
+	teamID, err := c.findTeamID(orgName, teamName)
+	if err != nil {
+		// Team gone — nothing to remove.
+		if strings.Contains(err.Error(), "not found in org") {
+			return nil
+		}
+		return err
+	}
+	if _, err := c.inner.RemoveTeamMember(teamID, username); err != nil {
+		// Forgejo returns 404 when the user is not currently a member — treat as success.
+		if strings.Contains(err.Error(), "404") {
+			return nil
+		}
+		return fmt.Errorf("removing %s from team %s in org %s: %w", username, teamName, orgName, err)
+	}
+	return nil
+}
+
+// findTeamID resolves the Forgejo team ID for a given org/team-name pair.
+// Returns an error if the team does not exist.
+func (c *GiteaClient) findTeamID(orgName, teamName string) (int64, error) {
+	teams, _, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{ListOptions: gitea.ListOptions{PageSize: 50}})
+	if err != nil {
+		return 0, fmt.Errorf("listing teams for org %s: %w", orgName, err)
+	}
+	for _, t := range teams {
+		if t.Name == teamName {
+			return t.ID, nil
+		}
+	}
+	return 0, fmt.Errorf("team %s not found in org %s", teamName, orgName)
 }
 
 // DeleteOrg deletes a Forgejo organization by name.
@@ -268,39 +214,6 @@ func (c *GiteaClient) DeleteRepo(_ context.Context, orgName, repoName string) er
 	if err != nil {
 		return fmt.Errorf("deleting repo %s/%s: %w", orgName, repoName, err)
 	}
-	return nil
-}
-
-// syncTeamMembers ensures a specific team has exactly the desired members.
-func (c *GiteaClient) syncTeamMembers(_ context.Context, teamID int64, desired map[string]bool) error {
-	current, _, err := c.inner.ListTeamMembers(teamID, gitea.ListTeamMembersOptions{})
-	if err != nil {
-		return fmt.Errorf("listing team members for team %d: %w", teamID, err)
-	}
-
-	currentMap := make(map[string]bool, len(current))
-	for _, u := range current {
-		currentMap[u.UserName] = true
-	}
-
-	// Add missing members
-	for username := range desired {
-		if !currentMap[username] {
-			if _, err := c.inner.AddTeamMember(teamID, username); err != nil {
-				return fmt.Errorf("adding %s to team %d: %w", username, teamID, err)
-			}
-		}
-	}
-
-	// Remove members not in desired set
-	for _, u := range current {
-		if !desired[u.UserName] {
-			if _, err := c.inner.RemoveTeamMember(teamID, u.UserName); err != nil {
-				return fmt.Errorf("removing %s from team %d: %w", u.UserName, teamID, err)
-			}
-		}
-	}
-
 	return nil
 }
 

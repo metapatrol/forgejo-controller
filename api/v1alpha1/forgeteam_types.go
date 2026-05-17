@@ -21,10 +21,6 @@ type ForgeTeamSpec struct {
 	// +kubebuilder:default=read
 	Permission string `json:"permission"`
 
-	// Members is the list of Forgejo usernames that should be in this team.
-	// +optional
-	Members []string `json:"members,omitempty"`
-
 	// Units defines which repository unit types the team has access to.
 	// Valid values: code, issues, pulls, releases, wiki, projects, packages.
 	// +optional
@@ -69,7 +65,7 @@ type ForgeTeamStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
-// +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organization`
+// +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organizationRef`
 // +kubebuilder:printcolumn:name="Permission",type=string,JSONPath=`.spec.permission`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`

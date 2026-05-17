@@ -14,10 +14,14 @@ Participants used throughout:
 
 ---
 
-## 1. Create — Finalizer Added, EnsureTeam + SyncNamedTeamMembers, status=Ready
+> **Scope.** `ForgeTeam` declares the team itself only (permission, units,
+> `includesAllRepositories`). Team membership is owned authoritatively by
+> `TeamMember` CRs — this reconciler never adds or removes members.
+
+## 1. Create — Finalizer Added, EnsureTeam, status=Ready
 
 A new `ForgeTeam` CR is created. The reconciler registers the cleanup finalizer on the first
-pass. On the next reconciliation it creates or updates the team and synchronises its member list.
+pass. On the next reconciliation it creates or updates the team.
 
 ```mermaid
 sequenceDiagram
@@ -43,12 +47,8 @@ sequenceDiagram
     Reconciler->>Store: Forgejo()
     Store-->>Reconciler: forgeClient
 
-    Reconciler->>ForgejoClient: EnsureTeam(ctx, org, team.Name, team.Spec.Permission)
+    Reconciler->>ForgejoClient: EnsureTeam(ctx, org, team.Name, team.Spec.Permission, team.Spec.Units, team.Spec.IncludesAllRepositories)
     ForgejoClient-->>Reconciler: teamID, nil
-
-    Reconciler->>ForgejoClient: SyncNamedTeamMembers(ctx, org, team.Name, team.Spec.Members)
-    Note over ForgejoClient: Adds missing members, removes unlisted members
-    ForgejoClient-->>Reconciler: nil
 
     Reconciler->>K8s: Status().Update — Phase=Ready, Synced=True, LastSyncedAt=now
     K8s-->>Reconciler: ok
@@ -57,10 +57,10 @@ sequenceDiagram
 
 ---
 
-## 2. Update — Re-sync Team Members
+## 2. Update — Permission or Units Changed
 
-The `ForgeTeam` spec changes (e.g. a member is added or removed, or `permission` is updated).
-The reconciler calls `EnsureTeam` and `SyncNamedTeamMembers` again to converge state.
+The `ForgeTeam` spec changes (permission, units, repository access).
+The reconciler calls `EnsureTeam` again to converge state. Membership is untouched.
 
 ```mermaid
 sequenceDiagram
@@ -77,13 +77,9 @@ sequenceDiagram
     Reconciler->>Store: Forgejo()
     Store-->>Reconciler: forgeClient
 
-    Reconciler->>ForgejoClient: EnsureTeam(ctx, org, team.Name, team.Spec.Permission)
-    Note over ForgejoClient: Updates permission if changed
+    Reconciler->>ForgejoClient: EnsureTeam(ctx, org, team.Name, team.Spec.Permission, team.Spec.Units, team.Spec.IncludesAllRepositories)
+    Note over ForgejoClient: Updates permission/units if changed
     ForgejoClient-->>Reconciler: teamID, nil
-
-    Reconciler->>ForgejoClient: SyncNamedTeamMembers(ctx, org, team.Name, team.Spec.Members)
-    Note over ForgejoClient: Reconciles member set to match spec.members
-    ForgejoClient-->>Reconciler: nil
 
     Reconciler->>K8s: Status().Update — Phase=Ready, Synced=True, RetryCount=0
     K8s-->>Reconciler: ok

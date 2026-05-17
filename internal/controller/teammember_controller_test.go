@@ -54,20 +54,22 @@ func makeReadyPlatformUser(name, username, email string) *platformv1alpha1.Platf
 func reconcileMemberTwice(t *testing.T, r *TeamMemberReconciler, name string) (ctrl.Result, error) {
 	t.Helper()
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Name: name}}
-	// First call: adds finalizer
 	_, err := r.Reconcile(context.Background(), req)
 	require.NoError(t, err, "first reconcile (add finalizer) should not error")
-	// Second call: actual reconciliation
 	return r.Reconcile(context.Background(), req)
 }
 
-func TestTeamMemberReconciler_Happy(t *testing.T) {
-	platformUser := makeReadyPlatformUser("alice", "alice", "alice@example.com")
+// TestTeamMemberReconciler_AddsToNamedTeam verifies that TeamMember.spec.team is
+// the authoritative target — the user is added to exactly that team, with the
+// PlatformUser's Forgejo username resolved from the userRef.
+func TestTeamMemberReconciler_AddsToNamedTeam(t *testing.T) {
+	platformUser := makeReadyPlatformUser("alice", "alice-fj", "alice@example.com")
 	member := &platformv1alpha1.TeamMember{
-		ObjectMeta: metav1.ObjectMeta{Name: "alice-platform"},
+		ObjectMeta: metav1.ObjectMeta{Name: "alice-devs"},
 		Spec: platformv1alpha1.TeamMemberSpec{
-			UserRef:      "alice",
+			UserRef:         "alice",
 			OrganizationRef: "platform",
+			Team:            "devs",
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
@@ -75,29 +77,32 @@ func TestTeamMemberReconciler_Happy(t *testing.T) {
 	store := newTeamMemberStore(fj)
 
 	r := &TeamMemberReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
-	result, err := reconcileMemberTwice(t, r, "alice-platform")
+	result, err := reconcileMemberTwice(t, r, "alice-devs")
 
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
-	assert.True(t, fj.Called.EnsureOrgMembershipCalled)
-	assert.False(t, fj.Called.EnsureUserCalled, "TeamMember should not call EnsureUser")
+	assert.True(t, fj.Called.EnsureTeamMembershipCalled)
+	assert.Equal(t, "platform", fj.Called.EnsureTeamMembershipArgs.Org)
+	assert.Equal(t, "devs", fj.Called.EnsureTeamMembershipArgs.Team)
+	assert.Equal(t, "alice-fj", fj.Called.EnsureTeamMembershipArgs.Username,
+		"must use spec.username from the resolved PlatformUser, not CR name")
 
-	// Status should be updated
 	var updated platformv1alpha1.TeamMember
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "alice-platform"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "alice-devs"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
-	// Finalizer should be present
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, teamMemberFinalizerName))
 }
 
-func TestTeamMemberReconciler_WithTeam(t *testing.T) {
-	platformUser := makeReadyPlatformUser("bob", "bob", "bob@example.com")
+// TestTeamMemberReconciler_OwnersTeamRoute verifies that targeting the built-in
+// "Owners" team (the way to grant org-admin) is just the same code path.
+func TestTeamMemberReconciler_OwnersTeamRoute(t *testing.T) {
+	platformUser := makeReadyPlatformUser("admin", "admin-fj", "admin@example.com")
 	member := &platformv1alpha1.TeamMember{
-		ObjectMeta: metav1.ObjectMeta{Name: "bob-platform"},
+		ObjectMeta: metav1.ObjectMeta{Name: "admin-owners"},
 		Spec: platformv1alpha1.TeamMemberSpec{
-			UserRef:      "bob",
+			UserRef:         "admin",
 			OrganizationRef: "platform",
-			Team:         "dev-team",
+			Team:            "Owners",
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
@@ -105,41 +110,35 @@ func TestTeamMemberReconciler_WithTeam(t *testing.T) {
 	store := newTeamMemberStore(fj)
 
 	r := &TeamMemberReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
-	result, err := reconcileMemberTwice(t, r, "bob-platform")
+	_, err := reconcileMemberTwice(t, r, "admin-owners")
 
 	require.NoError(t, err)
-	assert.Equal(t, ctrl.Result{}, result)
-	assert.True(t, fj.Called.EnsureOrgMembershipCalled)
-	assert.True(t, fj.Called.EnsureTeamMembershipCalled, "should call EnsureTeamMembership when spec.team is set")
-
-	var updated platformv1alpha1.TeamMember
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "bob-platform"}, &updated))
-	assert.Equal(t, phaseReady, updated.Status.Phase)
+	assert.True(t, fj.Called.EnsureTeamMembershipCalled)
+	assert.Equal(t, "Owners", fj.Called.EnsureTeamMembershipArgs.Team)
 }
 
 func TestTeamMemberReconciler_PlatformUserNotFound(t *testing.T) {
 	member := &platformv1alpha1.TeamMember{
 		ObjectMeta: metav1.ObjectMeta{Name: "carol-platform"},
 		Spec: platformv1alpha1.TeamMemberSpec{
-			UserRef:      "carol",
+			UserRef:         "carol",
 			OrganizationRef: "platform",
+			Team:            "devs",
 		},
 	}
-	fakeClient := newTeamMemberFakeClient(member) // no PlatformUser
+	fakeClient := newTeamMemberFakeClient(member)
 	fj := &mocks.ForgejoMock{}
 	store := newTeamMemberStore(fj)
 
 	r := &TeamMemberReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
-
-	// First reconcile adds finalizer
 	_, firstErr := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "carol-platform"}})
 	require.NoError(t, firstErr)
 
-	// Second reconcile: PlatformUser not found → requeue
 	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "carol-platform"}})
 	require.NoError(t, err)
 	assert.Equal(t, requeueNotReady, result.RequeueAfter)
-	assert.False(t, fj.Called.EnsureOrgMembershipCalled)
+	assert.False(t, fj.Called.EnsureTeamMembershipCalled,
+		"Forgejo must not be touched while waiting for the PlatformUser")
 }
 
 func TestTeamMemberReconciler_PlatformUserNotReady(t *testing.T) {
@@ -149,10 +148,11 @@ func TestTeamMemberReconciler_PlatformUserNotReady(t *testing.T) {
 		Status:     platformv1alpha1.PlatformUserStatus{Phase: "Pending"},
 	}
 	member := &platformv1alpha1.TeamMember{
-		ObjectMeta: metav1.ObjectMeta{Name: "dave-platform"},
+		ObjectMeta: metav1.ObjectMeta{Name: "dave-devs"},
 		Spec: platformv1alpha1.TeamMemberSpec{
-			UserRef:      "dave",
+			UserRef:         "dave",
 			OrganizationRef: "platform",
+			Team:            "devs",
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
@@ -160,25 +160,23 @@ func TestTeamMemberReconciler_PlatformUserNotReady(t *testing.T) {
 	store := newTeamMemberStore(fj)
 
 	r := &TeamMemberReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
-
-	// First reconcile adds finalizer
-	_, firstErr := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "dave-platform"}})
+	_, firstErr := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "dave-devs"}})
 	require.NoError(t, firstErr)
 
-	// Second reconcile: PlatformUser not ready → requeue
-	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "dave-platform"}})
+	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "dave-devs"}})
 	require.NoError(t, err)
 	assert.Equal(t, requeueNotReady, result.RequeueAfter)
-	assert.False(t, fj.Called.EnsureOrgMembershipCalled)
+	assert.False(t, fj.Called.EnsureTeamMembershipCalled)
 }
 
 func TestTeamMemberReconciler_ForgeError(t *testing.T) {
 	platformUser := makeReadyPlatformUser("eve", "eve", "eve@example.com")
 	member := &platformv1alpha1.TeamMember{
-		ObjectMeta: metav1.ObjectMeta{Name: "eve-platform"},
+		ObjectMeta: metav1.ObjectMeta{Name: "eve-devs"},
 		Spec: platformv1alpha1.TeamMemberSpec{
-			UserRef:      "eve",
+			UserRef:         "eve",
 			OrganizationRef: "platform",
+			Team:            "devs",
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
@@ -186,50 +184,38 @@ func TestTeamMemberReconciler_ForgeError(t *testing.T) {
 	store := newTeamMemberStore(fj)
 
 	r := &TeamMemberReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
-	// First reconcile adds finalizer (no error expected)
-	_, firstErr := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "eve-platform"},
-	})
+	_, firstErr := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "eve-devs"}})
 	require.NoError(t, firstErr)
 
-	// Second reconcile hits the error
-	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "eve-platform"},
-	})
+	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "eve-devs"}})
 	assert.NoError(t, err)
-	assert.Greater(t, result.RequeueAfter, requeueNotReady, "backoff should be > requeueNotReady")
+	assert.Greater(t, result.RequeueAfter, requeueNotReady)
 
 	var updated platformv1alpha1.TeamMember
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "eve-platform"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "eve-devs"}, &updated))
 	assert.Equal(t, phaseError, updated.Status.Phase)
-	assert.Greater(t, updated.Status.RetryCount, 0, "RetryCount should be incremented on error")
-	assert.NotEmpty(t, updated.Status.LastError, "LastError should be set on error")
+	assert.Greater(t, updated.Status.RetryCount, 0)
+	assert.NotEmpty(t, updated.Status.LastError)
 }
 
 func TestTeamMemberReconciler_ClientsNotReady(t *testing.T) {
 	platformUser := makeReadyPlatformUser("frank", "frank", "frank@example.com")
 	member := &platformv1alpha1.TeamMember{
-		ObjectMeta: metav1.ObjectMeta{Name: "frank-platform"},
+		ObjectMeta: metav1.ObjectMeta{Name: "frank-devs"},
 		Spec: platformv1alpha1.TeamMemberSpec{
-			UserRef:      "frank",
+			UserRef:         "frank",
 			OrganizationRef: "platform",
+			Team:            "devs",
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
-	store := clients.NewStore() // not ready
+	store := clients.NewStore()
 
 	r := &TeamMemberReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
-	// First reconcile adds finalizer (store not needed yet)
-	_, firstErr := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "frank-platform"},
-	})
+	_, firstErr := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "frank-devs"}})
 	require.NoError(t, firstErr)
 
-	// Second reconcile: clients not ready → requeue
-	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "frank-platform"},
-	})
-
+	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "frank-devs"}})
 	require.NoError(t, err)
 	assert.Equal(t, requeueNotReady, result.RequeueAfter)
 }
@@ -237,10 +223,11 @@ func TestTeamMemberReconciler_ClientsNotReady(t *testing.T) {
 func TestTeamMemberReconciler_FinalizerAdded(t *testing.T) {
 	platformUser := makeReadyPlatformUser("grace", "grace", "grace@example.com")
 	member := &platformv1alpha1.TeamMember{
-		ObjectMeta: metav1.ObjectMeta{Name: "grace-platform"},
+		ObjectMeta: metav1.ObjectMeta{Name: "grace-devs"},
 		Spec: platformv1alpha1.TeamMemberSpec{
-			UserRef:      "grace",
+			UserRef:         "grace",
 			OrganizationRef: "platform",
+			Team:            "devs",
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
@@ -248,34 +235,33 @@ func TestTeamMemberReconciler_FinalizerAdded(t *testing.T) {
 	store := newTeamMemberStore(fj)
 
 	r := &TeamMemberReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
-
-	// First call should add the finalizer and return early without calling any adapters
-	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "grace-platform"},
-	})
+	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "grace-devs"}})
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{Requeue: true}, result)
-	assert.False(t, fj.Called.EnsureOrgMembershipCalled, "EnsureOrgMembership should not be called on first reconcile")
+	assert.False(t, fj.Called.EnsureTeamMembershipCalled,
+		"adapter must not be touched on the finalizer-add reconcile")
 
 	var updated platformv1alpha1.TeamMember
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "grace-platform"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "grace-devs"}, &updated))
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, teamMemberFinalizerName))
 }
 
+// TestTeamMemberReconciler_DeletionPolicyDelete verifies the deletion path: the user
+// is removed from the *named team* (not from "the org") so that other TeamMember CRs
+// referencing the same user but a different team remain intact.
 func TestTeamMemberReconciler_DeletionPolicyDelete(t *testing.T) {
-	platformUser := makeReadyPlatformUser("henry", "henry", "henry@example.com")
+	platformUser := makeReadyPlatformUser("henry", "henry-fj", "henry@example.com")
 	member := &platformv1alpha1.TeamMember{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:       "henry-platform",
-			Finalizers: []string{teamMemberFinalizerName},
-			DeletionTimestamp: &metav1.Time{
-				Time: time.Now(),
-			},
+			Name:              "henry-devs",
+			Finalizers:        []string{teamMemberFinalizerName},
+			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
 		Spec: platformv1alpha1.TeamMemberSpec{
-			UserRef:        "henry",
+			UserRef:         "henry",
 			OrganizationRef: "platform",
-			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
+			Team:            "devs",
+			DeletionPolicy:  platformv1alpha1.DeletionPolicyDelete,
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
@@ -283,19 +269,16 @@ func TestTeamMemberReconciler_DeletionPolicyDelete(t *testing.T) {
 	store := newTeamMemberStore(fj)
 
 	r := &TeamMemberReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
-	_, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "henry-platform"},
-	})
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "henry-devs"}})
 	require.NoError(t, err)
 
-	// RemoveOrgMember should have been called
-	require.Len(t, fj.Called.RemoveOrgMemberCalled, 1)
-	assert.Equal(t, "platform", fj.Called.RemoveOrgMemberCalled[0].Org)
-	assert.Equal(t, "henry", fj.Called.RemoveOrgMemberCalled[0].Username)
+	require.Len(t, fj.Called.RemoveTeamMembershipCalled, 1)
+	assert.Equal(t, "platform", fj.Called.RemoveTeamMembershipCalled[0].Org)
+	assert.Equal(t, "devs", fj.Called.RemoveTeamMembershipCalled[0].Team)
+	assert.Equal(t, "henry-fj", fj.Called.RemoveTeamMembershipCalled[0].Username)
 
-	// Object is deleted by the fake client once all finalizers are removed
 	var updated platformv1alpha1.TeamMember
-	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "henry-platform"}, &updated)
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "henry-devs"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, teamMemberFinalizerName),
 		"finalizer should be removed after deletion")
 }
@@ -304,16 +287,15 @@ func TestTeamMemberReconciler_DeletionPolicyRetain(t *testing.T) {
 	platformUser := makeReadyPlatformUser("iris", "iris", "iris@example.com")
 	member := &platformv1alpha1.TeamMember{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:       "iris-platform",
-			Finalizers: []string{teamMemberFinalizerName},
-			DeletionTimestamp: &metav1.Time{
-				Time: time.Now(),
-			},
+			Name:              "iris-devs",
+			Finalizers:        []string{teamMemberFinalizerName},
+			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
 		Spec: platformv1alpha1.TeamMemberSpec{
-			UserRef:        "iris",
+			UserRef:         "iris",
 			OrganizationRef: "platform",
-			DeletionPolicy: platformv1alpha1.DeletionPolicyRetain,
+			Team:            "devs",
+			DeletionPolicy:  platformv1alpha1.DeletionPolicyRetain,
 		},
 	}
 	fakeClient := newTeamMemberFakeClient(platformUser, member)
@@ -321,17 +303,14 @@ func TestTeamMemberReconciler_DeletionPolicyRetain(t *testing.T) {
 	store := newTeamMemberStore(fj)
 
 	r := &TeamMemberReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
-	_, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "iris-platform"},
-	})
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "iris-devs"}})
 	require.NoError(t, err)
 
-	// RemoveOrgMember should NOT have been called
-	assert.Empty(t, fj.Called.RemoveOrgMemberCalled, "RemoveOrgMember should not be called when DeletionPolicy=Retain")
+	assert.Empty(t, fj.Called.RemoveTeamMembershipCalled,
+		"RemoveTeamMembership must not be called when DeletionPolicy=Retain")
 
-	// Object is deleted by the fake client once all finalizers are removed
 	var updated platformv1alpha1.TeamMember
-	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "iris-platform"}, &updated)
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "iris-devs"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, teamMemberFinalizerName),
 		"finalizer should be removed after deletion")
 }

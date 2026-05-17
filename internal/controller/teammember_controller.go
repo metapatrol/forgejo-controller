@@ -90,19 +90,13 @@ func (r *TeamMemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 
 	username := platformUser.Spec.Username
 
-	// --- Forgejo: org membership ---
-	if err := forgeClient.EnsureOrgMembership(ctx, member.Spec.OrganizationRef, username); err != nil {
-		return r.fail(ctx, &member, fmt.Sprintf("EnsureOrgMembership failed: %v", err))
+	// Adding the user to the team is the authoritative grant of org membership in Forgejo —
+	// there is no separate "org membership" call.
+	if err := forgeClient.EnsureTeamMembership(ctx, member.Spec.OrganizationRef, member.Spec.Team, username); err != nil {
+		return r.fail(ctx, &member, fmt.Sprintf("EnsureTeamMembership failed: %v", err))
 	}
 
-	// --- Forgejo: team membership ---
-	if member.Spec.Team != "" {
-		if err := forgeClient.EnsureTeamMembership(ctx, member.Spec.OrganizationRef, member.Spec.Team, username); err != nil {
-			return r.fail(ctx, &member, fmt.Sprintf("EnsureTeamMembership failed: %v", err))
-		}
-	}
-
-	logger.Info("TeamMember synced", "userRef", member.Spec.UserRef, "org", member.Spec.OrganizationRef)
+	logger.Info("TeamMember synced", "userRef", member.Spec.UserRef, "org", member.Spec.OrganizationRef, "team", member.Spec.Team)
 
 	member.Status.RetryCount = 0
 	member.Status.LastError = ""
@@ -157,22 +151,22 @@ func (r *TeamMemberReconciler) handleMemberDeletion(ctx context.Context, member 
 
 	if controllerutil.ContainsFinalizer(member, teamMemberFinalizerName) {
 		if member.Spec.DeletionPolicy == platformv1alpha1.DeletionPolicyDelete {
-			// Look up PlatformUser to get the username
+			// Resolve PlatformUser to get the Forgejo username.
 			var platformUser platformv1alpha1.PlatformUser
 			username := ""
 			if err := r.Get(ctx, client.ObjectKey{Name: member.Spec.UserRef}, &platformUser); err == nil {
 				username = platformUser.Spec.Username
 			} else {
-				logger.Info("PlatformUser not found during deletion, skipping org membership removal",
+				logger.Info("PlatformUser not found during deletion, skipping team membership removal",
 					"userRef", member.Spec.UserRef)
 			}
 
 			if username != "" {
 				fc, err := r.Clients.Forgejo()
 				if err == nil {
-					if rmErr := fc.RemoveOrgMember(ctx, member.Spec.OrganizationRef, username); rmErr != nil {
-						logger.Error(rmErr, "failed to remove Forgejo org membership, continuing with finalizer removal",
-							"org", member.Spec.OrganizationRef, "username", username)
+					if rmErr := fc.RemoveTeamMembership(ctx, member.Spec.OrganizationRef, member.Spec.Team, username); rmErr != nil {
+						logger.Error(rmErr, "failed to remove Forgejo team membership, continuing with finalizer removal",
+							"org", member.Spec.OrganizationRef, "team", member.Spec.Team, "username", username)
 					}
 				} else {
 					logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",

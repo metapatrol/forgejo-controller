@@ -79,9 +79,9 @@ The operator runs one reconciler per CRD kind. All reconcilers share a single
 |---|---|---|---|
 | `PlatformReconciler` | `Platform` | — | Initialises `clients.Store` with Forgejo and Woodpecker clients |
 | `PlatformUserReconciler` | `PlatformUser` | Forgejo, Woodpecker | `EnsureUser`, `EnsureSSHKey`, service-account Woodpecker provisioning |
-| `TeamMemberReconciler` | `TeamMember` | Forgejo | `EnsureOrgMembership`, `EnsureTeamMembership` |
+| `TeamMemberReconciler` | `TeamMember` | Forgejo | `EnsureTeamMembership` (authoritative grant of org+team membership) |
 | `ForgeOrganizationReconciler` | `ForgeOrganization` | Forgejo | `EnsureOrg` |
-| `ForgeTeamReconciler` | `ForgeTeam` | Forgejo | `EnsureTeam`, `SyncNamedTeamMembers` |
+| `ForgeTeamReconciler` | `ForgeTeam` | Forgejo | `EnsureTeam` (team declaration only — no member sync) |
 | `ForgeRepositoryReconciler` | `ForgeRepository` | Forgejo, Woodpecker | `EnsureRepo`, `EnsureRepoActive` |
 | `CIGlobalSecretReconciler` | `CIGlobalSecret` | Woodpecker | `EnsureGlobalSecret` (multi-secret) |
 | `CIOrganizationSecretReconciler` | `CIOrganizationSecret` | Woodpecker | `EnsureSecret` (org-scoped) |

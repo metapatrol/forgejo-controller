@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -303,4 +304,101 @@ func TestPlatformUserReconciler_ServiceAccountWoodpeckerDeletedOnDeletion(t *tes
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"bot"}, wp.DeleteUserCalled, "Woodpecker DeleteUser should be called on deletion")
+}
+
+// TestPlatformUserReconciler_DeletionCleansManagedSecrets verifies Bug 5 fix:
+// operator-owned Secrets (credentials, SSH, Woodpecker token) marked with the
+// "app.kubernetes.io/managed-by: platform-operator" label are deleted when the
+// PlatformUser CR is removed.
+func TestPlatformUserReconciler_DeletionCleansManagedSecrets(t *testing.T) {
+	const ns = testOperatorNamespace
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              "labs-bot",
+			Finalizers:        []string{platformUserFinalizerName},
+			DeletionTimestamp: &metav1.Time{Time: time.Now()},
+		},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:       "labs-bot",
+			Email:          "labs-bot@example.com",
+			ServiceAccount: true,
+			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
+			Credentials:    &platformv1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+		},
+		Status: platformv1alpha1.PlatformUserStatus{
+			WoodpeckerTokenSecretName: "labs-bot-woodpecker-token",
+			SSHSecretName:             "labs-bot-ssh",
+		},
+	}
+	managed := func(name string) *corev1.Secret {
+		return &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      name,
+				Namespace: ns,
+				Labels:    map[string]string{"app.kubernetes.io/managed-by": "platform-operator"},
+			},
+		}
+	}
+	fakeClient := newPlatformUserFakeClient(
+		user,
+		managed("labs-bot-credentials"),
+		managed("labs-bot-ssh"),
+		managed("labs-bot-woodpecker-token"),
+	)
+	fj := &mocks.ForgejoMock{}
+	wp := &mocks.WoodpeckerMock{}
+	s := clients.NewStore()
+	s.SetForTest(fj, wp)
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "labs-bot"}})
+	require.NoError(t, err)
+
+	for _, name := range []string{"labs-bot-credentials", "labs-bot-ssh", "labs-bot-woodpecker-token"} {
+		var got corev1.Secret
+		getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: ns, Name: name}, &got)
+		assert.True(t, apierrors.IsNotFound(getErr), "managed secret %q should have been deleted", name)
+	}
+}
+
+// TestPlatformUserReconciler_DeletionLeavesUnmanagedSecrets verifies that Secrets
+// without the managed-by label (e.g. a pre-created credentials Secret provided by
+// the user) are never deleted by the operator, even with DeletionPolicy=Delete.
+func TestPlatformUserReconciler_DeletionLeavesUnmanagedSecrets(t *testing.T) {
+	const ns = testOperatorNamespace
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              "byo-creds-bot",
+			Finalizers:        []string{platformUserFinalizerName},
+			DeletionTimestamp: &metav1.Time{Time: time.Now()},
+		},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:       "byo-creds-bot",
+			Email:          "byo-creds-bot@example.com",
+			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
+			Credentials:    &platformv1alpha1.CredentialsSecretSpec{SecretRef: "byo-creds-bot-credentials"},
+		},
+	}
+	// User-provided secret — no managed-by label.
+	userOwned := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "byo-creds-bot-credentials",
+			Namespace: ns,
+		},
+		Data: map[string][]byte{"password": []byte("hand-rolled")},
+	}
+	fakeClient := newPlatformUserFakeClient(user, userOwned)
+	fj := &mocks.ForgejoMock{}
+	s := clients.NewStore()
+	s.SetForTest(fj, &mocks.WoodpeckerMock{})
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "byo-creds-bot"}})
+	require.NoError(t, err)
+
+	var got corev1.Secret
+	require.NoError(t, fakeClient.Get(context.Background(),
+		types.NamespacedName{Namespace: ns, Name: "byo-creds-bot-credentials"}, &got),
+		"unmanaged secret must NOT be deleted by the operator")
+	assert.Equal(t, "hand-rolled", string(got.Data["password"]))
 }

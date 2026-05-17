@@ -18,7 +18,7 @@ spec:
     - jsonPath: .spec.userRef
       name: UserRef
       type: string
-    - jsonPath: .spec.organization
+    - jsonPath: .spec.organizationRef
       name: Organization
       type: string
     - jsonPath: .spec.team
@@ -58,8 +58,8 @@ spec:
             properties:
               deletionPolicy:
                 description: |-
-                  DeletionPolicy controls whether the external resources (e.g. org membership)
-                  are cleaned up when the CR is deleted. Defaults to Retain.
+                  DeletionPolicy controls whether the team membership is removed when the CR is deleted.
+                  Defaults to Retain.
                 enum:
                 - Retain
                 - Delete
@@ -69,26 +69,19 @@ spec:
                   Organization is the Forgejo organization this user should be a member of.
                   Must match the name of a ForgeOrganization resource.
                 type: string
-              role:
-                default: member
-                description: |-
-                  Role is the membership role within the organization.
-                  Defaults to "member".
-                enum:
-                - member
-                - admin
-                type: string
               team:
                 description: |-
                   Team is the Forgejo team name within the organization to add the user to.
                   This must match the actual Forgejo team name — i.e. spec.name if set on the
-                  ForgeTeam CR, otherwise the ForgeTeam's metadata.name.
+                  ForgeTeam CR, otherwise the ForgeTeam's metadata.name. The built-in "Owners"
+                  team can be referenced directly to grant org-admin permissions.
                 type: string
               userRef:
                 description: UserRef references a PlatformUser resource by metadata.name.
                 type: string
             required:
             - organizationRef
+            - team
             - userRef
             type: object
           status:

@@ -232,7 +232,6 @@ func mapForgeTeam(o *platformv1alpha1.ForgeTeam) openapi.ForgeTeam {
 		Spec: openapi.ForgeTeamSpec{
 			Organization: o.Spec.OrganizationRef,
 			Permission:   perm,
-			Members:      &o.Spec.Members,
 		},
 		Status: mapResourceStatus(o.Status.Phase, o.Status.LastSyncedAt),
 	}
@@ -312,14 +311,12 @@ func (h *Handler) GetTeamMember(w http.ResponseWriter, r *http.Request, name ope
 
 func mapTeamMember(o *platformv1alpha1.TeamMember) openapi.TeamMember {
 	phase := openapi.TeamMemberStatusPhase(o.Status.Phase)
-	role := openapi.TeamMemberSpecRole(o.Spec.Role)
 	return openapi.TeamMember{
 		Name: o.Name,
 		Spec: openapi.TeamMemberSpec{
 			UserRef:      o.Spec.UserRef,
 			Organization: o.Spec.OrganizationRef,
 			Team:         &o.Spec.Team,
-			Role:         &role,
 		},
 		Status: &openapi.TeamMemberStatus{
 			Phase: &phase,

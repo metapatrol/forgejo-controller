@@ -52,13 +52,9 @@ sequenceDiagram
     R->>CS: Forgejo()
     CS-->>R: forgejo.Client
 
-    R->>FC: EnsureOrgMembership(organization, username)
+    Note over R,FC: Adding the user to the team is the authoritative<br/>grant of org membership in Forgejo.
+    R->>FC: EnsureTeamMembership(organization, team, username)
     FC-->>R: err=nil
-
-    opt spec.team != ""
-        R->>FC: EnsureTeamMembership(organization, team, username)
-        FC-->>R: err=nil
-    end
 
     R->>K8s: Status().Update(TeamMember) — phase=Ready, condition=Synced
     K8s-->>R: ok
@@ -120,7 +116,8 @@ sequenceDiagram
 ## 4. TeamMember Delete — DeletionPolicy=Delete
 
 The CR is deleted while `spec.deletionPolicy` is `Delete`. The reconciler looks up the
-`PlatformUser` to obtain the username, then removes the user from the organization.
+`PlatformUser` to obtain the username, then removes the user from the named team.
+Other TeamMember CRs referencing the same user but a different team remain intact.
 Errors are logged but do **not** block finalizer removal.
 
 ```mermaid
@@ -142,7 +139,7 @@ sequenceDiagram
         R->>CS: Forgejo()
         alt Forgejo client ready
             CS-->>R: forgejo.Client
-            R->>FC: RemoveOrgMember(organization, username)
+            R->>FC: RemoveTeamMembership(organization, team, username)
             FC-->>R: err (logged, non-fatal)
         else Forgejo client not ready
             CS-->>R: err

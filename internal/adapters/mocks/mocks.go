@@ -9,23 +9,22 @@ import (
 
 // ForgejoCalled tracks which methods were called.
 type ForgejoCalled struct {
-	EnsureOrgCalled              bool
-	EnsureOrgSpec                forgejo.OrgSpec
-	EnsureTeamCalled             bool
-	EnsureTeamName               string
-	SyncNamedTeamMembersCalled   bool
-	EnsureTeamMembershipCalled   bool
-	EnsureRepoCalled             bool
-	EnsureRepoSpec               forgejo.RepoSpec
-	EnsureRepoResult             forgejo.RepoResult
-	EnsureUserCalled             bool
-	EnsureOrgMembershipCalled    bool
-	EnsureSSHKeyCalled           bool
-	Error                        error
-	DeleteOrgCalled              []string
-	DeleteTeamCalled             []struct{ Org, Team string }
-	DeleteRepoCalled             []struct{ Org, Repo string }
-	RemoveOrgMemberCalled        []struct{ Org, Username string }
+	EnsureOrgCalled            bool
+	EnsureOrgSpec              forgejo.OrgSpec
+	EnsureTeamCalled           bool
+	EnsureTeamName             string
+	EnsureTeamMembershipCalled bool
+	EnsureTeamMembershipArgs   struct{ Org, Team, Username string }
+	RemoveTeamMembershipCalled []struct{ Org, Team, Username string }
+	EnsureRepoCalled           bool
+	EnsureRepoSpec             forgejo.RepoSpec
+	EnsureRepoResult           forgejo.RepoResult
+	EnsureUserCalled           bool
+	EnsureSSHKeyCalled         bool
+	Error                      error
+	DeleteOrgCalled            []string
+	DeleteTeamCalled           []struct{ Org, Team string }
+	DeleteRepoCalled           []struct{ Org, Repo string }
 }
 
 // ForgejoMock implements forgejo.Client for testing.
@@ -40,18 +39,8 @@ func (m *ForgejoMock) EnsureUser(_ context.Context, _ forgejo.UserSpec) (bool, e
 	return false, m.Called.Error
 }
 
-func (m *ForgejoMock) EnsureOrgMembership(_ context.Context, _, _ string) error {
-	m.Called.EnsureOrgMembershipCalled = true
-	return m.Called.Error
-}
-
 func (m *ForgejoMock) EnsureSSHKey(_ context.Context, _, _, _ string) error {
 	m.Called.EnsureSSHKeyCalled = true
-	return m.Called.Error
-}
-
-func (m *ForgejoMock) RemoveOrgMember(_ context.Context, org, username string) error {
-	m.Called.RemoveOrgMemberCalled = append(m.Called.RemoveOrgMemberCalled, struct{ Org, Username string }{org, username})
 	return m.Called.Error
 }
 
@@ -61,23 +50,20 @@ func (m *ForgejoMock) EnsureOrg(_ context.Context, spec forgejo.OrgSpec) error {
 	return m.Called.Error
 }
 
-func (m *ForgejoMock) SyncOrgMembers(_ context.Context, _ string, _ []forgejo.OrgMember) error {
-	return m.Called.Error
-}
-
 func (m *ForgejoMock) EnsureTeam(_ context.Context, _, teamName, _ string, _ []string, _ *bool) (int64, error) {
 	m.Called.EnsureTeamCalled = true
 	m.Called.EnsureTeamName = teamName
 	return 1, m.Called.Error
 }
 
-func (m *ForgejoMock) SyncNamedTeamMembers(_ context.Context, _, _ string, _ []string) error {
-	m.Called.SyncNamedTeamMembersCalled = true
+func (m *ForgejoMock) EnsureTeamMembership(_ context.Context, org, team, username string) error {
+	m.Called.EnsureTeamMembershipCalled = true
+	m.Called.EnsureTeamMembershipArgs = struct{ Org, Team, Username string }{org, team, username}
 	return m.Called.Error
 }
 
-func (m *ForgejoMock) EnsureTeamMembership(_ context.Context, _, _, _ string) error {
-	m.Called.EnsureTeamMembershipCalled = true
+func (m *ForgejoMock) RemoveTeamMembership(_ context.Context, org, team, username string) error {
+	m.Called.RemoveTeamMembershipCalled = append(m.Called.RemoveTeamMembershipCalled, struct{ Org, Team, Username string }{org, team, username})
 	return m.Called.Error
 }
 

@@ -124,13 +124,14 @@ spec:
 
 ## ForgeTeam
 
-Creates a team within a Forgejo organization.
+Declares a team within a Forgejo organization. **Team membership is owned by
+`TeamMember` CRs** — `ForgeTeam` only declares the team itself (permission,
+units, repository access) and never touches the member list.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `spec.organizationRef` | string | ✅ | Name of the ForgeOrganization CR |
 | `spec.permission` | `read` / `write` / `admin` / `owner` | ✅ | Access level (default: `read`) |
-| `spec.members` | []string | ❌ | Forgejo usernames |
 | `spec.units` | []string | ❌ | Repo units: `code`, `issues`, `pulls`, `releases`, `wiki`, `projects`, `packages` (default: code, issues, pulls, releases, wiki) |
 | `spec.includesAllRepositories` | *bool | ❌ | Access to all repos in the org (default: `true`) |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete team in Forgejo on CR deletion |
@@ -145,9 +146,6 @@ metadata:
 spec:
   organizationRef: my-org
   permission: write
-  members:
-    - alice
-    - bob
   units:
     - code
     - issues
@@ -246,28 +244,43 @@ spec:
 
 ## TeamMember
 
-Assigns a PlatformUser to a ForgeOrganization (and optionally a ForgeTeam).
+Authoritative association between a `PlatformUser` and a Forgejo team. Adding a
+user to a team is what grants them org membership in Forgejo — there is no
+separate "org membership" call. To make a user an org admin, reference the
+built-in `Owners` team.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `spec.userRef` | string | ✅ | PlatformUser CR name |
 | `spec.organizationRef` | string | ✅ | ForgeOrganization CR name |
-| `spec.team` | string | ❌ | ForgeTeam name (adds to team in addition to org) |
-| `spec.role` | `member` / `admin` | ❌ | Org membership role |
-| `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Remove membership on CR deletion |
+| `spec.team` | string | ✅ | Forgejo team name (use `Owners` for org-admin) |
+| `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Remove team membership on CR deletion |
 
-### Example
+### Example — regular team member
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
 kind: TeamMember
 metadata:
-  name: alice-my-org
+  name: alice-my-org-developers
 spec:
   userRef: alice
   organizationRef: my-org
   team: developers
-  role: member
+```
+
+### Example — grant org-admin
+
+```yaml
+apiVersion: metapatrol.local/v1alpha1
+kind: TeamMember
+metadata:
+  name: alice-my-org-owners
+spec:
+  userRef: alice
+  organizationRef: my-org
+  team: Owners
+  deletionPolicy: Delete
 ```
 
 ---

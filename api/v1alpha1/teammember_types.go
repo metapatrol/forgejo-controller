@@ -15,19 +15,12 @@ type TeamMemberSpec struct {
 
 	// Team is the Forgejo team name within the organization to add the user to.
 	// This must match the actual Forgejo team name — i.e. spec.name if set on the
-	// ForgeTeam CR, otherwise the ForgeTeam's metadata.name.
-	// +optional
-	Team string `json:"team,omitempty"`
+	// ForgeTeam CR, otherwise the ForgeTeam's metadata.name. The built-in "Owners"
+	// team can be referenced directly to grant org-admin permissions.
+	Team string `json:"team"`
 
-	// Role is the membership role within the organization.
-	// Defaults to "member".
-	// +kubebuilder:validation:Enum=member;admin
-	// +kubebuilder:default=member
-	// +optional
-	Role string `json:"role,omitempty"`
-
-	// DeletionPolicy controls whether the external resources (e.g. org membership)
-	// are cleaned up when the CR is deleted. Defaults to Retain.
+	// DeletionPolicy controls whether the team membership is removed when the CR is deleted.
+	// Defaults to Retain.
 	// +optional
 	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
 }
@@ -59,7 +52,7 @@ type TeamMemberStatus struct {
 // +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="UserRef",type=string,JSONPath=`.spec.userRef`
-// +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organization`
+// +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organizationRef`
 // +kubebuilder:printcolumn:name="Team",type=string,JSONPath=`.spec.team`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`

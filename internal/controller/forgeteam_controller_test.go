@@ -33,8 +33,7 @@ func TestForgeTeamReconciler_Happy(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
 		Spec: platformv1alpha1.ForgeTeamSpec{
 			OrganizationRef: "test-org",
-			Permission:   "write",
-			Members:      []string{"alice", "bob"},
+			Permission:      "write",
 		},
 	}
 	fakeClient := newFakeClient(team)
@@ -51,12 +50,34 @@ func TestForgeTeamReconciler_Happy(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
 	assert.True(t, fj.Called.EnsureTeamCalled)
-	assert.True(t, fj.Called.SyncNamedTeamMembersCalled)
 
 	var updated platformv1alpha1.ForgeTeam
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-team"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
+}
+
+// TestForgeTeamReconciler_DoesNotTouchMembers verifies the Bug 3 fix: ForgeTeam is
+// declaration-only; it must NOT call any membership-related Forgejo API. Membership
+// is authoritatively owned by TeamMember CRs.
+func TestForgeTeamReconciler_DoesNotTouchMembers(t *testing.T) {
+	team := &platformv1alpha1.ForgeTeam{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
+		Spec: platformv1alpha1.ForgeTeamSpec{
+			OrganizationRef: "test-org",
+			Permission:      "write",
+		},
+	}
+	fakeClient := newFakeClient(team)
+	fj := &mocks.ForgejoMock{}
+	store := newStore(fj, &mocks.WoodpeckerMock{})
+
+	r := &ForgeTeamReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	_, err := reconcileTeamTwice(t, r, "test-team")
+	require.NoError(t, err)
+
+	assert.False(t, fj.Called.EnsureTeamMembershipCalled, "ForgeTeam must not add members")
+	assert.Empty(t, fj.Called.RemoveTeamMembershipCalled, "ForgeTeam must not remove members")
 }
 
 func TestForgeTeamReconciler_FinalizerAdded(t *testing.T) {

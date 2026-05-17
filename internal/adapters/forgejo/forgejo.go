@@ -51,32 +51,25 @@ type Client interface {
 	// Returns true if the user was created, false if it already existed.
 	EnsureUser(ctx context.Context, spec UserSpec) (created bool, err error)
 
-	// EnsureOrgMembership adds the user to the given organization.
-	EnsureOrgMembership(ctx context.Context, org, username string) error
-
 	// EnsureSSHKey registers the given SSH public key for the user (idempotent by title).
 	EnsureSSHKey(ctx context.Context, username, keyTitle, publicKey string) error
-
-	// RemoveOrgMember removes the user from the given organization (idempotent).
-	RemoveOrgMember(ctx context.Context, org, username string) error
 
 	// --- Organization management ---
 
 	// EnsureOrg creates or updates a Forgejo organization to match the desired spec.
 	EnsureOrg(ctx context.Context, spec OrgSpec) error
 
-	// SyncOrgMembers ensures org membership matches the desired list.
-	SyncOrgMembers(ctx context.Context, orgName string, desired []OrgMember) error
-
 	// EnsureTeam ensures a named team exists in the org with the given permission.
 	// Returns the team ID.
 	EnsureTeam(ctx context.Context, orgName, teamName, permission string, units []string, includesAllRepos *bool) (int64, error)
 
-	// SyncNamedTeamMembers ensures the named team has exactly the desired members.
-	SyncNamedTeamMembers(ctx context.Context, orgName, teamName string, members []string) error
-
-	// EnsureTeamMembership adds a single user to the named team in the given org (idempotent).
+	// EnsureTeamMembership adds a user to the named team in the given org (idempotent).
+	// Forgejo treats team membership as the authoritative grant of org membership.
 	EnsureTeamMembership(ctx context.Context, orgName, teamName, username string) error
+
+	// RemoveTeamMembership removes a user from the named team in the given org (idempotent).
+	// If the team does not exist or the user is not a member, the call is a no-op.
+	RemoveTeamMembership(ctx context.Context, orgName, teamName, username string) error
 
 	// --- Repository management ---
 
@@ -209,39 +202,6 @@ func (g *GiteaClient) EnsureUser(_ context.Context, spec UserSpec) (bool, error)
 	return true, nil
 }
 
-// EnsureOrgMembership adds the user to the given organization.
-func (g *GiteaClient) EnsureOrgMembership(_ context.Context, org, username string) error {
-	isMember, _, err := g.inner.CheckOrgMembership(org, username)
-	if err != nil {
-		return fmt.Errorf("checking org membership %q/%q: %w", org, username, err)
-	}
-	if isMember {
-		return nil
-	}
-
-	teams, _, err := g.inner.ListOrgTeams(org, gitea.ListTeamsOptions{})
-	if err != nil {
-		return fmt.Errorf("listing teams for org %q: %w", org, err)
-	}
-	if len(teams) == 0 {
-		return fmt.Errorf("no teams found in org %q", org)
-	}
-
-	teamID := teams[0].ID
-	for _, t := range teams {
-		if t.Name == "Members" {
-			teamID = t.ID
-			break
-		}
-	}
-
-	_, err = g.inner.AddTeamMember(teamID, username)
-	if err != nil {
-		return fmt.Errorf("adding %q to org %q via team %d: %w", username, org, teamID, err)
-	}
-	return nil
-}
-
 // EnsureSSHKey registers the SSH public key for the user (idempotent by title).
 func (g *GiteaClient) EnsureSSHKey(_ context.Context, username, keyTitle, publicKey string) error {
 	keys, _, err := g.inner.ListPublicKeys(username, gitea.ListPublicKeysOptions{})
@@ -261,23 +221,6 @@ func (g *GiteaClient) EnsureSSHKey(_ context.Context, username, keyTitle, public
 	})
 	if err != nil {
 		return fmt.Errorf("adding SSH key %q for user %q: %w", keyTitle, username, err)
-	}
-	return nil
-}
-
-// RemoveOrgMember removes the user from the given organization.
-func (g *GiteaClient) RemoveOrgMember(_ context.Context, org, username string) error {
-	isMember, _, err := g.inner.CheckOrgMembership(org, username)
-	if err != nil {
-		return fmt.Errorf("checking org membership %q/%q: %w", org, username, err)
-	}
-	if !isMember {
-		return nil
-	}
-
-	_, err = g.inner.DeleteOrgMembership(org, username)
-	if err != nil {
-		return fmt.Errorf("removing %q from org %q: %w", username, org, err)
 	}
 	return nil
 }
