@@ -85,7 +85,7 @@ func (r *CIGlobalSecretReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 			return r.failCIGlobalSecret(ctx, &cgs, fmt.Sprintf("resolving secret %q: %v", entry.Name, err))
 		}
 
-		if err := wpClient.EnsureGlobalSecret(entry.Name, value, nil); err != nil {
+		if err := wpClient.EnsureGlobalSecret(entry.Name, value, entry.Events); err != nil {
 			return r.failCIGlobalSecret(ctx, &cgs, fmt.Sprintf("EnsureGlobalSecret %q failed: %v", entry.Name, err))
 		}
 		logger.Info("CIGlobalSecret synced", "name", cgs.Name, "secret", entry.Name)

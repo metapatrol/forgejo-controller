@@ -83,12 +83,36 @@ func TestCIGlobalSecretReconciler_InlineValue(t *testing.T) {
 	assert.True(t, wp.EnsureGlobalSecretCalled, "EnsureGlobalSecret should be called")
 	assert.Equal(t, "INLINE_SECRET", wp.SecretName)
 	assert.Equal(t, "inline-value", wp.SecretValue)
+	assert.Nil(t, wp.EnsureGlobalSecretEvents, "no events configured => adapter default")
 
 	var updated platformv1alpha1.CIGlobalSecret
 	require.NoError(t, fakeClient.Get(context.Background(),
 		types.NamespacedName{Name: "my-global"}, &updated))
 	assert.Equal(t, int32(0), updated.Status.RetryCount)
 	assert.Empty(t, updated.Status.LastError)
+}
+
+// TestCIGlobalSecretReconciler_EventsForwarded verifies that per-entry Events
+// are passed through to the Woodpecker adapter (Bug 6 fix: SecretEntry was
+// missing the Events field, which broke Flux dry-run for any CIGlobalSecret
+// that set per-secret event scopes).
+func TestCIGlobalSecretReconciler_EventsForwarded(t *testing.T) {
+	want := []string{"push", "tag", "cron"}
+	cgs := newCIGlobalSecret("with-events",
+		platformv1alpha1.SecretEntry{
+			Name:   "SCOPED_SECRET",
+			Value:  "v",
+			Events: want,
+		},
+	)
+	fakeClient := newCGSFakeClient(cgs)
+	wp := &mocks.WoodpeckerMock{}
+
+	_, err := reconcileCGS(t, fakeClient, wp, "with-events")
+	require.NoError(t, err)
+	assert.True(t, wp.EnsureGlobalSecretCalled)
+	assert.Equal(t, want, wp.EnsureGlobalSecretEvents,
+		"entry.Events must be forwarded verbatim to Woodpecker")
 }
 
 func TestCIGlobalSecretReconciler_SecretRef(t *testing.T) {

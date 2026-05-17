@@ -27,6 +27,12 @@ type SecretEntry struct {
 	// ValueFrom references an external source to resolve the secret value from.
 	// +optional
 	ValueFrom *ValueSource `json:"valueFrom,omitempty"`
+
+	// Events restricts the secret to specific Woodpecker pipeline events.
+	// If empty, the operator's default set (push, tag, pull_request, deployment,
+	// manual, cron) is used.
+	// +optional
+	Events []string `json:"events,omitempty"`
 }
 
 // ValueSource specifies an external source for a secret value.

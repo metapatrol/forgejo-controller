@@ -104,6 +104,7 @@ type WoodpeckerMock struct {
 	RepoID                   int64
 	EnsureGlobalSecretCalled bool
 	EnsureGlobalSecretError  error
+	EnsureGlobalSecretEvents []string
 	DeleteGlobalSecretCalled []string
 	DeleteGlobalSecretError  error
 	EnsureUserCalled         bool
@@ -144,6 +145,7 @@ func (m *WoodpeckerMock) EnsureGlobalSecret(name, value string, events []string)
 	m.EnsureGlobalSecretCalled = true
 	m.SecretName = name
 	m.SecretValue = value
+	m.EnsureGlobalSecretEvents = events
 	return m.EnsureGlobalSecretError
 }
 
