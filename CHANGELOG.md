@@ -1,3 +1,10 @@
+## [4.1.3](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.1.2...v4.1.3) (2026-05-17)
+
+
+### Bug Fixes
+
+* clean error when EnsureTeam hits a missing Forgejo org ([2eab589](https://forgejo.metapatrol.local/platform/platform-operator/commit/2eab58988f48f875323709ed90e5bdc627209004))
+
 ## [4.1.2](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.1.1...v4.1.2) (2026-05-17)
 
 
