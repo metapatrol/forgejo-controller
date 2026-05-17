@@ -32,10 +32,12 @@ The platform-operator manages resources across two external systems:
 ### Forge — Forgejo
 
 - **Organizations** (`ForgeOrganization`) — create and configure Forgejo organizations
-- **Teams** (`ForgeTeam`) — create teams within organizations, manage member lists
+- **Teams** (`ForgeTeam`) — declare teams within organizations (permission, units, repo access)
 - **Repositories** (`ForgeRepository`) — create repositories with CI activation
-- **Users** (`PlatformUser`) — provision Forgejo accounts, register SSH keys
-- **Memberships** (`TeamMember`) — assign users to organizations and teams (junction table pattern)
+- **Users** (`PlatformUser`) — provision Forgejo accounts, register SSH keys, optionally
+  auto-issue and lifecycle-manage per-user Personal Access Tokens
+- **Memberships** (`TeamMember`) — authoritative association of a user with a named
+  Forgejo team (team membership transitively grants org membership)
 
 ### CI — Woodpecker
 
@@ -53,10 +55,13 @@ The platform-operator manages resources across two external systems:
 
 ### Identity & Membership
 
-- **PlatformUser** — represents a user identity across all integrated services. One CR,
-  one user in Forgejo (and one Woodpecker service account when `serviceAccount: true`).
-- **TeamMember** — junction table that assigns a `PlatformUser` to a `ForgeOrganization`
-  and optionally a `ForgeTeam`.
+- **PlatformUser** — represents a user identity across integrated services. One CR
+  maps to one user in Forgejo (with optional SSH keypair and operator-managed
+  Personal Access Token) and, when `serviceAccount: true`, also a Woodpecker
+  service account with a copied admin-level token.
+- **TeamMember** — authoritative association between a `PlatformUser` and a named
+  Forgejo team. One TeamMember CR = one team membership. Reference the built-in
+  `Owners` team to grant org-admin permissions.
 
 ---
 

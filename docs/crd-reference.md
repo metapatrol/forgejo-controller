@@ -93,7 +93,7 @@ the orphaned PAT in Forgejo (using the stored password) and issues a fresh one.
 >
 > **Implications:** Any service account with access to its Woodpecker token Secret has full Woodpecker admin privileges. Restrict Secret access via RBAC accordingly.
 
-### Example
+### Example — full service account with operator-managed PAT
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
@@ -104,12 +104,44 @@ spec:
   username: bot-ci
   email: bot-ci@example.com
   serviceAccount: true
+  credentials:
+    secretRef: bot-ci-credentials       # required for forgejoToken
+  forgejoToken: {}                      # default CI scopes
   ssh:
     autoGenerate: true
     privateKeySecretRef:
       name: bot-ci-ssh-key
+  deletionPolicy: Delete
+```
+
+After reconcile the operator creates (or updates) these Secrets in the operator
+namespace, all labelled `app.kubernetes.io/managed-by=platform-operator`:
+
+- `bot-ci-credentials` — `username`, `password` (auto-generated if not pre-populated)
+- `bot-ci-forgejo-token` — `token` (Forgejo PAT)
+- `bot-ci-ssh-key` — `id_ed25519`, `id_ed25519.pub`
+- `bot-ci-woodpecker-token` — `token` (copied Woodpecker admin token, see warning above)
+
+### Example — narrow PAT scopes + custom Secret target
+
+```yaml
+apiVersion: metapatrol.local/v1alpha1
+kind: PlatformUser
+metadata:
+  name: monitor
+spec:
+  username: monitor
+  email: monitor@example.com
+  serviceAccount: true
   credentials:
-    secretRef: bot-ci-credentials
+    secretRef: monitor-credentials
+  forgejoToken:
+    scopes:
+      - read:repository
+      - read:organization
+    secretRef:
+      name: monitor-pat
+      key: token
   deletionPolicy: Delete
 ```
 

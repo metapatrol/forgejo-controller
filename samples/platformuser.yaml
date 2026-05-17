@@ -1,3 +1,8 @@
+# Sample PlatformUser CRs in three common shapes.
+# All are cluster-scoped.
+
+---
+# 1) Regular human user — no operator-managed PAT, no Woodpecker provisioning.
 apiVersion: metapatrol.local/v1alpha1
 kind: PlatformUser
 metadata:
@@ -9,3 +14,50 @@ spec:
   # sshPublicKey: "ssh-ed25519 AAAA..."
   serviceAccount: false
   deletionPolicy: Retain
+
+---
+# 2) Service account — Forgejo + Woodpecker user, auto-generated SSH key,
+#    operator-managed Forgejo Personal Access Token.
+#
+# Note: spec.forgejoToken requires spec.credentials.secretRef so the operator
+# can authenticate as the user against Forgejo's per-user token endpoint
+# (POST /api/v1/users/{user}/tokens) — there is no admin sudo for that API.
+apiVersion: metapatrol.local/v1alpha1
+kind: PlatformUser
+metadata:
+  name: ci-bot
+spec:
+  username: ci-bot
+  email: ci-bot@example.com
+  fullName: CI Bot
+  serviceAccount: true
+  deletionPolicy: Delete
+  credentials:
+    secretRef: ci-bot-credentials       # operator creates/uses this Secret
+  forgejoToken: {}                       # default scopes; override with .scopes
+  ssh:
+    autoGenerate: true
+    privateKeySecretRef:
+      name: ci-bot-ssh-key
+
+---
+# 3) Service account with narrower PAT scopes and a custom Secret target.
+apiVersion: metapatrol.local/v1alpha1
+kind: PlatformUser
+metadata:
+  name: readonly-bot
+spec:
+  username: readonly-bot
+  email: readonly-bot@example.com
+  serviceAccount: true
+  deletionPolicy: Delete
+  credentials:
+    secretRef: readonly-bot-credentials
+  forgejoToken:
+    scopes:
+      - read:repository
+      - read:user
+      - read:organization
+    secretRef:
+      name: readonly-bot-pat
+      key: token

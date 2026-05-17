@@ -3,7 +3,8 @@
 Kubernetes operator for managing platform-level resources as Kubernetes CRDs.
 
 Declaratively define your entire developer platform — code forge, CI, users, teams,
-secrets, webhooks, and cron jobs — and have the operator reconcile them into reality.
+service-account tokens, secrets, webhooks, and cron jobs — and have the operator
+reconcile them into reality.
 
 → Read the full **[Vision](./docs/VISION.md)** for the big picture.
 
@@ -45,8 +46,8 @@ graph TD
     Platform --> COS
     Platform --> CRS
 
-    PU -->|"user + SSH key"| Forgejo
-    TM -->|"org membership"| FO
+    PU -->|"user + SSH key + PAT"| Forgejo
+    PU -->|"service account token"| Woodpecker
     TM -->|"team membership"| FT
     FO -->|"org"| Forgejo
     FT -->|"team + members"| Forgejo
@@ -64,10 +65,10 @@ graph TD
 | CRD | Scope | Description |
 |---|---|---|
 | **Platform** | Cluster | Singleton root config — Forgejo and Woodpecker connection details |
-| **PlatformUser** | Cluster | User identity across all services (Forgejo account, SSH keys) |
-| **TeamMember** | Cluster | Assigns a PlatformUser to an organization (and optionally a team) |
+| **PlatformUser** | Cluster | User identity across services (Forgejo account, SSH keys, optional auto-provisioned Forgejo PAT, Woodpecker service-account token) |
+| **TeamMember** | Cluster | Authoritative association: adds a PlatformUser to a named Forgejo team (which grants org membership) |
 | **ForgeOrganization** | Cluster | Forgejo organization |
-| **ForgeTeam** | Cluster | Team within a Forgejo organization (permissions, units, members) |
+| **ForgeTeam** | Cluster | Team declaration in a Forgejo organization (permission, units, repo access). Membership is owned by TeamMember CRs. |
 | **ForgeRepository** | Cluster | Forgejo repository (org or personal, with CI activation and collaborators) |
 | **ForgeWebhook** | Cluster | Forgejo webhook on a repository or organization |
 | **CIGlobalSecret** | Cluster | Woodpecker global (instance-level) secrets |
@@ -131,6 +132,9 @@ spec:
 
 ### 4. Create resources
 
+A typical service-account setup — Forgejo user, SSH key, auto-managed Forgejo PAT,
+Woodpecker service account, and CI-activated repo:
+
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
 kind: ForgeOrganization
@@ -143,13 +147,40 @@ spec:
 apiVersion: metapatrol.local/v1alpha1
 kind: PlatformUser
 metadata:
-  name: alice
+  name: ci-bot
 spec:
-  username: alice
-  email: alice@example.com
-  fullName: Alice Smith
+  username: ci-bot
+  email: ci-bot@example.com
+  fullName: CI Bot
+  serviceAccount: true
+  # Persist the user's Forgejo password so the operator can issue per-user PATs.
   credentials:
-    secretRef: alice-credentials
+    secretRef: ci-bot-credentials
+  # Opt in to operator-managed Forgejo Personal Access Token.
+  # Default scopes: write:repository, write:issue, write:package, read:user, read:organization.
+  forgejoToken: {}
+  # Optional: also generate an ed25519 SSH keypair.
+  ssh:
+    autoGenerate: true
+    privateKeySecretRef:
+      name: ci-bot-ssh-key
+---
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeTeam
+metadata:
+  name: my-org-admins
+spec:
+  organizationRef: my-org
+  permission: admin
+---
+apiVersion: metapatrol.local/v1alpha1
+kind: TeamMember
+metadata:
+  name: ci-bot-in-admins
+spec:
+  userRef: ci-bot
+  organizationRef: my-org
+  team: my-org-admins      # use "Owners" for the built-in admin team
 ---
 apiVersion: metapatrol.local/v1alpha1
 kind: ForgeRepository
@@ -163,18 +194,26 @@ spec:
   defaultBranch: main
   ci:
     enabled: true
-  collaborators:
-    - userRef: alice
-      permission: admin
 ```
+
+After reconcile the operator creates these Secrets in the operator namespace:
+
+| Secret | Source | Content |
+|---|---|---|
+| `ci-bot-credentials` | operator (if not pre-populated) | `username`, `password` |
+| `ci-bot-forgejo-token` | operator | `token` — Forgejo PAT for the user |
+| `ci-bot-ssh-key` | operator | `id_ed25519`, `id_ed25519.pub` |
+| `ci-bot-woodpecker-token` | operator | `token` — see Known Limitations |
 
 ## Auth Modes
 
-**Forgejo:**
-- `tokenSecretRef` — API token (classic)
-- `credentialsSecretRef` — username/password (Basic Auth, for SOPS secrets)
+**Operator → Forgejo (admin):**
+- `Platform.spec.forgejo.tokenSecretRef` — admin API token (classic)
+- `Platform.spec.forgejo.credentialsSecretRef` — admin username/password (Basic Auth, for SOPS secrets)
 
-**Woodpecker:** `tokenSecretRef` only (Personal API Token)
+**Operator → Woodpecker:** `Platform.spec.woodpecker.tokenSecretRef` (admin Personal API Token)
+
+**PlatformUser → Forgejo (per-user PAT):** see [Service Account Tokens](docs/crd-reference.md#forgejo-personal-access-token-specforgejotoken). Requires `spec.credentials.secretRef` (Forgejo's per-user token endpoint accepts no admin sudo).
 
 ## Components
 
@@ -182,6 +221,16 @@ spec:
 |---|---|
 | `platformd` | The operator daemon (controller-manager) |
 | `platformctl` | CLI for interacting with the operator's REST API |
+
+## Service Account Token Provisioning
+
+For service accounts (`spec.serviceAccount: true`) the operator can provision two
+separate tokens, on opt-in:
+
+| Token | Triggered by | Stored in | Lifecycle |
+|---|---|---|---|
+| **Forgejo PAT** | `spec.forgejoToken: {}` (+ requires `credentials.secretRef`) | `<username>-forgejo-token` | Operator creates/revokes via the user's own Basic Auth. Rotates when the K8s Secret is deleted. |
+| **Woodpecker token** | `serviceAccount: true` | `<username>-woodpecker-token` | Operator copies the Woodpecker admin token (see limitation below). |
 
 ## Known Limitations
 
@@ -192,6 +241,12 @@ When the operator provisions Woodpecker tokens for service accounts (`spec.servi
 **Impact:** Every service account Secret `<username>-woodpecker-token` contains an admin-level Woodpecker token. Restrict Secret access via RBAC.
 
 See [CRD Reference — Service Account Behaviour](docs/crd-reference.md#service-account-behaviour) for details.
+
+### Forgejo PAT Requires a Persisted Password
+
+Forgejo's per-user token endpoint (`POST /api/v1/users/{user}/tokens`) only accepts Basic Auth as the target user — there is no admin sudo. Consequently `spec.forgejoToken` requires `spec.credentials.secretRef` so the operator has a password to authenticate with.
+
+For existing users created without `spec.credentials.secretRef`, migration is a documented one-time manual step (reset password via admin API, populate K8s Secret, then add `credentials.secretRef` + `forgejoToken` to the CR). The operator itself never resets user passwords.
 
 ## Development
 

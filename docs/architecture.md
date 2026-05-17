@@ -78,7 +78,7 @@ The operator runs one reconciler per CRD kind. All reconcilers share a single
 | Controller | CRD | External System | Key Operation |
 |---|---|---|---|
 | `PlatformReconciler` | `Platform` | — | Initialises `clients.Store` with Forgejo and Woodpecker clients |
-| `PlatformUserReconciler` | `PlatformUser` | Forgejo, Woodpecker | `EnsureUser`, `EnsureSSHKey`, service-account Woodpecker provisioning |
+| `PlatformUserReconciler` | `PlatformUser` | Forgejo, Woodpecker | `EnsureUser`, `EnsureSSHKey`, Woodpecker service-account provisioning, **operator-managed Forgejo PAT** (opt-in via `spec.forgejoToken`) |
 | `TeamMemberReconciler` | `TeamMember` | Forgejo | `EnsureTeamMembership` (authoritative grant of org+team membership) |
 | `ForgeOrganizationReconciler` | `ForgeOrganization` | Forgejo | `EnsureOrg` |
 | `ForgeTeamReconciler` | `ForgeTeam` | Forgejo | `EnsureTeam` (team declaration only — no member sync) |
@@ -114,6 +114,22 @@ All other reconcilers call `clients.Store.Forgejo()` / `clients.Store.Woodpecker
 If the store is not yet initialised (Platform not yet synced),
 they requeue with a fixed `requeueNotReady = 10s` delay — **without** incrementing the
 retry counter.
+
+---
+
+## Per-User Forgejo Authentication (PAT Provisioning)
+
+The Forgejo SDK on the shared `forgejo.Client` is configured with admin credentials,
+which is sufficient for org/team/repo operations. The per-user token endpoint
+(`POST /api/v1/users/{user}/tokens`) however only accepts Basic Auth as the **target
+user** — there is no admin sudo for it.
+
+To support `spec.forgejoToken` on `PlatformUser`, the adapter builds a one-shot HTTP
+client (mirroring the configured base URL and TLS posture) authenticating as the
+user, using the password read from the `spec.credentials.secretRef` Secret. This
+path lives in `internal/adapters/forgejo/user_pat.go`; the main SDK-backed client
+state is untouched. Validation in the `PlatformUserValidator` webhook rejects
+`forgejoToken` configurations without an accompanying `credentials.secretRef`.
 
 ---
 
