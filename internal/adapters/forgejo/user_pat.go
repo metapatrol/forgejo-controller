@@ -101,7 +101,7 @@ func (g *GiteaClient) ListUserPATs(ctx context.Context, username, password strin
 	}
 	out := make([]UserPAT, len(raw))
 	for i, t := range raw {
-		out[i] = UserPAT{ID: t.ID, Name: t.Name, Scopes: t.Scopes}
+		out[i] = UserPAT(t)
 	}
 	return out, nil
 }
