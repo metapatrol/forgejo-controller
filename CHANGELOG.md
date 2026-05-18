@@ -1,3 +1,11 @@
+## [4.2.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.2.0...v4.2.1) (2026-05-18)
+
+
+### Bug Fixes
+
+* bound adapter HTTP requests, auto-refresh JWKS, drop stale README tag ([647a710](https://forgejo.metapatrol.local/platform/platform-operator/commit/647a710fed9f98630e26ed8853c1835d6a1d9842))
+* **lint:** use type conversion for UserPAT list mapping ([4a02d99](https://forgejo.metapatrol.local/platform/platform-operator/commit/4a02d993d3a0360c065d6341a9987dc61649a6d7))
+
 # [4.2.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.1.3...v4.2.0) (2026-05-17)
 
 
