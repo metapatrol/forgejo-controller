@@ -22,9 +22,15 @@ import (
 	"crypto/tls"
 	"fmt"
 	"net/http"
+	"time"
 
 	gitea "code.gitea.io/sdk/gitea"
 )
+
+// adapterHTTPTimeout is the per-request budget for adapter HTTP calls.
+// It is large enough for typical Forgejo operations but bounded so that a
+// hung backend can't pin a reconcile worker indefinitely.
+const adapterHTTPTimeout = 30 * time.Second
 
 // Config holds the configuration for connecting to Forgejo.
 // Exactly one of AdminToken or Username+Password must be set.
@@ -186,14 +192,16 @@ func New(cfg Config) (*GiteaClient, error) {
 	default:
 		return nil, fmt.Errorf("either AdminToken or Username+Password must be set")
 	}
+	// Always inject an http.Client with a per-request timeout. Without it, a
+	// hung Forgejo backend would block the reconcile worker indefinitely
+	// (the gitea SDK doesn't accept a context).
+	httpClient := &http.Client{Timeout: adapterHTTPTimeout}
 	if cfg.Insecure {
-		httpClient := &http.Client{
-			Transport: &http.Transport{
-				TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // internal CA
-			},
+		httpClient.Transport = &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // internal CA
 		}
-		opts = append(opts, gitea.SetHTTPClient(httpClient))
 	}
+	opts = append(opts, gitea.SetHTTPClient(httpClient))
 	c, err := gitea.NewClient(cfg.URL, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("creating forgejo client: %w", err)

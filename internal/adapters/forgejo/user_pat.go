@@ -125,14 +125,14 @@ func (g *GiteaClient) doUserRequest(ctx context.Context, method, path, username,
 
 // userHTTPClient returns an http.Client mirroring the adapter's TLS config so
 // that user-scoped basic-auth requests behave consistently with the SDK's
-// admin requests (e.g. self-signed CAs).
+// admin requests (e.g. self-signed CAs). Carries the same per-request timeout
+// as the admin client so a hung Forgejo backend can't stall a reconcile.
 func (g *GiteaClient) userHTTPClient() *http.Client {
+	c := &http.Client{Timeout: adapterHTTPTimeout}
 	if g.insecure {
-		return &http.Client{
-			Transport: &http.Transport{
-				TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // internal CA
-			},
+		c.Transport = &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // internal CA
 		}
 	}
-	return http.DefaultClient
+	return c
 }

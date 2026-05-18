@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -500,5 +501,76 @@ func TestJWTAuthenticator_InvalidSignature(t *testing.T) {
 	_, err = a.Authenticate(req)
 	if !errors.Is(err, ErrUnauthorized) {
 		t.Errorf("Expected ErrUnauthorized for invalid signature, got %v", err)
+	}
+}
+
+// TestJWTAuthenticator_OnDemandJWKSRefresh simulates an issuer key rotation:
+// the authenticator boots with the OLD JWKS, the issuer rotates to a NEW key
+// (the test JWKS server now returns the new key), a token is presented signed
+// by the NEW key, and the authenticator must trigger an on-demand JWKS
+// re-fetch and ultimately accept the token.
+func TestJWTAuthenticator_OnDemandJWKSRefresh(t *testing.T) {
+	// Old keypair: will be served at server start.
+	oldPriv, oldPub := generateTestKeyPair(t)
+	_ = oldPriv
+	// New keypair: served after we "rotate".
+	newPriv, newPub := generateTestKeyPair(t)
+
+	// Mutex-protected pointer the test JWKS handler reads.
+	currentKey := oldPub
+	var mu sync.Mutex
+	rotate := func(k jwk.Key) {
+		mu.Lock()
+		defer mu.Unlock()
+		currentKey = k
+	}
+	get := func() jwk.Key {
+		mu.Lock()
+		defer mu.Unlock()
+		return currentKey
+	}
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		set := jwk.NewSet()
+		_ = set.AddKey(get())
+		w.Header().Set("Content-Type", "application/json")
+		js, _ := json.Marshal(set)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(js)
+	})
+	server := httptest.NewServer(handler)
+	t.Cleanup(func() { server.Close() })
+
+	cfg := testJWTConfig()
+	cfg.JWKSUrl = server.URL
+
+	a, err := NewJWTAuthenticator(cfg)
+	if err != nil {
+		t.Fatalf("NewJWTAuthenticator failed: %v", err)
+	}
+
+	// Simulate issuer rotation: server now returns only the NEW key.
+	rotate(newPub)
+
+	// Token signed with the new key — should NOT validate against the cached
+	// old keyset, triggering the on-demand refresh path.
+	now := time.Now()
+	signed := signToken(t, newPriv, map[string]interface{}{
+		"iss":   cfg.Issuer,
+		"aud":   cfg.Audience,
+		"sub":   "agent-rotated",
+		"scope": "platform:private:read",
+		"exp":   now.Add(time.Hour).Unix(),
+		"iat":   now.Unix(),
+	})
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer "+string(signed))
+
+	id, err := a.Authenticate(req)
+	if err != nil {
+		t.Fatalf("Authenticate should succeed after JWKS rotation, got %v", err)
+	}
+	if id.AgentID != "agent-rotated" {
+		t.Errorf("expected agent-rotated, got %q", id.AgentID)
 	}
 }

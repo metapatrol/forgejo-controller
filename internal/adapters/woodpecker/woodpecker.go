@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"net/http"
+	"time"
 
 	wp "go.woodpecker-ci.org/woodpecker/v3/woodpecker-go/woodpecker"
 )
@@ -73,6 +74,10 @@ func (t *tokenTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 // NewClient creates a new Woodpecker adapter client.
+//
+// The HTTP client carries a 30s per-request timeout. Without this, a hung
+// Woodpecker backend would block the reconcile worker indefinitely (the
+// Woodpecker SDK doesn't accept a context, so this is the only safety net).
 func NewClient(server, token string) *Client {
 	transport := &tokenTransport{
 		token: token,
@@ -80,8 +85,17 @@ func NewClient(server, token string) *Client {
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // internal CA
 		},
 	}
-	return &Client{inner: wp.NewClient(server, &http.Client{Transport: transport}), server: server}
+	httpClient := &http.Client{
+		Transport: transport,
+		Timeout:   adapterHTTPTimeout,
+	}
+	return &Client{inner: wp.NewClient(server, httpClient), server: server}
 }
+
+// adapterHTTPTimeout is the per-request budget for adapter HTTP calls.
+// It is intentionally larger than typical reconcile latencies but small
+// enough that a hung backend can't pin a worker for long.
+const adapterHTTPTimeout = 30 * time.Second
 
 // EnsureRepoActive ensures a repository is activated in Woodpecker CI.
 // forgeRepoID is the numeric Forgejo repository ID.

@@ -157,8 +157,10 @@ func main() {
 		}
 
 		var methods []auth.Authenticator
+		var jwtAuth *auth.JWTAuthenticator
 		if cfg.JWT != nil {
-			jwtAuth, jwtErr := auth.NewJWTAuthenticator(cfg.JWT)
+			var jwtErr error
+			jwtAuth, jwtErr = auth.NewJWTAuthenticator(cfg.JWT)
 			if jwtErr != nil {
 				setupLog.Error(jwtErr, "unable to create JWT authenticator")
 				os.Exit(1)
@@ -185,9 +187,14 @@ func main() {
 
 		// WatchFile and WatchSignal are started after the manager context is available.
 		// We add a runnable to start them alongside the manager lifecycle.
+		// When JWT auth is configured, also start the periodic JWKS refresh so the
+		// cached keyset survives issuer key rotation without an operator restart.
 		if err := mgr.Add(runnableFunc(func(ctx context.Context) error {
 			reloader.WatchFile(ctx)
 			reloader.WatchSignal(ctx)
+			if jwtAuth != nil {
+				jwtAuth.StartBackgroundRefresh(ctx, authLog)
+			}
 			<-ctx.Done()
 			return nil
 		})); err != nil {

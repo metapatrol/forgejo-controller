@@ -84,8 +84,10 @@ graph TD
 
 ```bash
 helm install platformd oci://zot.metapatrol.local/charts/platform/platformd \
-  --namespace platform-system --create-namespace \
-  --set image.tag=2.2.2
+  --namespace platform-system --create-namespace
+# Pin to a specific tag with --version <chart-version>; the chart bakes the
+# matching image tag. The latest released version is shown on the project
+# repository.
 ```
 
 ### 2. Create Platform secrets

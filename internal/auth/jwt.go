@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/lestrrat-go/jwx/v2/jwk"
@@ -13,15 +15,28 @@ import (
 	"github.com/lestrrat-go/jwx/v2/jwt"
 )
 
+// JWKSRefreshInterval is the period at which the JWKS is refreshed in the
+// background by Refresh(). On-demand refreshes (triggered by a verification
+// failure with an unknown kid) happen independently.
+const JWKSRefreshInterval = 60 * time.Minute
+
 // JWTAuthenticator implements Authenticator using JWT tokens with JWKS validation.
-// The authenticator fetches and caches the JSON Web Key Set (JWKS) from a remote endpoint
-// (e.g. Ory Hydra) at initialization, then validates incoming Bearer tokens against it.
-// Identity and permissions are extracted from OAuth scope claims in the token.
-// The authenticator is safe for concurrent use (lestrrat-go/jwx is goroutine-safe).
+// The authenticator fetches and caches the JSON Web Key Set (JWKS) from a remote
+// endpoint (e.g. Ory Hydra) at initialization. The cached keyset is refreshed
+// periodically by Refresh() (when wired into the manager) and on-demand when a
+// signature verification fails with an unknown kid — which happens after issuer
+// key rotation. Identity and permissions are extracted from OAuth scope claims.
+// The authenticator is safe for concurrent use.
 type JWTAuthenticator struct {
 	cfg     *JWTConfig
-	keyset  jwk.Set
 	mapping ScopeMappingConfig // resolved with defaults
+
+	mu     sync.RWMutex
+	keyset jwk.Set
+
+	// refreshing serialises on-demand refreshes triggered by Authenticate so
+	// a burst of failed validations only triggers one JWKS fetch.
+	refreshing sync.Mutex
 }
 
 // JWTPermissions holds the resolved permission flags extracted from OAuth scopes.
@@ -39,6 +54,11 @@ type JWTPermissions struct {
 // NewJWTAuthenticator creates a new JWTAuthenticator from the given JWTConfig.
 // It immediately fetches the JWKS from cfg.JWKSUrl and caches it.
 // Returns an error if the JWKS fetch fails.
+//
+// The keyset is NOT refreshed automatically by the constructor alone. To keep
+// the cached keyset healthy across issuer key rotations, call StartBackgroundRefresh
+// once and rely on the on-demand refresh path that triggers from a failed
+// signature verification with an unknown kid.
 func NewJWTAuthenticator(cfg *JWTConfig) (*JWTAuthenticator, error) {
 	keyset, err := fetchJWKS(context.Background(), cfg.JWKSUrl)
 	if err != nil {
@@ -50,6 +70,48 @@ func NewJWTAuthenticator(cfg *JWTConfig) (*JWTAuthenticator, error) {
 		keyset:  keyset,
 		mapping: cfg.ScopeMapping.withDefaults(),
 	}, nil
+}
+
+// StartBackgroundRefresh launches a goroutine that re-fetches the JWKS every
+// JWKSRefreshInterval. It returns when ctx is cancelled. Fetch failures are
+// logged and do not replace the active keyset.
+func (ja *JWTAuthenticator) StartBackgroundRefresh(ctx context.Context, log *slog.Logger) {
+	go func() {
+		ticker := time.NewTicker(JWKSRefreshInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := ja.refreshJWKS(ctx); err != nil && log != nil {
+					log.Warn("JWKS background refresh failed (keeping cached keyset)", "err", err)
+				}
+			}
+		}
+	}()
+}
+
+// refreshJWKS fetches a fresh JWKS and atomically replaces the cached keyset
+// on success. Coalesces concurrent callers so only one fetch happens at a time.
+func (ja *JWTAuthenticator) refreshJWKS(ctx context.Context) error {
+	ja.refreshing.Lock()
+	defer ja.refreshing.Unlock()
+	fresh, err := fetchJWKS(ctx, ja.cfg.JWKSUrl)
+	if err != nil {
+		return err
+	}
+	ja.mu.Lock()
+	ja.keyset = fresh
+	ja.mu.Unlock()
+	return nil
+}
+
+// currentKeyset returns the cached keyset under a read lock.
+func (ja *JWTAuthenticator) currentKeyset() jwk.Set {
+	ja.mu.RLock()
+	defer ja.mu.RUnlock()
+	return ja.keyset
 }
 
 // newJWTAuthenticatorWithKeyset is an internal constructor for testing.
@@ -90,12 +152,26 @@ func (ja *JWTAuthenticator) Authenticate(r *http.Request) (AgentIdentity, error)
 	// This prevents validation errors that might occur before we check issuer/audience.
 	parsedToken, err := jwt.Parse(
 		[]byte(token),
-		jwt.WithKeySet(ja.keyset, jws.WithInferAlgorithmFromKey(true)),
+		jwt.WithKeySet(ja.currentKeyset(), jws.WithInferAlgorithmFromKey(true)),
 		jwt.WithVerify(true),
 		jwt.WithValidate(false),
 	)
 	if err != nil {
-		return AgentIdentity{}, ErrUnauthorized
+		// Signature verification failed. The most common cause in long-running
+		// deployments is issuer key rotation: the cached JWKS no longer
+		// contains the kid the token was signed with. Try a synchronous
+		// refresh and re-validate exactly once before declining.
+		if refreshErr := ja.refreshJWKS(r.Context()); refreshErr == nil {
+			parsedToken, err = jwt.Parse(
+				[]byte(token),
+				jwt.WithKeySet(ja.currentKeyset(), jws.WithInferAlgorithmFromKey(true)),
+				jwt.WithVerify(true),
+				jwt.WithValidate(false),
+			)
+		}
+		if err != nil {
+			return AgentIdentity{}, ErrUnauthorized
+		}
 	}
 
 	// Validate expiration manually
