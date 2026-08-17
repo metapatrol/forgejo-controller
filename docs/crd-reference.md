@@ -218,6 +218,7 @@ Creates a Forgejo repository under an organization or a user.
 | `spec.autoInit` | bool | ❌ | Initialize with README (default: `false`) |
 | `spec.topics` | []string | ❌ | Repository topics/labels |
 | `spec.ci.enabled` | bool | ❌ | Activate in Woodpecker CI |
+| `spec.actions.enabled` | bool | ❌ | Forgejo Actions unit (`has_actions`). Omit the whole `actions` block to leave the unit untouched |
 | `spec.collaborators[].userRef` | string | ❌ | PlatformUser CR name |
 | `spec.collaborators[].permission` | `read` / `write` / `admin` | ❌ | Access level |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete repo in Forgejo on CR deletion |
@@ -240,10 +241,19 @@ spec:
     - platform
   ci:
     enabled: true
+  # Forgejo Actions unit. Required before a ForgeActionSecret or
+  # ForgeActionVariable can target this repository — Forgejo answers 404 on the
+  # repo's Actions endpoints while the unit is off.
+  actions:
+    enabled: true
   collaborators:
     - userRef: alice
       permission: admin
 ```
+
+`spec.actions` is opt-in in both directions: omitting it leaves the unit as it is (so a
+repository switched on by hand keeps working), while `enabled: false` actively turns Actions
+off. `status.actionsEnabled` always reports the observed state, managed or not.
 
 ---
 

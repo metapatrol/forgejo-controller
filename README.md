@@ -73,7 +73,7 @@ graph TD
 | **TeamMember** | Cluster | Authoritative association: adds a PlatformUser to a named Forgejo team (which grants org membership) |
 | **ForgeOrganization** | Cluster | Forgejo organization |
 | **ForgeTeam** | Cluster | Team declaration in a Forgejo organization (permission, units, repo access). Membership is owned by TeamMember CRs. |
-| **ForgeRepository** | Cluster | Forgejo repository (org or personal, with CI activation and collaborators) |
+| **ForgeRepository** | Cluster | Forgejo repository (org or personal, with Woodpecker CI activation, Forgejo Actions unit and collaborators) |
 | **ForgeWebhook** | Cluster | Forgejo webhook on a repository or organization |
 | **ForgeActionSecret** | Cluster | Forgejo Actions secrets (`${{ secrets.NAME }}`) at user, organization or repository scope |
 | **ForgeActionVariable** | Cluster | Forgejo Actions variables (`${{ vars.NAME }}`) — the non-secret, readable counterpart |

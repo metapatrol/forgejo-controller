@@ -82,6 +82,12 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
 	}
 
+	// spec.actions is opt-in: leaving it unset keeps the unit as it is in Forgejo.
+	var hasActions *bool
+	if repo.Spec.Actions != nil {
+		hasActions = &repo.Spec.Actions.Enabled
+	}
+
 	// Ensure the repository exists in Forgejo.
 	result, err := forgeClient.EnsureRepo(ctx, forgejoAdapter.RepoSpec{
 		Owner:         ownerName,
@@ -92,6 +98,7 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		AutoInit:      repo.Spec.AutoInit,
 		Topics:        repo.Spec.Topics,
 		IsUserRepo:    isUserRepo,
+		HasActions:    hasActions,
 	})
 	if err != nil {
 		logger.Error(err, "failed to ensure ForgeRepository", "repo", repo.Name, "org", ownerName)
@@ -102,6 +109,11 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		}
 		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
 	}
+
+	// Record the observed state of the Actions unit, whether or not this CR
+	// manages it — it decides whether repository-scoped Actions secrets and
+	// variables can work at all.
+	repo.Status.ActionsEnabled = result.ActionsEnabled
 
 	// Handle Woodpecker CI activation if requested.
 	if repo.Spec.CI != nil && repo.Spec.CI.Enabled {

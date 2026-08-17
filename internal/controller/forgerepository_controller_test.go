@@ -266,3 +266,95 @@ func TestForgeRepositoryReconciler_ClientsNotReady(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, requeueNotReady, result.RequeueAfter)
 }
+
+// spec.actions is opt-in: without it the operator must not touch the unit, so a
+// repository switched on by hand in the web UI keeps working.
+func TestForgeRepositoryReconciler_ActionsUnsetLeavesUnitAlone(t *testing.T) {
+	repo := &platformv1alpha1.ForgeRepository{
+		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
+		Spec: platformv1alpha1.ForgeRepositorySpec{
+			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
+		},
+	}
+	fakeClient := newFakeClient(repo,
+		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+	)
+	fj := &mocks.ForgejoMock{
+		Called: mocks.ForgejoCalled{
+			// Forgejo reports the unit as on; the operator only records it.
+			EnsureRepoResult: forgejoAdapter.RepoResult{ID: 42, ActionsEnabled: true},
+		},
+	}
+	store := newStore(fj, &mocks.WoodpeckerMock{})
+
+	r := &ForgeRepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	_, err := reconcileRepoTwice(t, r, "my-repo")
+	require.NoError(t, err)
+
+	assert.Nil(t, fj.Called.EnsureRepoSpec.HasActions, "unmanaged unit must be passed as nil")
+
+	var updated platformv1alpha1.ForgeRepository
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated))
+	assert.True(t, updated.Status.ActionsEnabled, "observed unit state is reported even when unmanaged")
+}
+
+func TestForgeRepositoryReconciler_ActionsEnabled(t *testing.T) {
+	repo := &platformv1alpha1.ForgeRepository{
+		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
+		Spec: platformv1alpha1.ForgeRepositorySpec{
+			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
+			Actions:  &platformv1alpha1.ForgeRepositoryActionsSpec{Enabled: true},
+		},
+	}
+	fakeClient := newFakeClient(repo,
+		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+	)
+	fj := &mocks.ForgejoMock{
+		Called: mocks.ForgejoCalled{
+			EnsureRepoResult: forgejoAdapter.RepoResult{ID: 42, ActionsEnabled: true},
+		},
+	}
+	store := newStore(fj, &mocks.WoodpeckerMock{})
+
+	r := &ForgeRepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	_, err := reconcileRepoTwice(t, r, "my-repo")
+	require.NoError(t, err)
+
+	require.NotNil(t, fj.Called.EnsureRepoSpec.HasActions)
+	assert.True(t, *fj.Called.EnsureRepoSpec.HasActions)
+
+	var updated platformv1alpha1.ForgeRepository
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated))
+	assert.True(t, updated.Status.ActionsEnabled)
+}
+
+// Enabled: false is an instruction to switch the unit off, not to stop managing it.
+func TestForgeRepositoryReconciler_ActionsDisabled(t *testing.T) {
+	repo := &platformv1alpha1.ForgeRepository{
+		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
+		Spec: platformv1alpha1.ForgeRepositorySpec{
+			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
+			Actions:  &platformv1alpha1.ForgeRepositoryActionsSpec{Enabled: false},
+		},
+	}
+	fakeClient := newFakeClient(repo,
+		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+	)
+	fj := &mocks.ForgejoMock{
+		Called: mocks.ForgejoCalled{
+			EnsureRepoResult: forgejoAdapter.RepoResult{ID: 42, ActionsEnabled: false},
+		},
+	}
+	store := newStore(fj, &mocks.WoodpeckerMock{})
+
+	r := &ForgeRepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
+	_, err := reconcileRepoTwice(t, r, "my-repo")
+	require.NoError(t, err)
+
+	require.NotNil(t, fj.Called.EnsureRepoSpec.HasActions)
+	assert.False(t, *fj.Called.EnsureRepoSpec.HasActions)
+
+	var updated platformv1alpha1.ForgeRepository
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated))
+	assert.False(t, updated.Status.ActionsEnabled)
+}

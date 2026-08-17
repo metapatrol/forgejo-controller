@@ -35,6 +35,16 @@ type ForgeRepositorySpec struct {
 	// +optional
 	CI *ForgeRepositoryCISpec `json:"ci,omitempty"`
 
+	// Actions controls the repository's Forgejo Actions unit. Omitting the field
+	// leaves the unit untouched, so repositories switched on by hand keep working;
+	// setting it makes the operator enforce the value.
+	//
+	// Forgejo answers 404 on a repository's Actions endpoints while the unit is
+	// disabled, so a ForgeActionSecret or ForgeActionVariable scoped to this
+	// repository needs this enabled first.
+	// +optional
+	Actions *ForgeRepositoryActionsSpec `json:"actions,omitempty"`
+
 	// Collaborators defines users with direct access to this repository.
 	// Each entry references a PlatformUser by name and grants a permission level.
 	// +optional
@@ -75,6 +85,15 @@ type ForgeRepositoryCISpec struct {
 	Enabled bool `json:"enabled"`
 }
 
+// ForgeRepositoryActionsSpec configures the repository's Forgejo Actions unit.
+type ForgeRepositoryActionsSpec struct {
+	// Enabled turns the Actions unit on or off. Setting it to false disables
+	// Actions for the repository — it does not merely stop managing the unit;
+	// omit spec.actions entirely for that.
+	// +kubebuilder:default=true
+	Enabled bool `json:"enabled"`
+}
+
 // ForgeRepositoryStatus defines the observed state of ForgeRepository.
 type ForgeRepositoryStatus struct {
 	// Phase is the current lifecycle phase of the resource.
@@ -97,6 +116,11 @@ type ForgeRepositoryStatus struct {
 	// +optional
 	HTMLURL string `json:"htmlURL,omitempty"`
 
+	// ActionsEnabled reflects the state of the repository's Forgejo Actions unit
+	// as last observed in Forgejo.
+	// +optional
+	ActionsEnabled bool `json:"actionsEnabled,omitempty"`
+
 	// LastError holds the most recent error message from a failed reconciliation.
 	// +optional
 	LastError string `json:"lastError,omitempty"`
@@ -111,6 +135,7 @@ type ForgeRepositoryStatus struct {
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.ownerRef.name`
 // +kubebuilder:printcolumn:name="Private",type=boolean,JSONPath=`.spec.private`
+// +kubebuilder:printcolumn:name="Actions",type=boolean,JSONPath=`.status.actionsEnabled`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 

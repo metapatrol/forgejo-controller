@@ -179,9 +179,12 @@ type RepoSpec struct {
 	DefaultBranch string
 	// IsUserRepo indicates the owner is a user, not an organization.
 	// Uses AdminCreateRepo instead of CreateOrgRepo.
-	IsUserRepo    bool
-	AutoInit      bool
-	Topics        []string
+	IsUserRepo bool
+	AutoInit   bool
+	Topics     []string
+	// HasActions enforces the repository's Forgejo Actions unit. Nil leaves the
+	// unit as it is, which keeps repositories enabled by hand working.
+	HasActions *bool
 }
 
 // RepoResult holds the observed state after reconciliation.
@@ -189,6 +192,8 @@ type RepoResult struct {
 	ID      int64
 	HTMLURL string
 	Exists  bool
+	// ActionsEnabled is the observed state of the Actions unit.
+	ActionsEnabled bool
 }
 
 // GiteaClient implements Client using the Forgejo/Gitea SDK.
@@ -326,14 +331,31 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 				return RepoResult{}, fmt.Errorf("setting topics for %s/%s: %w", spec.Owner, spec.Name, err)
 			}
 		}
-		return RepoResult{ID: created.ID, HTMLURL: created.HTMLURL, Exists: true}, nil
+		// The create endpoints take no unit flags, so the Actions unit is a
+		// follow-up edit.
+		if spec.HasActions != nil && created.HasActions != *spec.HasActions {
+			updated, _, err := g.inner.EditRepo(spec.Owner, spec.Name, gitea.EditRepoOption{HasActions: spec.HasActions})
+			if err != nil {
+				return RepoResult{}, fmt.Errorf("setting actions unit for %s/%s: %w", spec.Owner, spec.Name, err)
+			}
+			created = updated
+		}
+		return RepoResult{ID: created.ID, HTMLURL: created.HTMLURL, Exists: true, ActionsEnabled: created.HasActions}, nil
 	}
 
+	edit := gitea.EditRepoOption{}
+	needsEdit := false
 	if repo.Description != spec.Description || repo.Private != spec.Private {
-		updated, _, err := g.inner.EditRepo(spec.Owner, spec.Name, gitea.EditRepoOption{
-			Description: &spec.Description,
-			Private:     &spec.Private,
-		})
+		edit.Description = &spec.Description
+		edit.Private = &spec.Private
+		needsEdit = true
+	}
+	if spec.HasActions != nil && repo.HasActions != *spec.HasActions {
+		edit.HasActions = spec.HasActions
+		needsEdit = true
+	}
+	if needsEdit {
+		updated, _, err := g.inner.EditRepo(spec.Owner, spec.Name, edit)
 		if err != nil {
 			return RepoResult{}, fmt.Errorf("updating repo %s/%s: %w", spec.Owner, spec.Name, err)
 		}
@@ -347,7 +369,7 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 		}
 	}
 
-	return RepoResult{ID: repo.ID, HTMLURL: repo.HTMLURL, Exists: true}, nil
+	return RepoResult{ID: repo.ID, HTMLURL: repo.HTMLURL, Exists: true, ActionsEnabled: repo.HasActions}, nil
 }
 
 // ArchiveRepo archives a Forgejo repository (soft delete on removal).

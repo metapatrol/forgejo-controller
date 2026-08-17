@@ -21,6 +21,9 @@ spec:
     - jsonPath: .spec.private
       name: Private
       type: boolean
+    - jsonPath: .status.actionsEnabled
+      name: Actions
+      type: boolean
     - jsonPath: .status.phase
       name: Phase
       type: string
@@ -53,6 +56,26 @@ spec:
             description: ForgeRepositorySpec defines the desired state of a Forgejo
               repository.
             properties:
+              actions:
+                description: |-
+                  Actions controls the repository's Forgejo Actions unit. Omitting the field
+                  leaves the unit untouched, so repositories switched on by hand keep working;
+                  setting it makes the operator enforce the value.
+
+                  Forgejo answers 404 on a repository's Actions endpoints while the unit is
+                  disabled, so a ForgeActionSecret or ForgeActionVariable scoped to this
+                  repository needs this enabled first.
+                properties:
+                  enabled:
+                    default: true
+                    description: |-
+                      Enabled turns the Actions unit on or off. Setting it to false disables
+                      Actions for the repository — it does not merely stop managing the unit;
+                      omit spec.actions entirely for that.
+                    type: boolean
+                required:
+                - enabled
+                type: object
               autoInit:
                 description: AutoInit initializes the repository with a README on
                   creation.
@@ -139,6 +162,11 @@ spec:
           status:
             description: ForgeRepositoryStatus defines the observed state of ForgeRepository.
             properties:
+              actionsEnabled:
+                description: |-
+                  ActionsEnabled reflects the state of the repository's Forgejo Actions unit
+                  as last observed in Forgejo.
+                type: boolean
               conditions:
                 description: Conditions represent the latest available observations
                   of the resource's state.
