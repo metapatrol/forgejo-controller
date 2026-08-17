@@ -1,3 +1,10 @@
+# [4.4.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.3.0...v4.4.0) (2026-08-17)
+
+
+### Features
+
+* manage the Forgejo Actions unit from ForgeRepository ([863319c](https://forgejo.metapatrol.local/platform/platform-operator/commit/863319c24c0ba90e01d262b6949168d434843ac0))
+
 # [4.3.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.2.1...v4.3.0) (2026-08-17)
 
 
