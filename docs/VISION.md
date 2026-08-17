@@ -38,6 +38,12 @@ The platform-operator manages resources across two external systems:
   auto-issue and lifecycle-manage per-user Personal Access Tokens
 - **Memberships** (`TeamMember`) — authoritative association of a user with a named
   Forgejo team (team membership transitively grants org membership)
+- **Actions secrets** (`ForgeActionSecret`) — sync K8s Secrets to Forgejo Actions
+  secrets at user, organization or repository scope. Forgejo has no instance-wide
+  Actions secret, so one CR can fan the same set out across several scopes.
+- **Actions variables** (`ForgeActionVariable`) — the non-secret counterpart
+  (`${{ vars.NAME }}`), sourced inline or from a ConfigMap. Values are readable,
+  so the operator compares before writing instead of overwriting blindly.
 
 ### CI — Woodpecker
 

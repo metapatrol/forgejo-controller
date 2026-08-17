@@ -20,6 +20,8 @@ rules:
       - cirepositorysecrets
       - cicronjobs
       - forgewebhooks
+      - forgeactionsecrets
+      - forgeactionvariables
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["metapatrol.local"]
     resources:
@@ -34,6 +36,8 @@ rules:
       - cirepositorysecrets/status
       - cicronjobs/status
       - forgewebhooks/status
+      - forgeactionsecrets/status
+      - forgeactionvariables/status
     verbs: ["get", "update", "patch"]
   - apiGroups: ["metapatrol.local"]
     resources:
@@ -48,11 +52,17 @@ rules:
       - cirepositorysecrets/finalizers
       - cicronjobs/finalizers
       - forgewebhooks/finalizers
+      - forgeactionsecrets/finalizers
+      - forgeactionvariables/finalizers
     verbs: ["update"]
   # Secrets (for token resolution + CI secret sync)
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get", "list", "watch", "create", "update", "delete"]
+  # ConfigMaps (for Actions variable values)
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
   # Events
   - apiGroups: [""]
     resources: ["events"]

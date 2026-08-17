@@ -4,12 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -80,7 +78,7 @@ func (r *CIGlobalSecretReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 
 	// Sync each secret entry.
 	for _, entry := range cgs.Spec.Secrets {
-		value, err := r.resolveSecretEntry(ctx, &cgs, entry)
+		value, err := resolveValue(ctx, r.Client, entry.Name, entry.Value, entry.ValueFrom)
 		if err != nil {
 			return r.failCIGlobalSecret(ctx, &cgs, fmt.Sprintf("resolving secret %q: %v", entry.Name, err))
 		}
@@ -102,56 +100,6 @@ func (r *CIGlobalSecretReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		operator.SetManagedObjects("CIGlobalSecret", len(cgsList.Items))
 	}
 	return ctrl.Result{}, nil
-}
-
-// resolveSecretEntry returns the string value for a SecretEntry.
-func (r *CIGlobalSecretReconciler) resolveSecretEntry(ctx context.Context, cgs *platformv1alpha1.CIGlobalSecret, entry platformv1alpha1.SecretEntry) (string, error) {
-	// Inline value.
-	if entry.Value != "" {
-		return entry.Value, nil
-	}
-
-	if entry.ValueFrom == nil {
-		return "", fmt.Errorf("secret entry %q has neither value nor valueFrom", entry.Name)
-	}
-
-	// From Kubernetes Secret.
-	if entry.ValueFrom.SecretRef != nil {
-		ns := clients.OperatorNamespace()
-		ref := entry.ValueFrom.SecretRef
-		var secret corev1.Secret
-		if err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: ref.Name}, &secret); err != nil {
-			return "", fmt.Errorf("getting secret %s/%s: %w", ns, ref.Name, err)
-		}
-		val, ok := secret.Data[ref.Key]
-		if !ok {
-			return "", fmt.Errorf("key %q not found in secret %s/%s", ref.Key, ns, ref.Name)
-		}
-		return string(val), nil
-	}
-
-	// From PlatformUser CR.
-	if entry.ValueFrom.PlatformUserRef != nil {
-		return r.resolvePlatformUserField(ctx, cgs, entry.ValueFrom.PlatformUserRef)
-	}
-
-	return "", fmt.Errorf("secret entry %q: valueFrom has neither secretRef nor platformUserRef", entry.Name)
-}
-
-// resolvePlatformUserField fetches a PlatformUser CR and extracts the requested field.
-func (r *CIGlobalSecretReconciler) resolvePlatformUserField(ctx context.Context, cgs *platformv1alpha1.CIGlobalSecret, ref *platformv1alpha1.PlatformUserField) (string, error) {
-	var pu platformv1alpha1.PlatformUser
-	if err := r.Get(ctx, types.NamespacedName{Name: ref.Name}, &pu); err != nil {
-		return "", fmt.Errorf("getting PlatformUser %q: %w", ref.Name, err)
-	}
-
-	switch ref.Field {
-	case "username":
-		return pu.Spec.Username, nil
-
-	default:
-		return "", fmt.Errorf("unknown PlatformUser field %q (supported: username)", ref.Field)
-	}
 }
 
 func (r *CIGlobalSecretReconciler) failCIGlobalSecret(ctx context.Context, cgs *platformv1alpha1.CIGlobalSecret, message string) (ctrl.Result, error) {

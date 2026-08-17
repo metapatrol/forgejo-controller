@@ -120,14 +120,14 @@ func (g *GiteaClient) doUserRequest(ctx context.Context, method, path, username,
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Accept", "application/json")
-	return g.userHTTPClient().Do(req)
+	return g.rawHTTPClient().Do(req)
 }
 
-// userHTTPClient returns an http.Client mirroring the adapter's TLS config so
-// that user-scoped basic-auth requests behave consistently with the SDK's
-// admin requests (e.g. self-signed CAs). Carries the same per-request timeout
-// as the admin client so a hung Forgejo backend can't stall a reconcile.
-func (g *GiteaClient) userHTTPClient() *http.Client {
+// rawHTTPClient returns an http.Client mirroring the adapter's TLS config so
+// that hand-rolled requests behave consistently with the SDK's requests (e.g.
+// self-signed CAs). Carries the same per-request timeout as the SDK client so a
+// hung Forgejo backend can't stall a reconcile.
+func (g *GiteaClient) rawHTTPClient() *http.Client {
 	c := &http.Client{Timeout: adapterHTTPTimeout}
 	if g.insecure {
 		c.Transport = &http.Transport{

@@ -34,11 +34,28 @@ type ForgejoCalled struct {
 		Username string
 		ID       int64
 	}
-	ListUserPATsResult []forgejo.UserPAT
-	Error              error
-	DeleteOrgCalled    []string
-	DeleteTeamCalled   []struct{ Org, Team string }
-	DeleteRepoCalled   []struct{ Org, Repo string }
+	ListUserPATsResult       []forgejo.UserPAT
+	Error                    error
+	DeleteOrgCalled          []string
+	DeleteTeamCalled         []struct{ Org, Team string }
+	DeleteRepoCalled         []struct{ Org, Repo string }
+	EnsureActionSecretCalled   []ActionCall
+	DeleteActionSecretCalled   []ActionCall
+	EnsureActionVariableCalled []ActionCall
+	DeleteActionVariableCalled []ActionCall
+	// ActionVariableValues seeds what Forgejo already holds, keyed by
+	// "<scope>/<name>" — the variable API is read-before-write, unlike secrets.
+	ActionVariableValues map[string]string
+	// ActionSecretError, when set, is returned by the Actions methods instead of
+	// Error, so a test can fail those calls in isolation.
+	ActionSecretError error
+}
+
+// ActionCall records one Actions secret or variable call made against the mock.
+type ActionCall struct {
+	Scope forgejo.ActionScope
+	Name  string
+	Value string
 }
 
 // ForgejoMock implements forgejo.Client for testing.
@@ -112,6 +129,57 @@ func (m *ForgejoMock) EnsureRepo(_ context.Context, spec forgejo.RepoSpec) (forg
 }
 
 func (m *ForgejoMock) ArchiveRepo(_ context.Context, _, _ string) error {
+	return m.Called.Error
+}
+
+func (m *ForgejoMock) EnsureActionSecret(_ context.Context, scope forgejo.ActionScope, name, value string) error {
+	m.Called.EnsureActionSecretCalled = append(m.Called.EnsureActionSecretCalled,
+		ActionCall{Scope: scope, Name: name, Value: value})
+	return m.actionError()
+}
+
+func (m *ForgejoMock) DeleteActionSecret(_ context.Context, scope forgejo.ActionScope, name string) error {
+	m.Called.DeleteActionSecretCalled = append(m.Called.DeleteActionSecretCalled,
+		ActionCall{Scope: scope, Name: name})
+	return m.actionError()
+}
+
+// EnsureActionVariable mimics the real read-before-write behaviour: it reports
+// changed=false when the seeded value already matches.
+func (m *ForgejoMock) EnsureActionVariable(_ context.Context, scope forgejo.ActionScope, name, value string) (bool, error) {
+	m.Called.EnsureActionVariableCalled = append(m.Called.EnsureActionVariableCalled,
+		ActionCall{Scope: scope, Name: name, Value: value})
+	if err := m.actionError(); err != nil {
+		return false, err
+	}
+	path, _ := scope.ScopePath()
+	key := path + "/" + name
+	if current, ok := m.Called.ActionVariableValues[key]; ok && current == value {
+		return false, nil
+	}
+	if m.Called.ActionVariableValues == nil {
+		m.Called.ActionVariableValues = map[string]string{}
+	}
+	m.Called.ActionVariableValues[key] = value
+	return true, nil
+}
+
+func (m *ForgejoMock) DeleteActionVariable(_ context.Context, scope forgejo.ActionScope, name string) error {
+	m.Called.DeleteActionVariableCalled = append(m.Called.DeleteActionVariableCalled,
+		ActionCall{Scope: scope, Name: name})
+	if err := m.actionError(); err != nil {
+		return err
+	}
+	path, _ := scope.ScopePath()
+	delete(m.Called.ActionVariableValues, path+"/"+name)
+	return nil
+}
+
+// actionError returns the Actions-specific error if set, otherwise the generic one.
+func (m *ForgejoMock) actionError() error {
+	if m.Called.ActionSecretError != nil {
+		return m.Called.ActionSecretError
+	}
 	return m.Called.Error
 }
 
@@ -226,8 +294,6 @@ func (m *WoodpeckerMock) DeleteUser(_ context.Context, login string) error {
 	m.DeleteUserCalled = append(m.DeleteUserCalled, login)
 	return m.DeleteUserError
 }
-
-
 
 func (m *ForgejoMock) EnsureRepoWebhook(_ context.Context, _, _ string, _ forgejo.WebhookSpec) (int64, error) {
 	return 1, nil

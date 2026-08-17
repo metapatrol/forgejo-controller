@@ -110,6 +110,25 @@ type Client interface {
 	// ListCollaborators returns the usernames of all collaborators on a repository.
 	ListCollaborators(ctx context.Context, owner, repo string) ([]string, error)
 
+	// --- Forgejo Actions secrets and variables ---
+
+	// EnsureActionSecret creates or updates a Forgejo Actions secret in the given
+	// scope. Values are write-only in Forgejo, so this always writes.
+	EnsureActionSecret(ctx context.Context, scope ActionScope, name, value string) error
+
+	// DeleteActionSecret removes an Actions secret from the given scope.
+	// Idempotent: returns nil if the secret (or its scope) is already gone.
+	DeleteActionSecret(ctx context.Context, scope ActionScope, name string) error
+
+	// EnsureActionVariable creates or updates a Forgejo Actions variable in the
+	// given scope. Variable values are readable, so the current value is compared
+	// first; changed reports whether Forgejo was actually written to.
+	EnsureActionVariable(ctx context.Context, scope ActionScope, name, value string) (changed bool, err error)
+
+	// DeleteActionVariable removes an Actions variable from the given scope.
+	// Idempotent: returns nil if the variable (or its scope) is already gone.
+	DeleteActionVariable(ctx context.Context, scope ActionScope, name string) error
+
 	// --- Webhook management ---
 
 	EnsureRepoWebhook(ctx context.Context, owner, repo string, opts WebhookSpec) (int64, error)
@@ -179,6 +198,12 @@ type GiteaClient struct {
 	// (notably the per-user PAT endpoints that need Basic Auth as that user).
 	baseURL  string
 	insecure bool
+	// admin credentials are retained for endpoints the SDK does not implement at
+	// all (the Actions secret endpoints), which we call over plain HTTP with the
+	// same authentication the SDK client uses.
+	adminToken    string
+	adminUsername string
+	adminPassword string
 }
 
 // New creates a new GiteaClient from the given config.
@@ -206,7 +231,14 @@ func New(cfg Config) (*GiteaClient, error) {
 	if err != nil {
 		return nil, fmt.Errorf("creating forgejo client: %w", err)
 	}
-	return &GiteaClient{inner: c, baseURL: cfg.URL, insecure: cfg.Insecure}, nil
+	return &GiteaClient{
+		inner:         c,
+		baseURL:       cfg.URL,
+		insecure:      cfg.Insecure,
+		adminToken:    cfg.AdminToken,
+		adminUsername: cfg.Username,
+		adminPassword: cfg.Password,
+	}, nil
 }
 
 // EnsureUser creates the user if it does not exist.

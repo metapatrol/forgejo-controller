@@ -26,6 +26,8 @@ graph TD
         FT["ForgeTeam"]
         FR["ForgeRepository"]
         FW["ForgeWebhook"]
+        FAS["ForgeActionSecret"]
+        FAV["ForgeActionVariable"]
     end
 
     subgraph CI
@@ -54,13 +56,15 @@ graph TD
     FR -->|"repo + CI activation"| Forgejo
     FR -->|"activate repo"| Woodpecker
     FW -->|"webhook"| Forgejo
+    FAS -->|"Actions secrets"| Forgejo
+    FAV -->|"Actions variables"| Forgejo
     CGS -->|"global secret"| Woodpecker
     COS -->|"org secret"| Woodpecker
     CRS -->|"repo secret"| Woodpecker
     CCJ -->|"cron job"| Woodpecker
 ```
 
-## CRDs (11)
+## CRDs (13)
 
 | CRD | Scope | Description |
 |---|---|---|
@@ -71,6 +75,8 @@ graph TD
 | **ForgeTeam** | Cluster | Team declaration in a Forgejo organization (permission, units, repo access). Membership is owned by TeamMember CRs. |
 | **ForgeRepository** | Cluster | Forgejo repository (org or personal, with CI activation and collaborators) |
 | **ForgeWebhook** | Cluster | Forgejo webhook on a repository or organization |
+| **ForgeActionSecret** | Cluster | Forgejo Actions secrets (`${{ secrets.NAME }}`) at user, organization or repository scope |
+| **ForgeActionVariable** | Cluster | Forgejo Actions variables (`${{ vars.NAME }}`) — the non-secret, readable counterpart |
 | **CIGlobalSecret** | Cluster | Woodpecker global (instance-level) secrets |
 | **CIOrganizationSecret** | Cluster | Woodpecker organization-scoped secret |
 | **CIRepositorySecret** | Cluster | Woodpecker repository-scoped secret |

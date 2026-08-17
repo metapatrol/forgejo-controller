@@ -452,3 +452,131 @@ spec:
   schedule: "0 2 * * *"
   branch: main
 ```
+
+---
+
+## ForgeActionSecret
+
+Manages **Forgejo Actions** secrets (`${{ secrets.NAME }}`). Unrelated to the `CI*`
+CRDs, which target Woodpecker.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `spec.scopes` | []Scope | ✅ | One or more scopes to write the secrets to (min 1) |
+| `spec.scopes[].organizationRef` | string | ❌ | Forgejo organization name |
+| `spec.scopes[].repositoryRef` | string | ❌ | Full repo name (`owner/name`) |
+| `spec.scopes[].userRef` | string | ❌ | `PlatformUser` name (falls back to a literal Forgejo username) |
+| `spec.secrets[].name` | string | ✅ | Secret name; Forgejo stores it upper-cased |
+| `spec.secrets[].value` | string | ❌ | Inline plaintext value |
+| `spec.secrets[].valueFrom.secretRef` | SecretKeySelector | ❌ | K8s Secret in the operator namespace |
+| `spec.secrets[].valueFrom.platformUserRef` | PlatformUserField | ❌ | Field of a `PlatformUser` (`username`) |
+| `spec.deletionPolicy` | Retain \| Delete | ❌ | Default `Delete` — a credential should not outlive its declaration |
+
+Exactly one reference per scope entry, and exactly one of `value` / `valueFrom`
+per secret entry; both are enforced by CEL rules in the CRD schema.
+
+### Scopes
+
+Forgejo offers Actions secrets at **user**, **organization** and **repository**
+scope — there is **no instance-wide secret** (unlike `CIGlobalSecret` in
+Woodpecker). A value that every pipeline needs is therefore expressed as one CR
+listing every organization; the operator writes the same set to each.
+
+| Scope | Endpoint | Notes |
+|---|---|---|
+| `organizationRef` | `/orgs/{org}/actions/secrets/{name}` | — |
+| `repositoryRef` | `/repos/{owner}/{repo}/actions/secrets/{name}` | Requires the repository's **Actions unit** to be enabled — Forgejo answers 404 otherwise |
+| `userRef` | `/user/actions/secrets/{name}` + `Sudo` header | The endpoint always acts on the caller, so the operator sudoes as the target user |
+
+### Behaviour
+
+- **Write-only.** Forgejo never returns secret values, so the operator stores a
+  hash per entry in `status.syncedScopes[].secrets[].hash` and rewrites only when
+  it changes — plus once every 15 minutes, which repairs secrets deleted out of
+  band in the web UI.
+- **Names are upper-cased** server-side, so `my_token` becomes `MY_TOKEN`. Two
+  entries differing only in case are rejected as duplicates.
+- **The CR owns what it lists.** Removing an entry deletes that secret in Forgejo;
+  removing a scope deletes everything this CR wrote there.
+- **Rotation is picked up.** The controller watches Kubernetes Secrets in the
+  operator namespace and re-syncs the resources referencing a changed one.
+
+### Example
+
+```yaml
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeActionSecret
+metadata:
+  name: shared-bot-token
+spec:
+  scopes:
+    - organizationRef: platform
+    - organizationRef: games
+    - userRef: automation
+  secrets:
+    - name: BOT_TOKEN
+      valueFrom:
+        secretRef:
+          name: automation-forgejo-token
+          key: token
+    - name: BOT_USERNAME
+      valueFrom:
+        platformUserRef:
+          name: automation
+          field: username
+```
+
+---
+
+## ForgeActionVariable
+
+Manages **Forgejo Actions** variables (`${{ vars.NAME }}`) — the non-secret counterpart to
+`ForgeActionSecret`.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `spec.scopes` | []Scope | ✅ | Same scope shape as `ForgeActionSecret` (min 1) |
+| `spec.variables[].name` | string | ✅ | Variable name; Forgejo stores it upper-cased |
+| `spec.variables[].value` | string | ❌ | Inline value — the common case |
+| `spec.variables[].valueFrom.configMapRef` | ConfigMapKeySelector | ❌ | ConfigMap in the operator namespace |
+| `spec.variables[].valueFrom.platformUserRef` | PlatformUserField | ❌ | Field of a `PlatformUser` (`username`) |
+| `spec.deletionPolicy` | Retain \| Delete | ❌ | Default `Delete` |
+
+There is deliberately **no `secretRef`**: a variable's value is readable through the API and
+printed in plain text in job logs. Anything that must not be readable belongs in a
+`ForgeActionSecret`.
+
+### Secrets vs. Variables
+
+The two APIs behave differently, which is why they are separate CRDs (verified against
+Forgejo 15.0.6):
+
+| | `ForgeActionSecret` | `ForgeActionVariable` |
+|---|---|---|
+| Workflow reference | `${{ secrets.NAME }}` | `${{ vars.NAME }}` |
+| Create | `PUT` → 201 | `POST` → 204, **409** if it exists |
+| Update | `PUT` → 204 | `PUT` → 204, **404** if it does not exist |
+| Read value | impossible | `GET` → `{name, data}` |
+| Drift detection | hash in status + rewrite every 15 min | exact compare against the stored value |
+| Log output | masked | plain text |
+
+### Example
+
+```yaml
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeActionVariable
+metadata:
+  name: platform-build-config
+spec:
+  scopes:
+    - organizationRef: platform
+    - organizationRef: games
+  variables:
+    - name: REGISTRY
+      value: zot.metapatrol.local
+    - name: REGION
+      valueFrom:
+        configMapRef:
+          name: build-settings
+          key: region
+```

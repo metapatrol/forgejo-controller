@@ -1,0 +1,30 @@
+---
+# Forgejo Actions variables — the non-secret half of Actions configuration.
+# Values are readable through the API and appear in plain text in job logs;
+# anything sensitive belongs in a ForgeActionSecret.
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeActionVariable
+metadata:
+  name: platform-build-config
+spec:
+  scopes:
+    - organizationRef: platform
+    - organizationRef: games
+  variables:
+    # Inline is the normal case for a variable.
+    - name: REGISTRY
+      value: zot.metapatrol.local
+    - name: DEFAULT_BRANCH
+      value: main
+    # From a ConfigMap in the operator namespace.
+    - name: REGION
+      valueFrom:
+        configMapRef:
+          name: build-settings
+          key: region
+    # From a PlatformUser field — the counterpart to the same source on secrets.
+    - name: BOT_USERNAME
+      valueFrom:
+        platformUserRef:
+          name: automation
+          field: username
