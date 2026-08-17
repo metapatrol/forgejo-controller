@@ -1,3 +1,10 @@
+# [4.3.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.2.1...v4.3.0) (2026-08-17)
+
+
+### Features
+
+* manage Forgejo Actions secrets and variables ([c4a5682](https://forgejo.metapatrol.local/platform/platform-operator/commit/c4a5682ff77c9b7f04d197df86ff5aeece45ca63))
+
 ## [4.2.1](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.2.0...v4.2.1) (2026-05-18)
 
 
