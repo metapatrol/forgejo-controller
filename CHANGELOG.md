@@ -1,3 +1,10 @@
+# [4.5.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.4.0...v4.5.0) (2026-08-18)
+
+
+### Features
+
+* manage the Forgejo administrator flag from PlatformUser ([83cc8ad](https://forgejo.metapatrol.local/platform/platform-operator/commit/83cc8ad2d956f305760d796baa7a7031188d372f))
+
 # [4.4.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.3.0...v4.4.0) (2026-08-17)
 
 
