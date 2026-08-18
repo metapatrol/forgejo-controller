@@ -104,6 +104,13 @@ func (r *PlatformUserReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		}
 	}
 
+	// --- Forgejo: administrator flag ---
+	if user.Spec.Admin != nil {
+		if err := r.ensureAdminFlag(ctx, &user, forgeClient); err != nil {
+			return r.fail(ctx, &user, err.Error())
+		}
+	}
+
 	// --- Woodpecker: provision service account if flagged ---
 	if user.Spec.ServiceAccount {
 		wpClient, err := r.Clients.Woodpecker()
@@ -143,6 +150,50 @@ func (r *PlatformUserReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		operator.SetManagedObjects("PlatformUser", len(userList.Items))
 	}
 	return ctrl.Result{}, nil
+}
+
+// ensureAdminFlag brings the Forgejo administrator flag in line with
+// spec.admin. It reads the current state first, both to avoid writing on every
+// reconcile and because the edit has to carry the account's login_name and
+// source_id back unchanged.
+func (r *PlatformUserReconciler) ensureAdminFlag(
+	ctx context.Context,
+	user *platformv1alpha1.PlatformUser,
+	forgeClient forgejoAdapter.Client,
+) error {
+	logger := log.FromContext(ctx)
+	desired := *user.Spec.Admin
+
+	account, err := forgeClient.GetUser(ctx, user.Spec.Username)
+	if err != nil {
+		return fmt.Errorf("reading admin flag: %w", err)
+	}
+
+	if account.IsAdmin == desired {
+		user.Status.Admin = &account.IsAdmin
+		return nil
+	}
+
+	// Demoting the last administrator would lock the instance out of its own
+	// admin API — including the operator, which could then no longer undo it.
+	if !desired {
+		admins, err := forgeClient.CountAdmins(ctx)
+		if err != nil {
+			return fmt.Errorf("counting administrators: %w", err)
+		}
+		if admins <= 1 {
+			return fmt.Errorf("refusing to demote %q: it is the last Forgejo administrator, "+
+				"promote another user first", user.Spec.Username)
+		}
+	}
+
+	if err := forgeClient.SetUserAdmin(ctx, account, desired); err != nil {
+		return fmt.Errorf("setting admin flag: %w", err)
+	}
+	logger.Info("Forgejo admin flag changed", "username", user.Spec.Username, "admin", desired)
+
+	user.Status.Admin = &desired
+	return nil
 }
 
 func (r *PlatformUserReconciler) fail(ctx context.Context, user *platformv1alpha1.PlatformUser, message string) (ctrl.Result, error) {

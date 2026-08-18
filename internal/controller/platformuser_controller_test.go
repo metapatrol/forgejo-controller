@@ -18,6 +18,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mocks"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -576,4 +577,124 @@ func TestPlatformUserReconciler_ForgejoTokenCustomScopes(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{"read:repository", "read:user"}, fj.Called.CreateUserPATArgs.Scopes)
+}
+
+// --- Forgejo administrator flag (spec.admin) ---
+
+func adminUserCR(name string, admin *bool) *platformv1alpha1.PlatformUser {
+	return &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username: name,
+			Email:    name + "@example.com",
+			Admin:    admin,
+		},
+	}
+}
+
+// Without spec.admin the operator must not even look at the flag — the field is
+// opt-in, like ForgeRepository.spec.actions.
+func TestPlatformUser_AdminUnsetIsNotManaged(t *testing.T) {
+	user := adminUserCR("alice", nil)
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newPlatformUserStore(fj)}
+	_, err := reconcileUserTwice(t, r, "alice")
+	require.NoError(t, err)
+
+	assert.Empty(t, fj.Called.SetUserAdminCalled)
+
+	var updated platformv1alpha1.PlatformUser
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "alice"}, &updated))
+	assert.Nil(t, updated.Status.Admin, "unmanaged flag must stay nil, not false")
+}
+
+func TestPlatformUser_AdminPromotion(t *testing.T) {
+	enabled := true
+	user := adminUserCR("alice", &enabled)
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
+		// The account carries an auth-source binding that the edit must preserve.
+		GetUserResult: forgejoAdapter.UserAccount{
+			Username: "alice", LoginName: "alice", SourceID: 3, IsAdmin: false,
+		},
+	}}
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newPlatformUserStore(fj)}
+	_, err := reconcileUserTwice(t, r, "alice")
+	require.NoError(t, err)
+
+	require.Len(t, fj.Called.SetUserAdminCalled, 1)
+	call := fj.Called.SetUserAdminCalled[0]
+	assert.True(t, call.Admin)
+	assert.Equal(t, "alice", call.Account.LoginName, "login_name must travel back unchanged")
+	assert.Equal(t, int64(3), call.Account.SourceID, "source_id must travel back unchanged")
+	assert.False(t, fj.Called.CountAdminsCalled, "promotion needs no last-admin check")
+
+	var updated platformv1alpha1.PlatformUser
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "alice"}, &updated))
+	require.NotNil(t, updated.Status.Admin)
+	assert.True(t, *updated.Status.Admin)
+}
+
+func TestPlatformUser_AdminAlreadyMatchingIsNoWrite(t *testing.T) {
+	enabled := true
+	user := adminUserCR("alice", &enabled)
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
+		GetUserResult: forgejoAdapter.UserAccount{Username: "alice", IsAdmin: true},
+	}}
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newPlatformUserStore(fj)}
+	_, err := reconcileUserTwice(t, r, "alice")
+	require.NoError(t, err)
+
+	assert.Empty(t, fj.Called.SetUserAdminCalled, "steady state must not write")
+}
+
+func TestPlatformUser_AdminDemotion(t *testing.T) {
+	disabled := false
+	user := adminUserCR("alice", &disabled)
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
+		GetUserResult:     forgejoAdapter.UserAccount{Username: "alice", LoginName: "alice", IsAdmin: true},
+		CountAdminsResult: 2,
+	}}
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newPlatformUserStore(fj)}
+	_, err := reconcileUserTwice(t, r, "alice")
+	require.NoError(t, err)
+
+	require.Len(t, fj.Called.SetUserAdminCalled, 1)
+	assert.False(t, fj.Called.SetUserAdminCalled[0].Admin)
+	assert.True(t, fj.Called.CountAdminsCalled)
+
+	var updated platformv1alpha1.PlatformUser
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "alice"}, &updated))
+	require.NotNil(t, updated.Status.Admin)
+	assert.False(t, *updated.Status.Admin)
+}
+
+// Demoting the last administrator locks the instance — and the operator — out of
+// the admin API, with no way back through the API itself.
+func TestPlatformUser_AdminDemotionOfLastAdminIsRefused(t *testing.T) {
+	disabled := false
+	user := adminUserCR("alice", &disabled)
+	fakeClient := newPlatformUserFakeClient(user)
+	fj := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
+		GetUserResult:     forgejoAdapter.UserAccount{Username: "alice", IsAdmin: true},
+		CountAdminsResult: 1,
+	}}
+
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newPlatformUserStore(fj)}
+	_, err := reconcileUserTwice(t, r, "alice")
+	require.NoError(t, err)
+
+	assert.Empty(t, fj.Called.SetUserAdminCalled, "the demotion must not be attempted")
+
+	var updated platformv1alpha1.PlatformUser
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "alice"}, &updated))
+	assert.Equal(t, phaseError, updated.Status.Phase)
+	assert.Contains(t, updated.Status.LastError, "last Forgejo administrator")
 }

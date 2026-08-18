@@ -1465,6 +1465,11 @@ func (in *PlatformUserSpec) DeepCopyInto(out *PlatformUserSpec) {
 		*out = new(SSHKeyGenSpec)
 		**out = **in
 	}
+	if in.Admin != nil {
+		in, out := &in.Admin, &out.Admin
+		*out = new(bool)
+		**out = **in
+	}
 	if in.Credentials != nil {
 		in, out := &in.Credentials, &out.Credentials
 		*out = new(CredentialsSecretSpec)
@@ -1500,6 +1505,11 @@ func (in *PlatformUserStatus) DeepCopyInto(out *PlatformUserStatus) {
 	if in.LastSyncedAt != nil {
 		in, out := &in.LastSyncedAt, &out.LastSyncedAt
 		*out = (*in).DeepCopy()
+	}
+	if in.Admin != nil {
+		in, out := &in.Admin, &out.Admin
+		*out = new(bool)
+		**out = **in
 	}
 }
 

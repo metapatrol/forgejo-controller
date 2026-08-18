@@ -74,6 +74,21 @@ type Client interface {
 	// operator-managed tokens after a status loss.
 	ListUserPATs(ctx context.Context, username, password string) ([]UserPAT, error)
 
+	// GetUser returns the current account state of a Forgejo user.
+	GetUser(ctx context.Context, username string) (UserAccount, error)
+
+	// SetUserAdmin promotes or demotes a Forgejo user, using the operator's own
+	// admin credentials (unlike the PAT calls, this endpoint is a plain admin
+	// operation and needs no Basic Auth as the target user).
+	//
+	// The account must be passed as read: Forgejo's user PATCH overwrites
+	// login_name and source_id with whatever the request carries, so dropping
+	// them clears the account's authentication source binding.
+	SetUserAdmin(ctx context.Context, user UserAccount, admin bool) error
+
+	// CountAdmins returns the number of Forgejo administrators.
+	CountAdmins(ctx context.Context) (int, error)
+
 	// --- Organization management ---
 
 	// EnsureOrg creates or updates a Forgejo organization to match the desired spec.

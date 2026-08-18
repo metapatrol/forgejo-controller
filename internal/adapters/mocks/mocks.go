@@ -34,11 +34,17 @@ type ForgejoCalled struct {
 		Username string
 		ID       int64
 	}
-	ListUserPATsResult       []forgejo.UserPAT
-	Error                    error
-	DeleteOrgCalled          []string
-	DeleteTeamCalled         []struct{ Org, Team string }
-	DeleteRepoCalled         []struct{ Org, Repo string }
+	ListUserPATsResult         []forgejo.UserPAT
+	GetUserResult              forgejo.UserAccount
+	GetUserError               error
+	SetUserAdminCalled         []SetUserAdminCall
+	SetUserAdminError          error
+	CountAdminsResult          int
+	CountAdminsCalled          bool
+	Error                      error
+	DeleteOrgCalled            []string
+	DeleteTeamCalled           []struct{ Org, Team string }
+	DeleteRepoCalled           []struct{ Org, Repo string }
 	EnsureActionSecretCalled   []ActionCall
 	DeleteActionSecretCalled   []ActionCall
 	EnsureActionVariableCalled []ActionCall
@@ -49,6 +55,12 @@ type ForgejoCalled struct {
 	// ActionSecretError, when set, is returned by the Actions methods instead of
 	// Error, so a test can fail those calls in isolation.
 	ActionSecretError error
+}
+
+// SetUserAdminCall records one admin flag change made against the mock.
+type SetUserAdminCall struct {
+	Account forgejo.UserAccount
+	Admin   bool
 }
 
 // ActionCall records one Actions secret or variable call made against the mock.
@@ -97,6 +109,27 @@ func (m *ForgejoMock) RevokeUserPAT(_ context.Context, username, _ string, id in
 
 func (m *ForgejoMock) ListUserPATs(_ context.Context, _, _ string) ([]forgejo.UserPAT, error) {
 	return m.Called.ListUserPATsResult, m.Called.Error
+}
+
+func (m *ForgejoMock) GetUser(_ context.Context, username string) (forgejo.UserAccount, error) {
+	if m.Called.GetUserError != nil {
+		return forgejo.UserAccount{}, m.Called.GetUserError
+	}
+	account := m.Called.GetUserResult
+	if account.Username == "" {
+		account.Username = username
+	}
+	return account, nil
+}
+
+func (m *ForgejoMock) SetUserAdmin(_ context.Context, user forgejo.UserAccount, admin bool) error {
+	m.Called.SetUserAdminCalled = append(m.Called.SetUserAdminCalled, SetUserAdminCall{Account: user, Admin: admin})
+	return m.Called.SetUserAdminError
+}
+
+func (m *ForgejoMock) CountAdmins(_ context.Context) (int, error) {
+	m.Called.CountAdminsCalled = true
+	return m.Called.CountAdminsResult, m.Called.Error
 }
 
 func (m *ForgejoMock) EnsureOrg(_ context.Context, spec forgejo.OrgSpec) error {

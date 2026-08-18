@@ -31,6 +31,16 @@ type PlatformUserSpec struct {
 	// +optional
 	ServiceAccount bool `json:"serviceAccount,omitempty"`
 
+	// Admin controls whether the user is a Forgejo administrator.
+	// Omitting the field leaves the current state untouched; setting it enforces
+	// the value in both directions.
+	//
+	// Forgejo checks the admin flag and the token scope independently: a token
+	// with read:admin only reaches the admin API if its owner also carries this
+	// flag. spec.forgejoToken.scopes covers the one half, this field the other.
+	// +optional
+	Admin *bool `json:"admin,omitempty"`
+
 	// Credentials configures where to store the generated Forgejo password.
 	// If set, the operator stores username + password in the referenced Secret.
 	// If the Secret already contains a "password" key, that password is used instead of generating one.
@@ -124,6 +134,12 @@ type PlatformUserStatus struct {
 	// ForgeUserCreated indicates whether the Forgejo user was created by this operator.
 	// +optional
 	ForgeUserCreated bool `json:"forgeUserCreated,omitempty"`
+
+	// Admin reflects the observed Forgejo administrator flag. It is only
+	// maintained while spec.admin is set — nil means the operator does not manage
+	// the flag and has not looked at it.
+	// +optional
+	Admin *bool `json:"admin,omitempty"`
 
 	// LastError holds the most recent error message from a failed reconciliation.
 	// +optional

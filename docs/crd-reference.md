@@ -64,6 +64,28 @@ Provisions a user identity in Forgejo (and Woodpecker for service accounts).
 | `spec.forgejoToken.secretRef.key` | string | ❌ | Key within the Secret (default: `token`) |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | What happens to the Forgejo user on CR deletion |
 
+### Forgejo Administrator Flag (`spec.admin`)
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `spec.admin` | bool | ❌ | Forgejo administrator flag. Omit the field to leave the flag untouched; set it to enforce the value in both directions |
+
+Forgejo checks the administrator flag and a token's scopes **independently**. A token carrying
+`read:admin` still gets a 403 from the admin API when its owner is not an administrator, and an
+administrator's token without `read:admin` is rejected just the same. `spec.forgejoToken.scopes`
+covers one half, `spec.admin` the other.
+
+Two safeguards are built in:
+
+- **Steady state does not write.** The operator reads the current flag and only patches on a
+  difference — and the edit carries the account's `login_name` and `source_id` back unchanged,
+  because Forgejo's user PATCH overwrites those fields with whatever the request contains
+  (an omitted `login_name` silently clears the stored one).
+- **The last administrator cannot be demoted.** Doing so would lock the instance out of its own
+  admin API, including the operator. The reconcile fails with a clear error instead.
+
+`status.admin` reports the observed flag while the field is managed, and stays `null` otherwise.
+
 ### Service Account Behaviour
 
 When `spec.serviceAccount: true`:

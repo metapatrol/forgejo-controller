@@ -56,6 +56,16 @@ spec:
             description: PlatformUserSpec defines the desired state of a platform
               user identity.
             properties:
+              admin:
+                description: |-
+                  Admin controls whether the user is a Forgejo administrator.
+                  Omitting the field leaves the current state untouched; setting it enforces
+                  the value in both directions.
+
+                  Forgejo checks the admin flag and the token scope independently: a token
+                  with read:admin only reaches the admin API if its owner also carries this
+                  flag. spec.forgejoToken.scopes covers the one half, this field the other.
+                type: boolean
               credentials:
                 description: |-
                   Credentials configures where to store the generated Forgejo password.
@@ -168,6 +178,12 @@ spec:
           status:
             description: PlatformUserStatus defines the observed state of PlatformUser.
             properties:
+              admin:
+                description: |-
+                  Admin reflects the observed Forgejo administrator flag. It is only
+                  maintained while spec.admin is set — nil means the operator does not manage
+                  the flag and has not looked at it.
+                type: boolean
               conditions:
                 description: Conditions represent the latest available observations
                   of the resource's state.
