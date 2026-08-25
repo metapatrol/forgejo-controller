@@ -28,6 +28,7 @@ graph TD
         FW["ForgeWebhook"]
         FAS["ForgeActionSecret"]
         FAV["ForgeActionVariable"]
+        FOA["ForgeOAuthApplication"]
     end
 
     subgraph CI
@@ -58,13 +59,14 @@ graph TD
     FW -->|"webhook"| Forgejo
     FAS -->|"Actions secrets"| Forgejo
     FAV -->|"Actions variables"| Forgejo
+    FOA -->|"OAuth2 app + client secret"| Forgejo
     CGS -->|"global secret"| Woodpecker
     COS -->|"org secret"| Woodpecker
     CRS -->|"repo secret"| Woodpecker
     CCJ -->|"cron job"| Woodpecker
 ```
 
-## CRDs (13)
+## CRDs (14)
 
 | CRD | Scope | Description |
 |---|---|---|
@@ -77,6 +79,7 @@ graph TD
 | **ForgeWebhook** | Cluster | Forgejo webhook on a repository or organization |
 | **ForgeActionSecret** | Cluster | Forgejo Actions secrets (`${{ secrets.NAME }}`) at user, organization or repository scope |
 | **ForgeActionVariable** | Cluster | Forgejo Actions variables (`${{ vars.NAME }}`) — the non-secret, readable counterpart |
+| **ForgeOAuthApplication** | Cluster | Forgejo OAuth2 application (Forgejo as an OIDC provider); publishes client ID, client secret and the OIDC endpoints as a K8s Secret |
 | **CIGlobalSecret** | Cluster | Woodpecker global (instance-level) secrets |
 | **CIOrganizationSecret** | Cluster | Woodpecker organization-scoped secret |
 | **CIRepositorySecret** | Cluster | Woodpecker repository-scoped secret |
@@ -216,7 +219,8 @@ After reconcile the operator creates these Secrets in the operator namespace:
 ## Auth Modes
 
 **Operator → Forgejo (admin):**
-- `Platform.spec.forgejo.tokenSecretRef` — admin API token (classic)
+- `Platform.spec.forgejo.tokenSecretRef` — admin API token (classic). Managing
+  `ForgeOAuthApplication` additionally requires the **`write:user`** scope on that token.
 - `Platform.spec.forgejo.credentialsSecretRef` — admin username/password (Basic Auth, for SOPS secrets)
 
 **Operator → Woodpecker:** `Platform.spec.woodpecker.tokenSecretRef` (admin Personal API Token)

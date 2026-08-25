@@ -111,6 +111,7 @@ func main() {
 		&controller.ForgeActionSecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 		&controller.ForgeActionVariableReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 		&controller.ForgeWebhookReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.ForgeOAuthApplicationReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 	}
 	for _, c := range controllers {
 		if err := c.SetupWithManager(mgr); err != nil {

@@ -2,6 +2,7 @@ package mocks
 
 import (
 	"context"
+	"fmt"
 
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/woodpecker"
@@ -55,6 +56,27 @@ type ForgejoCalled struct {
 	// ActionSecretError, when set, is returned by the Actions methods instead of
 	// Error, so a test can fail those calls in isolation.
 	ActionSecretError error
+
+	// OAuthApps is the mock's in-memory Forgejo state for OAuth2 applications,
+	// keyed by application ID. Seed it to model an application that already
+	// exists; the mock mirrors Forgejo's behaviour of only returning the client
+	// secret from writes.
+	OAuthApps            map[int64]forgejo.OAuthApp
+	CreateOAuthAppCalled []forgejo.OAuthAppSpec
+	UpdateOAuthAppCalled []OAuthAppCall
+	DeleteOAuthAppCalled []int64
+	// OAuthAppError, when set, is returned by the OAuth2 application methods
+	// instead of Error, so a test can fail those calls in isolation.
+	OAuthAppError error
+
+	oauthAppSeq    int64
+	oauthSecretSeq int64
+}
+
+// OAuthAppCall records one update against the mock's OAuth2 application store.
+type OAuthAppCall struct {
+	ID   int64
+	Spec forgejo.OAuthAppSpec
 }
 
 // SetUserAdminCall records one admin flag change made against the mock.
@@ -342,4 +364,106 @@ func (m *ForgejoMock) DeleteRepoWebhook(_ context.Context, _, _ string, _ int64)
 
 func (m *ForgejoMock) DeleteOrgWebhook(_ context.Context, _ string, _ int64) error {
 	return nil
+}
+
+// --- OAuth2 applications ---
+
+// FindOAuthApp looks the application up by name. Like Forgejo, the returned copy
+// carries no client secret.
+func (m *ForgejoMock) FindOAuthApp(_ context.Context, name string) (*forgejo.OAuthApp, error) {
+	if err := m.oauthErr(); err != nil {
+		return nil, err
+	}
+	for _, app := range m.Called.OAuthApps {
+		if app.Name == name {
+			return redactOAuthSecret(app), nil
+		}
+	}
+	return nil, nil
+}
+
+// GetOAuthApp looks the application up by ID, returning nil when it is gone.
+func (m *ForgejoMock) GetOAuthApp(_ context.Context, id int64) (*forgejo.OAuthApp, error) {
+	if err := m.oauthErr(); err != nil {
+		return nil, err
+	}
+	app, ok := m.Called.OAuthApps[id]
+	if !ok {
+		return nil, nil
+	}
+	return redactOAuthSecret(app), nil
+}
+
+// CreateOAuthApp registers a new application and returns it with a client secret.
+func (m *ForgejoMock) CreateOAuthApp(_ context.Context, spec forgejo.OAuthAppSpec) (forgejo.OAuthApp, error) {
+	if err := m.oauthErr(); err != nil {
+		return forgejo.OAuthApp{}, err
+	}
+	m.Called.CreateOAuthAppCalled = append(m.Called.CreateOAuthAppCalled, spec)
+	m.Called.oauthAppSeq++
+	id := m.Called.oauthAppSeq
+	app := forgejo.OAuthApp{
+		ID:                 id,
+		Name:               spec.Name,
+		ClientID:           fmt.Sprintf("client-%d", id),
+		ClientSecret:       m.nextOAuthSecret(),
+		RedirectURIs:       append([]string(nil), spec.RedirectURIs...),
+		ConfidentialClient: spec.ConfidentialClient,
+	}
+	m.storeOAuthApp(app)
+	return app, nil
+}
+
+// UpdateOAuthApp rewrites the registration and regenerates the client secret,
+// exactly as Forgejo's PATCH does.
+func (m *ForgejoMock) UpdateOAuthApp(_ context.Context, id int64, spec forgejo.OAuthAppSpec) (forgejo.OAuthApp, error) {
+	if err := m.oauthErr(); err != nil {
+		return forgejo.OAuthApp{}, err
+	}
+	m.Called.UpdateOAuthAppCalled = append(m.Called.UpdateOAuthAppCalled, OAuthAppCall{ID: id, Spec: spec})
+	existing, ok := m.Called.OAuthApps[id]
+	if !ok {
+		return forgejo.OAuthApp{}, fmt.Errorf("oauth2 application %d not found", id)
+	}
+	existing.Name = spec.Name
+	existing.RedirectURIs = append([]string(nil), spec.RedirectURIs...)
+	existing.ConfidentialClient = spec.ConfidentialClient
+	existing.ClientSecret = m.nextOAuthSecret()
+	m.storeOAuthApp(existing)
+	return existing, nil
+}
+
+// DeleteOAuthApp removes the application; deleting a missing one is not an error.
+func (m *ForgejoMock) DeleteOAuthApp(_ context.Context, id int64) error {
+	if err := m.oauthErr(); err != nil {
+		return err
+	}
+	m.Called.DeleteOAuthAppCalled = append(m.Called.DeleteOAuthAppCalled, id)
+	delete(m.Called.OAuthApps, id)
+	return nil
+}
+
+func (m *ForgejoMock) oauthErr() error {
+	if m.Called.OAuthAppError != nil {
+		return m.Called.OAuthAppError
+	}
+	return m.Called.Error
+}
+
+func (m *ForgejoMock) nextOAuthSecret() string {
+	m.Called.oauthSecretSeq++
+	return fmt.Sprintf("secret-%d", m.Called.oauthSecretSeq)
+}
+
+func (m *ForgejoMock) storeOAuthApp(app forgejo.OAuthApp) {
+	if m.Called.OAuthApps == nil {
+		m.Called.OAuthApps = map[int64]forgejo.OAuthApp{}
+	}
+	m.Called.OAuthApps[app.ID] = app
+}
+
+// redactOAuthSecret models Forgejo returning an empty client_secret on reads.
+func redactOAuthSecret(app forgejo.OAuthApp) *forgejo.OAuthApp {
+	app.ClientSecret = ""
+	return &app
 }

@@ -1,0 +1,40 @@
+---
+# Forgejo OAuth2 application — the client registration that lets another service
+# authenticate its users against Forgejo (Forgejo acts as the OIDC provider).
+#
+# The operator writes client_id, client_secret and the OIDC endpoints into a
+# Kubernetes Secret in the operator namespace. Forgejo only ever returns the
+# client secret once, so that Secret is the single copy: delete it and the
+# operator rotates the credentials to regenerate one.
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeOAuthApplication
+metadata:
+  name: grafana
+spec:
+  # Optional — defaults to metadata.name. This is the name shown in Forgejo and
+  # the handle the operator adopts an existing application by.
+  name: Grafana
+  redirectURIs:
+    - https://grafana.metapatrol.local/login/generic_oauth
+  # Server-side client that can hold a secret. Set to false for SPAs, CLIs and
+  # mobile apps, which authenticate with PKCE instead.
+  confidentialClient: true
+  # Optional — defaults to "<metadata.name>-oauth".
+  secretRef:
+    name: grafana-oidc
+---
+# A public client: no usable client secret, PKCE instead. The operator still
+# writes the Secret; consumers just use clientID and the endpoints from it.
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeOAuthApplication
+metadata:
+  name: platform-cli
+spec:
+  redirectURIs:
+    - http://127.0.0.1:8085/callback
+    - http://localhost:8085/callback
+  confidentialClient: false
+  # Keep the application in Forgejo when the CR goes away. The default is
+  # Delete — a client registration is a credential and should not outlive its
+  # declaration.
+  deletionPolicy: Retain

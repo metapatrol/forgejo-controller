@@ -4,7 +4,10 @@
 // Required environment variables:
 //
 //	FORGEJO_URL      — base URL of the Forgejo instance (e.g. https://forgejo.example.com)
-//	FORGEJO_TOKEN    — Forgejo admin API token
+//	FORGEJO_TOKEN    — Forgejo admin API token, or FORGEJO_USERNAME + FORGEJO_PASSWORD
+//	                   for Basic Auth (the mode a SOPS-managed Platform uses). A token
+//	                   additionally needs the write:user scope for the OAuth2
+//	                   application endpoints.
 //	WOODPECKER_URL   — base URL of the Woodpecker CI instance
 //	WOODPECKER_TOKEN — Woodpecker API token
 //
@@ -30,17 +33,23 @@ func skipUnlessIntegration(t *testing.T) {
 }
 
 // forgejoClient returns a Forgejo client configured from environment variables.
-// It skips the test if the required environment variables are not set.
+// Either authentication mode the adapter supports works: FORGEJO_TOKEN, or
+// FORGEJO_USERNAME + FORGEJO_PASSWORD for Basic Auth. It skips the test if
+// neither is configured.
 func forgejoClient(t *testing.T) forgejo.Client {
 	t.Helper()
 	url := os.Getenv("FORGEJO_URL")
 	token := os.Getenv("FORGEJO_TOKEN")
-	if url == "" || token == "" {
-		t.Skip("skipping: FORGEJO_URL and FORGEJO_TOKEN must be set")
+	username := os.Getenv("FORGEJO_USERNAME")
+	password := os.Getenv("FORGEJO_PASSWORD")
+	if url == "" || (token == "" && (username == "" || password == "")) {
+		t.Skip("skipping: FORGEJO_URL plus FORGEJO_TOKEN or FORGEJO_USERNAME/FORGEJO_PASSWORD must be set")
 	}
 	c, err := forgejo.New(forgejo.Config{
 		URL:        url,
 		AdminToken: token,
+		Username:   username,
+		Password:   password,
 		Insecure:   true,
 	})
 	if err != nil {

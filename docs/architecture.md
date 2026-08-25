@@ -27,6 +27,7 @@ graph TB
                 ForgeTeam["ForgeTeam"]
                 ForgeRepo["ForgeRepository"]
                 ForgeWebhook["ForgeWebhook"]
+                ForgeOAuthApp["ForgeOAuthApplication"]
             end
 
             subgraph "CI Secret CRDs"
@@ -55,6 +56,7 @@ graph TB
     platformd -->|reconciles| CIRepo
     platformd -->|reconciles| CICronJob
     platformd -->|reconciles| ForgeWebhook
+    platformd -->|reconciles| ForgeOAuthApp
 
     %% Platform is root config
     Platform -.->|provides clients to| platformd
@@ -83,6 +85,7 @@ The operator runs one reconciler per CRD kind. All reconcilers share a single
 | `ForgeOrganizationReconciler` | `ForgeOrganization` | Forgejo | `EnsureOrg` |
 | `ForgeTeamReconciler` | `ForgeTeam` | Forgejo | `EnsureTeam` (team declaration only — no member sync) |
 | `ForgeRepositoryReconciler` | `ForgeRepository` | Forgejo, Woodpecker | `EnsureRepo`, `EnsureRepoActive` |
+| `ForgeOAuthApplicationReconciler` | `ForgeOAuthApplication` | Forgejo | `FindOAuthApp`/`CreateOAuthApp`/`UpdateOAuthApp` — drift-gated, because every update regenerates the client secret |
 | `CIGlobalSecretReconciler` | `CIGlobalSecret` | Woodpecker | `EnsureGlobalSecret` (multi-secret) |
 | `CIOrganizationSecretReconciler` | `CIOrganizationSecret` | Woodpecker | `EnsureSecret` (org-scoped) |
 | `CIRepositorySecretReconciler` | `CIRepositorySecret` | Woodpecker | `EnsureSecret` (repo-scoped) |

@@ -125,3 +125,79 @@ func TestForgejoEnsureTeam(t *testing.T) {
 	require.NoError(t, err, "EnsureTeam should be idempotent")
 	assert.Equal(t, teamID, teamID2, "team ID should be the same on second call")
 }
+
+// TestForgejoOAuthApplication exercises the full OAuth2 application lifecycle
+// against a real Forgejo instance and pins the two API properties the controller
+// is built around: reads never return the client secret, and an update
+// regenerates it.
+func TestForgejoOAuthApplication(t *testing.T) {
+	skipUnlessIntegration(t)
+	ctx := context.Background()
+	client := forgejoClient(t)
+
+	name := fmt.Sprintf("integration-test-oauth-%d", time.Now().Unix())
+	spec := forgejo.OAuthAppSpec{
+		Name:               name,
+		RedirectURIs:       []string{"https://integration.example.com/callback"},
+		ConfidentialClient: true,
+	}
+
+	created, err := client.CreateOAuthApp(ctx, spec)
+	require.NoError(t, err, "CreateOAuthApp should not return an error")
+	require.NotZero(t, created.ID)
+	assert.NotEmpty(t, created.ClientID, "the client ID comes back on create")
+	assert.NotEmpty(t, created.ClientSecret, "the client secret only comes back on create")
+
+	t.Cleanup(func() {
+		if err := client.DeleteOAuthApp(ctx, created.ID); err != nil {
+			t.Logf("cleanup: deleting oauth2 application %d: %v", created.ID, err)
+		}
+	})
+
+	fetched, err := client.GetOAuthApp(ctx, created.ID)
+	require.NoError(t, err)
+	require.NotNil(t, fetched)
+	assert.Equal(t, created.ClientID, fetched.ClientID)
+	assert.Equal(t, spec.RedirectURIs, fetched.RedirectURIs)
+	assert.Empty(t, fetched.ClientSecret,
+		"a read must not return the secret — the controller's whole design rests on this")
+
+	found, err := client.FindOAuthApp(ctx, name)
+	require.NoError(t, err)
+	require.NotNil(t, found, "the application must be discoverable by name for adoption")
+	assert.Equal(t, created.ID, found.ID)
+
+	updated, err := client.UpdateOAuthApp(ctx, created.ID, forgejo.OAuthAppSpec{
+		Name:               name,
+		RedirectURIs:       append(spec.RedirectURIs, "https://integration.example.com/other"),
+		ConfidentialClient: true,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, created.ClientID, updated.ClientID, "the client ID survives an update")
+	assert.NotEmpty(t, updated.ClientSecret)
+	assert.NotEqual(t, created.ClientSecret, updated.ClientSecret,
+		"Forgejo regenerates the client secret on every update")
+	assert.Len(t, updated.RedirectURIs, 2)
+
+	require.NoError(t, client.DeleteOAuthApp(ctx, created.ID))
+	gone, err := client.GetOAuthApp(ctx, created.ID)
+	require.NoError(t, err)
+	assert.Nil(t, gone, "a deleted application reads back as nil, not as an error")
+	assert.NoError(t, client.DeleteOAuthApp(ctx, created.ID), "deletion is idempotent")
+}
+
+// TestForgejoOAuthApplicationMissing pins the lookup contract the controller
+// relies on when its recorded application ID no longer resolves.
+func TestForgejoOAuthApplicationMissing(t *testing.T) {
+	skipUnlessIntegration(t)
+	ctx := context.Background()
+	client := forgejoClient(t)
+
+	app, err := client.GetOAuthApp(ctx, 999999999)
+	require.NoError(t, err, "a missing application is not an error")
+	assert.Nil(t, app)
+
+	found, err := client.FindOAuthApp(ctx, fmt.Sprintf("no-such-app-%d", time.Now().UnixNano()))
+	require.NoError(t, err)
+	assert.Nil(t, found)
+}

@@ -144,6 +144,27 @@ type Client interface {
 	// Idempotent: returns nil if the variable (or its scope) is already gone.
 	DeleteActionVariable(ctx context.Context, scope ActionScope, name string) error
 
+	// --- OAuth2 applications (Forgejo as an OIDC provider) ---
+
+	// FindOAuthApp returns the OAuth2 application with the given name, or nil if
+	// no application by that name exists.
+	FindOAuthApp(ctx context.Context, name string) (*OAuthApp, error)
+
+	// GetOAuthApp returns the OAuth2 application with the given ID, or nil if it
+	// no longer exists.
+	GetOAuthApp(ctx context.Context, id int64) (*OAuthApp, error)
+
+	// CreateOAuthApp registers a new OAuth2 application. The returned client
+	// secret is the only copy Forgejo hands out.
+	CreateOAuthApp(ctx context.Context, spec OAuthAppSpec) (OAuthApp, error)
+
+	// UpdateOAuthApp rewrites an application's registration. Forgejo regenerates
+	// the client secret as part of every update, invalidating the previous one.
+	UpdateOAuthApp(ctx context.Context, id int64, spec OAuthAppSpec) (OAuthApp, error)
+
+	// DeleteOAuthApp removes an OAuth2 application. Idempotent.
+	DeleteOAuthApp(ctx context.Context, id int64) error
+
 	// --- Webhook management ---
 
 	EnsureRepoWebhook(ctx context.Context, owner, repo string, opts WebhookSpec) (int64, error)

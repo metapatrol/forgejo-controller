@@ -44,6 +44,11 @@ The platform-operator manages resources across two external systems:
 - **Actions variables** (`ForgeActionVariable`) — the non-secret counterpart
   (`${{ vars.NAME }}`), sourced inline or from a ConfigMap. Values are readable,
   so the operator compares before writing instead of overwriting blindly.
+- **OAuth2 applications** (`ForgeOAuthApplication`) — client registrations that turn
+  Forgejo into the OIDC provider for the rest of the platform. Client ID, client
+  secret and the OIDC endpoints land in a K8s Secret. Forgejo hands the secret out
+  exactly once and regenerates it on every update, so the operator writes only on
+  real drift — a steady-state reconcile never rotates.
 
 ### CI — Woodpecker
 

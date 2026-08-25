@@ -612,3 +612,142 @@ spec:
           name: build-settings
           key: region
 ```
+
+---
+
+## ForgeOAuthApplication
+
+Manages a **Forgejo OAuth2 application** — the client registration that lets another service
+use Forgejo as its OAuth2/OIDC provider (Grafana, oauth2-proxy, Woodpecker, Mattermost, …) —
+and publishes the resulting credentials as a Kubernetes Secret.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `spec.name` | string | ❌ | Application name in Forgejo. Defaults to `metadata.name` |
+| `spec.redirectURIs` | []string | ✅ | Allowed OAuth2 callback URLs (min 1, max 32) |
+| `spec.confidentialClient` | bool | ❌ | Default `true`. `false` for public clients (SPA, CLI, mobile) that use PKCE |
+| `spec.secretRef.name` | string | ❌ | Secret holding the credentials. Defaults to `<metadata.name>-oauth` |
+| `spec.deletionPolicy` | Retain \| Delete | ❌ | Default `Delete` |
+
+| Status field | Description |
+|---|---|
+| `status.applicationID` | Numeric Forgejo application ID |
+| `status.clientID` | Public OAuth2 client ID (not a secret) |
+| `status.secretName` | Secret holding the credentials |
+| `status.clientSecretRotatedAt` | When the client secret was last regenerated |
+
+### The Generated Secret
+
+The Secret is created in the operator namespace with a fixed set of keys, so a consumer can
+pick what it needs with a `secretKeyRef` without having to learn the Forgejo URL separately:
+
+| Key | Content |
+|---|---|
+| `clientID` | OAuth2 client ID |
+| `clientSecret` | OAuth2 client secret |
+| `issuer` | Forgejo base URL from `Platform.spec.forgejo.url` |
+| `authorizationURL` | `<issuer>/login/oauth/authorize` |
+| `tokenURL` | `<issuer>/login/oauth/access_token` |
+| `userinfoURL` | `<issuer>/login/oauth/userinfo` |
+| `jwksURL` | `<issuer>/login/oauth/keys` |
+| `discoveryURL` | `<issuer>/.well-known/openid-configuration` |
+
+### Client Secret Lifecycle
+
+Forgejo returns the client secret **exactly once**, in the response to the create and update
+calls — a read returns it empty. Its update endpoint is documented as *"this includes
+regenerating the client secret"*, so **every update is a rotation** that invalidates the value
+consumers currently hold.
+
+The operator therefore treats the generated Secret as the only copy and writes to Forgejo only
+when it has to:
+
+| Situation | Operator action | Secret rotated |
+|---|---|---|
+| Application does not exist | create | yes (first issue) |
+| Application exists, spec matches, Secret intact | nothing | no |
+| `spec` changed (name, redirect URIs, confidential flag) | update | **yes** |
+| Application edited in the Forgejo web UI | update, correcting the drift | **yes** |
+| Credentials Secret deleted | update, to obtain a fresh secret | **yes** |
+| `Platform.spec.forgejo.url` changed | rewrite the endpoint keys only | no |
+| `spec.secretRef.name` changed | write the new Secret, delete the previous one | no |
+
+A steady-state reconcile never rotates. Redirect URIs are compared as a set, so reordering
+them costs nothing. Deleting the credentials Secret is the supported way to rotate on
+purpose — the operator notices immediately (it watches the Secret) and writes a new one.
+
+Drift is re-checked every 30 minutes.
+
+### Ownership and Adoption
+
+Forgejo exposes OAuth2 applications only under `/user/applications/oauth2`, so an application
+always belongs to the account that created it. The operator uses its own admin credentials
+from `Platform.spec.forgejo`, which means every managed application is owned by that admin
+account. Both authentication modes work here — unlike the per-user PAT endpoints, this one
+accepts an admin token as well as Basic Auth.
+
+> **Token scope:** a Platform configured with `spec.forgejo.tokenSecretRef` needs
+> **`write:user`** on that admin token. Without it Forgejo answers
+> `token does not have at least one of required scope(s): [write:user]` on create and update,
+> while reads still succeed — the resource goes to `phase: Error` with that message in
+> `status.lastError`. `credentialsSecretRef` (Basic Auth) carries no scope restriction.
+
+Two resources claiming the same application name are **both** rejected with
+`phase: Error` — whichever reconciles first is arbitrary, and letting either win would leave
+the two rotating each other's client secret away on every pass.
+
+On first reconcile the operator adopts an existing application whose name matches `spec.name`
+instead of creating a duplicate. Because Forgejo will not hand out the existing secret again,
+**adoption rotates it once**; the consumer has to be pointed at the operator-managed Secret as
+part of that one-time migration. An application deleted in the web UI is recreated on the next
+reconcile, with a new client ID.
+
+### Example
+
+```yaml
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeOAuthApplication
+metadata:
+  name: grafana
+spec:
+  name: Grafana
+  redirectURIs:
+    - https://grafana.metapatrol.local/login/generic_oauth
+  confidentialClient: true
+  secretRef:
+    name: grafana-oidc
+```
+
+Consumed by a Grafana deployment:
+
+```yaml
+env:
+  - name: GF_AUTH_GENERIC_OAUTH_CLIENT_ID
+    valueFrom:
+      secretKeyRef: { name: grafana-oidc, key: clientID }
+  - name: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef: { name: grafana-oidc, key: clientSecret }
+  - name: GF_AUTH_GENERIC_OAUTH_AUTH_URL
+    valueFrom:
+      secretKeyRef: { name: grafana-oidc, key: authorizationURL }
+  - name: GF_AUTH_GENERIC_OAUTH_TOKEN_URL
+    valueFrom:
+      secretKeyRef: { name: grafana-oidc, key: tokenURL }
+  - name: GF_AUTH_GENERIC_OAUTH_API_URL
+    valueFrom:
+      secretKeyRef: { name: grafana-oidc, key: userinfoURL }
+```
+
+A public client — no usable secret, PKCE instead:
+
+```yaml
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeOAuthApplication
+metadata:
+  name: platform-cli
+spec:
+  redirectURIs:
+    - http://127.0.0.1:8085/callback
+  confidentialClient: false
+```
