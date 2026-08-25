@@ -6,8 +6,8 @@ Kubernetes operator for managing Forgejo, Woodpecker CI, and Mattermost platform
 
 | Field | Value |
 |---|---|
-| Version | `4.6.0` |
-| App Version | `4.6.0` |
+| Version | `4.7.0` |
+| App Version | `4.7.0` |
 | Type | `application` |
 
 ## Values

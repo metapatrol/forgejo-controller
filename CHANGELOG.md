@@ -1,3 +1,10 @@
+# [4.7.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.6.0...v4.7.0) (2026-08-25)
+
+
+### Features
+
+* remap and retarget the ForgeOAuthApplication credentials Secret ([eff387b](https://forgejo.metapatrol.local/platform/platform-operator/commit/eff387be5b85e48491acbf513fbf7d6aeabc9dab))
+
 # [4.6.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.5.0...v4.6.0) (2026-08-25)
 
 
