@@ -1,3 +1,10 @@
+# [4.6.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.5.0...v4.6.0) (2026-08-25)
+
+
+### Features
+
+* manage Forgejo OAuth2 applications as ForgeOAuthApplication ([0d20652](https://forgejo.metapatrol.local/platform/platform-operator/commit/0d20652c4d94af943f2b95010344914789272b14))
+
 # [4.5.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.4.0...v4.5.0) (2026-08-18)
 
 
