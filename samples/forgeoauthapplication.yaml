@@ -38,3 +38,22 @@ spec:
   # Delete — a client registration is a credential and should not outlive its
   # declaration.
   deletionPolicy: Retain
+---
+# Envoy Gateway as the consumer: its SecurityPolicy reads oidc.clientIDRef and
+# oidc.clientSecret as bare SecretObjectReferences with no key field, so the keys
+# have to be spelled its way. Writing straight into its namespace saves a
+# ReferenceGrant; leaving the namespace out and granting the reference instead
+# works just as well.
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeOAuthApplication
+metadata:
+  name: envoy-gateway
+spec:
+  redirectURIs:
+    - https://id.metapatrol.local/platform/oauth2/callback
+  secretRef:
+    name: envoy-gateway-oidc
+    namespace: envoy-gateway-system
+    keys:
+      clientID: client-id
+      clientSecret: client-secret

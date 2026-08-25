@@ -38,12 +38,13 @@ type ForgeOAuthApplicationSpec struct {
 	// +kubebuilder:default=true
 	ConfidentialClient *bool `json:"confidentialClient,omitempty"`
 
-	// SecretRef configures where the operator stores the client credentials.
-	// Defaults to a Secret named "<metadata.name>-oauth" in the operator namespace.
+	// SecretRef configures where the operator stores the client credentials and
+	// under which data keys. Defaults to a Secret named "<metadata.name>-oauth"
+	// in the operator namespace, carrying the keys clientID, clientSecret,
+	// issuer, authorizationURL, tokenURL, userinfoURL, jwksURL and discoveryURL.
 	//
-	// The Secret always carries the same keys: clientID, clientSecret, issuer,
-	// authorizationURL, tokenURL, userinfoURL, jwksURL and discoveryURL. Deleting
-	// it makes the operator rotate the client secret and write a fresh one.
+	// Deleting the Secret makes the operator rotate the client secret and write a
+	// fresh one.
 	// +optional
 	SecretRef *OAuthApplicationSecretRef `json:"secretRef,omitempty"`
 
@@ -56,12 +57,89 @@ type ForgeOAuthApplicationSpec struct {
 }
 
 // OAuthApplicationSecretRef names the Kubernetes Secret that receives the
-// client credentials.
+// client credentials and, optionally, remaps its data keys.
 type OAuthApplicationSecretRef struct {
-	// Name of the Secret in the operator's namespace. The operator creates and
-	// owns it; an existing Secret of the same name is overwritten.
+	// Name of the Secret. The operator creates and owns it; an existing Secret of
+	// the same name is overwritten. Defaults to "<metadata.name>-oauth".
+	// +optional
 	// +kubebuilder:validation:MaxLength=253
-	Name string `json:"name"`
+	Name string `json:"name,omitempty"`
+
+	// Namespace the Secret is written to. Defaults to the operator's own
+	// namespace. Point it at the consumer's namespace to save a ReferenceGrant.
+	//
+	// The Secret carries an owner label rather than an ownerReference, so
+	// deletionPolicy keeps deciding its fate in any namespace: Delete removes it
+	// with the application, Retain leaves it behind for the client that still
+	// uses it.
+	// +optional
+	// +kubebuilder:validation:MaxLength=63
+	Namespace string `json:"namespace,omitempty"`
+
+	// Keys overrides individual data keys in the generated Secret. Each entry
+	// that is left out keeps its default name.
+	//
+	// Consumers that read a Secret through a bare reference — Envoy Gateway's
+	// SecurityPolicy oidc.clientIDRef and oidc.clientSecret are SecretObjectRefs
+	// with no key field, and expect client-id and client-secret — cannot adapt to
+	// the operator's spelling, so the operator adapts to theirs.
+	// +optional
+	Keys *OAuthApplicationSecretKeys `json:"keys,omitempty"`
+}
+
+// OAuthApplicationSecretKeys remaps the data keys of the generated Secret. An
+// empty field keeps the default key name; every configured name must be a valid
+// Secret data key and the resulting names must not collide.
+type OAuthApplicationSecretKeys struct {
+	// ClientID overrides the key holding the OAuth2 client ID. Default "clientID".
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[-._a-zA-Z0-9]+$`
+	ClientID string `json:"clientID,omitempty"`
+
+	// ClientSecret overrides the key holding the OAuth2 client secret.
+	// Default "clientSecret".
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[-._a-zA-Z0-9]+$`
+	ClientSecret string `json:"clientSecret,omitempty"`
+
+	// Issuer overrides the key holding the Forgejo base URL. Default "issuer".
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[-._a-zA-Z0-9]+$`
+	Issuer string `json:"issuer,omitempty"`
+
+	// AuthorizationURL overrides the authorization endpoint key.
+	// Default "authorizationURL".
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[-._a-zA-Z0-9]+$`
+	AuthorizationURL string `json:"authorizationURL,omitempty"`
+
+	// TokenURL overrides the token endpoint key. Default "tokenURL".
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[-._a-zA-Z0-9]+$`
+	TokenURL string `json:"tokenURL,omitempty"`
+
+	// UserinfoURL overrides the userinfo endpoint key. Default "userinfoURL".
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[-._a-zA-Z0-9]+$`
+	UserinfoURL string `json:"userinfoURL,omitempty"`
+
+	// JWKSURL overrides the JWKS endpoint key. Default "jwksURL".
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[-._a-zA-Z0-9]+$`
+	JWKSURL string `json:"jwksURL,omitempty"`
+
+	// DiscoveryURL overrides the discovery document key. Default "discoveryURL".
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[-._a-zA-Z0-9]+$`
+	DiscoveryURL string `json:"discoveryURL,omitempty"`
 }
 
 // ForgeOAuthApplicationStatus defines the observed state of ForgeOAuthApplication.
@@ -91,6 +169,16 @@ type ForgeOAuthApplicationStatus struct {
 	// SecretName is the Secret holding the client credentials.
 	// +optional
 	SecretName string `json:"secretName,omitempty"`
+
+	// SecretNamespace is the namespace that Secret lives in.
+	// +optional
+	SecretNamespace string `json:"secretNamespace,omitempty"`
+
+	// SecretKeys records the credential key names last written. Renaming a key in
+	// the spec then carries the stored client secret over to the new name instead
+	// of reading as a loss and rotating.
+	// +optional
+	SecretKeys *ObservedOAuthSecretKeys `json:"secretKeys,omitempty"`
 
 	// ClientSecretRotatedAt records when the client secret was last regenerated.
 	// Every rotation invalidates the previous secret in Forgejo immediately, so
@@ -131,6 +219,18 @@ type ForgeOAuthApplicationList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata,omitempty"`
 	Items           []ForgeOAuthApplication `json:"items"`
+}
+
+// ObservedOAuthSecretKeys records the credential key names the operator wrote in
+// its last successful reconcile.
+type ObservedOAuthSecretKeys struct {
+	// ClientID is the key the client ID was written under.
+	// +optional
+	ClientID string `json:"clientID,omitempty"`
+
+	// ClientSecret is the key the client secret was written under.
+	// +optional
+	ClientSecret string `json:"clientSecret,omitempty"`
 }
 
 // ApplicationName returns the Forgejo-facing application name, defaulting to the

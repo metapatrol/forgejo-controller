@@ -118,11 +118,20 @@ func (r *ForgeOAuthApplicationReconciler) Reconcile(ctx context.Context, req ctr
 		return r.failOAuthApplication(ctx, &app, err.Error())
 	}
 
-	secretName := oauthSecretName(&app)
+	target, err := resolveOAuthSecretTarget(&app)
+	if err != nil {
+		return r.failOAuthApplication(ctx, &app, err.Error())
+	}
 	// A retargeted spec.secretRef leaves the previous Secret behind holding a
-	// live client secret, so it is cleaned up rather than orphaned.
-	if app.Status.SecretName != "" && app.Status.SecretName != secretName {
-		r.deleteCredentialsSecret(ctx, app.Status.SecretName)
+	// live client secret, so it is cleaned up rather than orphaned. A pure key
+	// rename stays in place — same Secret, rewritten.
+	if prevNS, prevName := app.Status.SecretNamespace, app.Status.SecretName; prevName != "" {
+		if prevNS == "" {
+			prevNS = clients.OperatorNamespace()
+		}
+		if prevNS != target.namespace || prevName != target.name {
+			r.deleteCredentialsSecret(ctx, prevNS, prevName)
+		}
 	}
 	var (
 		observed fjAdapter.OAuthApp
@@ -143,7 +152,7 @@ func (r *ForgeOAuthApplicationReconciler) Reconcile(ctx context.Context, req ctr
 		// consumer holding the old value.
 		reason := oauthAppDriftReason(*current, desired)
 		if reason == "" {
-			intact, err := r.credentialsSecretIntact(ctx, secretName, current.ClientID)
+			intact, err := r.credentialsSecretIntact(ctx, &app, target, current.ClientID)
 			if err != nil {
 				return r.failOAuthApplication(ctx, &app, err.Error())
 			}
@@ -165,21 +174,26 @@ func (r *ForgeOAuthApplicationReconciler) Reconcile(ctx context.Context, req ctr
 		}
 	}
 
-	if err := r.ensureCredentialsSecret(ctx, &app, secretName, observed, endpoints); err != nil {
+	if err := r.ensureCredentialsSecret(ctx, &app, target, observed, endpoints); err != nil {
 		return r.failOAuthApplication(ctx, &app, err.Error())
 	}
 
 	now := metav1.Now()
 	app.Status.ApplicationID = observed.ID
 	app.Status.ClientID = observed.ClientID
-	app.Status.SecretName = secretName
+	app.Status.SecretName = target.name
+	app.Status.SecretNamespace = target.namespace
+	app.Status.SecretKeys = &platformv1alpha1.ObservedOAuthSecretKeys{
+		ClientID:     target.keys.clientID,
+		ClientSecret: target.keys.clientSecret,
+	}
 	if rotated {
 		app.Status.ClientSecretRotatedAt = &now
 	}
 	app.Status.RetryCount = 0
 	app.Status.LastError = ""
 	if err := r.setOAuthApplicationStatus(ctx, &app, phaseReady,
-		fmt.Sprintf("OAuth2 application synced, credentials in Secret %q", secretName)); err != nil {
+		fmt.Sprintf("OAuth2 application synced, credentials in Secret %s", target)); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -218,7 +232,7 @@ func (r *ForgeOAuthApplicationReconciler) handleOAuthApplicationDeletion(
 			}
 		}
 		if app.Status.SecretName != "" {
-			r.deleteCredentialsSecret(ctx, app.Status.SecretName)
+			r.deleteCredentialsSecret(ctx, app.Status.SecretNamespace, app.Status.SecretName)
 		}
 	}
 
@@ -282,26 +296,145 @@ func (r *ForgeOAuthApplicationReconciler) findOAuthApplication(
 	return current, nil
 }
 
+// oauthSecretTarget is the fully resolved destination of the credentials
+// Secret: where it goes and which data key carries which value.
+type oauthSecretTarget struct {
+	namespace string
+	name      string
+	keys      oauthSecretKeys
+}
+
+// oauthSecretKeys holds the resolved data key names.
+type oauthSecretKeys struct {
+	clientID         string
+	clientSecret     string
+	issuer           string
+	authorizationURL string
+	tokenURL         string
+	userinfoURL      string
+	jwksURL          string
+	discoveryURL     string
+}
+
+// resolveOAuthSecretTarget applies the defaults and rejects a mapping that would
+// silently drop a value by pointing two entries at the same key.
+func resolveOAuthSecretTarget(app *platformv1alpha1.ForgeOAuthApplication) (oauthSecretTarget, error) {
+	target := oauthSecretTarget{
+		namespace: clients.OperatorNamespace(),
+		name:      app.Name + "-oauth",
+		keys: oauthSecretKeys{
+			clientID:         oauthKeyClientID,
+			clientSecret:     oauthKeyClientSecret,
+			issuer:           oauthKeyIssuer,
+			authorizationURL: oauthKeyAuthorizationURL,
+			tokenURL:         oauthKeyTokenURL,
+			userinfoURL:      oauthKeyUserinfoURL,
+			jwksURL:          oauthKeyJWKSURL,
+			discoveryURL:     oauthKeyDiscoveryURL,
+		},
+	}
+
+	ref := app.Spec.SecretRef
+	if ref == nil {
+		return target, nil
+	}
+	if ref.Name != "" {
+		target.name = ref.Name
+	}
+	if ref.Namespace != "" {
+		target.namespace = ref.Namespace
+	}
+	if k := ref.Keys; k != nil {
+		override(&target.keys.clientID, k.ClientID)
+		override(&target.keys.clientSecret, k.ClientSecret)
+		override(&target.keys.issuer, k.Issuer)
+		override(&target.keys.authorizationURL, k.AuthorizationURL)
+		override(&target.keys.tokenURL, k.TokenURL)
+		override(&target.keys.userinfoURL, k.UserinfoURL)
+		override(&target.keys.jwksURL, k.JWKSURL)
+		override(&target.keys.discoveryURL, k.DiscoveryURL)
+	}
+
+	seen := map[string]bool{}
+	for _, key := range target.keys.all() {
+		if seen[key] {
+			return oauthSecretTarget{}, fmt.Errorf("spec.secretRef.keys maps more than one value to key %q", key)
+		}
+		seen[key] = true
+	}
+	return target, nil
+}
+
+// String renders the target as namespace/name for status messages.
+func (t oauthSecretTarget) String() string {
+	return t.namespace + "/" + t.name
+}
+
+func override(target *string, value string) {
+	if value != "" {
+		*target = value
+	}
+}
+
+func (k oauthSecretKeys) all() []string {
+	return []string{
+		k.clientID, k.clientSecret, k.issuer, k.authorizationURL,
+		k.tokenURL, k.userinfoURL, k.jwksURL, k.discoveryURL,
+	}
+}
+
+// storedClientSecretKeys returns the keys the client secret may currently live
+// under, newest naming first: the configured key, then the one the last
+// reconcile recorded, then the default. Renaming a key is therefore a rename,
+// not a loss that would force a rotation.
+func storedClientSecretKeys(app *platformv1alpha1.ForgeOAuthApplication, target oauthSecretTarget) []string {
+	candidates := []string{target.keys.clientSecret}
+	if observed := app.Status.SecretKeys; observed != nil && observed.ClientSecret != "" {
+		candidates = append(candidates, observed.ClientSecret)
+	}
+	candidates = append(candidates, oauthKeyClientSecret)
+
+	out := make([]string, 0, len(candidates))
+	seen := map[string]bool{}
+	for _, c := range candidates {
+		if c == "" || seen[c] {
+			continue
+		}
+		seen[c] = true
+		out = append(out, c)
+	}
+	return out
+}
+
+// storedValue returns the first non-empty value found under the candidate keys.
+func storedValue(secret *corev1.Secret, candidates []string) []byte {
+	for _, key := range candidates {
+		if v, ok := secret.Data[key]; ok && len(v) > 0 {
+			return v
+		}
+	}
+	return nil
+}
+
 // ensureCredentialsSecret writes the client credentials and the OIDC endpoints
-// into the operator namespace. A write without a client secret — the steady
-// state, where Forgejo hands out nothing — preserves the stored one and only
-// refreshes the endpoint keys.
+// to the resolved target. A write without a client secret — the steady state,
+// where Forgejo hands out nothing — preserves the stored one and only refreshes
+// the remaining keys.
 func (r *ForgeOAuthApplicationReconciler) ensureCredentialsSecret(
 	ctx context.Context,
 	app *platformv1alpha1.ForgeOAuthApplication,
-	name string,
+	target oauthSecretTarget,
 	observed fjAdapter.OAuthApp,
 	endpoints oidcEndpoints,
 ) error {
-	ns := clients.OperatorNamespace()
 	data := map[string][]byte{
-		oauthKeyClientID:         []byte(observed.ClientID),
-		oauthKeyIssuer:           []byte(endpoints.issuer),
-		oauthKeyAuthorizationURL: []byte(endpoints.authorization),
-		oauthKeyTokenURL:         []byte(endpoints.token),
-		oauthKeyUserinfoURL:      []byte(endpoints.userinfo),
-		oauthKeyJWKSURL:          []byte(endpoints.jwks),
-		oauthKeyDiscoveryURL:     []byte(endpoints.discovery),
+		target.keys.clientID:         []byte(observed.ClientID),
+		target.keys.issuer:           []byte(endpoints.issuer),
+		target.keys.authorizationURL: []byte(endpoints.authorization),
+		target.keys.tokenURL:         []byte(endpoints.token),
+		target.keys.userinfoURL:      []byte(endpoints.userinfo),
+		target.keys.jwksURL:          []byte(endpoints.jwks),
+		target.keys.discoveryURL:     []byte(endpoints.discovery),
 	}
 	labels := map[string]string{
 		"app.kubernetes.io/managed-by":            "platform-operator",
@@ -311,33 +444,36 @@ func (r *ForgeOAuthApplicationReconciler) ensureCredentialsSecret(
 	}
 
 	existing := &corev1.Secret{}
-	err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, existing)
+	err := r.Get(ctx, types.NamespacedName{Namespace: target.namespace, Name: target.name}, existing)
 	switch {
 	case apierrors.IsNotFound(err):
 		if observed.ClientSecret == "" {
 			// Only reachable if the Secret vanished between the intact check and
 			// this write; the next reconcile rotates and repairs it.
-			return fmt.Errorf("credentials Secret %q is missing and Forgejo returned no client secret to store", name)
+			return fmt.Errorf("credentials Secret %s is missing and Forgejo returned no client secret to store", target)
 		}
-		data[oauthKeyClientSecret] = []byte(observed.ClientSecret)
+		data[target.keys.clientSecret] = []byte(observed.ClientSecret)
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns, Labels: labels},
+			ObjectMeta: metav1.ObjectMeta{Name: target.name, Namespace: target.namespace, Labels: labels},
 			Data:       data,
 		}
 		if createErr := r.Create(ctx, secret); createErr != nil {
-			return fmt.Errorf("creating credentials Secret %q: %w", name, createErr)
+			return fmt.Errorf("creating credentials Secret %s: %w", target, createErr)
 		}
 		return nil
 	case err != nil:
-		return fmt.Errorf("reading credentials Secret %q: %w", name, err)
+		return fmt.Errorf("reading credentials Secret %s: %w", target, err)
 	}
 
-	if observed.ClientSecret != "" {
-		data[oauthKeyClientSecret] = []byte(observed.ClientSecret)
-	} else if stored, ok := existing.Data[oauthKeyClientSecret]; ok && len(stored) > 0 {
-		data[oauthKeyClientSecret] = stored
-	} else {
-		return fmt.Errorf("credentials Secret %q holds no client secret and Forgejo returned none", name)
+	switch {
+	case observed.ClientSecret != "":
+		data[target.keys.clientSecret] = []byte(observed.ClientSecret)
+	default:
+		stored := storedValue(existing, storedClientSecretKeys(app, target))
+		if stored == nil {
+			return fmt.Errorf("credentials Secret %s holds no client secret and Forgejo returned none", target)
+		}
+		data[target.keys.clientSecret] = stored
 	}
 
 	if existing.Labels == nil {
@@ -346,9 +482,11 @@ func (r *ForgeOAuthApplicationReconciler) ensureCredentialsSecret(
 	for k, v := range labels {
 		existing.Labels[k] = v
 	}
+	// Assigning the whole map drops keys that were renamed away, so a rename
+	// leaves no stale copy of the client secret behind.
 	existing.Data = data
 	if updateErr := r.Update(ctx, existing); updateErr != nil {
-		return fmt.Errorf("updating credentials Secret %q: %w", name, updateErr)
+		return fmt.Errorf("updating credentials Secret %s: %w", target, updateErr)
 	}
 	return nil
 }
@@ -356,47 +494,59 @@ func (r *ForgeOAuthApplicationReconciler) ensureCredentialsSecret(
 // credentialsSecretIntact reports whether the stored credentials still match the
 // application in Forgejo. A missing Secret, a missing secret value, or a client
 // ID from a different application all mean the operator has lost the only copy
-// of the secret and has to rotate.
+// of the secret and has to rotate. A key that was merely renamed does not count
+// as a loss.
 func (r *ForgeOAuthApplicationReconciler) credentialsSecretIntact(
 	ctx context.Context,
-	name, clientID string,
+	app *platformv1alpha1.ForgeOAuthApplication,
+	target oauthSecretTarget,
+	clientID string,
 ) (bool, error) {
 	existing := &corev1.Secret{}
-	err := r.Get(ctx, types.NamespacedName{Namespace: clients.OperatorNamespace(), Name: name}, existing)
+	err := r.Get(ctx, types.NamespacedName{Namespace: target.namespace, Name: target.name}, existing)
 	if apierrors.IsNotFound(err) {
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("reading credentials Secret %q: %w", name, err)
+		return false, fmt.Errorf("reading credentials Secret %s: %w", target, err)
 	}
-	if len(existing.Data[oauthKeyClientSecret]) == 0 {
+	if storedValue(existing, storedClientSecretKeys(app, target)) == nil {
 		return false, nil
 	}
-	return string(existing.Data[oauthKeyClientID]) == clientID, nil
+
+	idKeys := []string{target.keys.clientID}
+	if observed := app.Status.SecretKeys; observed != nil && observed.ClientID != "" {
+		idKeys = append(idKeys, observed.ClientID)
+	}
+	idKeys = append(idKeys, oauthKeyClientID)
+	return string(storedValue(existing, idKeys)) == clientID, nil
 }
 
 // deleteCredentialsSecret removes an operator-owned Secret. A Secret without the
 // managed-by label is left alone: it was put there by someone else.
-func (r *ForgeOAuthApplicationReconciler) deleteCredentialsSecret(ctx context.Context, name string) {
+func (r *ForgeOAuthApplicationReconciler) deleteCredentialsSecret(ctx context.Context, namespace, name string) {
 	logger := log.FromContext(ctx)
-	ns := clients.OperatorNamespace()
+	if namespace == "" {
+		namespace = clients.OperatorNamespace()
+	}
 
 	secret := &corev1.Secret{}
-	if err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, secret); err != nil {
+	if err := r.Get(ctx, types.NamespacedName{Namespace: namespace, Name: name}, secret); err != nil {
 		if !apierrors.IsNotFound(err) {
-			logger.Error(err, "failed to read credentials Secret for deletion", "secret", name)
+			logger.Error(err, "failed to read credentials Secret for deletion", "namespace", namespace, "secret", name)
 		}
 		return
 	}
 	if secret.Labels["app.kubernetes.io/managed-by"] != "platform-operator" {
-		logger.Info("credentials Secret is not operator-managed, leaving it in place", "secret", name)
+		logger.Info("credentials Secret is not operator-managed, leaving it in place",
+			"namespace", namespace, "secret", name)
 		return
 	}
 	if err := r.Delete(ctx, secret); err != nil && !apierrors.IsNotFound(err) {
-		logger.Error(err, "failed to delete credentials Secret", "secret", name)
+		logger.Error(err, "failed to delete credentials Secret", "namespace", namespace, "secret", name)
 		return
 	}
-	logger.Info("credentials Secret deleted", "secret", name)
+	logger.Info("credentials Secret deleted", "namespace", namespace, "secret", name)
 }
 
 // oidcEndpoints are Forgejo's OAuth2/OIDC endpoints, derived from the instance
@@ -491,14 +641,6 @@ func validateRedirectURIs(uris []string) ([]string, error) {
 	return out, nil
 }
 
-// oauthSecretName returns the Secret the credentials belong in.
-func oauthSecretName(app *platformv1alpha1.ForgeOAuthApplication) string {
-	if app.Spec.SecretRef != nil && app.Spec.SecretRef.Name != "" {
-		return app.Spec.SecretRef.Name
-	}
-	return app.Name + "-oauth"
-}
-
 func (r *ForgeOAuthApplicationReconciler) failOAuthApplication(
 	ctx context.Context,
 	app *platformv1alpha1.ForgeOAuthApplication,
@@ -550,10 +692,6 @@ func (r *ForgeOAuthApplicationReconciler) setOAuthApplicationStatus(
 // owns it, so deleting the Secret rotates the client secret right away instead
 // of waiting out the resync — that deletion is the documented way to rotate.
 func (r *ForgeOAuthApplicationReconciler) secretToOAuthApplications(ctx context.Context, obj client.Object) []reconcile.Request {
-	if obj.GetNamespace() != clients.OperatorNamespace() {
-		return nil
-	}
-
 	var list platformv1alpha1.ForgeOAuthApplicationList
 	if err := r.List(ctx, &list); err != nil {
 		return nil
@@ -561,7 +699,11 @@ func (r *ForgeOAuthApplicationReconciler) secretToOAuthApplications(ctx context.
 
 	var requests []reconcile.Request
 	for i := range list.Items {
-		if oauthSecretName(&list.Items[i]) != obj.GetName() {
+		target, err := resolveOAuthSecretTarget(&list.Items[i])
+		if err != nil {
+			continue
+		}
+		if target.namespace != obj.GetNamespace() || target.name != obj.GetName() {
 			continue
 		}
 		requests = append(requests, reconcile.Request{

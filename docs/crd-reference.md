@@ -627,6 +627,8 @@ and publishes the resulting credentials as a Kubernetes Secret.
 | `spec.redirectURIs` | []string | ✅ | Allowed OAuth2 callback URLs (min 1, max 32) |
 | `spec.confidentialClient` | bool | ❌ | Default `true`. `false` for public clients (SPA, CLI, mobile) that use PKCE |
 | `spec.secretRef.name` | string | ❌ | Secret holding the credentials. Defaults to `<metadata.name>-oauth` |
+| `spec.secretRef.namespace` | string | ❌ | Namespace to write it to. Defaults to the operator's namespace |
+| `spec.secretRef.keys.<key>` | string | ❌ | Renames a single data key. Left out keys keep their default name |
 | `spec.deletionPolicy` | Retain \| Delete | ❌ | Default `Delete` |
 
 | Status field | Description |
@@ -634,6 +636,8 @@ and publishes the resulting credentials as a Kubernetes Secret.
 | `status.applicationID` | Numeric Forgejo application ID |
 | `status.clientID` | Public OAuth2 client ID (not a secret) |
 | `status.secretName` | Secret holding the credentials |
+| `status.secretNamespace` | Namespace that Secret lives in |
+| `status.secretKeys` | Credential key names last written, so a rename carries the secret over |
 | `status.clientSecretRotatedAt` | When the client secret was last regenerated |
 
 ### The Generated Secret
@@ -651,6 +655,41 @@ pick what it needs with a `secretKeyRef` without having to learn the Forgejo URL
 | `userinfoURL` | `<issuer>/login/oauth/userinfo` |
 | `jwksURL` | `<issuer>/login/oauth/keys` |
 | `discoveryURL` | `<issuer>/.well-known/openid-configuration` |
+
+### Remapping Keys and Namespace
+
+Consumers that read a Secret through a bare reference cannot adapt to the operator's
+spelling — Envoy Gateway's `SecurityPolicy` takes `oidc.clientIDRef` and `oidc.clientSecret` as
+`SecretObjectReference`s with no key field and expects `client-id` and `client-secret`. So the
+operator adapts to theirs, per key:
+
+```yaml
+spec:
+  secretRef:
+    name: envoy-gateway-oidc
+    namespace: envoy-gateway-system   # optional, saves a ReferenceGrant
+    keys:                             # optional, per key
+      clientID: client-id
+      clientSecret: client-secret
+```
+
+Every key is remappable (`clientID`, `clientSecret`, `issuer`, `authorizationURL`, `tokenURL`,
+`userinfoURL`, `jwksURL`, `discoveryURL`), and anything left out keeps its default name — the
+defaults are exactly the names above, so an existing resource is unaffected. A mapping that
+points two values at the same key is rejected rather than silently dropping one.
+
+**Renaming a key does not rotate.** The operator records the credential key names in
+`status.secretKeys` and carries the stored secret over to the new name, leaving no copy behind
+under the old one. Adopting the Envoy spelling on a running application therefore costs
+nothing.
+
+Writing into another namespace is a convenience, not a requirement: Envoy Gateway reads the
+Secret from `platform-system` just as well given a `ReferenceGrant` for SecurityPolicy → Secret.
+Where the Secret goes, its lifecycle follows — `deletionPolicy: Delete` removes it from the
+target namespace, `Retain` leaves it. The operator deliberately does **not** set an
+`ownerReference` on it: garbage collection would delete the Secret with the CR regardless of
+`Retain`, which would strand a client that is still working. Changing `name` or `namespace`
+cleans up the previously written Secret, so no live client secret is orphaned.
 
 ### Client Secret Lifecycle
 
@@ -670,7 +709,8 @@ when it has to:
 | Application edited in the Forgejo web UI | update, correcting the drift | **yes** |
 | Credentials Secret deleted | update, to obtain a fresh secret | **yes** |
 | `Platform.spec.forgejo.url` changed | rewrite the endpoint keys only | no |
-| `spec.secretRef.name` changed | write the new Secret, delete the previous one | no |
+| `spec.secretRef.name`/`.namespace` changed | write the new Secret, delete the previous one | no |
+| `spec.secretRef.keys` changed | rewrite the same Secret under the new key names | no |
 
 A steady-state reconcile never rotates. Redirect URIs are compared as a set, so reordering
 them costs nothing. Deleting the credentials Secret is the supported way to rotate on
@@ -737,6 +777,38 @@ env:
   - name: GF_AUTH_GENERIC_OAUTH_API_URL
     valueFrom:
       secretKeyRef: { name: grafana-oidc, key: userinfoURL }
+```
+
+Consumed by an Envoy Gateway `SecurityPolicy`, which reads fixed key names:
+
+```yaml
+apiVersion: metapatrol.local/v1alpha1
+kind: ForgeOAuthApplication
+metadata:
+  name: envoy-gateway
+spec:
+  redirectURIs:
+    - https://id.metapatrol.local/platform/oauth2/callback
+  secretRef:
+    name: envoy-gateway-oidc
+    namespace: envoy-gateway-system
+    keys:
+      clientID: client-id
+      clientSecret: client-secret
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: platform-oidc
+  namespace: envoy-gateway-system
+spec:
+  oidc:
+    provider:
+      issuer: https://forgejo.metapatrol.local
+    clientIDRef:
+      name: envoy-gateway-oidc     # reads key client-id
+    clientSecret:
+      name: envoy-gateway-oidc     # reads key client-secret
 ```
 
 A public client — no usable secret, PKCE instead:

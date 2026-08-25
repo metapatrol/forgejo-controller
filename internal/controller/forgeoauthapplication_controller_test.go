@@ -410,3 +410,184 @@ func TestForgeOAuthApplication_RetargetedSecretRefCleansUpTheOldSecret(t *testin
 	assert.Equal(t, "grafana-oidc", got.Status.SecretName)
 	assert.NotEmpty(t, string(getOAuthSecret(t, r, "grafana-oidc").Data[oauthKeyClientSecret]))
 }
+
+func getOAuthSecretIn(t *testing.T, r *ForgeOAuthApplicationReconciler, ns, name string) *corev1.Secret {
+	t.Helper()
+	var secret corev1.Secret
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: ns, Name: name}, &secret))
+	return &secret
+}
+
+// Envoy Gateway's SecurityPolicy reads oidc.clientIDRef and oidc.clientSecret as
+// bare SecretObjectReferences with no key field, so the keys have to be spelled
+// its way: client-id and client-secret.
+func TestForgeOAuthApplication_RemapsSecretKeys(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	app.Spec.SecretRef = &platformv1alpha1.OAuthApplicationSecretRef{
+		Name: "envoy-gateway-oidc",
+		Keys: &platformv1alpha1.OAuthApplicationSecretKeys{
+			ClientID:     "client-id",
+			ClientSecret: "client-secret",
+		},
+	}
+
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestPlatform())
+	reconcileOAuthApp(t, r, app.Name)
+
+	secret := getOAuthSecret(t, r, "envoy-gateway-oidc")
+	assert.Equal(t, "client-1", string(secret.Data["client-id"]))
+	assert.Equal(t, "secret-1", string(secret.Data["client-secret"]))
+	assert.NotContains(t, secret.Data, oauthKeyClientID, "the default key must not linger alongside")
+	assert.NotContains(t, secret.Data, oauthKeyClientSecret)
+	assert.Equal(t, "https://forgejo.example.com", string(secret.Data[oauthKeyIssuer]),
+		"keys that were not remapped keep their default name")
+
+	var got platformv1alpha1.ForgeOAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NotNil(t, got.Status.SecretKeys)
+	assert.Equal(t, "client-secret", got.Status.SecretKeys.ClientSecret)
+}
+
+func TestForgeOAuthApplication_KeyRenameDoesNotRotate(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestPlatform())
+	reconcileOAuthApp(t, r, app.Name)
+	original := string(getOAuthSecret(t, r, "envoy-gateway-oauth").Data[oauthKeyClientSecret])
+
+	// Adopt the Envoy spelling on an application that is already live.
+	var stored platformv1alpha1.ForgeOAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	stored.Spec.SecretRef = &platformv1alpha1.OAuthApplicationSecretRef{
+		Keys: &platformv1alpha1.OAuthApplicationSecretKeys{
+			ClientID:     "client-id",
+			ClientSecret: "client-secret",
+		},
+	}
+	require.NoError(t, r.Update(context.Background(), &stored))
+
+	reconcileOAuthApp(t, r, app.Name)
+
+	assert.Empty(t, fg.Called.UpdateOAuthAppCalled,
+		"renaming a key is a rename, not a lost secret — it must not rotate")
+	secret := getOAuthSecret(t, r, "envoy-gateway-oauth")
+	assert.Equal(t, original, string(secret.Data["client-secret"]), "the stored value moves to the new key")
+	assert.NotContains(t, secret.Data, oauthKeyClientSecret, "and leaves no copy behind under the old one")
+}
+
+func TestForgeOAuthApplication_WritesIntoTargetNamespace(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	app.Spec.SecretRef = &platformv1alpha1.OAuthApplicationSecretRef{
+		Name:      "envoy-gateway-oidc",
+		Namespace: "envoy-gateway-system",
+	}
+
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestPlatform())
+	reconcileOAuthApp(t, r, app.Name)
+
+	secret := getOAuthSecretIn(t, r, "envoy-gateway-system", "envoy-gateway-oidc")
+	assert.Equal(t, "secret-1", string(secret.Data[oauthKeyClientSecret]))
+
+	var inOperatorNS corev1.Secret
+	err := r.Get(context.Background(),
+		types.NamespacedName{Namespace: testOperatorNamespace, Name: "envoy-gateway-oidc"}, &inOperatorNS)
+	assert.True(t, apierrors.IsNotFound(err), "nothing is left in the operator namespace")
+
+	var got platformv1alpha1.ForgeOAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	assert.Equal(t, "envoy-gateway-system", got.Status.SecretNamespace)
+}
+
+func TestForgeOAuthApplication_RetargetedNamespaceCleansUpTheOldSecret(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestPlatform())
+	reconcileOAuthApp(t, r, app.Name)
+	getOAuthSecret(t, r, "envoy-gateway-oauth")
+
+	var stored platformv1alpha1.ForgeOAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	stored.Spec.SecretRef = &platformv1alpha1.OAuthApplicationSecretRef{Namespace: "envoy-gateway-system"}
+	require.NoError(t, r.Update(context.Background(), &stored))
+
+	reconcileOAuthApp(t, r, app.Name)
+
+	getOAuthSecretIn(t, r, "envoy-gateway-system", "envoy-gateway-oauth")
+	var old corev1.Secret
+	err := r.Get(context.Background(),
+		types.NamespacedName{Namespace: testOperatorNamespace, Name: "envoy-gateway-oauth"}, &old)
+	assert.True(t, apierrors.IsNotFound(err),
+		"a live client secret must not stay behind in the old namespace")
+}
+
+func TestForgeOAuthApplication_DeleteRemovesSecretFromTargetNamespace(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	app.Spec.SecretRef = &platformv1alpha1.OAuthApplicationSecretRef{Namespace: "envoy-gateway-system"}
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestPlatform())
+	reconcileOAuthApp(t, r, app.Name)
+	getOAuthSecretIn(t, r, "envoy-gateway-system", "envoy-gateway-oauth")
+
+	var stored platformv1alpha1.ForgeOAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	require.NoError(t, r.Delete(context.Background(), &stored))
+	reconcileOAuthApp(t, r, app.Name)
+
+	var secret corev1.Secret
+	err := r.Get(context.Background(),
+		types.NamespacedName{Namespace: "envoy-gateway-system", Name: "envoy-gateway-oauth"}, &secret)
+	assert.True(t, apierrors.IsNotFound(err), "deletionPolicy Delete reaches into the target namespace")
+}
+
+func TestForgeOAuthApplication_RejectsCollidingKeyMapping(t *testing.T) {
+	app := oauthAppCR("broken", "https://id.example.com/oauth2/callback")
+	app.Spec.SecretRef = &platformv1alpha1.OAuthApplicationSecretRef{
+		Keys: &platformv1alpha1.OAuthApplicationSecretKeys{
+			ClientID:     "shared",
+			ClientSecret: "shared",
+		},
+	}
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestPlatform())
+
+	res := reconcileOAuthApp(t, r, app.Name)
+	assert.Equal(t, requeueBackoff(1), res.RequeueAfter)
+	assert.Empty(t, fg.Called.CreateOAuthAppCalled, "a mapping that would drop a value never reaches Forgejo")
+
+	var got platformv1alpha1.ForgeOAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	assert.Equal(t, phaseError, got.Status.Phase)
+	assert.Contains(t, got.Status.LastError, "more than one value to key")
+}
+
+func TestForgeOAuthApplication_SecretWatchMapsAcrossNamespaces(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	app.Spec.SecretRef = &platformv1alpha1.OAuthApplicationSecretRef{
+		Name:      "envoy-gateway-oidc",
+		Namespace: "envoy-gateway-system",
+	}
+	r := newOAuthAppReconciler(&mocks.ForgejoMock{}, app, oauthTestPlatform())
+
+	inTarget := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{
+		Name: "envoy-gateway-oidc", Namespace: "envoy-gateway-system"}}
+	reqs := r.secretToOAuthApplications(context.Background(), inTarget)
+	require.Len(t, reqs, 1)
+	assert.Equal(t, app.Name, reqs[0].Name)
+
+	sameNameElsewhere := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{
+		Name: "envoy-gateway-oidc", Namespace: testOperatorNamespace}}
+	assert.Empty(t, r.secretToOAuthApplications(context.Background(), sameNameElsewhere),
+		"a same-named Secret in another namespace is somebody else's")
+}
+
+func TestResolveOAuthSecretTarget_Defaults(t *testing.T) {
+	target, err := resolveOAuthSecretTarget(oauthAppCR("grafana", "https://x/cb"))
+	require.NoError(t, err)
+	assert.Equal(t, testOperatorNamespace, target.namespace)
+	assert.Equal(t, "grafana-oauth", target.name)
+	assert.Equal(t, oauthKeyClientID, target.keys.clientID)
+	assert.Equal(t, oauthKeyDiscoveryURL, target.keys.discoveryURL)
+	assert.Equal(t, testOperatorNamespace+"/grafana-oauth", target.String())
+}

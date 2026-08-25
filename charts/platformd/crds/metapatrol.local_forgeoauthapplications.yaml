@@ -101,21 +101,92 @@ spec:
                 type: array
               secretRef:
                 description: |-
-                  SecretRef configures where the operator stores the client credentials.
-                  Defaults to a Secret named "<metadata.name>-oauth" in the operator namespace.
+                  SecretRef configures where the operator stores the client credentials and
+                  under which data keys. Defaults to a Secret named "<metadata.name>-oauth"
+                  in the operator namespace, carrying the keys clientID, clientSecret,
+                  issuer, authorizationURL, tokenURL, userinfoURL, jwksURL and discoveryURL.
 
-                  The Secret always carries the same keys: clientID, clientSecret, issuer,
-                  authorizationURL, tokenURL, userinfoURL, jwksURL and discoveryURL. Deleting
-                  it makes the operator rotate the client secret and write a fresh one.
+                  Deleting the Secret makes the operator rotate the client secret and write a
+                  fresh one.
                 properties:
+                  keys:
+                    description: |-
+                      Keys overrides individual data keys in the generated Secret. Each entry
+                      that is left out keeps its default name.
+
+                      Consumers that read a Secret through a bare reference — Envoy Gateway's
+                      SecurityPolicy oidc.clientIDRef and oidc.clientSecret are SecretObjectRefs
+                      with no key field, and expect client-id and client-secret — cannot adapt to
+                      the operator's spelling, so the operator adapts to theirs.
+                    properties:
+                      authorizationURL:
+                        description: |-
+                          AuthorizationURL overrides the authorization endpoint key.
+                          Default "authorizationURL".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      clientID:
+                        description: ClientID overrides the key holding the OAuth2
+                          client ID. Default "clientID".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      clientSecret:
+                        description: |-
+                          ClientSecret overrides the key holding the OAuth2 client secret.
+                          Default "clientSecret".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      discoveryURL:
+                        description: DiscoveryURL overrides the discovery document
+                          key. Default "discoveryURL".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      issuer:
+                        description: Issuer overrides the key holding the Forgejo
+                          base URL. Default "issuer".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      jwksURL:
+                        description: JWKSURL overrides the JWKS endpoint key. Default
+                          "jwksURL".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      tokenURL:
+                        description: TokenURL overrides the token endpoint key. Default
+                          "tokenURL".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      userinfoURL:
+                        description: UserinfoURL overrides the userinfo endpoint key.
+                          Default "userinfoURL".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                    type: object
                   name:
                     description: |-
-                      Name of the Secret in the operator's namespace. The operator creates and
-                      owns it; an existing Secret of the same name is overwritten.
+                      Name of the Secret. The operator creates and owns it; an existing Secret of
+                      the same name is overwritten. Defaults to "<metadata.name>-oauth".
                     maxLength: 253
                     type: string
-                required:
-                - name
+                  namespace:
+                    description: |-
+                      Namespace the Secret is written to. Defaults to the operator's own
+                      namespace. Point it at the consumer's namespace to save a ReferenceGrant.
+
+                      The Secret carries an owner label rather than an ownerReference, so
+                      deletionPolicy keeps deciding its fate in any namespace: Delete removes it
+                      with the application, Retain leaves it behind for the client that still
+                      uses it.
+                    maxLength: 63
+                    type: string
                 type: object
             required:
             - redirectURIs
@@ -215,8 +286,25 @@ spec:
               retryCount:
                 description: RetryCount tracks consecutive failed reconciliation attempts.
                 type: integer
+              secretKeys:
+                description: |-
+                  SecretKeys records the credential key names last written. Renaming a key in
+                  the spec then carries the stored client secret over to the new name instead
+                  of reading as a loss and rotating.
+                properties:
+                  clientID:
+                    description: ClientID is the key the client ID was written under.
+                    type: string
+                  clientSecret:
+                    description: ClientSecret is the key the client secret was written
+                      under.
+                    type: string
+                type: object
               secretName:
                 description: SecretName is the Secret holding the client credentials.
+                type: string
+              secretNamespace:
+                description: SecretNamespace is the namespace that Secret lives in.
                 type: string
             type: object
         type: object
