@@ -3,6 +3,7 @@ package integration_test
 import (
 	"context"
 	"fmt"
+	"os"
 	"testing"
 	"time"
 
@@ -142,19 +143,19 @@ func TestForgejoOAuthApplication(t *testing.T) {
 		ConfidentialClient: true,
 	}
 
-	created, err := client.CreateOAuthApp(ctx, spec)
+	created, err := client.CreateOAuthApp(ctx, "", spec)
 	require.NoError(t, err, "CreateOAuthApp should not return an error")
 	require.NotZero(t, created.ID)
 	assert.NotEmpty(t, created.ClientID, "the client ID comes back on create")
 	assert.NotEmpty(t, created.ClientSecret, "the client secret only comes back on create")
 
 	t.Cleanup(func() {
-		if err := client.DeleteOAuthApp(ctx, created.ID); err != nil {
+		if err := client.DeleteOAuthApp(ctx, "", created.ID); err != nil {
 			t.Logf("cleanup: deleting oauth2 application %d: %v", created.ID, err)
 		}
 	})
 
-	fetched, err := client.GetOAuthApp(ctx, created.ID)
+	fetched, err := client.GetOAuthApp(ctx, "", created.ID)
 	require.NoError(t, err)
 	require.NotNil(t, fetched)
 	assert.Equal(t, created.ClientID, fetched.ClientID)
@@ -162,12 +163,12 @@ func TestForgejoOAuthApplication(t *testing.T) {
 	assert.Empty(t, fetched.ClientSecret,
 		"a read must not return the secret — the controller's whole design rests on this")
 
-	found, err := client.FindOAuthApp(ctx, name)
+	found, err := client.FindOAuthApp(ctx, "", name)
 	require.NoError(t, err)
 	require.NotNil(t, found, "the application must be discoverable by name for adoption")
 	assert.Equal(t, created.ID, found.ID)
 
-	updated, err := client.UpdateOAuthApp(ctx, created.ID, forgejo.OAuthAppSpec{
+	updated, err := client.UpdateOAuthApp(ctx, "", created.ID, forgejo.OAuthAppSpec{
 		Name:               name,
 		RedirectURIs:       append(spec.RedirectURIs, "https://integration.example.com/other"),
 		ConfidentialClient: true,
@@ -179,11 +180,11 @@ func TestForgejoOAuthApplication(t *testing.T) {
 		"Forgejo regenerates the client secret on every update")
 	assert.Len(t, updated.RedirectURIs, 2)
 
-	require.NoError(t, client.DeleteOAuthApp(ctx, created.ID))
-	gone, err := client.GetOAuthApp(ctx, created.ID)
+	require.NoError(t, client.DeleteOAuthApp(ctx, "", created.ID))
+	gone, err := client.GetOAuthApp(ctx, "", created.ID)
 	require.NoError(t, err)
 	assert.Nil(t, gone, "a deleted application reads back as nil, not as an error")
-	assert.NoError(t, client.DeleteOAuthApp(ctx, created.ID), "deletion is idempotent")
+	assert.NoError(t, client.DeleteOAuthApp(ctx, "", created.ID), "deletion is idempotent")
 }
 
 // TestForgejoOAuthApplicationMissing pins the lookup contract the controller
@@ -193,11 +194,51 @@ func TestForgejoOAuthApplicationMissing(t *testing.T) {
 	ctx := context.Background()
 	client := forgejoClient(t)
 
-	app, err := client.GetOAuthApp(ctx, 999999999)
+	app, err := client.GetOAuthApp(ctx, "", 999999999)
 	require.NoError(t, err, "a missing application is not an error")
 	assert.Nil(t, app)
 
-	found, err := client.FindOAuthApp(ctx, fmt.Sprintf("no-such-app-%d", time.Now().UnixNano()))
+	found, err := client.FindOAuthApp(ctx, "", fmt.Sprintf("no-such-app-%d", time.Now().UnixNano()))
 	require.NoError(t, err)
 	assert.Nil(t, found)
+}
+
+// TestForgejoOAuthApplicationSudo pins the behaviour ForgeOAuthApplication's
+// spec.ownerRef rests on: the OAuth2 endpoints honour the Sudo header, so admin
+// credentials reach another account's applications without that user's password.
+// Set FORGEJO_SUDO_USER to an existing account to run it.
+func TestForgejoOAuthApplicationSudo(t *testing.T) {
+	skipUnlessIntegration(t)
+	owner := os.Getenv("FORGEJO_SUDO_USER")
+	if owner == "" {
+		t.Skip("skipping: set FORGEJO_SUDO_USER to the account to act as")
+	}
+	ctx := context.Background()
+	client := forgejoClient(t)
+
+	name := fmt.Sprintf("integration-test-sudo-%d", time.Now().Unix())
+	created, err := client.CreateOAuthApp(ctx, owner, forgejo.OAuthAppSpec{
+		Name:               name,
+		RedirectURIs:       []string{"https://integration.example.com/callback"},
+		ConfidentialClient: true,
+	})
+	require.NoError(t, err, "admin credentials plus Sudo must create under the target account")
+	t.Cleanup(func() {
+		if err := client.DeleteOAuthApp(ctx, owner, created.ID); err != nil {
+			t.Logf("cleanup: deleting oauth2 application %d: %v", created.ID, err)
+		}
+	})
+	assert.NotEmpty(t, created.ClientSecret)
+
+	found, err := client.FindOAuthApp(ctx, owner, name)
+	require.NoError(t, err)
+	require.NotNil(t, found, "the application must be discoverable under its owner")
+
+	// The operator's own account must not see it — that per-account scoping is
+	// exactly why a retargeted owner has to recreate rather than update.
+	elsewhere, err := client.FindOAuthApp(ctx, "", name)
+	require.NoError(t, err)
+	assert.Nil(t, elsewhere, "an application is invisible outside the account that owns it")
+
+	require.NoError(t, client.DeleteOAuthApp(ctx, owner, created.ID))
 }

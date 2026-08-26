@@ -75,7 +75,7 @@ func TestForgeOAuthApplication_CreatesApplicationAndSecret(t *testing.T) {
 	assert.Equal(t, oauthAppResyncInterval, res.RequeueAfter)
 
 	require.Len(t, fg.Called.CreateOAuthAppCalled, 1)
-	created := fg.Called.CreateOAuthAppCalled[0]
+	created := fg.Called.CreateOAuthAppCalled[0].Spec
 	assert.Equal(t, "grafana", created.Name, "spec.name defaults to metadata.name")
 	assert.Equal(t, []string{"https://grafana.example.com/login/generic_oauth"}, created.RedirectURIs)
 	assert.True(t, created.ConfidentialClient, "confidentialClient defaults to true")
@@ -187,14 +187,14 @@ func TestForgeOAuthApplication_DeletedSecretTriggersRotation(t *testing.T) {
 
 func TestForgeOAuthApplication_AdoptsExistingApplicationByName(t *testing.T) {
 	fg := &mocks.ForgejoMock{}
-	fg.Called.OAuthApps = map[int64]fjAdapter.OAuthApp{
-		42: {
+	fg.Called.OAuthApps = map[int64]mocks.OwnedOAuthApp{
+		42: {App: fjAdapter.OAuthApp{
 			ID:                 42,
 			Name:               "oauth2-proxy",
 			ClientID:           "pre-existing",
 			RedirectURIs:       []string{"https://id.example.com/oauth2/callback"},
 			ConfidentialClient: true,
-		},
+		}},
 	}
 	app := oauthAppCR("oauth2-proxy", "https://id.example.com/oauth2/callback")
 	r := newOAuthAppReconciler(fg, app, oauthTestPlatform())
@@ -219,7 +219,7 @@ func TestForgeOAuthApplication_RecreatesApplicationDeletedInForgejo(t *testing.T
 	reconcileOAuthApp(t, r, app.Name)
 
 	// Someone removes the application in the web UI.
-	fg.Called.OAuthApps = map[int64]fjAdapter.OAuthApp{}
+	fg.Called.OAuthApps = map[int64]mocks.OwnedOAuthApp{}
 
 	reconcileOAuthApp(t, r, app.Name)
 
@@ -242,8 +242,8 @@ func TestForgeOAuthApplication_CustomSecretRefAndPublicClient(t *testing.T) {
 	reconcileOAuthApp(t, r, app.Name)
 
 	require.Len(t, fg.Called.CreateOAuthAppCalled, 1)
-	assert.Equal(t, "Platform CLI", fg.Called.CreateOAuthAppCalled[0].Name)
-	assert.False(t, fg.Called.CreateOAuthAppCalled[0].ConfidentialClient)
+	assert.Equal(t, "Platform CLI", fg.Called.CreateOAuthAppCalled[0].Spec.Name)
+	assert.False(t, fg.Called.CreateOAuthAppCalled[0].Spec.ConfidentialClient)
 
 	secret := getOAuthSecret(t, r, "cli-oidc")
 	assert.NotEmpty(t, secret.Data[oauthKeyClientSecret])
@@ -590,4 +590,131 @@ func TestResolveOAuthSecretTarget_Defaults(t *testing.T) {
 	assert.Equal(t, oauthKeyClientID, target.keys.clientID)
 	assert.Equal(t, oauthKeyDiscoveryURL, target.keys.discoveryURL)
 	assert.Equal(t, testOperatorNamespace+"/grafana-oauth", target.String())
+}
+
+func oauthPlatformUser(name, username string) *platformv1alpha1.PlatformUser {
+	return &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:       username,
+			Email:          username + "@example.com",
+			ServiceAccount: true,
+		},
+	}
+}
+
+func TestForgeOAuthApplication_CreatesUnderReferencedOwner(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	app.Spec.OwnerRef = &platformv1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
+
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestPlatform(), oauthPlatformUser("automation", "automation"))
+	reconcileOAuthApp(t, r, app.Name)
+
+	require.Len(t, fg.Called.CreateOAuthAppCalled, 1)
+	assert.Equal(t, "automation", fg.Called.CreateOAuthAppCalled[0].Owner,
+		"the application is created under the referenced account, not the operator's")
+
+	var got platformv1alpha1.ForgeOAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	assert.Equal(t, "automation", got.Status.Owner)
+	assert.Equal(t, phaseReady, got.Status.Phase)
+}
+
+func TestForgeOAuthApplication_OwnerChangeRecreatesUnderNewAccount(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestPlatform(), oauthPlatformUser("automation", "automation"))
+
+	// First reconcile: owned by the operator's own account.
+	reconcileOAuthApp(t, r, app.Name)
+	require.Len(t, fg.Called.CreateOAuthAppCalled, 1)
+	assert.Equal(t, "", fg.Called.CreateOAuthAppCalled[0].Owner)
+
+	var stored platformv1alpha1.ForgeOAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	previousID := stored.Status.ApplicationID
+	previousSecret := string(getOAuthSecret(t, r, "envoy-gateway-oauth").Data[oauthKeyClientSecret])
+
+	stored.Spec.OwnerRef = &platformv1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
+	require.NoError(t, r.Update(context.Background(), &stored))
+	reconcileOAuthApp(t, r, app.Name)
+
+	// Forgejo cannot move an application, so the old one is removed under its old
+	// owner and a fresh one is created under the new one.
+	require.Len(t, fg.Called.DeleteOAuthAppCalled, 1)
+	assert.Equal(t, "", fg.Called.DeleteOAuthAppCalled[0].Owner, "deleted as the previous owner")
+	assert.Equal(t, previousID, fg.Called.DeleteOAuthAppCalled[0].ID)
+
+	require.Len(t, fg.Called.CreateOAuthAppCalled, 2)
+	assert.Equal(t, "automation", fg.Called.CreateOAuthAppCalled[1].Owner)
+	assert.Empty(t, fg.Called.UpdateOAuthAppCalled, "a move is a recreate, never an update")
+
+	var got platformv1alpha1.ForgeOAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	assert.Equal(t, "automation", got.Status.Owner)
+	assert.NotEqual(t, previousID, got.Status.ApplicationID)
+
+	secret := getOAuthSecret(t, r, "envoy-gateway-oauth")
+	assert.NotEqual(t, previousSecret, string(secret.Data[oauthKeyClientSecret]),
+		"a new registration means new credentials")
+	assert.Equal(t, got.Status.ClientID, string(secret.Data[oauthKeyClientID]))
+}
+
+func TestForgeOAuthApplication_DoesNotAdoptAnotherAccountsApplication(t *testing.T) {
+	fg := &mocks.ForgejoMock{}
+	// Same name, owned by somebody else — Forgejo scopes the lookup per account,
+	// so this must not be adopted (this is what hides the admin UI's global apps).
+	fg.Called.OAuthApps = map[int64]mocks.OwnedOAuthApp{
+		42: {Owner: "someone-else", App: fjAdapter.OAuthApp{
+			ID: 42, Name: "envoy-gateway", ClientID: "foreign",
+			RedirectURIs: []string{"https://id.example.com/oauth2/callback"},
+		}},
+	}
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	app.Spec.OwnerRef = &platformv1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
+	r := newOAuthAppReconciler(fg, app, oauthTestPlatform(), oauthPlatformUser("automation", "automation"))
+
+	reconcileOAuthApp(t, r, app.Name)
+
+	require.Len(t, fg.Called.CreateOAuthAppCalled, 1, "a foreign application is invisible, so a new one is created")
+	assert.Equal(t, "automation", fg.Called.CreateOAuthAppCalled[0].Owner)
+	assert.Empty(t, fg.Called.UpdateOAuthAppCalled)
+
+	var got platformv1alpha1.ForgeOAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	assert.NotEqual(t, int64(42), got.Status.ApplicationID)
+}
+
+func TestForgeOAuthApplication_DeletesUnderRecordedOwner(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	app.Spec.OwnerRef = &platformv1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestPlatform(), oauthPlatformUser("automation", "automation"))
+	reconcileOAuthApp(t, r, app.Name)
+
+	var stored platformv1alpha1.ForgeOAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	require.NoError(t, r.Delete(context.Background(), &stored))
+	reconcileOAuthApp(t, r, app.Name)
+
+	require.Len(t, fg.Called.DeleteOAuthAppCalled, 1)
+	assert.Equal(t, "automation", fg.Called.DeleteOAuthAppCalled[0].Owner,
+		"deletion must act as the owner, or Forgejo answers 404")
+}
+
+func TestForgeOAuthApplication_RejectsMissingOwnerUser(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	app.Spec.OwnerRef = &platformv1alpha1.OAuthApplicationOwnerRef{Name: "ghost"}
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestPlatform())
+
+	res := reconcileOAuthApp(t, r, app.Name)
+	assert.Equal(t, requeueBackoff(1), res.RequeueAfter)
+	assert.Empty(t, fg.Called.CreateOAuthAppCalled)
+
+	var got platformv1alpha1.ForgeOAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	assert.Equal(t, phaseError, got.Status.Phase)
+	assert.Contains(t, got.Status.LastError, "does not exist")
 }

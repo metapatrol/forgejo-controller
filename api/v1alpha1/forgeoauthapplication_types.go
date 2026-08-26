@@ -24,6 +24,21 @@ type ForgeOAuthApplicationSpec struct {
 	// +kubebuilder:validation:MaxLength=255
 	Name string `json:"name,omitempty"`
 
+	// OwnerRef binds the application to a PlatformUser instead of the account the
+	// operator authenticates as. Without it the owner is whichever account
+	// Platform.spec.forgejo happens to name, which makes ownership an accident of
+	// the operator's credentials: point them at a different admin and the
+	// operator stops seeing its own applications and creates duplicates.
+	//
+	// Forgejo has no instance-wide application API — the global applications of
+	// the admin UI carry uid 0 and are neither listed nor writable through the
+	// API — so a dedicated service account is as close to "not owned by a person"
+	// as the API allows. The operator reaches the account through the Sudo
+	// header with its own admin credentials; the referenced user needs no stored
+	// password.
+	// +optional
+	OwnerRef *OAuthApplicationOwnerRef `json:"ownerRef,omitempty"`
+
 	// RedirectURIs is the set of allowed OAuth2 callback URLs. Forgejo rejects an
 	// authorization request whose redirect_uri is not listed here.
 	// +kubebuilder:validation:MinItems=1
@@ -54,6 +69,14 @@ type ForgeOAuthApplicationSpec struct {
 	// +optional
 	// +kubebuilder:default=Delete
 	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
+}
+
+// OAuthApplicationOwnerRef selects the Forgejo account that owns the application.
+type OAuthApplicationOwnerRef struct {
+	// Name of a PlatformUser resource. Its spec.username is the Forgejo account
+	// the application is created under.
+	// +kubebuilder:validation:MaxLength=253
+	Name string `json:"name"`
 }
 
 // OAuthApplicationSecretRef names the Kubernetes Secret that receives the
@@ -156,6 +179,13 @@ type ForgeOAuthApplicationStatus struct {
 	// +optional
 	LastSyncedAt *metav1.Time `json:"lastSyncedAt,omitempty"`
 
+	// Owner is the Forgejo account the application currently belongs to; empty
+	// means the account the operator authenticates as. Retargeting spec.ownerRef
+	// is not an update Forgejo supports, so the operator recreates the
+	// application under the new owner and removes the old one.
+	// +optional
+	Owner string `json:"owner,omitempty"`
+
 	// ApplicationID is the numeric Forgejo application ID. It is the operator's
 	// handle for updates and deletion; losing it falls back to a lookup by name.
 	// +optional
@@ -198,6 +228,7 @@ type ForgeOAuthApplicationStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
+// +kubebuilder:printcolumn:name="Owner",type=string,JSONPath=`.status.owner`
 // +kubebuilder:printcolumn:name="ClientID",type=string,JSONPath=`.status.clientID`
 // +kubebuilder:printcolumn:name="Secret",type=string,JSONPath=`.status.secretName`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`

@@ -51,6 +51,12 @@ metadata:
 spec:
   redirectURIs:
     - https://id.metapatrol.local/platform/oauth2/callback
+  # Bind the application to a service account instead of whichever admin the
+  # Platform CR authenticates as. Forgejo has no instance-wide application API,
+  # so this is as close to "owned by nobody in particular" as it gets. The
+  # operator reaches the account via the Sudo header — no password needed.
+  ownerRef:
+    name: automation
   secretRef:
     name: envoy-gateway-oidc
     namespace: envoy-gateway-system

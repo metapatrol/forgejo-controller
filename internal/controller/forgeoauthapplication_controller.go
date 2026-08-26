@@ -113,7 +113,24 @@ func (r *ForgeOAuthApplicationReconciler) Reconcile(ctx context.Context, req ctr
 		return r.failOAuthApplication(ctx, &app, err.Error())
 	}
 
-	current, err := r.findOAuthApplication(ctx, forgeClient, &app, desired.Name)
+	owner, err := r.resolveOwner(ctx, &app)
+	if err != nil {
+		return r.failOAuthApplication(ctx, &app, err.Error())
+	}
+	// Forgejo cannot move an application between accounts, and the old owner's
+	// copy would stay behind invisible to the new one. So a retargeted owner is a
+	// recreate: drop the old application first, then fall through to the create.
+	if app.Status.ApplicationID != 0 && app.Status.Owner != owner {
+		logger.Info("OAuth2 application owner changed, recreating under the new account",
+			"from", ownerLabel(app.Status.Owner), "to", ownerLabel(owner))
+		if delErr := forgeClient.DeleteOAuthApp(ctx, app.Status.Owner, app.Status.ApplicationID); delErr != nil {
+			logger.Error(delErr, "failed to remove the application from its previous owner, continuing",
+				"applicationID", app.Status.ApplicationID, "owner", ownerLabel(app.Status.Owner))
+		}
+		app.Status.ApplicationID = 0
+	}
+
+	current, err := r.findOAuthApplication(ctx, forgeClient, &app, owner, desired.Name)
 	if err != nil {
 		return r.failOAuthApplication(ctx, &app, err.Error())
 	}
@@ -139,13 +156,14 @@ func (r *ForgeOAuthApplicationReconciler) Reconcile(ctx context.Context, req ctr
 	)
 
 	if current == nil {
-		observed, err = forgeClient.CreateOAuthApp(ctx, desired)
+		observed, err = forgeClient.CreateOAuthApp(ctx, owner, desired)
 		if err != nil {
 			return r.failOAuthApplication(ctx, &app, fmt.Sprintf("CreateOAuthApp failed: %v", err))
 		}
 		rotated = true
 		logger.Info("OAuth2 application created",
-			"name", desired.Name, "applicationID", observed.ID, "clientID", observed.ClientID)
+			"name", desired.Name, "owner", ownerLabel(owner),
+			"applicationID", observed.ID, "clientID", observed.ClientID)
 	} else {
 		// An adopted application is only rewritten for a reason: the update
 		// regenerates the client secret, so a needless one would lock out every
@@ -164,7 +182,7 @@ func (r *ForgeOAuthApplicationReconciler) Reconcile(ctx context.Context, req ctr
 		if reason == "" {
 			observed = *current
 		} else {
-			observed, err = forgeClient.UpdateOAuthApp(ctx, current.ID, desired)
+			observed, err = forgeClient.UpdateOAuthApp(ctx, owner, current.ID, desired)
 			if err != nil {
 				return r.failOAuthApplication(ctx, &app, fmt.Sprintf("UpdateOAuthApp failed: %v", err))
 			}
@@ -180,6 +198,7 @@ func (r *ForgeOAuthApplicationReconciler) Reconcile(ctx context.Context, req ctr
 
 	now := metav1.Now()
 	app.Status.ApplicationID = observed.ID
+	app.Status.Owner = owner
 	app.Status.ClientID = observed.ClientID
 	app.Status.SecretName = target.name
 	app.Status.SecretNamespace = target.namespace
@@ -226,7 +245,7 @@ func (r *ForgeOAuthApplicationReconciler) handleOAuthApplicationDeletion(
 			if err != nil {
 				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",
 					"name", app.Name)
-			} else if delErr := forgeClient.DeleteOAuthApp(ctx, app.Status.ApplicationID); delErr != nil {
+			} else if delErr := forgeClient.DeleteOAuthApp(ctx, app.Status.Owner, app.Status.ApplicationID); delErr != nil {
 				logger.Error(delErr, "failed to delete OAuth2 application, continuing with finalizer removal",
 					"applicationID", app.Status.ApplicationID)
 			}
@@ -275,10 +294,10 @@ func (r *ForgeOAuthApplicationReconciler) findOAuthApplication(
 	ctx context.Context,
 	forgeClient fjAdapter.Client,
 	app *platformv1alpha1.ForgeOAuthApplication,
-	name string,
+	owner, name string,
 ) (*fjAdapter.OAuthApp, error) {
 	if app.Status.ApplicationID != 0 {
-		current, err := forgeClient.GetOAuthApp(ctx, app.Status.ApplicationID)
+		current, err := forgeClient.GetOAuthApp(ctx, owner, app.Status.ApplicationID)
 		if err != nil {
 			return nil, fmt.Errorf("GetOAuthApp failed: %w", err)
 		}
@@ -289,11 +308,43 @@ func (r *ForgeOAuthApplicationReconciler) findOAuthApplication(
 			"applicationID", app.Status.ApplicationID, "name", name)
 	}
 
-	current, err := forgeClient.FindOAuthApp(ctx, name)
+	current, err := forgeClient.FindOAuthApp(ctx, owner, name)
 	if err != nil {
 		return nil, fmt.Errorf("FindOAuthApp failed: %w", err)
 	}
 	return current, nil
+}
+
+// resolveOwner returns the Forgejo account the application belongs under. An
+// empty string means the account the operator itself authenticates as.
+func (r *ForgeOAuthApplicationReconciler) resolveOwner(
+	ctx context.Context,
+	app *platformv1alpha1.ForgeOAuthApplication,
+) (string, error) {
+	ref := app.Spec.OwnerRef
+	if ref == nil || ref.Name == "" {
+		return "", nil
+	}
+
+	var user platformv1alpha1.PlatformUser
+	if err := r.Get(ctx, types.NamespacedName{Name: ref.Name}, &user); err != nil {
+		if apierrors.IsNotFound(err) {
+			return "", fmt.Errorf("spec.ownerRef references PlatformUser %q, which does not exist", ref.Name)
+		}
+		return "", fmt.Errorf("reading PlatformUser %q: %w", ref.Name, err)
+	}
+	if user.Spec.Username == "" {
+		return "", fmt.Errorf("PlatformUser %q has no spec.username", ref.Name)
+	}
+	return user.Spec.Username, nil
+}
+
+// ownerLabel renders an owner for log lines, naming the implicit case.
+func ownerLabel(owner string) string {
+	if owner == "" {
+		return "<operator account>"
+	}
+	return owner
 }
 
 // oauthSecretTarget is the fully resolved destination of the credentials

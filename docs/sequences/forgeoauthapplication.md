@@ -17,9 +17,12 @@ when the registration actually differs or the stored secret is gone. Everything 
 application (name, redirect URIs, confidential flag) *is* readable, so drift detection itself
 costs nothing.
 
-Applications live under `/user/applications/oauth2` and belong to the account the request
-authenticates as, i.e. the admin identity from `Platform.spec.forgejo`. Unlike the per-user PAT
-endpoints, this one accepts an admin token as well as Basic Auth.
+Applications live under `/user/applications/oauth2` and belong to one account — there is no
+instance-wide endpoint. By default that is the admin identity from `Platform.spec.forgejo`;
+`spec.ownerRef` pins a `PlatformUser` instead, which the operator reaches through the **`Sudo`
+header** with its own admin credentials (no per-user password, unlike the PAT endpoints).
+Retargeting the owner is a delete-and-recreate: Forgejo cannot move an application between
+accounts.
 
 ---
 

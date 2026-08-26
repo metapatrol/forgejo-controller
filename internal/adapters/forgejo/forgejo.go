@@ -146,24 +146,28 @@ type Client interface {
 
 	// --- OAuth2 applications (Forgejo as an OIDC provider) ---
 
+	// Every call takes the account that owns the application; an empty owner acts
+	// on the operator's own account. Forgejo scopes these endpoints to one
+	// account, so an application owned by anyone else is invisible.
+
 	// FindOAuthApp returns the OAuth2 application with the given name, or nil if
-	// no application by that name exists.
-	FindOAuthApp(ctx context.Context, name string) (*OAuthApp, error)
+	// the account owns no application by that name.
+	FindOAuthApp(ctx context.Context, owner, name string) (*OAuthApp, error)
 
 	// GetOAuthApp returns the OAuth2 application with the given ID, or nil if it
-	// no longer exists.
-	GetOAuthApp(ctx context.Context, id int64) (*OAuthApp, error)
+	// no longer exists or belongs to another account.
+	GetOAuthApp(ctx context.Context, owner string, id int64) (*OAuthApp, error)
 
 	// CreateOAuthApp registers a new OAuth2 application. The returned client
 	// secret is the only copy Forgejo hands out.
-	CreateOAuthApp(ctx context.Context, spec OAuthAppSpec) (OAuthApp, error)
+	CreateOAuthApp(ctx context.Context, owner string, spec OAuthAppSpec) (OAuthApp, error)
 
 	// UpdateOAuthApp rewrites an application's registration. Forgejo regenerates
 	// the client secret as part of every update, invalidating the previous one.
-	UpdateOAuthApp(ctx context.Context, id int64, spec OAuthAppSpec) (OAuthApp, error)
+	UpdateOAuthApp(ctx context.Context, owner string, id int64, spec OAuthAppSpec) (OAuthApp, error)
 
 	// DeleteOAuthApp removes an OAuth2 application. Idempotent.
-	DeleteOAuthApp(ctx context.Context, id int64) error
+	DeleteOAuthApp(ctx context.Context, owner string, id int64) error
 
 	// --- Webhook management ---
 

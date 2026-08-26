@@ -2,11 +2,12 @@
 // services use Forgejo as an OAuth2/OIDC provider.
 //
 // Forgejo exposes these only under /user/applications/oauth2, so an application
-// always belongs to the account the request authenticates as. The operator uses
-// its own admin credentials, which means every managed application is owned by
-// the admin account from Platform.spec.forgejo. Both authentication modes the
-// adapter supports (admin token and admin Basic Auth) are accepted here, unlike
-// the per-user PAT endpoints.
+// always belongs to an account; there is no instance-wide endpoint (the global
+// applications in the admin UI carry uid 0 and the API neither lists nor creates
+// them). The endpoints do honour the Sudo header, so the operator reaches any
+// user's applications with its own admin credentials — unlike the per-user PAT
+// endpoints, which require Basic Auth as the target user. An empty owner acts on
+// the operator's own account.
 //
 // The client secret is returned exactly once per write: the create and update
 // responses carry it, reads leave it empty. Updating an application always
@@ -15,17 +16,22 @@
 package forgejo
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
-
-	gitea "code.gitea.io/sdk/gitea"
+	"strings"
 )
 
-// oauthAppPageSize is the page size used when scanning for an application by
-// name. Forgejo caps the page size well above this; a single page covers any
-// realistic number of platform-managed applications.
-const oauthAppPageSize = 50
+const (
+	oauthAppsPath = "/api/v1/user/applications/oauth2"
+
+	// oauthAppPageSize is the page size used when scanning for an application by
+	// name. A single page covers any realistic number of managed applications.
+	oauthAppPageSize = 50
+)
 
 // OAuthApp is a Forgejo OAuth2 application.
 type OAuthApp struct {
@@ -51,20 +57,35 @@ type OAuthAppSpec struct {
 	ConfidentialClient bool
 }
 
-// FindOAuthApp returns the application with the given name, or nil if the
-// account owns no application by that name. Forgejo permits duplicate names; the
-// first match wins.
-func (g *GiteaClient) FindOAuthApp(_ context.Context, name string) (*OAuthApp, error) {
+// oauthAppPayload is the wire format of both the request and the response.
+type oauthAppPayload struct {
+	ID                 int64    `json:"id,omitempty"`
+	Name               string   `json:"name"`
+	ClientID           string   `json:"client_id,omitempty"`
+	ClientSecret       string   `json:"client_secret,omitempty"`
+	RedirectURIs       []string `json:"redirect_uris"`
+	ConfidentialClient bool     `json:"confidential_client"`
+}
+
+// FindOAuthApp returns the application with the given name owned by the given
+// account, or nil if there is none. Forgejo permits duplicate names; the first
+// match wins. Applications owned by anyone else are invisible here — that is the
+// same uid filter that hides the admin UI's global applications.
+func (g *GiteaClient) FindOAuthApp(ctx context.Context, owner, name string) (*OAuthApp, error) {
 	for page := 1; ; page++ {
-		apps, _, err := g.inner.ListOauth2(gitea.ListOauth2Option{
-			ListOptions: gitea.ListOptions{Page: page, PageSize: oauthAppPageSize},
-		})
+		path := fmt.Sprintf("%s?page=%d&limit=%d", oauthAppsPath, page, oauthAppPageSize)
+		resp, err := g.doAdminRequest(ctx, http.MethodGet, path, owner, nil)
 		if err != nil {
-			return nil, fmt.Errorf("listing oauth2 applications: %w", err)
+			return nil, fmt.Errorf("forgejo: listing oauth2 applications%s: %w", ownerSuffix(owner), err)
+		}
+		apps, err := decodeOAuthApps(resp, owner)
+		if err != nil {
+			return nil, err
 		}
 		for _, app := range apps {
 			if app.Name == name {
-				return toOAuthApp(app), nil
+				out := app.toOAuthApp()
+				return &out, nil
 			}
 		}
 		if len(apps) < oauthAppPageSize {
@@ -74,68 +95,130 @@ func (g *GiteaClient) FindOAuthApp(_ context.Context, name string) (*OAuthApp, e
 }
 
 // GetOAuthApp returns the application with the given ID, or nil if it no longer
-// exists (deleted in the web UI, or owned by a different account).
-func (g *GiteaClient) GetOAuthApp(_ context.Context, id int64) (*OAuthApp, error) {
-	app, resp, err := g.inner.GetOauth2(id)
+// exists or belongs to a different account.
+func (g *GiteaClient) GetOAuthApp(ctx context.Context, owner string, id int64) (*OAuthApp, error) {
+	resp, err := g.doAdminRequest(ctx, http.MethodGet, fmt.Sprintf("%s/%d", oauthAppsPath, id), owner, nil)
 	if err != nil {
-		if resp != nil && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusForbidden) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("getting oauth2 application %d: %w", id, err)
+		return nil, fmt.Errorf("forgejo: getting oauth2 application %d%s: %w", id, ownerSuffix(owner), err)
 	}
-	return toOAuthApp(app), nil
+	defer func() { _ = resp.Body.Close() }()
+
+	switch resp.StatusCode {
+	case http.StatusOK:
+		var payload oauthAppPayload
+		if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+			return nil, fmt.Errorf("forgejo: decoding oauth2 application %d: %w", id, err)
+		}
+		out := payload.toOAuthApp()
+		return &out, nil
+	case http.StatusNotFound, http.StatusForbidden:
+		return nil, nil
+	default:
+		return nil, oauthAppError(resp, "GET", fmt.Sprintf("application %d", id), owner)
+	}
 }
 
-// CreateOAuthApp registers a new OAuth2 application. The returned ClientSecret
-// is the only copy Forgejo ever hands out.
-func (g *GiteaClient) CreateOAuthApp(_ context.Context, spec OAuthAppSpec) (OAuthApp, error) {
-	app, _, err := g.inner.CreateOauth2(gitea.CreateOauth2Option{
-		Name:               spec.Name,
-		RedirectURIs:       spec.RedirectURIs,
-		ConfidentialClient: spec.ConfidentialClient,
-	})
+// CreateOAuthApp registers a new OAuth2 application under the given account. The
+// returned ClientSecret is the only copy Forgejo ever hands out.
+func (g *GiteaClient) CreateOAuthApp(ctx context.Context, owner string, spec OAuthAppSpec) (OAuthApp, error) {
+	body, err := json.Marshal(payloadFor(spec))
 	if err != nil {
-		return OAuthApp{}, fmt.Errorf("creating oauth2 application %q: %w", spec.Name, err)
+		return OAuthApp{}, fmt.Errorf("forgejo: marshal CreateOAuthApp body: %w", err)
 	}
-	return *toOAuthApp(app), nil
+	resp, err := g.doAdminRequest(ctx, http.MethodPost, oauthAppsPath, owner, bytes.NewReader(body))
+	if err != nil {
+		return OAuthApp{}, fmt.Errorf("forgejo: creating oauth2 application %q%s: %w", spec.Name, ownerSuffix(owner), err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
+		return OAuthApp{}, oauthAppError(resp, "POST", fmt.Sprintf("application %q", spec.Name), owner)
+	}
+	var payload oauthAppPayload
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return OAuthApp{}, fmt.Errorf("forgejo: decoding created oauth2 application: %w", err)
+	}
+	return payload.toOAuthApp(), nil
 }
 
 // UpdateOAuthApp rewrites an application's registration. Forgejo regenerates the
 // client secret as part of the update and returns the new value, invalidating
 // the previous one — call this only when the registration actually needs to
 // change, or when the stored secret has been lost.
-func (g *GiteaClient) UpdateOAuthApp(_ context.Context, id int64, spec OAuthAppSpec) (OAuthApp, error) {
-	app, _, err := g.inner.UpdateOauth2(id, gitea.CreateOauth2Option{
-		Name:               spec.Name,
-		RedirectURIs:       spec.RedirectURIs,
-		ConfidentialClient: spec.ConfidentialClient,
-	})
+func (g *GiteaClient) UpdateOAuthApp(ctx context.Context, owner string, id int64, spec OAuthAppSpec) (OAuthApp, error) {
+	body, err := json.Marshal(payloadFor(spec))
 	if err != nil {
-		return OAuthApp{}, fmt.Errorf("updating oauth2 application %d: %w", id, err)
+		return OAuthApp{}, fmt.Errorf("forgejo: marshal UpdateOAuthApp body: %w", err)
 	}
-	return *toOAuthApp(app), nil
+	resp, err := g.doAdminRequest(ctx, http.MethodPatch, fmt.Sprintf("%s/%d", oauthAppsPath, id), owner, bytes.NewReader(body))
+	if err != nil {
+		return OAuthApp{}, fmt.Errorf("forgejo: updating oauth2 application %d%s: %w", id, ownerSuffix(owner), err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
+		return OAuthApp{}, oauthAppError(resp, "PATCH", fmt.Sprintf("application %d", id), owner)
+	}
+	var payload oauthAppPayload
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return OAuthApp{}, fmt.Errorf("forgejo: decoding updated oauth2 application %d: %w", id, err)
+	}
+	return payload.toOAuthApp(), nil
 }
 
 // DeleteOAuthApp removes an application. Idempotent: an application that is
-// already gone is not an error.
-func (g *GiteaClient) DeleteOAuthApp(_ context.Context, id int64) error {
-	resp, err := g.inner.DeleteOauth2(id)
+// already gone — or that the account cannot see — is not an error.
+func (g *GiteaClient) DeleteOAuthApp(ctx context.Context, owner string, id int64) error {
+	resp, err := g.doAdminRequest(ctx, http.MethodDelete, fmt.Sprintf("%s/%d", oauthAppsPath, id), owner, nil)
 	if err != nil {
-		if resp != nil && resp.StatusCode == http.StatusNotFound {
-			return nil
-		}
-		return fmt.Errorf("deleting oauth2 application %d: %w", id, err)
+		return fmt.Errorf("forgejo: deleting oauth2 application %d%s: %w", id, ownerSuffix(owner), err)
 	}
-	return nil
+	defer func() { _ = resp.Body.Close() }()
+
+	switch resp.StatusCode {
+	case http.StatusNoContent, http.StatusOK, http.StatusNotFound:
+		return nil
+	default:
+		return oauthAppError(resp, "DELETE", fmt.Sprintf("application %d", id), owner)
+	}
 }
 
-func toOAuthApp(app *gitea.Oauth2) *OAuthApp {
-	return &OAuthApp{
-		ID:                 app.ID,
-		Name:               app.Name,
-		ClientID:           app.ClientID,
-		ClientSecret:       app.ClientSecret,
-		RedirectURIs:       app.RedirectURIs,
-		ConfidentialClient: app.ConfidentialClient,
+func payloadFor(spec OAuthAppSpec) oauthAppPayload {
+	return oauthAppPayload{
+		Name:               spec.Name,
+		RedirectURIs:       spec.RedirectURIs,
+		ConfidentialClient: spec.ConfidentialClient,
 	}
+}
+
+// toOAuthApp converts the wire payload to the adapter type. The two differ only
+// in their tags, so the conversion is field-for-field — keep them in step.
+func (p oauthAppPayload) toOAuthApp() OAuthApp {
+	return OAuthApp(p)
+}
+
+func decodeOAuthApps(resp *http.Response, owner string) ([]oauthAppPayload, error) {
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, oauthAppError(resp, "GET", "application list", owner)
+	}
+	var apps []oauthAppPayload
+	if err := json.NewDecoder(resp.Body).Decode(&apps); err != nil {
+		return nil, fmt.Errorf("forgejo: decoding oauth2 application list: %w", err)
+	}
+	return apps, nil
+}
+
+func oauthAppError(resp *http.Response, method, what, owner string) error {
+	raw, _ := io.ReadAll(resp.Body)
+	return fmt.Errorf("forgejo: %s oauth2 %s%s returned %d: %s",
+		method, what, ownerSuffix(owner), resp.StatusCode, strings.TrimSpace(string(raw)))
+}
+
+// ownerSuffix renders the acting account for error messages.
+func ownerSuffix(owner string) string {
+	if owner == "" {
+		return ""
+	}
+	return fmt.Sprintf(" as %q", owner)
 }
