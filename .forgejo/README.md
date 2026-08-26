@@ -149,14 +149,16 @@ that exists for exactly this, so renaming it there breaks the call here. A
 failure is reported and does not fail the release, as `failure: ignore` did:
 docs one rebuild behind are not worth failing a release over.
 
-## Retiring `.woodpecker.yml`
+## Woodpecker
 
-The file is still in the repository, so the two pipelines can be compared and
-the old one is there to fall back on. Nothing depends on it — gitleaks scans it
-like any other file and finds nothing.
+`.woodpecker.yml` is gone. Deactivating this repository in Woodpecker is a
+separate step and has to be done there — without it, Woodpecker keeps taking
+pushes and reports a repository whose configuration has vanished, which reads
+like a broken pipeline rather than a retired one.
 
-Once a release has gone through Actions end to end, delete it and deactivate
-the repository in Woodpecker so it stops building.
+The old pipeline is in the history if it is ever needed:
+
+    git show <commit>^:.woodpecker.yml
 
 ## Layout
 

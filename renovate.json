@@ -15,17 +15,6 @@
   "helm-values": {
     "enabled": true
   },
-  "customManagers": [
-    {
-      "customType": "regex",
-      "description": "Woodpecker CI container images",
-      "fileMatch": ["^\\.woodpecker\\.yml$"],
-      "matchStrings": [
-        "image:\\s*(?<depName>[^:\\s]+):(?<currentValue>[^\\s]+)"
-      ],
-      "datasourceTemplate": "docker"
-    }
-  ],
   "packageRules": [
     {
       "description": "Group Go dependency updates",
