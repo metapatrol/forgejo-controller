@@ -1,3 +1,15 @@
+# [4.8.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.7.0...v4.8.0) (2026-08-26)
+
+
+### Bug Fixes
+
+* rotate the Forgejo PAT when spec.forgejoToken.scopes changes ([08f5924](https://forgejo.metapatrol.local/platform/platform-operator/commit/08f5924fb2113c99c150cbada9ead56b36c057d4))
+
+
+### Features
+
+* own ForgeOAuthApplication through a PlatformUser via spec.ownerRef ([973b066](https://forgejo.metapatrol.local/platform/platform-operator/commit/973b066b582a6f6389a2b1cf7c893a68d44f109c)), closes [gitea#22779](https://forgejo.metapatrol.local/gitea/issues/22779) [gitea#38093](https://forgejo.metapatrol.local/gitea/issues/38093)
+
 # [4.7.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.6.0...v4.7.0) (2026-08-25)
 
 

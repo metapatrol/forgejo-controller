@@ -2,8 +2,8 @@ apiVersion: v2
 name: platformd-grafana-dashboard
 description: Grafana dashboard for the platform-operator (deployed as a ConfigMap for the Grafana sidecar)
 type: application
-version: 4.7.0
-appVersion: "4.7.0"
+version: 4.8.0
+appVersion: "4.8.0"
 keywords:
   - platform-operator
   - grafana
