@@ -170,6 +170,14 @@ type PlatformUserStatus struct {
 	// +optional
 	ForgejoTokenSecretName string `json:"forgejoTokenSecretName,omitempty"`
 
+	// ForgejoTokenScopes records the scopes the current PAT was requested with.
+	// Comparing spec.forgejoToken.scopes against this rather than against what
+	// Forgejo reports keeps the check deterministic: Forgejo normalises a scope
+	// set on creation (dropping entries implied by others), so comparing against
+	// the live token could differ forever and rotate on every reconcile.
+	// +optional
+	ForgejoTokenScopes []string `json:"forgejoTokenScopes,omitempty"`
+
 	// RetryCount tracks consecutive failed reconciliation attempts.
 	// +optional
 	RetryCount int `json:"retryCount,omitempty"`

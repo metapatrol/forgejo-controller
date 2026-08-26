@@ -698,3 +698,115 @@ func TestPlatformUser_AdminDemotionOfLastAdminIsRefused(t *testing.T) {
 	assert.Equal(t, phaseError, updated.Status.Phase)
 	assert.Contains(t, updated.Status.LastError, "last Forgejo administrator")
 }
+
+// patScopeFixture builds a user that already holds a PAT provisioned with the
+// given recorded scopes.
+func patScopeFixture(recorded []string, spec []string) (*platformv1alpha1.PlatformUser, *corev1.Secret, *corev1.Secret) {
+	const ns = testOperatorNamespace
+	credSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "scope-bot-credentials", Namespace: ns},
+		Data:       map[string][]byte{"username": []byte("scope-bot"), "password": []byte("hunter2")},
+	}
+	patSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "scope-bot-forgejo-token",
+			Namespace: ns,
+			Labels:    map[string]string{"app.kubernetes.io/managed-by": "platform-operator"},
+		},
+		Data: map[string][]byte{"token": []byte("existing-pat")},
+	}
+	user := &platformv1alpha1.PlatformUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "scope-bot", Finalizers: []string{platformUserFinalizerName}},
+		Spec: platformv1alpha1.PlatformUserSpec{
+			Username:     "scope-bot",
+			Email:        "scope-bot@example.com",
+			Credentials:  &platformv1alpha1.CredentialsSecretSpec{SecretRef: "scope-bot-credentials"},
+			ForgejoToken: &platformv1alpha1.ForgejoTokenSpec{Scopes: spec},
+		},
+		Status: platformv1alpha1.PlatformUserStatus{
+			ForgejoTokenID:         42,
+			ForgejoTokenSecretName: "scope-bot-forgejo-token",
+			ForgejoTokenScopes:     recorded,
+		},
+	}
+	return user, credSecret, patSecret
+}
+
+func reconcileScopeBot(t *testing.T, user *platformv1alpha1.PlatformUser, objs ...client.Object) (*PlatformUserReconciler, *mocks.ForgejoMock) {
+	t.Helper()
+	all := append([]client.Object{user}, objs...)
+	fakeClient := newPlatformUserFakeClient(all...)
+	fj := &mocks.ForgejoMock{}
+	fj.Called.CreateUserPATResult.Token = "rotated-pat"
+	fj.Called.CreateUserPATResult.ID = 99
+	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newPlatformUserStore(fj)}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: user.Name}})
+	require.NoError(t, err)
+	return r, fj
+}
+
+// A token's scopes cannot be edited in place, so a changed spec has to rotate —
+// before this the change was silently ignored and the token kept its old rights.
+func TestPlatformUser_ForgejoTokenScopeChangeRotates(t *testing.T) {
+	user, cred, pat := patScopeFixture(
+		[]string{"write:repository", "read:user"},
+		[]string{"write:repository", "read:user", "write:user"})
+	r, fj := reconcileScopeBot(t, user, cred, pat)
+
+	require.Len(t, fj.Called.RevokeUserPATCalled, 1, "the old token is revoked, not left dangling")
+	assert.Equal(t, int64(42), fj.Called.RevokeUserPATCalled[0].ID)
+	require.True(t, fj.Called.CreateUserPATCalled)
+	assert.Equal(t, []string{"write:repository", "read:user", "write:user"}, fj.Called.CreateUserPATArgs.Scopes)
+
+	var got platformv1alpha1.PlatformUser
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: "scope-bot"}, &got))
+	assert.Equal(t, int64(99), got.Status.ForgejoTokenID)
+	assert.Equal(t, []string{"write:repository", "read:user", "write:user"}, got.Status.ForgejoTokenScopes)
+
+	var secret corev1.Secret
+	require.NoError(t, r.Get(context.Background(),
+		types.NamespacedName{Namespace: testOperatorNamespace, Name: "scope-bot-forgejo-token"}, &secret))
+	assert.Equal(t, "rotated-pat", string(secret.Data["token"]))
+}
+
+func TestPlatformUser_ForgejoTokenReorderedScopesDoNotRotate(t *testing.T) {
+	user, cred, pat := patScopeFixture(
+		[]string{"write:repository", "read:user", "write:package"},
+		[]string{"write:package", "write:repository", "read:user"})
+	_, fj := reconcileScopeBot(t, user, cred, pat)
+
+	assert.False(t, fj.Called.CreateUserPATCalled, "scope order carries no meaning")
+	assert.Empty(t, fj.Called.RevokeUserPATCalled)
+}
+
+func TestPlatformUser_ForgejoTokenUnchangedScopesDoNotRotate(t *testing.T) {
+	scopes := []string{"write:repository", "read:user"}
+	user, cred, pat := patScopeFixture(scopes, scopes)
+	_, fj := reconcileScopeBot(t, user, cred, pat)
+
+	assert.False(t, fj.Called.CreateUserPATCalled)
+	assert.Empty(t, fj.Called.RevokeUserPATCalled)
+}
+
+// A token issued before scopes were tracked adopts the current spec instead of
+// rotating: upgrading the operator must not invalidate a live CI token.
+func TestPlatformUser_ForgejoTokenAdoptsUntrackedScopes(t *testing.T) {
+	user, cred, pat := patScopeFixture(nil, []string{"write:repository", "read:user"})
+	r, fj := reconcileScopeBot(t, user, cred, pat)
+
+	assert.False(t, fj.Called.CreateUserPATCalled, "an upgrade must not rotate a working token")
+	assert.Empty(t, fj.Called.RevokeUserPATCalled)
+
+	var got platformv1alpha1.PlatformUser
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: "scope-bot"}, &got))
+	assert.Equal(t, []string{"write:repository", "read:user"}, got.Status.ForgejoTokenScopes,
+		"the scopes are recorded so the next real change is detected")
+}
+
+func TestSameScopeSet(t *testing.T) {
+	assert.True(t, sameScopeSet([]string{"a", "b"}, []string{"b", "a"}))
+	assert.True(t, sameScopeSet(nil, nil))
+	assert.False(t, sameScopeSet([]string{"a"}, []string{"a", "b"}))
+	assert.False(t, sameScopeSet([]string{"a", "b"}, []string{"a", "c"}))
+	assert.False(t, sameScopeSet([]string{"a", "a"}, []string{"a", "b"}))
+}

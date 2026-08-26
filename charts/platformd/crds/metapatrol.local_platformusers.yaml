@@ -252,6 +252,16 @@ spec:
                   for this user. Used for revocation on rotation or user deletion.
                 format: int64
                 type: integer
+              forgejoTokenScopes:
+                description: |-
+                  ForgejoTokenScopes records the scopes the current PAT was requested with.
+                  Comparing spec.forgejoToken.scopes against this rather than against what
+                  Forgejo reports keeps the check deterministic: Forgejo normalises a scope
+                  set on creation (dropping entries implied by others), so comparing against
+                  the live token could differ forever and rotate on every reconcile.
+                items:
+                  type: string
+                type: array
               forgejoTokenSecretName:
                 description: ForgejoTokenSecretName is the name of the K8s Secret
                   holding the Forgejo PAT.

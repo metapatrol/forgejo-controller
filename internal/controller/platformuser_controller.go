@@ -549,9 +549,14 @@ var defaultForgejoTokenScopes = []string{
 }
 
 // ensureForgejoPAT provisions a Personal Access Token in Forgejo for the user
-// and stores it in a K8s Secret. Idempotent: if status.ForgejoTokenID is set
-// and the Secret exists, returns immediately. If the Secret was deleted, the
-// token is rotated (old PAT revoked, new one created).
+// and stores it in a K8s Secret. Idempotent: if status.ForgejoTokenID is set,
+// the Secret exists and the requested scopes still match, it returns
+// immediately. If the Secret was deleted or the scopes changed, the token is
+// rotated (old PAT revoked, new one created).
+//
+// A token's scopes cannot be edited in place — Forgejo offers no update for
+// them — so a scope change is necessarily a rotation, and every consumer of the
+// Secret picks up the new value on its own schedule.
 //
 // Requires spec.credentials.secretRef to be set so the operator can
 // authenticate as the user (Forgejo's token API has no admin sudo).
@@ -570,30 +575,48 @@ func (r *PlatformUserReconciler) ensureForgejoPAT(
 	secretName, secretKey := resolveForgejoTokenTarget(user)
 	ns := clients.OperatorNamespace()
 
-	// Idempotency check: if we already provisioned a PAT AND the Secret still
-	// exists, there's nothing to do.
+	scopes := user.Spec.ForgejoToken.Scopes
+	if len(scopes) == 0 {
+		scopes = defaultForgejoTokenScopes
+	}
+
+	// Idempotency check: if we already provisioned a PAT, the Secret still exists
+	// and the requested scopes are unchanged, there's nothing to do.
 	if user.Status.ForgejoTokenID != 0 && user.Status.ForgejoTokenSecretName == secretName {
+		reason := ""
 		existing := &corev1.Secret{}
 		err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: secretName}, existing)
-		if err == nil {
-			if _, ok := existing.Data[secretKey]; ok {
-				return nil
-			}
-		} else if !apierrors.IsNotFound(err) {
+		switch {
+		case apierrors.IsNotFound(err):
+			reason = "stored token is gone"
+		case err != nil:
 			return fmt.Errorf("reading existing PAT secret: %w", err)
+		default:
+			if _, ok := existing.Data[secretKey]; !ok {
+				reason = "stored token is gone"
+			}
 		}
-		// Secret gone or key missing → rotate. Revoke the orphaned token first.
+		// A pre-existing token from before scopes were tracked adopts the current
+		// spec instead of rotating: an upgrade must not invalidate a live token.
+		if reason == "" && user.Status.ForgejoTokenScopes == nil {
+			user.Status.ForgejoTokenScopes = append([]string(nil), scopes...)
+			return nil
+		}
+		if reason == "" && !sameScopeSet(user.Status.ForgejoTokenScopes, scopes) {
+			reason = fmt.Sprintf("scopes changed from %v to %v", user.Status.ForgejoTokenScopes, scopes)
+		}
+		if reason == "" {
+			return nil
+		}
+
+		logger.Info("rotating Forgejo PAT", "username", user.Spec.Username, "reason", reason)
 		if revokeErr := fc.RevokeUserPAT(ctx, user.Spec.Username, password, user.Status.ForgejoTokenID); revokeErr != nil {
-			logger.Info("revoking orphaned Forgejo PAT failed (continuing)",
+			logger.Info("revoking previous Forgejo PAT failed (continuing)",
 				"username", user.Spec.Username, "tokenID", user.Status.ForgejoTokenID, "error", revokeErr.Error())
 		}
 		user.Status.ForgejoTokenID = 0
 		user.Status.ForgejoTokenSecretName = ""
-	}
-
-	scopes := user.Spec.ForgejoToken.Scopes
-	if len(scopes) == 0 {
-		scopes = defaultForgejoTokenScopes
+		user.Status.ForgejoTokenScopes = nil
 	}
 
 	tokenName := fmt.Sprintf("operator-managed:%s", user.Spec.Username)
@@ -637,9 +660,29 @@ func (r *PlatformUserReconciler) ensureForgejoPAT(
 
 	user.Status.ForgejoTokenID = patID
 	user.Status.ForgejoTokenSecretName = secretName
+	user.Status.ForgejoTokenScopes = append([]string(nil), scopes...)
 	logger.Info("Forgejo PAT provisioned",
-		"username", user.Spec.Username, "tokenID", patID, "secret", secretName)
+		"username", user.Spec.Username, "tokenID", patID, "secret", secretName, "scopes", scopes)
 	return nil
+}
+
+// sameScopeSet compares two scope lists as sets: order carries no meaning, and
+// re-ordering the spec must not cost a token rotation.
+func sameScopeSet(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	seen := make(map[string]int, len(a))
+	for _, s := range a {
+		seen[s]++
+	}
+	for _, s := range b {
+		seen[s]--
+		if seen[s] < 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // resolveForgejoTokenTarget returns the Secret name + data key where the

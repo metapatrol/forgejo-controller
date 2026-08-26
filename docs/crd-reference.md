@@ -64,6 +64,16 @@ Provisions a user identity in Forgejo (and Woodpecker for service accounts).
 | `spec.forgejoToken.secretRef.key` | string | ❌ | Key within the Secret (default: `token`) |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | What happens to the Forgejo user on CR deletion |
 
+Changing `spec.forgejoToken.scopes` on an existing user **rotates the token**: Forgejo offers no
+way to edit a token's scopes, so the operator revokes the old one and issues a replacement, and
+every consumer of the Secret picks the new value up on its own schedule. The comparison runs
+against `status.forgejoTokenScopes` rather than against what Forgejo reports, because Forgejo
+normalises a scope set on creation (dropping entries implied by others) and a live comparison
+could therefore differ forever and rotate on every reconcile. Re-ordering the list changes
+nothing. A token issued before the operator tracked scopes adopts the current spec once without
+rotating, so upgrading cannot invalidate a live token.
+
+
 ### Forgejo Administrator Flag (`spec.admin`)
 
 | Field | Type | Required | Description |
@@ -624,6 +634,7 @@ and publishes the resulting credentials as a Kubernetes Secret.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `spec.name` | string | ❌ | Application name in Forgejo. Defaults to `metadata.name` |
+| `spec.ownerRef.name` | string | ❌ | `PlatformUser` whose account owns the application. Defaults to the account the operator authenticates as |
 | `spec.redirectURIs` | []string | ✅ | Allowed OAuth2 callback URLs (min 1, max 32) |
 | `spec.confidentialClient` | bool | ❌ | Default `true`. `false` for public clients (SPA, CLI, mobile) that use PKCE |
 | `spec.secretRef.name` | string | ❌ | Secret holding the credentials. Defaults to `<metadata.name>-oauth` |
@@ -633,6 +644,7 @@ and publishes the resulting credentials as a Kubernetes Secret.
 
 | Status field | Description |
 |---|---|
+| `status.owner` | Forgejo account the application belongs to (empty = the operator's own) |
 | `status.applicationID` | Numeric Forgejo application ID |
 | `status.clientID` | Public OAuth2 client ID (not a secret) |
 | `status.secretName` | Secret holding the credentials |
@@ -711,6 +723,7 @@ when it has to:
 | `Platform.spec.forgejo.url` changed | rewrite the endpoint keys only | no |
 | `spec.secretRef.name`/`.namespace` changed | write the new Secret, delete the previous one | no |
 | `spec.secretRef.keys` changed | rewrite the same Secret under the new key names | no |
+| `spec.ownerRef` changed | delete under the old owner, create under the new one | **yes** (new registration) |
 
 A steady-state reconcile never rotates. Redirect URIs are compared as a set, so reordering
 them costs nothing. Deleting the credentials Secret is the supported way to rotate on
@@ -721,10 +734,33 @@ Drift is re-checked every 30 minutes.
 ### Ownership and Adoption
 
 Forgejo exposes OAuth2 applications only under `/user/applications/oauth2`, so an application
-always belongs to the account that created it. The operator uses its own admin credentials
-from `Platform.spec.forgejo`, which means every managed application is owned by that admin
-account. Both authentication modes work here — unlike the per-user PAT endpoints, this one
-accepts an admin token as well as Basic Auth.
+always belongs to an account. There is **no instance-wide API**: the global applications of the
+admin UI carry `uid 0` and the API neither lists nor creates them, so an application the
+operator manages is necessarily owned by some account. Requests for that API are open upstream
+without progress ([gitea#22779](https://github.com/go-gitea/gitea/issues/22779),
+[gitea#38093](https://github.com/go-gitea/gitea/issues/38093)), and neither Forgejo 16 nor
+Gitea 1.27 has it.
+
+Without `spec.ownerRef` the owner is whichever account `Platform.spec.forgejo` names — which
+makes ownership an accident of the operator's credentials. Point them at a different admin and
+the operator stops seeing its own applications and starts creating duplicates. `spec.ownerRef`
+pins it instead:
+
+```yaml
+spec:
+  ownerRef:
+    name: automation      # a PlatformUser; its spec.username owns the application
+```
+
+The operator reaches that account through the **`Sudo` header** with its own admin credentials,
+so the referenced user needs **no stored password** and no `credentials.secretRef` — unlike the
+per-user PAT endpoints, which have no sudo and do require one. Both admin authentication modes
+work here, token as well as Basic Auth.
+
+Retargeting `spec.ownerRef` is **not an update**: Forgejo cannot move an application between
+accounts, and the old owner's copy would linger invisible to the new one. The operator therefore
+deletes the application under its previous owner (recorded in `status.owner`) and creates a
+fresh one — new client ID, new client secret. Plan that like any other rotation.
 
 > **Token scope:** a Platform configured with `spec.forgejo.tokenSecretRef` needs
 > **`write:user`** on that admin token. Without it Forgejo answers
@@ -735,6 +771,11 @@ accepts an admin token as well as Basic Auth.
 Two resources claiming the same application name are **both** rejected with
 `phase: Error` — whichever reconciles first is arbitrary, and letting either win would leave
 the two rotating each other's client secret away on every pass.
+
+Adoption is scoped to the owning account for the same reason: an application owned by anyone
+else — including every global one from the admin UI — is invisible to the lookup and will be
+duplicated rather than adopted. If a global application already covers the same redirect URIs,
+remove it once the operator-managed one is live.
 
 On first reconcile the operator adopts an existing application whose name matches `spec.name`
 instead of creating a duplicate. Because Forgejo will not hand out the existing secret again,

@@ -15,6 +15,9 @@ spec:
   scope: Cluster
   versions:
   - additionalPrinterColumns:
+    - jsonPath: .status.owner
+      name: Owner
+      type: string
     - jsonPath: .status.clientID
       name: ClientID
       type: string
@@ -90,6 +93,30 @@ spec:
                   within the account the operator authenticates as.
                 maxLength: 255
                 type: string
+              ownerRef:
+                description: |-
+                  OwnerRef binds the application to a PlatformUser instead of the account the
+                  operator authenticates as. Without it the owner is whichever account
+                  Platform.spec.forgejo happens to name, which makes ownership an accident of
+                  the operator's credentials: point them at a different admin and the
+                  operator stops seeing its own applications and creates duplicates.
+
+                  Forgejo has no instance-wide application API — the global applications of
+                  the admin UI carry uid 0 and are neither listed nor writable through the
+                  API — so a dedicated service account is as close to "not owned by a person"
+                  as the API allows. The operator reaches the account through the Sudo
+                  header with its own admin credentials; the referenced user needs no stored
+                  password.
+                properties:
+                  name:
+                    description: |-
+                      Name of a PlatformUser resource. Its spec.username is the Forgejo account
+                      the application is created under.
+                    maxLength: 253
+                    type: string
+                required:
+                - name
+                type: object
               redirectURIs:
                 description: |-
                   RedirectURIs is the set of allowed OAuth2 callback URLs. Forgejo rejects an
@@ -279,6 +306,13 @@ spec:
                 description: LastSyncedAt is the timestamp of the last successful
                   sync to Forgejo.
                 format: date-time
+                type: string
+              owner:
+                description: |-
+                  Owner is the Forgejo account the application currently belongs to; empty
+                  means the account the operator authenticates as. Retargeting spec.ownerRef
+                  is not an update Forgejo supports, so the operator recreates the
+                  application under the new owner and removes the old one.
                 type: string
               phase:
                 description: Phase is the current lifecycle phase of the resource.
