@@ -51,7 +51,7 @@ build-all:
 
 # Generate deepcopy + CRD manifests + API types
 generate:
-	controller-gen object:headerFile="hack/boilerplate.go.txt" paths="./..."
+	controller-gen object paths="./..."
 	@echo "NOTE: run 'cd api && oapi-codegen -config oapi-codegen.yaml openapi.yaml > gen.go' to regenerate API types"
 
 # Install pinned tool versions

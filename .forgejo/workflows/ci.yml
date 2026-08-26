@@ -141,7 +141,7 @@ jobs:
       - name: The deepcopy methods must match too
         run: |
           export PATH="$PATH:$(go env GOPATH)/bin"
-          controller-gen object:headerFile="hack/boilerplate.go.txt" paths="./..."
+          controller-gen object paths="./..."
           if ! git diff --exit-code -- api/; then
             echo "ERROR: zz_generated.deepcopy.go is out of date. Run: make generate"
             exit 1
