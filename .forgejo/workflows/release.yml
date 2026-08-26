@@ -348,9 +348,14 @@ jobs:
   # dispatches the documentation repository's workflow instead — the same call
   # .forgejo/trigger-release.sh makes.
   #
-  # It stays inert until platform/documentation is itself migrated and has a
-  # dispatchable workflow; until then the dispatch answers 404 and this job
-  # reports it without failing the release, exactly as `failure: ignore` did.
+  # The target is platform/documentation's docs.yml, whose workflow_dispatch
+  # exists for exactly this. Renaming that file breaks this call.
+  #
+  # A failure here is reported and not raised, as under Woodpecker's
+  # `failure: ignore`: the release is published either way, and docs that are a
+  # rebuild behind are not worth failing it over. The dispatch can legitimately
+  # fail for reasons this repository cannot see — Actions switched off on the
+  # documentation repository, or a token without dispatch rights.
   docs:
     needs: [binaries, chart]
     runs-on: docker
@@ -373,5 +378,7 @@ jobs:
           echo "dispatch: HTTP $HTTP"
           if [ "$HTTP" != "204" ]; then
             cat /tmp/dispatch.out 2>/dev/null || true
-            echo "NOTE: $DOCS_REPO has no dispatchable docs.yml yet - it is still on Woodpecker."
+            echo "NOTE: the docs rebuild was not started. Check that Actions is"
+            echo "      enabled on $DOCS_REPO, that docs.yml is on its default"
+            echo "      branch, and that AUTOMATION_TOKEN may dispatch workflows."
           fi

@@ -144,10 +144,10 @@ quietly or fail for want of configuration. Woodpecker did not run it either.
 
 **The docs rebuild dispatches Forgejo, not Woodpecker.** The old step looked the
 repository up in Woodpecker's API and posted a pipeline. `release.docs` posts to
-`platform/documentation`'s `docs.yml` dispatch endpoint instead. That repository
-is still on Woodpecker, so the call answers 404 for now; the job reports it and
-does not fail the release, exactly as `failure: ignore` did. It starts working
-when `platform/documentation` is migrated.
+`platform/documentation`'s `docs.yml` dispatch endpoint instead — a workflow
+that exists for exactly this, so renaming it there breaks the call here. A
+failure is reported and does not fail the release, as `failure: ignore` did:
+docs one rebuild behind are not worth failing a release over.
 
 ## Retiring `.woodpecker.yml`
 
