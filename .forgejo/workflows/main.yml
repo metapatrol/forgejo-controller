@@ -20,8 +20,11 @@ on:
 env:
   GIT_SSL_NO_VERIFY: "true"
   GO_VERSION: "1.25"
-  FORGEJO_BASE_URL: https://forgejo.metapatrol.local
-  FORGEJO_REPO: platform/platform-operator
+  # From the runner, not hardcoded: the same three workflows are meant to be
+  # copied to the other repositories in this org, and a hardcoded name is one
+  # more thing to remember to change.
+  FORGEJO_BASE_URL: ${{ github.server_url }}
+  FORGEJO_REPO: ${{ github.repository }}
 
 jobs:
   # Whether this installation is configured to publish anything.

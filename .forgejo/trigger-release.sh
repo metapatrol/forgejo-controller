@@ -13,8 +13,14 @@ set -eu
 
 TAG="${1:?usage: trigger-release.sh <tag>}"
 : "${AUTOMATION_TOKEN:?AUTOMATION_TOKEN is not set}"
-BASE="${FORGEJO_BASE_URL:-https://forgejo.metapatrol.local}"
-REPO="${FORGEJO_REPO:-platform/platform-operator}"
+# main.yml sets these from the runner's own context; GITHUB_* is the same thing
+# a step further down, and is what applies if this is ever run by hand outside a
+# workflow. Nothing is hardcoded, so copying this script to another repository
+# needs no edit.
+BASE="${FORGEJO_BASE_URL:-${GITHUB_SERVER_URL:-}}"
+REPO="${FORGEJO_REPO:-${GITHUB_REPOSITORY:-}}"
+: "${BASE:?neither FORGEJO_BASE_URL nor GITHUB_SERVER_URL is set}"
+: "${REPO:?neither FORGEJO_REPO nor GITHUB_REPOSITORY is set}"
 
 CODE=$(curl -k -s -o /tmp/dispatch.out -w "%{http_code}" -X POST \
   -H "Authorization: token $AUTOMATION_TOKEN" \

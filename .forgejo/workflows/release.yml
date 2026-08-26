@@ -35,9 +35,10 @@ on:
 env:
   GIT_SSL_NO_VERIFY: "true"
   GO_VERSION: "1.25"
-  FORGEJO_BASE_URL: https://forgejo.metapatrol.local
-  FORGEJO_REPO: platform/platform-operator
-  FORGEJO_ORG: platform
+  # From the runner, not hardcoded — see main.yml.
+  FORGEJO_BASE_URL: ${{ github.server_url }}
+  FORGEJO_REPO: ${{ github.repository }}
+  FORGEJO_ORG: ${{ github.repository_owner }}
 
 jobs:
   validate:
@@ -187,6 +188,10 @@ jobs:
           fetch-depth: 0
       - name: Create the release
         run: |
+          # An expression that resolves to nothing expands to an empty string, and
+          # the first sign of it would be a curl against a malformed URL.
+          : "${FORGEJO_BASE_URL:?not set - github.server_url resolved to nothing}"
+          : "${FORGEJO_REPO:?not set - github.repository resolved to nothing}"
           set -eu
           M=""
           for t in jq curl tar; do command -v $t >/dev/null || M="$M $t"; done
@@ -224,6 +229,10 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: |
+          # An expression that resolves to nothing expands to an empty string, and
+          # the first sign of it would be a curl against a malformed URL.
+          : "${FORGEJO_BASE_URL:?not set - github.server_url resolved to nothing}"
+          : "${FORGEJO_REPO:?not set - github.repository resolved to nothing}"
           set -eux
           # M must exist before it is appended to: `set -u` turns the first
           # missing tool into an immediate exit, not an install.
@@ -353,6 +362,8 @@ jobs:
       - name: Ask the documentation repository to rebuild
         run: |
           set -eu
+          : "${FORGEJO_BASE_URL:?not set - github.server_url resolved to nothing}"
+          : "${FORGEJO_ORG:?not set - github.repository_owner resolved to nothing}"
           DOCS_REPO="$FORGEJO_ORG/documentation"
           echo "Release $TAG - asking $DOCS_REPO to rebuild"
           HTTP=$(curl -k -s -o /tmp/dispatch.out -w "%{http_code}" -X POST \
