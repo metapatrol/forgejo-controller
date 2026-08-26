@@ -1,0 +1,291 @@
+# What happens when something lands on main.
+#
+# The same checks as a pull request, then images from the commit, then
+# semantic-release deciding whether the commits since the last tag warrant a
+# version.
+#
+# Publishing that version is release.yml's job, and semantic-release asks for
+# it directly rather than leaving the tag to trigger it: Forgejo raises no push
+# event for a tag created with the automation token, so `on: push: tags` never
+# fires for one. See .forgejo/trigger-release.sh.
+name: main
+
+on:
+  push:
+    branches: [main]
+
+# The release commit no longer carries [skip ci] — the jobs below opt out
+# individually instead, so the push still arrives and can be seen.
+
+env:
+  GIT_SSL_NO_VERIFY: "true"
+  GO_VERSION: "1.25"
+  FORGEJO_BASE_URL: https://forgejo.metapatrol.local
+  FORGEJO_REPO: platform/platform-operator
+
+jobs:
+  # Whether this installation is configured to publish anything.
+  #
+  # Without registry credentials the repository is not broken, it is merely not
+  # set up to push images — so the publishing jobs are skipped rather than
+  # failed. A push that goes red every time because of configuration nobody has
+  # got round to only teaches people to ignore red.
+  #
+  # A tag is different, and release.yml still fails there: asking for a release
+  # that cannot be published should not pass quietly.
+  config:
+    # Nothing to do for semantic-release's own commit: it changes a changelog
+    # and chart versions, and the tag it carries is release.yml's business.
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore: release v') }}"
+    runs-on: docker
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - id: check
+        env:
+          ZOT_URL: ${{ vars.ZOT_URL }}
+          ZOT_USERNAME: ${{ vars.ZOT_USERNAME }}
+          ZOT_TOKEN: ${{ secrets.ZOT_TOKEN }}
+          AUTOMATION_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+        run: |
+          publish=false
+          release=false
+          if [ -n "$ZOT_URL" ] && [ -n "$ZOT_USERNAME" ] && [ -n "$ZOT_TOKEN" ]; then
+            publish=true
+          else
+            echo "registry secrets are not set - skipping the image build"
+          fi
+          if [ -n "$AUTOMATION_TOKEN" ]; then
+            release=true
+          else
+            echo "AUTOMATION_TOKEN is not set - skipping semantic-release"
+          fi
+          for out in "$GITHUB_OUTPUT" "$FORGEJO_OUTPUT"; do
+            [ -n "$out" ] || continue
+            echo "publish=$publish" >> "$out"
+            echo "release=$release" >> "$out"
+          done
+          echo "publish=$publish release=$release"
+
+  # The same two gates as ci.yml, for the same reason: a merge produces a commit
+  # nothing has checked, and the image jobs below each build a container. There
+  # is no sense paying for that on a commit that does not lint.
+  secret-scan:
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore: release v') }}"
+    runs-on: docker
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v6
+      - name: Scan for committed credentials
+        run: |
+          M=""
+          for t in curl tar; do command -v $t >/dev/null || M="$M $t"; done
+          [ -z "$M" ] || (apt-get update -qq && apt-get install -y -qq $M)
+          make secret-scan
+
+  lint:
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore: release v') }}"
+    runs-on: docker
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v6
+      - uses: https://data.forgejo.org/actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Install golangci-lint at the pinned version
+        run: |
+          VERSION=$(grep '^GOLANGCI_LINT_VERSION' Makefile | cut -d= -f2 | tr -d ' ')
+          echo "Installing golangci-lint $VERSION"
+          curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh \
+            | sh -s -- -b "$(go env GOPATH)/bin" "$VERSION"
+      - run: $(go env GOPATH)/bin/golangci-lint run ./...
+        env:
+          GOFLAGS: "-mod=mod"
+
+  # Re-run the checks rather than trusting the pull request's. A merge produces
+  # a commit nothing has tested.
+  verify:
+    needs: [secret-scan, lint]
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore: release v') }}"
+    runs-on: docker
+    env:
+      CGO_ENABLED: "0"
+      GOFLAGS: "-mod=mod"
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v6
+      - uses: https://data.forgejo.org/actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: go test -v -count=1 ./...
+
+  # platformd embeds platformctl: cmd/platformd/update.go carries
+  # `//go:embed all:embedded`, and the Dockerfile's `COPY . .` picks up
+  # whatever cmd/platformd/embedded/ holds at build time.
+  #
+  # In Woodpecker the cross-compile was a separate step that happened to leave
+  # its output in the shared workspace. Actions jobs do not share one, so the
+  # cross-compile and the image build are one job here. Splitting them would
+  # need the binaries passed as artefacts — more moving parts for a build that
+  # takes a minute.
+  image-platformd:
+    needs: [verify, config]
+    if: needs.config.outputs.publish == 'true'
+    runs-on: docker
+    env:
+      ZOT_URL: ${{ vars.ZOT_URL }}
+      ZOT_USERNAME: ${{ vars.ZOT_USERNAME }}
+      ZOT_TOKEN: ${{ secrets.ZOT_TOKEN }}
+    steps:
+      # A shallow checkout is enough: VERSION is passed to make explicitly
+      # below, so the Makefile's `git describe` default never runs.
+      - uses: https://data.forgejo.org/actions/checkout@v6
+      - uses: https://data.forgejo.org/actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      # A secret that was never set expands to an empty string rather than
+      # failing, so without this the job dies later with something unrelated —
+      # a registry login against "" or a 401 nobody realises was unauthenticated.
+      - name: Check the secrets this job needs
+        run: |
+          missing=""
+          for name in ZOT_URL ZOT_USERNAME ZOT_TOKEN; do
+            eval "value=\$$name"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "ERROR: unset secret or variable:$missing"
+            echo "See .forgejo/README.md for what each one is."
+            exit 1
+          fi
+          echo "secrets present"
+      # The Makefile owns the chain, so a local `make build-platformd-release`
+      # and this job cannot drift apart.
+      - name: Cross-compile platformctl and embed it
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+          CGO_ENABLED: "0"
+        run: |
+          set -eu
+          COMMIT=$(echo "$COMMIT_SHA" | cut -c1-7)
+          make build-platformctl-all generate-manifest embed-binaries verify-manifest VERSION="$COMMIT"
+          echo "Embedded:"
+          ls -lh cmd/platformd/embedded/
+      # podman rather than buildah: this runner's package sources have no
+      # buildah, and no docker daemon or socket to fall back on. The commands
+      # are the same and the Dockerfile is unchanged.
+      - name: Install podman
+        run: command -v podman >/dev/null || (apt-get update -qq && apt-get install -y -qq podman)
+      - name: Build and push
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
+          COMMIT=$(echo "$COMMIT_SHA" | cut -c1-7)
+          BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          podman --storage-driver=vfs build \
+            --build-arg VERSION="$COMMIT" \
+            --build-arg COMMIT="$COMMIT" \
+            --build-arg BUILT_AT="$BUILD_TIME" \
+            -t "$REGISTRY/images/platform/platformd:latest" \
+            -t "$REGISTRY/images/platform/platformd:$COMMIT_SHA" \
+            -f Dockerfile .
+          podman login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/platformd:latest"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/platformd:$COMMIT_SHA"
+
+  # platformctl embeds nothing, so this one is a plain build.
+  image-platformctl:
+    needs: [verify, config]
+    if: needs.config.outputs.publish == 'true'
+    runs-on: docker
+    env:
+      ZOT_URL: ${{ vars.ZOT_URL }}
+      ZOT_USERNAME: ${{ vars.ZOT_USERNAME }}
+      ZOT_TOKEN: ${{ secrets.ZOT_TOKEN }}
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v6
+      - name: Check the secrets this job needs
+        run: |
+          missing=""
+          for name in ZOT_URL ZOT_USERNAME ZOT_TOKEN; do
+            eval "value=\$$name"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "ERROR: unset secret or variable:$missing"
+            echo "See .forgejo/README.md for what each one is."
+            exit 1
+          fi
+          echo "secrets present"
+      - name: Install podman
+        run: command -v podman >/dev/null || (apt-get update -qq && apt-get install -y -qq podman)
+      - name: Build and push
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
+          COMMIT=$(echo "$COMMIT_SHA" | cut -c1-7)
+          BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          podman --storage-driver=vfs build \
+            --build-arg VERSION="$COMMIT" \
+            --build-arg COMMIT="$COMMIT" \
+            --build-arg BUILT_AT="$BUILD_TIME" \
+            -t "$REGISTRY/images/platform/platformctl:latest" \
+            -t "$REGISTRY/images/platform/platformctl:$COMMIT_SHA" \
+            -f Dockerfile.platformctl .
+          podman login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/platformctl:latest"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/platformctl:$COMMIT_SHA"
+
+  semantic-release:
+    needs: [verify, config]
+    if: needs.config.outputs.release == 'true'
+    runs-on: docker
+    env:
+      AUTOMATION_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v6
+        with:
+          # semantic-release reads the whole history to work out what the
+          # commits since the last tag amount to.
+          fetch-depth: 0
+      - name: Check the secrets this job needs
+        run: |
+          missing=""
+          for name in AUTOMATION_TOKEN; do
+            eval "value=\$$name"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "ERROR: unset secret or variable:$missing"
+            echo "See .forgejo/README.md for what each one is."
+            exit 1
+          fi
+          echo "secrets present"
+      - uses: https://data.forgejo.org/actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Decide and publish a version
+        env:
+          GIT_AUTHOR_NAME: automation
+          GIT_AUTHOR_EMAIL: automation@metapatrol.local
+          GIT_COMMITTER_NAME: automation
+          GIT_COMMITTER_EMAIL: automation@metapatrol.local
+          NODE_TLS_REJECT_UNAUTHORIZED: "0"
+        run: |
+          npm install --no-save \
+            semantic-release \
+            @semantic-release/changelog \
+            @semantic-release/exec \
+            @semantic-release/git
+          cat > /tmp/git-askpass.sh << 'ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            Username*) echo automation ;;
+            Password*) echo "$AUTOMATION_TOKEN" ;;
+          esac
+          ASKPASS
+          chmod +x /tmp/git-askpass.sh
+          export GIT_ASKPASS=/tmp/git-askpass.sh
+          npx semantic-release

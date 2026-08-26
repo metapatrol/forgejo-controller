@@ -1,7 +1,11 @@
 # Tool versions — single source of truth for local + CI
 CONTROLLER_GEN_VERSION ?= v0.20.1
+# Pinned here rather than in a CI image tag, so that `make lint` and the ci.yml
+# lint job cannot drift apart.
+GOLANGCI_LINT_VERSION ?= v2.11
+GITLEAKS_VERSION ?= v8.30.1
 
-.PHONY: generate generate-crds build test integration-test lint clean build-platformd build-platformctl build-all changelog helm-docs helm-lint helm-package install-tools
+.PHONY: secret-scan secret-scan-history generate generate-crds build test integration-test lint clean build-platformd build-platformctl build-all changelog helm-docs helm-lint helm-package install-tools
 
 VERSION ?= $(shell git describe --tags --always --dirty)
 
@@ -53,6 +57,7 @@ generate:
 # Install pinned tool versions
 install-tools:
 	go install sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_GEN_VERSION)
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 
 # Generate CRD manifests from CRD type annotations into charts/platformd/crds/
 # CRDs are managed by Flux (install.crds/upgrade.crds: CreateReplace in HelmRelease).
@@ -104,3 +109,22 @@ changelog:
 # DEPRECATED: releases are now fully automated via semantic-release in CI.
 release:
 	@echo "ERROR: manual releases are deprecated. Push conventional commits to main — CI handles releases automatically." && exit 1
+
+# gitleaks, downloaded rather than compiled: it is a static binary and the
+# release tarball is seconds where `go install` is a minute of dependencies.
+bin/gitleaks:
+	@mkdir -p bin
+	curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/$(GITLEAKS_VERSION)/gitleaks_$(GITLEAKS_VERSION:v%=%)_linux_x64.tar.gz" \
+		| tar xz -C bin gitleaks
+	@chmod +x bin/gitleaks
+
+# What ci.yml runs. The working tree, so the result depends only on the commit
+# under test and not on how much history the checkout happened to fetch.
+secret-scan: bin/gitleaks
+	bin/gitleaks dir . --no-banner --redact
+
+# The whole history, for an audit. Deliberately not in CI: a leak in an old
+# commit would turn every run red until the history is rewritten, which is a
+# decision to take once and not a gate on unrelated work.
+secret-scan-history: bin/gitleaks
+	bin/gitleaks git . --no-banner --redact
