@@ -1,3 +1,10 @@
+## [4.8.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/compare/v4.8.0...v4.8.1) (2026-08-26)
+
+
+### Bug Fixes
+
+* pin golangci-lint to a release tag that exists ([2a9f617](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/commit/2a9f617e50296ffd6e46c301c9788fc502d0e3b0))
+
 # [4.8.0](https://forgejo.metapatrol.local/platform/platform-operator/compare/v4.7.0...v4.8.0) (2026-08-26)
 
 
