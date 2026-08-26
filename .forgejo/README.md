@@ -95,12 +95,24 @@ version tag semantic-release makes (repository write over HTTPS — which also
 means branch protection on `main`, if any, has to permit it), and dispatching
 workflows.
 
-Without `write:package` the package-registry upload in `release.binaries`
-answers `HTTP 401`. That is reported and skipped rather than failing the
-release: the binaries are attached as release assets, which need only
-repository write, so the release is complete either way. The Woodpecker step
-this replaces failed the whole release there. Widening the token turns the
-warning back into an upload; nothing else has to change.
+The package-registry upload in `release.binaries` is reported and skipped
+rather than failing the release: the binaries are attached as release assets,
+which need only repository write, so the release is complete either way. The
+Woodpecker step this replaces failed the whole release there.
+
+If that upload answers `HTTP 401`, check the token's scopes second and its
+*name* first. **Nothing in these workflows may be called `FORGEJO_TOKEN`.** The
+runner injects a variable of that name holding its own ephemeral token, whose
+user is `forgejo-actions` and whose reach is the repository running the
+workflow, and it wins over a job env of the same name. Requests then go out as
+the bot: writing to this repository still succeeds, so a release looks
+complete, while the package upload and the cross-repository docs dispatch do
+not — and both fail in ways that read as a scope problem.
+
+That is what the 401 was. `platform/documentation` hit the same collision from
+the other side: its sync authenticated fine as `forgejo-actions` and saw three
+public repositories instead of the five it needed, so the site failed to build
+on dead links for a week.
 
 ## What differs from the Woodpecker pipeline
 

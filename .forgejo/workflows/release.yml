@@ -34,6 +34,12 @@ on:
 
 env:
   GIT_SSL_NO_VERIFY: "true"
+  # Nothing here is called FORGEJO_TOKEN. The runner injects a variable of that
+  # name holding its own ephemeral token, whose user is `forgejo-actions` and
+  # whose reach is this repository alone, and it wins over a job env of the
+  # same name. Requests then go out as the bot: writing to this repository
+  # still works, so a release looks fine, while the package upload and the
+  # cross-repository docs dispatch quietly do not.
   GO_VERSION: "1.25"
   # From the runner, not hardcoded — see main.yml.
   FORGEJO_BASE_URL: ${{ github.server_url }}
@@ -180,7 +186,7 @@ jobs:
     runs-on: docker
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
-      FORGEJO_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+      AUTOMATION_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
     steps:
       - uses: https://data.forgejo.org/actions/checkout@v6
         with:
@@ -202,7 +208,7 @@ jobs:
           PAYLOAD=$(jq -n --arg tag "$TAG" --arg body "$BODY" \
             '{tag_name: $tag, name: $tag, body: $body, draft: false, prerelease: false}')
           HTTP=$(curl -k -s -w "%{http_code}" -o /tmp/release.json \
-            -X POST -H "Authorization: token $FORGEJO_TOKEN" -H "Content-Type: application/json" \
+            -X POST -H "Authorization: token $AUTOMATION_TOKEN" -H "Content-Type: application/json" \
             -d "$PAYLOAD" "$FORGEJO_BASE_URL/api/v1/repos/$FORGEJO_REPO/releases")
           echo "create: HTTP $HTTP"
           # 409 is a re-run against a release that already exists, which is the
@@ -215,7 +221,7 @@ jobs:
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
       COMMIT_SHA: ${{ github.sha }}
-      FORGEJO_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+      AUTOMATION_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
     steps:
       - uses: https://data.forgejo.org/actions/checkout@v6
         with:
@@ -252,7 +258,7 @@ jobs:
           done
           ls -lh platformd-linux-* platformctl-linux-*
 
-          RELEASE_ID=$(curl -k -sf -H "Authorization: token $FORGEJO_TOKEN" \
+          RELEASE_ID=$(curl -k -sf -H "Authorization: token $AUTOMATION_TOKEN" \
             "$FORGEJO_BASE_URL/api/v1/repos/$FORGEJO_REPO/releases/tags/$TAG" | jq -r '.id')
           echo "release id: $RELEASE_ID"
           [ -n "$RELEASE_ID" ] && [ "$RELEASE_ID" != "null" ]
@@ -261,7 +267,7 @@ jobs:
             # The release asset is the artefact of record. It needs only
             # write:repository, which the automation token has.
             HTTP=$(curl -k -s -o /dev/null -w "%{http_code}" -X POST \
-              -H "Authorization: token $FORGEJO_TOKEN" -H "Content-Type: application/octet-stream" \
+              -H "Authorization: token $AUTOMATION_TOKEN" -H "Content-Type: application/octet-stream" \
               --data-binary "@./$BIN" \
               "$FORGEJO_BASE_URL/api/v1/repos/$FORGEJO_REPO/releases/$RELEASE_ID/assets?name=$BIN")
             echo "$BIN asset: HTTP $HTTP"
@@ -274,7 +280,7 @@ jobs:
             # AUTOMATION_TOKEN to turn the warning back into an upload.
             PKG=$(echo "$BIN" | cut -d- -f1)
             HTTP=$(curl -k -s -o /dev/null -w "%{http_code}" -X PUT \
-              -H "Authorization: token $FORGEJO_TOKEN" -H "Content-Type: application/octet-stream" \
+              -H "Authorization: token $AUTOMATION_TOKEN" -H "Content-Type: application/octet-stream" \
               --data-binary "@./$BIN" \
               "$FORGEJO_BASE_URL/api/packages/$FORGEJO_ORG/generic/$PKG/$TAG/$BIN" || true)
             echo "$BIN package: HTTP $HTTP"
@@ -287,7 +293,7 @@ jobs:
     runs-on: docker
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
-      FORGEJO_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+      AUTOMATION_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
       ZOT_URL: ${{ vars.ZOT_URL }}
       ZOT_USERNAME: ${{ vars.ZOT_USERNAME }}
       ZOT_TOKEN: ${{ secrets.ZOT_TOKEN }}
@@ -321,7 +327,7 @@ jobs:
             --username "$ZOT_USERNAME" --password-stdin --insecure
           set -x
 
-          RELEASE_ID=$(curl -k -sf -H "Authorization: token $FORGEJO_TOKEN" \
+          RELEASE_ID=$(curl -k -sf -H "Authorization: token $AUTOMATION_TOKEN" \
             "$FORGEJO_BASE_URL/api/v1/repos/$FORGEJO_REPO/releases/tags/$TAG" | jq -r '.id')
           [ -n "$RELEASE_ID" ] && [ "$RELEASE_ID" != "null" ]
 
@@ -334,7 +340,7 @@ jobs:
             helm push "$CHART_TGZ" "oci://$REGISTRY/charts/platform" --insecure-skip-tls-verify
 
             HTTP=$(curl -k -s -o /dev/null -w "%{http_code}" -X POST \
-              -H "Authorization: token $FORGEJO_TOKEN" -H "Content-Type: application/octet-stream" \
+              -H "Authorization: token $AUTOMATION_TOKEN" -H "Content-Type: application/octet-stream" \
               --data-binary "@$CHART_TGZ" \
               "$FORGEJO_BASE_URL/api/v1/repos/$FORGEJO_REPO/releases/$RELEASE_ID/assets?name=$(basename $CHART_TGZ)")
             echo "$CHART_NAME asset: HTTP $HTTP"
@@ -362,7 +368,7 @@ jobs:
     continue-on-error: true
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
-      FORGEJO_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+      AUTOMATION_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
     steps:
       - name: Ask the documentation repository to rebuild
         run: |
@@ -372,7 +378,7 @@ jobs:
           DOCS_REPO="$FORGEJO_ORG/documentation"
           echo "Release $TAG - asking $DOCS_REPO to rebuild"
           HTTP=$(curl -k -s -o /tmp/dispatch.out -w "%{http_code}" -X POST \
-            -H "Authorization: token $FORGEJO_TOKEN" -H "Content-Type: application/json" \
+            -H "Authorization: token $AUTOMATION_TOKEN" -H "Content-Type: application/json" \
             -d '{"ref":"main"}' \
             "$FORGEJO_BASE_URL/api/v1/repos/$DOCS_REPO/actions/workflows/docs.yml/dispatches")
           echo "dispatch: HTTP $HTTP"
