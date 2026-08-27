@@ -1,4 +1,4 @@
-FROM golang:1.25-alpine AS builder
+FROM zot.metapatrol.local/library/golang:1.25-alpine AS builder
 
 ARG VERSION=dev
 ARG COMMIT=unknown

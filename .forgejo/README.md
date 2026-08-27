@@ -73,6 +73,39 @@ action: those images ship no node, and `actions/checkout` needs one.
 The jobs assume the default image has `apt-get`. Podman, `jq`, `curl` and `tar`
 are installed that way when they are missing.
 
+**Fully qualified base images.** `FROM golang:1.25-alpine` does not build here.
+podman refuses to resolve a short name unless `/etc/containers/registries.conf`
+declares `unqualified-search-registries`, and this runner does not:
+
+    Error: creating build container: short-name "golang:1.25-alpine" did not
+    resolve to an alias and no unqualified-search registries are defined
+
+Docker guesses Docker Hub; podman will not guess, and under Woodpecker the
+question never arose because the step named an image and the engine resolved
+it. So every `FROM` names its registry, and the toolchain image names zot:
+`zot.metapatrol.local/library/golang:1.25-alpine`. That keeps the pull off
+Docker Hub and its rate limit, and zot serves the manifest without a login, so
+nothing has to authenticate before the build starts.
+
+The image jobs build with `--tls-verify=false`, as they already push and log in
+with it: pulling the base image from zot is a request to this instance, whose
+private CA the runner does not carry. Without it the build fails at the `FROM`
+with `x509: certificate signed by unknown authority`.
+
+`gcr.io/distroless/static:nonroot` stays as it is — zot holds no distroless,
+and gcr.io imposes no comparable limit.
+
+Note that `ci/zot-pullthrough-migration` rewrites these to
+`zot.metapatrol.local/docker.io/library/...`. That prefix returns a plain 404
+on this instance: zot's layout here is `library/...`, not `docker.io/library/...`.
+Merging that branch as it stands would reintroduce the failure with a
+different message.
+
+This one hides easily from a test: pull the image by its full name first, and
+the short name in the `FROM` then resolves against local storage. A smoke test
+that did exactly that reported the build working while the real job failed on
+it, for six rounds.
+
 **Secrets and variables.** Four values, at repository or organisation level.
 Two are not sensitive and belong in variables rather than secrets — a registry
 hostname and a username are not credentials, and keeping them readable makes a
