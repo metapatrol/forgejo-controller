@@ -1,3 +1,10 @@
+## [4.8.3](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/compare/v4.8.2...v4.8.3) (2026-08-27)
+
+
+### Bug Fixes
+
+* pull the toolchain image through zot ([03f42fd](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/commit/03f42fdd5b2545cf47434282a81ed6c68fced3b0)), closes [ci/zot-pullthrou#migration](http://forgejo-http.forgejo.svc.cluster.local:3000/ci/zot-pullthrou/issues/migration)
+
 ## [4.8.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/compare/v4.8.1...v4.8.2) (2026-08-27)
 
 
