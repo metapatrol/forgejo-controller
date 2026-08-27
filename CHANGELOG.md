@@ -1,3 +1,10 @@
+## [4.8.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/compare/v4.8.1...v4.8.2) (2026-08-27)
+
+
+### Bug Fixes
+
+* stop calling our secret FORGEJO_TOKEN ([ee1b16f](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/commit/ee1b16f2bdafa7c37a349583879532679cb04b35))
+
 ## [4.8.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/compare/v4.8.0...v4.8.1) (2026-08-26)
 
 
