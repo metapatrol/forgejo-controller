@@ -1,3 +1,10 @@
+# [4.9.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/compare/v4.8.3...v4.9.0) (2026-08-28)
+
+
+### Features
+
+* add a kubectl-platform plugin for inspecting the operator's resources ([06efeb2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/commit/06efeb2c6d643f9b740c3e5a9849c8a76217e78b))
+
 ## [4.8.3](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/compare/v4.8.2...v4.8.3) (2026-08-27)
 
 
