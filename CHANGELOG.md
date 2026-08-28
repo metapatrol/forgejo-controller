@@ -1,3 +1,57 @@
+# [5.0.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/compare/v4.9.0...v5.0.0) (2026-08-28)
+
+
+* feat!: remove the Woodpecker CI integration ([7af2fe4](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/commit/7af2fe444e6eca4b44ab8c25b85638ae78485795))
+
+
+### BREAKING CHANGES
+
+* four CRDs are removed, along with two fields and a Secret the
+operator used to provision. The CRD count drops from 14 to 10.
+
+Removed CRDs:
+
+  CIGlobalSecret, CIOrganizationSecret, CIRepositorySecret, CICronJob
+
+Removed fields:
+
+  Platform.spec.woodpecker          — was required; the Platform now configures
+                                      Forgejo alone
+  ForgeRepository.spec.ci           — Woodpecker repository activation
+  PlatformUser.status.woodpeckerTokenSecretName
+
+Also gone with it: the shared-admin-token workaround. Every service account used
+to receive a copy of the Woodpecker admin token in <username>-woodpecker-token,
+because Woodpecker exposes no per-user token API. That Secret is no longer
+created, and the "Known Limitations" section documenting the hazard is no longer
+needed.
+
+The REST API loses /api/v1/ciorganizationsecrets and /api/v1/cirepositorysecrets
+and their schemas; platformctl loses ciorgsecrets/cireposecrets from get and
+describe; kubectl-platform loses the four kinds from its registry, tree and
+status. Regenerating the OpenAPI types also renames the TeamMemberStatusPhase
+constants from bare Ready/Error to the prefixed form the other four enums
+already used — oapi-codegen only left them unprefixed while a colliding enum
+existed.
+
+kubectl-platform's phase fallback goes too: deriving a phase from the Synced
+condition existed solely for CIGlobalSecret, the one kind without status.phase.
+Every remaining kind has one, so the branch had no caller left.
+
+go.mod drops go.woodpecker-ci.org/woodpecker/v3.
+
+Migration, for a cluster that already runs this operator:
+
+  1. Remove spec.woodpecker from the Platform CR and spec.ci from any
+     ForgeRepository. Both are pruned on write, so a stale manifest is silently
+     ignored rather than rejected — but it will confuse the next reader.
+  2. Delete any CIGlobalSecret, CIOrganizationSecret, CIRepositorySecret and
+     CICronJob resources, then the four CRDs. Helm never deletes CRDs, so
+     upgrading the chart leaves both the definitions and the objects in place,
+     unreconciled.
+  3. Delete the orphaned <username>-woodpecker-token Secrets. The operator no
+     longer creates them and no longer removes them when a PlatformUser goes.
+
 # [4.9.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/platform-operator/compare/v4.8.3...v4.9.0) (2026-08-28)
 
 
