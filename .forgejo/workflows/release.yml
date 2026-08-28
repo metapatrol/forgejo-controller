@@ -250,20 +250,22 @@ jobs:
           VERSION="${TAG#v}"
           BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           for GOARCH in amd64 arm64; do
-            for BIN in platformd platformctl; do
+            for BIN in platformd platformctl kubectl-platform; do
               GOOS=linux GOARCH=$GOARCH go build -trimpath \
                 -ldflags "-s -w -X main.version=$VERSION -X main.commit=$COMMIT -X main.builtAt=$BUILD_TIME" \
                 -o "$BIN-linux-$GOARCH" "./cmd/$BIN"
             done
           done
-          ls -lh platformd-linux-* platformctl-linux-*
+          ls -lh platformd-linux-* platformctl-linux-* kubectl-platform-linux-*
 
           RELEASE_ID=$(curl -k -sf -H "Authorization: token $AUTOMATION_TOKEN" \
             "$FORGEJO_BASE_URL/api/v1/repos/$FORGEJO_REPO/releases/tags/$TAG" | jq -r '.id')
           echo "release id: $RELEASE_ID"
           [ -n "$RELEASE_ID" ] && [ "$RELEASE_ID" != "null" ]
 
-          for BIN in platformd-linux-amd64 platformd-linux-arm64 platformctl-linux-amd64 platformctl-linux-arm64; do
+          for BIN in platformd-linux-amd64 platformd-linux-arm64 \
+                     platformctl-linux-amd64 platformctl-linux-arm64 \
+                     kubectl-platform-linux-amd64 kubectl-platform-linux-arm64; do
             # The release asset is the artefact of record. It needs only
             # write:repository, which the automation token has.
             HTTP=$(curl -k -s -o /dev/null -w "%{http_code}" -X POST \
@@ -278,7 +280,9 @@ jobs:
             # upload was refused; here it is reported and skipped, because a
             # release whose assets are attached is done either way. Widen
             # AUTOMATION_TOKEN to turn the warning back into an upload.
-            PKG=$(echo "$BIN" | cut -d- -f1)
+            # Strip the "-linux-<arch>" suffix. Cutting on the first dash
+            # would file kubectl-platform under a package called "kubectl".
+            PKG="${BIN%-linux-*}"
             HTTP=$(curl -k -s -o /dev/null -w "%{http_code}" -X PUT \
               -H "Authorization: token $AUTOMATION_TOKEN" -H "Content-Type: application/octet-stream" \
               --data-binary "@./$BIN" \

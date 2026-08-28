@@ -1,3 +1,7 @@
 # Documentation
 
-Documentation coming soon.
+- **[Architecture](./architecture.md)** — how the operator is put together
+- **[CRD Reference](./crd-reference.md)** — every field of all 14 CRDs
+- **[kubectl plugin](./kubectl-plugin.md)** — `kubectl platform status | tree | describe | oidc | rotate`
+- **[Vision](./VISION.md)** — where this is going
+- **[Sequence diagrams](./sequences/)** — per-controller lifecycles

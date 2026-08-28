@@ -232,7 +232,31 @@ After reconcile the operator creates these Secrets in the operator namespace:
 | Binary | Description |
 |---|---|
 | `platformd` | The operator daemon (controller-manager) |
-| `platformctl` | CLI for interacting with the operator's REST API |
+| `platformctl` | CLI for the operator's REST API — for agents and scripts with no kubeconfig |
+| `kubectl-platform` | kubectl plugin (`kubectl platform ...`) — reads the CRDs through the Kubernetes API, authenticated by the kubeconfig |
+
+### `kubectl platform`
+
+Drop the `kubectl-platform` binary on `PATH` and kubectl exposes it as a
+subcommand. It answers the questions that span resources, which is what plain
+`kubectl get` cannot do:
+
+```bash
+kubectl platform get orgs                     # kubectl's columns, plus short names
+kubectl platform get all                      # all 14 kinds — kubectl's "all" has none of them
+kubectl platform status                       # health of all 14 kinds in one flat table
+kubectl platform tree                         # the reference graph, Platform down to leaves
+kubectl platform describe platformuser/automation
+kubectl platform oidc envoy-gateway -o securitypolicy
+kubectl platform rotate oauth envoy-gateway
+```
+
+`get` asks the API server to render the CRDs' printer columns, so its output is
+identical to `kubectl get` — what it adds is short resource names, several kinds
+at once, and `all`. Authentication is the kubeconfig, so the plugin holds no
+credentials of its own and is bound by the caller's RBAC.
+
+→ **[kubectl plugin reference](./docs/kubectl-plugin.md)**
 
 ## Service Account Token Provisioning
 
@@ -263,12 +287,13 @@ For existing users created without `spec.credentials.secretRef`, migration is a 
 ## Development
 
 ```bash
-make generate          # deepcopy + API types
-make generate-crds     # CRD manifests → charts/platformd/crds/
-make build             # compile all binaries
-make test              # run all tests
-make lint              # golangci-lint
-make helm-docs         # regenerate chart READMEs
+make generate               # deepcopy + API types
+make generate-crds          # CRD manifests → charts/platformd/crds/
+make build                  # compile all binaries
+make build-kubectl-platform # the kubectl plugin → bin/kubectl-platform
+make test                   # run all tests
+make lint                   # golangci-lint
+make helm-docs              # regenerate chart READMEs
 ```
 
 ## License

@@ -10,7 +10,7 @@ CONTROLLER_GEN_VERSION ?= v0.20.1
 GOLANGCI_LINT_VERSION ?= v2.11.4
 GITLEAKS_VERSION ?= v8.30.1
 
-.PHONY: secret-scan secret-scan-history generate generate-crds build test integration-test lint clean build-platformd build-platformctl build-all changelog helm-docs helm-lint helm-package install-tools
+.PHONY: secret-scan secret-scan-history generate generate-crds build test integration-test lint clean build-platformd build-platformctl build-kubectl-platform build-all changelog helm-docs helm-lint helm-package install-tools
 
 VERSION ?= $(shell git describe --tags --always --dirty)
 
@@ -29,7 +29,7 @@ lint:
 	golangci-lint run ./...
 
 clean:
-	rm -f platformd platformctl platformd-* platformctl-*
+	rm -f platformd platformctl kubectl-platform platformd-* platformctl-* kubectl-platform-*
 	rm -rf bin/
 
 # Build binaries for current platform (quick dev build)
@@ -42,10 +42,16 @@ build-platformctl:
 	CGO_ENABLED=0 go build -ldflags="-X main.version=$(VERSION)" \
 		-o bin/platformctl ./cmd/platformctl
 
+# kubectl plugin: kubectl finds it on PATH as "kubectl-platform" and exposes it
+# as "kubectl platform <command>".
+build-kubectl-platform:
+	CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=$(VERSION)" \
+		-o bin/kubectl-platform ./cmd/kubectl-platform
+
 # Cross-compile all binaries for release platforms
 build-all:
 	@mkdir -p bin
-	@for bin in platformd platformctl; do \
+	@for bin in platformd platformctl kubectl-platform; do \
 		for arch in amd64 arm64; do \
 			echo "Building $$bin linux/$$arch..."; \
 			CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build \
