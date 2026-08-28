@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/woodpecker"
 )
 
 // ForgejoCalled tracks which methods were called.
@@ -274,68 +273,6 @@ func (m *ForgejoMock) DeleteRepo(_ context.Context, orgName, repoName string) er
 	return m.Called.Error
 }
 
-// WoodpeckerMock implements woodpecker.Interface for testing.
-type WoodpeckerMock struct {
-	EnsureActiveError        error
-	EnsureActiveCalled       bool
-	EnsureSecretCalled       bool
-	EnsureSecretError        error
-	SecretName               string
-	SecretValue              string
-	OrgID                    int64
-	RepoID                   int64
-	EnsureGlobalSecretCalled bool
-	EnsureGlobalSecretError  error
-	EnsureGlobalSecretEvents []string
-	DeleteGlobalSecretCalled []string
-	DeleteGlobalSecretError  error
-	EnsureUserCalled         bool
-	EnsureUserLogin          string
-	EnsureUserCreated        bool
-	EnsureUserError          error
-	DeleteUserCalled         []string
-	DeleteUserError          error
-}
-
-var _ woodpecker.Interface = (*WoodpeckerMock)(nil)
-
-func (m *WoodpeckerMock) EnsureRepoActive(_ context.Context, _ string, _ int64) error {
-	m.EnsureActiveCalled = true
-	return m.EnsureActiveError
-}
-
-func (m *WoodpeckerMock) EnsureRepoInactive(_ context.Context, _, _ string) error {
-	return nil
-}
-
-func (m *WoodpeckerMock) EnsureSecret(target woodpecker.SecretTarget, name, value string, events []string) error {
-	m.EnsureSecretCalled = true
-	m.SecretName = name
-	m.SecretValue = value
-	return m.EnsureSecretError
-}
-
-func (m *WoodpeckerMock) OrgIDByName(_ string) (int64, error) {
-	return m.OrgID, nil
-}
-
-func (m *WoodpeckerMock) RepoIDByName(_ string) (int64, error) {
-	return m.RepoID, nil
-}
-
-func (m *WoodpeckerMock) EnsureGlobalSecret(name, value string, events []string) error {
-	m.EnsureGlobalSecretCalled = true
-	m.SecretName = name
-	m.SecretValue = value
-	m.EnsureGlobalSecretEvents = events
-	return m.EnsureGlobalSecretError
-}
-
-func (m *WoodpeckerMock) DeleteGlobalSecret(name string) error {
-	m.DeleteGlobalSecretCalled = append(m.DeleteGlobalSecretCalled, name)
-	return m.DeleteGlobalSecretError
-}
-
 func (m *ForgejoMock) EnsureCollaborator(_ context.Context, _, _, _, _ string) error {
 	return nil
 }
@@ -350,25 +287,6 @@ func (m *ForgejoMock) ListCollaborators(_ context.Context, _, _ string) ([]strin
 
 func (m *ForgejoMock) DeleteUser(_ context.Context, _ string) error {
 	return nil
-}
-
-func (m *WoodpeckerMock) EnsureCron(repoID int64, name, schedule, branch string) (int64, error) {
-	return 1, nil
-}
-
-func (m *WoodpeckerMock) DeleteCron(repoID, cronID int64) error {
-	return nil
-}
-
-func (m *WoodpeckerMock) EnsureUser(_ context.Context, login string) (bool, error) {
-	m.EnsureUserCalled = true
-	m.EnsureUserLogin = login
-	return m.EnsureUserCreated, m.EnsureUserError
-}
-
-func (m *WoodpeckerMock) DeleteUser(_ context.Context, login string) error {
-	m.DeleteUserCalled = append(m.DeleteUserCalled, login)
-	return m.DeleteUserError
 }
 
 func (m *ForgejoMock) EnsureRepoWebhook(_ context.Context, _, _ string, _ forgejo.WebhookSpec) (int64, error) {

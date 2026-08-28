@@ -1,4 +1,4 @@
-// Package clients provides shared adapter clients built from the Platform CRD.
+// Package clients provides the shared adapter client built from the Platform CRD.
 package clients
 
 import (
@@ -12,16 +12,14 @@ import (
 
 	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/woodpecker"
 )
 
 // Store holds the shared adapter clients built from the Platform singleton.
 // It is safe for concurrent use.
 type Store struct {
-	mu         sync.RWMutex
-	forgejo    forgejo.Client
-	woodpecker woodpecker.Interface
-	ready      bool
+	mu      sync.RWMutex
+	forgejo forgejo.Client
+	ready   bool
 }
 
 // NewStore creates an empty Store. Call Refresh to populate it.
@@ -47,23 +45,11 @@ func (s *Store) Forgejo() (forgejo.Client, error) {
 	return s.forgejo, nil
 }
 
-// Woodpecker returns the Woodpecker adapter client.
-// Returns an error if the store is not ready.
-func (s *Store) Woodpecker() (woodpecker.Interface, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if !s.ready {
-		return nil, fmt.Errorf("platform not ready: clients not initialized")
-	}
-	return s.woodpecker, nil
-}
-
-// SetForTest injects mock clients directly (for use in unit tests only).
-func (s *Store) SetForTest(fg forgejo.Client, wp woodpecker.Interface) {
+// SetForTest injects a mock client directly (for use in unit tests only).
+func (s *Store) SetForTest(fg forgejo.Client) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.forgejo = fg
-	s.woodpecker = wp
 	s.ready = true
 }
 
@@ -95,22 +81,14 @@ func (s *Store) Refresh(ctx context.Context, k8s client.Client, platform *platfo
 		return fmt.Errorf("forgejo: either tokenSecretRef or credentialsSecretRef must be set")
 	}
 
-	woodpeckerToken, err := resolveSecret(ctx, k8s, ns, platform.Spec.Woodpecker.TokenSecretRef)
-	if err != nil {
-		return fmt.Errorf("resolving woodpecker token: %w", err)
-	}
-
 	forgejoClient, err := forgejo.New(forgejoCfg)
 	if err != nil {
 		return fmt.Errorf("building forgejo client: %w", err)
 	}
 
-	wpClient := woodpecker.NewClient(platform.Spec.Woodpecker.URL, woodpeckerToken)
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.forgejo = forgejoClient
-	s.woodpecker = wpClient
 	s.ready = true
 	return nil
 }

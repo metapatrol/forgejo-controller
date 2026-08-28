@@ -14,9 +14,6 @@ Singleton root configuration (name: `default`). Holds connection details for all
 | `spec.forgejo.tokenSecretRef` | *SecretKeySelector | ❌ | K8s Secret with Forgejo admin API token |
 | `spec.forgejo.credentialsSecretRef` | *SecretKeySelector | ❌ | K8s Secret with `username` + `password` keys (Basic Auth) |
 | `spec.forgejo.insecure` | bool | ❌ | Skip TLS verification |
-| `spec.woodpecker.url` | string (URI) | ✅ | Base URL of Woodpecker CI |
-| `spec.woodpecker.tokenSecretRef` | SecretKeySelector | ✅ | K8s Secret with Woodpecker admin API token |
-| `spec.woodpecker.insecure` | bool | ❌ | Skip TLS verification |
 
 > Forgejo auth: exactly one of `tokenSecretRef` or `credentialsSecretRef` must be set.
 
@@ -33,19 +30,13 @@ spec:
     insecure: true
     credentialsSecretRef:
       name: forgejo-admin-credentials
-  woodpecker:
-    url: https://woodpecker.example.com
-    insecure: true
-    tokenSecretRef:
-      name: platform-woodpecker-token
-      key: token
 ```
 
 ---
 
 ## PlatformUser
 
-Provisions a user identity in Forgejo (and Woodpecker for service accounts).
+Provisions a user identity in Forgejo.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -100,9 +91,9 @@ Two safeguards are built in:
 
 When `spec.serviceAccount: true`:
 
-1. **Forgejo**: User is created as usual (username + email + password)
-2. **Woodpecker**: User is created via Woodpecker API (`EnsureUser`)
-3. **Woodpecker Token**: A Secret `<username>-woodpecker-token` is created containing a Woodpecker API token
+The user is created in Forgejo as usual (username + email + password); the
+account is additionally eligible for an operator-managed Forgejo PAT via
+`spec.forgejoToken`.
 
 ### Forgejo Personal Access Token (`spec.forgejoToken`)
 
@@ -116,14 +107,6 @@ be persisted in the K8s Secret you provide.
 
 Rotation: delete the target Secret. On the next reconcile the operator revokes
 the orphaned PAT in Forgejo (using the stored password) and issues a fresh one.
-
-> ⚠️ **Security Warning — Shared Admin Token**
->
-> The Woodpecker token stored in `<username>-woodpecker-token` is a **copy of the Woodpecker admin token** from the Platform CR (`spec.woodpecker.tokenSecretRef`). All service accounts share the same admin-level token.
->
-> This is a workaround because Woodpecker does not expose an API to generate per-user tokens (`user.Hash` is not accessible via API). If Woodpecker adds `POST /api/users/{login}/token` in the future, this should be replaced with per-user token generation.
->
-> **Implications:** Any service account with access to its Woodpecker token Secret has full Woodpecker admin privileges. Restrict Secret access via RBAC accordingly.
 
 ### Example — full service account with operator-managed PAT
 
@@ -152,7 +135,6 @@ namespace, all labelled `app.kubernetes.io/managed-by=platform-operator`:
 - `bot-ci-credentials` — `username`, `password` (auto-generated if not pre-populated)
 - `bot-ci-forgejo-token` — `token` (Forgejo PAT)
 - `bot-ci-ssh-key` — `id_ed25519`, `id_ed25519.pub`
-- `bot-ci-woodpecker-token` — `token` (copied Woodpecker admin token, see warning above)
 
 ### Example — narrow PAT scopes + custom Secret target
 
@@ -249,7 +231,6 @@ Creates a Forgejo repository under an organization or a user.
 | `spec.defaultBranch` | string | ❌ | Default branch (default: `main`) |
 | `spec.autoInit` | bool | ❌ | Initialize with README (default: `false`) |
 | `spec.topics` | []string | ❌ | Repository topics/labels |
-| `spec.ci.enabled` | bool | ❌ | Activate in Woodpecker CI |
 | `spec.actions.enabled` | bool | ❌ | Forgejo Actions unit (`has_actions`). Omit the whole `actions` block to leave the unit untouched |
 | `spec.collaborators[].userRef` | string | ❌ | PlatformUser CR name |
 | `spec.collaborators[].permission` | `read` / `write` / `admin` | ❌ | Access level |
@@ -321,7 +302,7 @@ spec:
   ownerRef:
     name: my-org
     kind: ForgeOrganization
-  url: https://woodpecker.example.com/hook
+  url: https://ci.example.com/hook
   events:
     - push
     - pull_request
@@ -376,131 +357,9 @@ spec:
 
 ---
 
-## CIGlobalSecret
-
-Manages Woodpecker global (instance-level) secrets. A single CR can hold multiple secret entries.
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `spec.secrets[].name` | string | ✅ | Secret name in Woodpecker pipelines |
-| `spec.secrets[].value` | string | ❌ | Inline value |
-| `spec.secrets[].valueFrom.secretRef` | SecretKeySelector | ❌ | K8s Secret reference |
-| `spec.secrets[].valueFrom.platformUserRef.name` | string | ❌ | PlatformUser CR name |
-| `spec.secrets[].valueFrom.platformUserRef.field` | string | ❌ | User field (`username`) |
-
-### Example
-
-```yaml
-apiVersion: metapatrol.local/v1alpha1
-kind: CIGlobalSecret
-metadata:
-  name: global-secrets
-spec:
-  secrets:
-    - name: SHARED_API_TOKEN
-      valueFrom:
-        secretRef:
-          name: shared-api-credentials
-          key: token
-```
-
----
-
-## CIOrganizationSecret
-
-Manages a Woodpecker organization-scoped secret.
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `spec.organizationRef` | string | ✅ | Woodpecker organization name |
-| `spec.secretRef` | SecretKeySelector | ✅ | K8s Secret containing the value |
-| `spec.woodpecker.name` | string | ✅ | Secret name in Woodpecker |
-| `spec.woodpecker.events` | []string | ❌ | Pipeline events (default: all) |
-
-### Example
-
-```yaml
-apiVersion: metapatrol.local/v1alpha1
-kind: CIOrganizationSecret
-metadata:
-  name: my-org-deploy-token
-spec:
-  organizationRef: my-org
-  secretRef:
-    name: deploy-credentials
-    key: token
-  woodpecker:
-    name: DEPLOY_TOKEN
-    events:
-      - push
-      - tag
-```
-
----
-
-## CIRepositorySecret
-
-Manages a Woodpecker repository-scoped secret.
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `spec.repositoryRef` | string | ✅ | Full repo name (`owner/repo`) |
-| `spec.secretRef` | SecretKeySelector | ✅ | K8s Secret containing the value |
-| `spec.woodpecker.name` | string | ✅ | Secret name in Woodpecker |
-| `spec.woodpecker.events` | []string | ❌ | Pipeline events (default: all) |
-
-### Example
-
-```yaml
-apiVersion: metapatrol.local/v1alpha1
-kind: CIRepositorySecret
-metadata:
-  name: my-org-my-service-deploy-key
-spec:
-  repositoryRef: my-org/my-service
-  secretRef:
-    name: deploy-key
-    key: private-key
-  woodpecker:
-    name: DEPLOY_KEY
-    events:
-      - push
-      - tag
-```
-
----
-
-## CICronJob
-
-Manages a Woodpecker cron pipeline.
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `spec.repositoryRef` | string | ✅ | Full repo name (`owner/repo`) |
-| `spec.name` | string | ✅ | Cron job name in Woodpecker |
-| `spec.schedule` | string (cron) | ✅ | Cron expression (e.g. `0 2 * * *`) |
-| `spec.branch` | string | ❌ | Branch to run on (default: `main`) |
-
-### Example
-
-```yaml
-apiVersion: metapatrol.local/v1alpha1
-kind: CICronJob
-metadata:
-  name: nightly-build
-spec:
-  repositoryRef: my-org/my-service
-  name: nightly-build
-  schedule: "0 2 * * *"
-  branch: main
-```
-
----
-
 ## ForgeActionSecret
 
-Manages **Forgejo Actions** secrets (`${{ secrets.NAME }}`). Unrelated to the `CI*`
-CRDs, which target Woodpecker.
+Manages **Forgejo Actions** secrets (`${{ secrets.NAME }}`).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -520,8 +379,8 @@ per secret entry; both are enforced by CEL rules in the CRD schema.
 ### Scopes
 
 Forgejo offers Actions secrets at **user**, **organization** and **repository**
-scope — there is **no instance-wide secret** (unlike `CIGlobalSecret` in
-Woodpecker). A value that every pipeline needs is therefore expressed as one CR
+scope — there is **no instance-wide secret**. A value that every pipeline needs
+is therefore expressed as one CR
 listing every organization; the operator writes the same set to each.
 
 | Scope | Endpoint | Notes |
@@ -628,7 +487,7 @@ spec:
 ## ForgeOAuthApplication
 
 Manages a **Forgejo OAuth2 application** — the client registration that lets another service
-use Forgejo as its OAuth2/OIDC provider (Grafana, oauth2-proxy, Woodpecker, Mattermost, …) —
+use Forgejo as its OAuth2/OIDC provider (Grafana, oauth2-proxy, Envoy Gateway, …) —
 and publishes the resulting credentials as a Kubernetes Secret.
 
 | Field | Type | Required | Description |

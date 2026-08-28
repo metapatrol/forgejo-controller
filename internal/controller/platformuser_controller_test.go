@@ -33,7 +33,7 @@ func newPlatformUserFakeClient(objs ...client.Object) client.Client {
 
 func newPlatformUserStore(fg *mocks.ForgejoMock) *clients.Store {
 	s := clients.NewStore()
-	s.SetForTest(fg, &mocks.WoodpeckerMock{})
+	s.SetForTest(fg)
 	return s
 }
 
@@ -233,84 +233,6 @@ func TestPlatformUserReconciler_DeletionPolicyRetain(t *testing.T) {
 		"finalizer should be removed after deletion")
 }
 
-func TestPlatformUserReconciler_ServiceAccountWoodpeckerProvisioned(t *testing.T) {
-	user := &platformv1alpha1.PlatformUser{
-		ObjectMeta: metav1.ObjectMeta{Name: "bot"},
-		Spec: platformv1alpha1.PlatformUserSpec{
-			Username:       "bot",
-			Email:          "bot@example.com",
-			ServiceAccount: true,
-		},
-	}
-	fakeClient := newPlatformUserFakeClient(user)
-	fj := &mocks.ForgejoMock{}
-	wp := &mocks.WoodpeckerMock{}
-	s := clients.NewStore()
-	s.SetForTest(fj, wp)
-
-	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
-	result, err := reconcileUserTwice(t, r, "bot")
-
-	require.NoError(t, err)
-	assert.Equal(t, ctrl.Result{}, result)
-	assert.True(t, fj.Called.EnsureUserCalled, "Forgejo EnsureUser should be called")
-	assert.True(t, wp.EnsureUserCalled, "Woodpecker EnsureUser should be called for serviceAccount=true")
-	assert.Equal(t, "bot", wp.EnsureUserLogin)
-}
-
-func TestPlatformUserReconciler_NonServiceAccountNoWoodpecker(t *testing.T) {
-	user := &platformv1alpha1.PlatformUser{
-		ObjectMeta: metav1.ObjectMeta{Name: "alice"},
-		Spec: platformv1alpha1.PlatformUserSpec{
-			Username:       "alice",
-			Email:          "alice@example.com",
-			ServiceAccount: false,
-		},
-	}
-	fakeClient := newPlatformUserFakeClient(user)
-	fj := &mocks.ForgejoMock{}
-	wp := &mocks.WoodpeckerMock{}
-	s := clients.NewStore()
-	s.SetForTest(fj, wp)
-
-	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
-	_, err := reconcileUserTwice(t, r, "alice")
-
-	require.NoError(t, err)
-	assert.False(t, wp.EnsureUserCalled, "Woodpecker EnsureUser should NOT be called for regular users")
-}
-
-func TestPlatformUserReconciler_ServiceAccountWoodpeckerDeletedOnDeletion(t *testing.T) {
-	user := &platformv1alpha1.PlatformUser{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:              "bot",
-			Finalizers:        []string{platformUserFinalizerName},
-			DeletionTimestamp: &metav1.Time{Time: metav1.Now().Time},
-		},
-		Spec: platformv1alpha1.PlatformUserSpec{
-			Username:       "bot",
-			Email:          "bot@example.com",
-			ServiceAccount: true,
-			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
-		},
-	}
-	fakeClient := newPlatformUserFakeClient(user)
-	fj := &mocks.ForgejoMock{}
-	wp := &mocks.WoodpeckerMock{}
-	s := clients.NewStore()
-	s.SetForTest(fj, wp)
-
-	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
-	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "bot"}})
-
-	require.NoError(t, err)
-	assert.Equal(t, []string{"bot"}, wp.DeleteUserCalled, "Woodpecker DeleteUser should be called on deletion")
-}
-
-// TestPlatformUserReconciler_DeletionCleansManagedSecrets verifies Bug 5 fix:
-// operator-owned Secrets (credentials, SSH, Woodpecker token) marked with the
-// "app.kubernetes.io/managed-by: platform-operator" label are deleted when the
-// PlatformUser CR is removed.
 func TestPlatformUserReconciler_DeletionCleansManagedSecrets(t *testing.T) {
 	const ns = testOperatorNamespace
 	user := &platformv1alpha1.PlatformUser{
@@ -327,8 +249,7 @@ func TestPlatformUserReconciler_DeletionCleansManagedSecrets(t *testing.T) {
 			Credentials:    &platformv1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
 		},
 		Status: platformv1alpha1.PlatformUserStatus{
-			WoodpeckerTokenSecretName: "labs-bot-woodpecker-token",
-			SSHSecretName:             "labs-bot-ssh",
+			SSHSecretName: "labs-bot-ssh",
 		},
 	}
 	managed := func(name string) *corev1.Secret {
@@ -344,18 +265,16 @@ func TestPlatformUserReconciler_DeletionCleansManagedSecrets(t *testing.T) {
 		user,
 		managed("labs-bot-credentials"),
 		managed("labs-bot-ssh"),
-		managed("labs-bot-woodpecker-token"),
 	)
 	fj := &mocks.ForgejoMock{}
-	wp := &mocks.WoodpeckerMock{}
 	s := clients.NewStore()
-	s.SetForTest(fj, wp)
+	s.SetForTest(fj)
 
 	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
 	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "labs-bot"}})
 	require.NoError(t, err)
 
-	for _, name := range []string{"labs-bot-credentials", "labs-bot-ssh", "labs-bot-woodpecker-token"} {
+	for _, name := range []string{"labs-bot-credentials", "labs-bot-ssh"} {
 		var got corev1.Secret
 		getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: ns, Name: name}, &got)
 		assert.True(t, apierrors.IsNotFound(getErr), "managed secret %q should have been deleted", name)
@@ -391,7 +310,7 @@ func TestPlatformUserReconciler_DeletionLeavesUnmanagedSecrets(t *testing.T) {
 	fakeClient := newPlatformUserFakeClient(user, userOwned)
 	fj := &mocks.ForgejoMock{}
 	s := clients.NewStore()
-	s.SetForTest(fj, &mocks.WoodpeckerMock{})
+	s.SetForTest(fj)
 
 	r := &PlatformUserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
 	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: "byo-creds-bot"}})

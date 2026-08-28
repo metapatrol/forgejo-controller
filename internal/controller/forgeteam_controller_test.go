@@ -39,7 +39,7 @@ func TestForgeTeamReconciler_Happy(t *testing.T) {
 	}
 	fakeClient := newFakeClient(team)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeTeamReconciler{
 		Client:  fakeClient,
@@ -71,7 +71,7 @@ func TestForgeTeamReconciler_DoesNotTouchMembers(t *testing.T) {
 	}
 	fakeClient := newFakeClient(team)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeTeamReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	_, err := reconcileTeamTwice(t, r, "test-team")
@@ -86,12 +86,12 @@ func TestForgeTeamReconciler_FinalizerAdded(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
 		Spec: platformv1alpha1.ForgeTeamSpec{
 			OrganizationRef: "test-org",
-			Permission:   "read",
+			Permission:      "read",
 		},
 	}
 	fakeClient := newFakeClient(team)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeTeamReconciler{
 		Client:  fakeClient,
@@ -120,14 +120,14 @@ func TestForgeTeamReconciler_DeletionPolicyDelete(t *testing.T) {
 			},
 		},
 		Spec: platformv1alpha1.ForgeTeamSpec{
-			OrganizationRef:   "test-org",
-			Permission:     "read",
-			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
+			OrganizationRef: "test-org",
+			Permission:      "read",
+			DeletionPolicy:  platformv1alpha1.DeletionPolicyDelete,
 		},
 	}
 	fakeClient := newFakeClient(team)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeTeamReconciler{
 		Client:  fakeClient,
@@ -159,14 +159,14 @@ func TestForgeTeamReconciler_DeletionPolicyRetain(t *testing.T) {
 			},
 		},
 		Spec: platformv1alpha1.ForgeTeamSpec{
-			OrganizationRef:   "test-org",
-			Permission:     "read",
-			DeletionPolicy: platformv1alpha1.DeletionPolicyRetain,
+			OrganizationRef: "test-org",
+			Permission:      "read",
+			DeletionPolicy:  platformv1alpha1.DeletionPolicyRetain,
 		},
 	}
 	fakeClient := newFakeClient(team)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeTeamReconciler{
 		Client:  fakeClient,
@@ -191,14 +191,14 @@ func TestForgeTeamReconciler_EnsureTeamError(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
 		Spec: platformv1alpha1.ForgeTeamSpec{
 			OrganizationRef: "test-org",
-			Permission:   "write",
+			Permission:      "write",
 		},
 	}
 	fakeClient := newFakeClient(team)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{Error: errors.New("forgejo down")},
 	}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeTeamReconciler{
 		Client:  fakeClient,
@@ -228,7 +228,7 @@ func TestForgeTeamReconciler_SpecNameOverridesMetadataName(t *testing.T) {
 	}
 	fakeClient := newFakeClient(team)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeTeamReconciler{
 		Client:  fakeClient,

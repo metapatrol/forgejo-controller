@@ -2,7 +2,7 @@
 # All are cluster-scoped.
 
 ---
-# 1) Regular human user — no operator-managed PAT, no Woodpecker provisioning.
+# 1) Regular human user — no operator-managed PAT.
 apiVersion: metapatrol.local/v1alpha1
 kind: PlatformUser
 metadata:
@@ -16,7 +16,7 @@ spec:
   deletionPolicy: Retain
 
 ---
-# 2) Service account — Forgejo + Woodpecker user, auto-generated SSH key,
+# 2) Service account — Forgejo user, auto-generated SSH key,
 #    operator-managed Forgejo Personal Access Token.
 #
 # Note: spec.forgejoToken requires spec.credentials.secretRef so the operator

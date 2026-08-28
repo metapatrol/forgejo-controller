@@ -6,7 +6,7 @@ spec:
   ownerRef:
     name: acme
     kind: ForgeOrganization
-  url: https://woodpecker.metapatrol.local/hook
+  url: https://ci.metapatrol.local/hook
   contentType: json
   events:
     - push

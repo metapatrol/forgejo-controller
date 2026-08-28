@@ -111,25 +111,6 @@ func (r *PlatformUserReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		}
 	}
 
-	// --- Woodpecker: provision service account if flagged ---
-	if user.Spec.ServiceAccount {
-		wpClient, err := r.Clients.Woodpecker()
-		if err != nil {
-			logger.Info("Woodpecker client not ready, requeuing", "reason", err.Error())
-			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
-		}
-		if _, err := wpClient.EnsureUser(ctx, user.Spec.Username); err != nil {
-			return r.fail(ctx, &user, fmt.Sprintf("EnsureUser (Woodpecker) failed: %v", err))
-		}
-
-		// Provision Woodpecker token (copy admin token to per-user secret).
-		if user.Status.WoodpeckerTokenSecretName == "" {
-			if err := r.ensureWoodpeckerToken(ctx, &user); err != nil {
-				logger.Info("Woodpecker token provisioning failed (non-fatal)", "error", err.Error(), "username", user.Spec.Username)
-			}
-		}
-	}
-
 	// --- Forgejo: provision per-user PAT if requested ---
 	if user.Spec.ForgejoToken != nil {
 		if err := r.ensureForgejoPAT(ctx, &user, password, forgeClient); err != nil {
@@ -255,28 +236,11 @@ func (r *PlatformUserReconciler) handleUserDeletion(ctx context.Context, user *p
 			} else {
 				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal")
 			}
-
-			// Also remove from Woodpecker if this was a service account.
-			if user.Spec.ServiceAccount {
-				if wpc, wpErr := r.Clients.Woodpecker(); wpErr == nil {
-					if delErr := wpc.DeleteUser(ctx, user.Spec.Username); delErr != nil {
-						logger.Error(delErr, "failed to delete Woodpecker user, continuing with finalizer removal",
-							"username", user.Spec.Username)
-					} else {
-						logger.Info("Woodpecker user deleted", "username", user.Spec.Username)
-					}
-				} else {
-					logger.Error(wpErr, "Woodpecker client not ready during deletion, continuing")
-				}
-			}
 		}
 
-		// Clean up operator-owned Secrets (Woodpecker token, SSH private key, credentials, Forgejo PAT).
+		// Clean up operator-owned Secrets (SSH private key, credentials, Forgejo PAT).
 		// We only delete Secrets that carry our managed-by label so user-provided
 		// Secrets (e.g. a pre-created credentials Secret) are never touched.
-		if user.Status.WoodpeckerTokenSecretName != "" {
-			r.deleteManagedSecret(ctx, user.Status.WoodpeckerTokenSecretName, "woodpecker token")
-		}
 		if user.Status.SSHSecretName != "" {
 			r.deleteManagedSecret(ctx, user.Status.SSHSecretName, "ssh keypair")
 		}
@@ -321,27 +285,12 @@ func (r *PlatformUserReconciler) deleteManagedSecret(ctx context.Context, name, 
 	logger.Info("Secret deleted", "kind", kind, "secret", name)
 }
 
-// getPlatform fetches the singleton Platform CR named "default".
-// Returns nil, nil if not found.
-func (r *PlatformUserReconciler) getPlatform(ctx context.Context) (*platformv1alpha1.Platform, error) {
-	var platform platformv1alpha1.Platform
-	if err := r.Get(ctx, types.NamespacedName{Name: "default"}, &platform); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return &platform, nil
-}
-
 func (r *PlatformUserReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&platformv1alpha1.PlatformUser{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Named("platformuser").
 		Complete(r)
 }
-
-
 
 // ensureSSHKeypair generates an ed25519 keypair if not already present,
 // stores the private key in a K8s Secret, and returns the public key.
@@ -386,12 +335,12 @@ func (r *PlatformUserReconciler) ensureSSHKeypair(ctx context.Context, user *pla
 			Name:      ref.Name,
 			Namespace: clients.OperatorNamespace(),
 			Labels: map[string]string{
-				"app.kubernetes.io/managed-by": "platform-operator",
+				"app.kubernetes.io/managed-by":   "platform-operator",
 				"platform.metapatrol.local/user": user.Spec.Username,
 			},
 		},
 		Data: map[string][]byte{
-			secretKey:        privPEM,
+			secretKey:          privPEM,
 			secretKey + ".pub": []byte(pubKeyStr),
 		},
 	}
@@ -403,78 +352,6 @@ func (r *PlatformUserReconciler) ensureSSHKeypair(ctx context.Context, user *pla
 	user.Status.SSHSecretName = ref.Name
 	logger.Info("generated SSH keypair", "secret", ref.Name, "fingerprint", fingerprint)
 	return pubKeyStr, nil
-}
-
-// ensureWoodpeckerToken copies the Woodpecker admin token from the Platform CR's
-// tokenSecretRef into a per-user Secret (<username>-woodpecker-token).
-//
-// ⚠️  SECURITY WARNING: All service account Secrets share the SAME admin token.
-// This means every service account effectively has full Woodpecker admin privileges.
-// This is a workaround because Woodpecker does not expose an API to generate
-// per-user tokens (user.Hash is json:"-" and not accessible via API).
-// If Woodpecker adds POST /api/users/{login}/token in the future, this should
-// be replaced with per-user token generation.
-// See: https://forgejo.metapatrol.local/platform/platform-operator/issues/166
-func (r *PlatformUserReconciler) ensureWoodpeckerToken(ctx context.Context, user *platformv1alpha1.PlatformUser) error {
-	logger := log.FromContext(ctx)
-
-	// Read the admin token from the Platform CR's Woodpecker config.
-	platform, err := r.getPlatform(ctx)
-	if err != nil || platform == nil {
-		return fmt.Errorf("getting platform CR: %w", err)
-	}
-
-	ns := clients.OperatorNamespace()
-	tokenRef := platform.Spec.Woodpecker.TokenSecretRef
-
-	adminSecret := &corev1.Secret{}
-	if err := r.Get(ctx, types.NamespacedName{
-		Namespace: ns,
-		Name:      tokenRef.Name,
-	}, adminSecret); err != nil {
-		return fmt.Errorf("reading woodpecker admin token secret %s: %w", tokenRef.Name, err)
-	}
-
-	adminToken := string(adminSecret.Data[tokenRef.Key])
-	if adminToken == "" {
-		return fmt.Errorf("woodpecker admin token secret %s has no key %s", tokenRef.Name, tokenRef.Key)
-	}
-
-	// Create or update the per-user token secret.
-	secretName := fmt.Sprintf("%s-woodpecker-token", user.Spec.Username)
-
-	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secretName,
-			Namespace: ns,
-			Labels: map[string]string{
-				"app.kubernetes.io/managed-by":   "platform-operator",
-				"platform.metapatrol.local/user": user.Name,
-			},
-		},
-		StringData: map[string]string{
-			"token": adminToken,
-		},
-	}
-
-	existing := &corev1.Secret{}
-	if err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: secretName}, existing); err != nil {
-		if !apierrors.IsNotFound(err) {
-			return fmt.Errorf("checking existing woodpecker token secret: %w", err)
-		}
-		if err := r.Create(ctx, secret); err != nil {
-			return fmt.Errorf("creating woodpecker token secret: %w", err)
-		}
-	} else {
-		existing.StringData = map[string]string{"token": adminToken}
-		if err := r.Update(ctx, existing); err != nil {
-			return fmt.Errorf("updating woodpecker token secret: %w", err)
-		}
-	}
-
-	user.Status.WoodpeckerTokenSecretName = secretName
-	logger.Info("Woodpecker token provisioned", "username", user.Spec.Username, "secret", secretName)
-	return nil
 }
 
 // resolvePassword gets or generates a password for the user.

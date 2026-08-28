@@ -128,7 +128,6 @@ func buildTree(snap *snapshot) []*treeNode {
 	b.addWebhooks()
 	b.addOAuthApplications()
 	b.addActionEntries()
-	b.addCIResources()
 
 	forest := make([]*treeNode, 0, len(snap.Platforms)+2)
 	for _, p := range snap.Platforms {
@@ -258,9 +257,6 @@ func (b *treeBuilder) addRepositories() {
 		if repo.Spec.Private {
 			detail = "private"
 		}
-		if repo.Spec.CI != nil && repo.Spec.CI.Enabled {
-			detail += ", CI"
-		}
 		n := b.node("ForgeRepository", repo.Name, detail)
 		b.repos[owner+"/"+repo.Name] = n
 		if parent == nil {
@@ -385,44 +381,6 @@ func (b *treeBuilder) placeScoped(kind, name, detail string, scopes []platformv1
 			}
 			n.Detail = fmt.Sprintf("%s — user %q", detail, scope.UserRef)
 		}
-		b.external = append(b.external, n)
-	}
-}
-
-func (b *treeBuilder) addCIResources() {
-	for i := range b.snap.GlobalSecrets {
-		g := &b.snap.GlobalSecrets[i]
-		n := b.node("CIGlobalSecret", g.Name, plural(len(g.Spec.Secrets), "secret"))
-		b.attach(b.platformNode(g.Spec.Platform), n)
-	}
-	for i := range b.snap.OrgSecrets {
-		s := &b.snap.OrgSecrets[i]
-		n := b.node("CIOrganizationSecret", s.Name, s.Spec.Woodpecker.Name)
-		if org, ok := b.orgs[s.Spec.OrganizationRef]; ok {
-			b.attach(org, n)
-			continue
-		}
-		n.Detail = fmt.Sprintf("%s — organization %q", s.Spec.Woodpecker.Name, s.Spec.OrganizationRef)
-		b.external = append(b.external, n)
-	}
-	for i := range b.snap.RepoSecrets {
-		s := &b.snap.RepoSecrets[i]
-		n := b.node("CIRepositorySecret", s.Name, s.Spec.Woodpecker.Name)
-		if repo, ok := b.repos[s.Spec.RepositoryRef]; ok {
-			b.attach(repo, n)
-			continue
-		}
-		n.Detail = fmt.Sprintf("%s — repository %q", s.Spec.Woodpecker.Name, s.Spec.RepositoryRef)
-		b.external = append(b.external, n)
-	}
-	for i := range b.snap.CronJobs {
-		j := &b.snap.CronJobs[i]
-		n := b.node("CICronJob", j.Name, j.Spec.Schedule)
-		if repo, ok := b.repos[j.Spec.RepositoryRef]; ok {
-			b.attach(repo, n)
-			continue
-		}
-		n.Detail = fmt.Sprintf("%s — repository %q", j.Spec.Schedule, j.Spec.RepositoryRef)
 		b.external = append(b.external, n)
 	}
 }

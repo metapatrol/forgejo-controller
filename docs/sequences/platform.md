@@ -18,7 +18,6 @@ sequenceDiagram
     participant Store as clients.Store
     participant Secrets as Kubernetes Secrets
     participant Forgejo as Forgejo API
-    participant Woodpecker as Woodpecker CI
 
     User->>APIServer: kubectl apply Platform CR
     APIServer-->>PlatformReconciler: Reconcile(req)
@@ -30,13 +29,9 @@ sequenceDiagram
 
     Store->>Secrets: Get forgejo-token Secret
     Secrets-->>Store: token value
-    Store->>Secrets: Get woodpecker-token Secret
-    Secrets-->>Store: token value
 
     Store->>Forgejo: forgejo.New(Config{URL, AdminToken})
     Forgejo-->>Store: forgejo.Client
-    Store->>Woodpecker: woodpecker.NewClient(URL, token)
-    Woodpecker-->>Store: woodpecker.Interface
 
     Store-->>PlatformReconciler: nil (ready=true)
 
@@ -71,11 +66,9 @@ sequenceDiagram
 
     Store->>Secrets: Get forgejo-token Secret
     Secrets-->>Store: token value
-    Store->>Secrets: Get woodpecker-token Secret
-    Secrets-->>Store: token value
 
-    Note over Store: Rebuilds both adapter clients
-    Note over Store: Atomically replaces forgejo/woodpecker fields
+    Note over Store: Rebuilds the adapter client
+    Note over Store: Atomically replaces the forgejo field
 
     Store-->>PlatformReconciler: nil
 

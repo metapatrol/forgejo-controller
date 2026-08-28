@@ -60,18 +60,8 @@ func testSnapshot() *snapshot {
 			Spec: platformv1alpha1.ForgeRepositorySpec{
 				OwnerRef: platformv1alpha1.OwnerRef{Name: "platform"},
 				Private:  true,
-				CI:       &platformv1alpha1.ForgeRepositoryCISpec{Enabled: true},
 			},
 			Status: platformv1alpha1.ForgeRepositoryStatus{Phase: "Ready"},
-		}},
-		CronJobs: []platformv1alpha1.CICronJob{{
-			ObjectMeta: metav1.ObjectMeta{Name: "nightly"},
-			Spec: platformv1alpha1.CICronJobSpec{
-				RepositoryRef: "platform/platform-operator",
-				Name:          "nightly",
-				Schedule:      "0 2 * * *",
-			},
-			Status: platformv1alpha1.CICronJobStatus{Phase: "Ready"},
 		}},
 		OAuthApps: []platformv1alpha1.ForgeOAuthApplication{{
 			ObjectMeta: metav1.ObjectMeta{Name: "envoy-gateway"},
@@ -106,10 +96,6 @@ func TestBuildTreeNestsResourcesUnderWhatTheyReference(t *testing.T) {
 	require.NotNil(t, repo)
 	assert.Same(t, org, findParent(forest, repo))
 
-	cron := findNode(forest, "CICronJob", "nightly")
-	require.NotNil(t, cron)
-	assert.Same(t, repo, findParent(forest, cron), "a cron job resolves through the repository's full name")
-
 	app := findNode(forest, "ForgeOAuthApplication", "envoy-gateway")
 	require.NotNil(t, app)
 	assert.Equal(t, "PlatformUser/automation", findParent(forest, app).ref(),
@@ -118,8 +104,8 @@ func TestBuildTreeNestsResourcesUnderWhatTheyReference(t *testing.T) {
 
 func TestBuildTreeResolvesUserOwnedRepositoriesByUsername(t *testing.T) {
 	snap := testSnapshot()
-	// A repository owned by a user is addressed in Woodpecker by the Forgejo
-	// username, which the CR may spell differently from its resource name.
+	// A repository owned by a user is addressed by the Forgejo username, which
+	// the CR may spell differently from its resource name.
 	snap.Users[1].Spec.Username = "dneuling"
 	snap.Repos = append(snap.Repos, platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "dotfiles"},
@@ -127,22 +113,10 @@ func TestBuildTreeResolvesUserOwnedRepositoriesByUsername(t *testing.T) {
 			OwnerRef: platformv1alpha1.OwnerRef{Name: "denis", Kind: "PlatformUser"},
 		},
 	})
-	snap.RepoSecrets = append(snap.RepoSecrets, platformv1alpha1.CIRepositorySecret{
-		ObjectMeta: metav1.ObjectMeta{Name: "dotfiles-token"},
-		Spec: platformv1alpha1.CIRepositorySecretSpec{
-			RepositoryRef: "dneuling/dotfiles",
-			Woodpecker:    platformv1alpha1.WoodpeckerSecretSpec{Name: "token"},
-		},
-	})
-
 	forest := buildTree(snap)
 	repo := findNode(forest, "ForgeRepository", "dotfiles")
 	require.NotNil(t, repo)
 	assert.Equal(t, "PlatformUser/denis", findParent(forest, repo).ref())
-
-	secret := findNode(forest, "CIRepositorySecret", "dotfiles-token")
-	require.NotNil(t, secret)
-	assert.Same(t, repo, findParent(forest, secret))
 }
 
 func TestBuildTreeListsUndeclaredReferencesSeparately(t *testing.T) {
@@ -229,7 +203,6 @@ func TestPrintTreeDrawsConnectors(t *testing.T) {
 	assert.Contains(t, out, "└─ ForgeOrganization/platform")
 	assert.Contains(t, out, "   ├─ ForgeTeam/maintainers")
 	assert.Contains(t, out, "   │  └─ TeamMember/denis-maintainers")
-	assert.Contains(t, out, "      └─ CICronJob/nightly")
 }
 
 func TestParseResourceArgAcceptsAliasesAndBothForms(t *testing.T) {

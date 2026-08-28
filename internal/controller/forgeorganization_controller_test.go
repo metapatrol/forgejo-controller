@@ -34,9 +34,9 @@ func newFakeClient(objs ...client.Object) client.Client {
 		Build()
 }
 
-func newStore(fg *mocks.ForgejoMock, wp *mocks.WoodpeckerMock) *clients.Store {
+func newStore(fg *mocks.ForgejoMock) *clients.Store {
 	s := clients.NewStore()
-	s.SetForTest(fg, wp)
+	s.SetForTest(fg)
 	return s
 }
 
@@ -61,7 +61,7 @@ func TestForgeOrganizationReconciler_Happy(t *testing.T) {
 	}
 	fakeClient := newFakeClient(org)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeOrganizationReconciler{
 		Client:  fakeClient,
@@ -90,7 +90,7 @@ func TestForgeOrganizationReconciler_FinalizerAdded(t *testing.T) {
 	}
 	fakeClient := newFakeClient(org)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeOrganizationReconciler{
 		Client:  fakeClient,
@@ -127,7 +127,7 @@ func TestForgeOrganizationReconciler_DeletionPolicyDelete(t *testing.T) {
 	}
 	fakeClient := newFakeClient(org)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeOrganizationReconciler{
 		Client:  fakeClient,
@@ -165,7 +165,7 @@ func TestForgeOrganizationReconciler_DeletionPolicyRetain(t *testing.T) {
 	}
 	fakeClient := newFakeClient(org)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeOrganizationReconciler{
 		Client:  fakeClient,
@@ -199,7 +199,7 @@ func TestForgeOrganizationReconciler_ForgejoError(t *testing.T) {
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{Error: errors.New("forgejo unavailable")},
 	}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeOrganizationReconciler{
 		Client:  fakeClient,

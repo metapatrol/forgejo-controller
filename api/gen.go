@@ -20,30 +20,6 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// Defines values for CISecretStatusPhase.
-const (
-	CISecretStatusPhaseError   CISecretStatusPhase = "Error"
-	CISecretStatusPhasePending CISecretStatusPhase = "Pending"
-	CISecretStatusPhaseReady   CISecretStatusPhase = "Ready"
-	CISecretStatusPhaseSyncing CISecretStatusPhase = "Syncing"
-)
-
-// Valid indicates whether the value is a known member of the CISecretStatusPhase enum.
-func (e CISecretStatusPhase) Valid() bool {
-	switch e {
-	case CISecretStatusPhaseError:
-		return true
-	case CISecretStatusPhasePending:
-		return true
-	case CISecretStatusPhaseReady:
-		return true
-	case CISecretStatusPhaseSyncing:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ForgeOrganizationSpecVisibility.
 const (
 	Limited ForgeOrganizationSpecVisibility = "limited"
@@ -181,105 +157,27 @@ func (e TeamMemberSpecRole) Valid() bool {
 
 // Defines values for TeamMemberStatusPhase.
 const (
-	Error   TeamMemberStatusPhase = "Error"
-	Pending TeamMemberStatusPhase = "Pending"
-	Ready   TeamMemberStatusPhase = "Ready"
-	Syncing TeamMemberStatusPhase = "Syncing"
+	TeamMemberStatusPhaseError   TeamMemberStatusPhase = "Error"
+	TeamMemberStatusPhasePending TeamMemberStatusPhase = "Pending"
+	TeamMemberStatusPhaseReady   TeamMemberStatusPhase = "Ready"
+	TeamMemberStatusPhaseSyncing TeamMemberStatusPhase = "Syncing"
 )
 
 // Valid indicates whether the value is a known member of the TeamMemberStatusPhase enum.
 func (e TeamMemberStatusPhase) Valid() bool {
 	switch e {
-	case Error:
+	case TeamMemberStatusPhaseError:
 		return true
-	case Pending:
+	case TeamMemberStatusPhasePending:
 		return true
-	case Ready:
+	case TeamMemberStatusPhaseReady:
 		return true
-	case Syncing:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for WoodpeckerSecretSpecEvents.
-const (
-	Cron        WoodpeckerSecretSpecEvents = "cron"
-	Deploy      WoodpeckerSecretSpecEvents = "deploy"
-	Manual      WoodpeckerSecretSpecEvents = "manual"
-	PullRequest WoodpeckerSecretSpecEvents = "pull_request"
-	Push        WoodpeckerSecretSpecEvents = "push"
-	Tag         WoodpeckerSecretSpecEvents = "tag"
-)
-
-// Valid indicates whether the value is a known member of the WoodpeckerSecretSpecEvents enum.
-func (e WoodpeckerSecretSpecEvents) Valid() bool {
-	switch e {
-	case Cron:
-		return true
-	case Deploy:
-		return true
-	case Manual:
-		return true
-	case PullRequest:
-		return true
-	case Push:
-		return true
-	case Tag:
+	case TeamMemberStatusPhaseSyncing:
 		return true
 	default:
 		return false
 	}
 }
-
-// CIOrganizationSecret defines model for CIOrganizationSecret.
-type CIOrganizationSecret struct {
-	Name   string                   `json:"name"`
-	Spec   CIOrganizationSecretSpec `json:"spec"`
-	Status *CISecretStatus          `json:"status,omitempty"`
-}
-
-// CIOrganizationSecretList defines model for CIOrganizationSecretList.
-type CIOrganizationSecretList struct {
-	Items []CIOrganizationSecret `json:"items"`
-	Meta  ListMeta               `json:"meta"`
-}
-
-// CIOrganizationSecretSpec defines model for CIOrganizationSecretSpec.
-type CIOrganizationSecretSpec struct {
-	Organization string               `json:"organization"`
-	Woodpecker   WoodpeckerSecretSpec `json:"woodpecker"`
-}
-
-// CIRepositorySecret defines model for CIRepositorySecret.
-type CIRepositorySecret struct {
-	Name   string                 `json:"name"`
-	Spec   CIRepositorySecretSpec `json:"spec"`
-	Status *CISecretStatus        `json:"status,omitempty"`
-}
-
-// CIRepositorySecretList defines model for CIRepositorySecretList.
-type CIRepositorySecretList struct {
-	Items []CIRepositorySecret `json:"items"`
-	Meta  ListMeta             `json:"meta"`
-}
-
-// CIRepositorySecretSpec defines model for CIRepositorySecretSpec.
-type CIRepositorySecretSpec struct {
-	Repository string               `json:"repository"`
-	Woodpecker WoodpeckerSecretSpec `json:"woodpecker"`
-}
-
-// CISecretStatus defines model for CISecretStatus.
-type CISecretStatus struct {
-	LastSyncedAt *time.Time           `json:"lastSyncedAt,omitempty"`
-	Phase        *CISecretStatusPhase `json:"phase,omitempty"`
-	SyncedTo     *string              `json:"syncedTo,omitempty"`
-}
-
-// CISecretStatusPhase defines model for CISecretStatus.Phase.
-type CISecretStatusPhase string
 
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
@@ -323,7 +221,6 @@ type ForgeRepositoryList struct {
 
 // ForgeRepositorySpec defines model for ForgeRepositorySpec.
 type ForgeRepositorySpec struct {
-	CiEnabled    *bool   `json:"ciEnabled,omitempty"`
 	Description  *string `json:"description,omitempty"`
 	Organization string  `json:"organization"`
 	Private      *bool   `json:"private,omitempty"`
@@ -391,8 +288,7 @@ type PlatformList struct {
 
 // PlatformSpec defines model for PlatformSpec.
 type PlatformSpec struct {
-	Forgejo    ServiceConfig `json:"forgejo"`
-	Woodpecker ServiceConfig `json:"woodpecker"`
+	Forgejo ServiceConfig `json:"forgejo"`
 }
 
 // PlatformUser defines model for PlatformUser.
@@ -482,15 +378,6 @@ type VersionInfo struct {
 	Version *string `json:"version,omitempty"`
 }
 
-// WoodpeckerSecretSpec defines model for WoodpeckerSecretSpec.
-type WoodpeckerSecretSpec struct {
-	Events *[]WoodpeckerSecretSpecEvents `json:"events,omitempty"`
-	Name   string                        `json:"name"`
-}
-
-// WoodpeckerSecretSpecEvents defines model for WoodpeckerSecretSpec.Events.
-type WoodpeckerSecretSpecEvents string
-
 // Cursor defines model for cursor.
 type Cursor = string
 
@@ -502,26 +389,6 @@ type Name = string
 
 // NotFound defines model for NotFound.
 type NotFound = ErrorResponse
-
-// ListCIOrganizationSecretsParams defines parameters for ListCIOrganizationSecrets.
-type ListCIOrganizationSecretsParams struct {
-	// Cursor Pagination cursor (opaque token). Pass the value of `nextCursor`
-	// from the previous response to retrieve the next page.
-	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
-
-	// Limit Maximum number of items to return.
-	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// ListCIRepositorySecretsParams defines parameters for ListCIRepositorySecrets.
-type ListCIRepositorySecretsParams struct {
-	// Cursor Pagination cursor (opaque token). Pass the value of `nextCursor`
-	// from the previous response to retrieve the next page.
-	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
-
-	// Limit Maximum number of items to return.
-	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
-}
 
 // ListForgeOrganizationsParams defines parameters for ListForgeOrganizations.
 type ListForgeOrganizationsParams struct {
@@ -585,18 +452,6 @@ type ListTeamMembersParams struct {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// List CIOrganizationSecret resources
-	// (GET /api/v1/ciorganizationsecrets)
-	ListCIOrganizationSecrets(w http.ResponseWriter, r *http.Request, params ListCIOrganizationSecretsParams)
-	// Get a CIOrganizationSecret resource by name
-	// (GET /api/v1/ciorganizationsecrets/{name})
-	GetCIOrganizationSecret(w http.ResponseWriter, r *http.Request, name Name)
-	// List CIRepositorySecret resources
-	// (GET /api/v1/cirepositorysecrets)
-	ListCIRepositorySecrets(w http.ResponseWriter, r *http.Request, params ListCIRepositorySecretsParams)
-	// Get a CIRepositorySecret resource by name
-	// (GET /api/v1/cirepositorysecrets/{name})
-	GetCIRepositorySecret(w http.ResponseWriter, r *http.Request, name Name)
 	// List ForgeOrganization resources
 	// (GET /api/v1/forgeorganizations)
 	ListForgeOrganizations(w http.ResponseWriter, r *http.Request, params ListForgeOrganizationsParams)
@@ -644,30 +499,6 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
-
-// List CIOrganizationSecret resources
-// (GET /api/v1/ciorganizationsecrets)
-func (_ Unimplemented) ListCIOrganizationSecrets(w http.ResponseWriter, r *http.Request, params ListCIOrganizationSecretsParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// Get a CIOrganizationSecret resource by name
-// (GET /api/v1/ciorganizationsecrets/{name})
-func (_ Unimplemented) GetCIOrganizationSecret(w http.ResponseWriter, r *http.Request, name Name) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// List CIRepositorySecret resources
-// (GET /api/v1/cirepositorysecrets)
-func (_ Unimplemented) ListCIRepositorySecrets(w http.ResponseWriter, r *http.Request, params ListCIRepositorySecretsParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// Get a CIRepositorySecret resource by name
-// (GET /api/v1/cirepositorysecrets/{name})
-func (_ Unimplemented) GetCIRepositorySecret(w http.ResponseWriter, r *http.Request, name Name) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
 
 // List ForgeOrganization resources
 // (GET /api/v1/forgeorganizations)
@@ -761,126 +592,6 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
-
-// ListCIOrganizationSecrets operation middleware
-func (siw *ServerInterfaceWrapper) ListCIOrganizationSecrets(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListCIOrganizationSecretsParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListCIOrganizationSecrets(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetCIOrganizationSecret operation middleware
-func (siw *ServerInterfaceWrapper) GetCIOrganizationSecret(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// ------------- Path parameter "name" -------------
-	var name Name
-
-	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetCIOrganizationSecret(w, r, name)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListCIRepositorySecrets operation middleware
-func (siw *ServerInterfaceWrapper) ListCIRepositorySecrets(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListCIRepositorySecretsParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListCIRepositorySecrets(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetCIRepositorySecret operation middleware
-func (siw *ServerInterfaceWrapper) GetCIRepositorySecret(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// ------------- Path parameter "name" -------------
-	var name Name
-
-	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetCIRepositorySecret(w, r, name)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
 
 // ListForgeOrganizations operation middleware
 func (siw *ServerInterfaceWrapper) ListForgeOrganizations(w http.ResponseWriter, r *http.Request) {
@@ -1384,18 +1095,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/ciorganizationsecrets", wrapper.ListCIOrganizationSecrets)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/ciorganizationsecrets/{name}", wrapper.GetCIOrganizationSecret)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/cirepositorysecrets", wrapper.ListCIRepositorySecrets)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/cirepositorysecrets/{name}", wrapper.GetCIRepositorySecret)
-	})
-	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/forgeorganizations", wrapper.ListForgeOrganizations)
 	})
 	r.Group(func(r chi.Router) {
@@ -1444,41 +1143,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

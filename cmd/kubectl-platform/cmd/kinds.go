@@ -26,10 +26,6 @@ var kinds = []kindInfo{
 	{"ForgeActionSecret", "forgeactionsecrets", []string{"forgeactionsecret", "actionsecret", "actionsecrets"}},
 	{"ForgeActionVariable", "forgeactionvariables", []string{"forgeactionvariable", "actionvar", "actionvars"}},
 	{"ForgeOAuthApplication", "forgeoauthapplications", []string{"forgeoauthapplication", "oauthapp", "oauthapps"}},
-	{"CIGlobalSecret", "ciglobalsecrets", []string{"ciglobalsecret"}},
-	{"CIOrganizationSecret", "ciorganizationsecrets", []string{"ciorganizationsecret", "ciorgsecret", "ciorgsecrets"}},
-	{"CIRepositorySecret", "cirepositorysecrets", []string{"cirepositorysecret", "cireposecret", "cireposecrets"}},
-	{"CICronJob", "cicronjobs", []string{"cicronjob", "cron", "crons"}},
 }
 
 var (

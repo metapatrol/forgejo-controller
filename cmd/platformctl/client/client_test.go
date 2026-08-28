@@ -143,29 +143,3 @@ func TestListTeamMembers(t *testing.T) {
 	assert.Len(t, got, 1)
 	assert.Equal(t, "member-1", got[0].Name)
 }
-
-func TestListCIOrgSecrets(t *testing.T) {
-	items := []api.CIOrganizationSecret{{Name: "secret-1"}}
-	_, c := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/api/v1/ciorganizationsecrets", r.URL.Path)
-		require.NoError(t, json.NewEncoder(w).Encode(api.CIOrganizationSecretList{Items: items}))
-	})
-
-	got, err := c.ListCIOrgSecrets(context.Background())
-	require.NoError(t, err)
-	assert.Len(t, got, 1)
-	assert.Equal(t, "secret-1", got[0].Name)
-}
-
-func TestListCIRepoSecrets(t *testing.T) {
-	items := []api.CIRepositorySecret{{Name: "secret-1"}}
-	_, c := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/api/v1/cirepositorysecrets", r.URL.Path)
-		require.NoError(t, json.NewEncoder(w).Encode(api.CIRepositorySecretList{Items: items}))
-	})
-
-	got, err := c.ListCIRepoSecrets(context.Background())
-	require.NoError(t, err)
-	assert.Len(t, got, 1)
-	assert.Equal(t, "secret-1", got[0].Name)
-}

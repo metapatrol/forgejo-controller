@@ -21,7 +21,7 @@ test:
 	go test -v -count=1 ./...
 
 # Run integration tests (requires INTEGRATION=true and service credentials).
-# Set FORGEJO_URL, FORGEJO_TOKEN, WOODPECKER_URL, WOODPECKER_TOKEN before running.
+# Set FORGEJO_URL and FORGEJO_TOKEN (or FORGEJO_USERNAME + FORGEJO_PASSWORD) before running.
 integration-test:
 	INTEGRATION=true go test ./tests/integration/... -v -timeout 5m
 

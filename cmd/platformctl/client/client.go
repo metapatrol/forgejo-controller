@@ -214,24 +214,6 @@ func (c *Client) ListTeamMembers(ctx context.Context) ([]api.TeamMember, error) 
 	return all, nil
 }
 
-// ListCIOrgSecrets returns all CIOrganizationSecret resources, following pagination.
-func (c *Client) ListCIOrgSecrets(ctx context.Context) ([]api.CIOrganizationSecret, error) {
-	var all []api.CIOrganizationSecret
-	cursor := ""
-	for {
-		var page api.CIOrganizationSecretList
-		if err := c.doGet(ctx, listPath("/api/v1/ciorganizationsecrets", cursor), &page); err != nil {
-			return nil, err
-		}
-		all = append(all, page.Items...)
-		if page.Meta.NextCursor == nil || *page.Meta.NextCursor == "" {
-			break
-		}
-		cursor = *page.Meta.NextCursor
-	}
-	return all, nil
-}
-
 // GetPlatform returns a single Platform resource by name.
 func (c *Client) GetPlatform(ctx context.Context, name string) (*api.Platform, error) {
 	var p api.Platform
@@ -275,40 +257,4 @@ func (c *Client) GetTeamMember(ctx context.Context, name string) (*api.TeamMembe
 		return nil, err
 	}
 	return &r, nil
-}
-
-// GetCIOrgSecret returns a single CIOrganizationSecret resource by name.
-func (c *Client) GetCIOrgSecret(ctx context.Context, name string) (*api.CIOrganizationSecret, error) {
-	var r api.CIOrganizationSecret
-	if err := c.doGet(ctx, "/api/v1/ciorganizationsecrets/"+url.PathEscape(name), &r); err != nil {
-		return nil, err
-	}
-	return &r, nil
-}
-
-// GetCIRepoSecret returns a single CIRepositorySecret resource by name.
-func (c *Client) GetCIRepoSecret(ctx context.Context, name string) (*api.CIRepositorySecret, error) {
-	var r api.CIRepositorySecret
-	if err := c.doGet(ctx, "/api/v1/cirepositorysecrets/"+url.PathEscape(name), &r); err != nil {
-		return nil, err
-	}
-	return &r, nil
-}
-
-// ListCIRepoSecrets returns all CIRepositorySecret resources, following pagination.
-func (c *Client) ListCIRepoSecrets(ctx context.Context) ([]api.CIRepositorySecret, error) {
-	var all []api.CIRepositorySecret
-	cursor := ""
-	for {
-		var page api.CIRepositorySecretList
-		if err := c.doGet(ctx, listPath("/api/v1/cirepositorysecrets", cursor), &page); err != nil {
-			return nil, err
-		}
-		all = append(all, page.Items...)
-		if page.Meta.NextCursor == nil || *page.Meta.NextCursor == "" {
-			break
-		}
-		cursor = *page.Meta.NextCursor
-	}
-	return all, nil
 }

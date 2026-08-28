@@ -30,10 +30,6 @@ type snapshot struct {
 	ActionSecrets []platformv1alpha1.ForgeActionSecret
 	ActionVars    []platformv1alpha1.ForgeActionVariable
 	OAuthApps     []platformv1alpha1.ForgeOAuthApplication
-	GlobalSecrets []platformv1alpha1.CIGlobalSecret
-	OrgSecrets    []platformv1alpha1.CIOrganizationSecret
-	RepoSecrets   []platformv1alpha1.CIRepositorySecret
-	CronJobs      []platformv1alpha1.CICronJob
 
 	// Warnings records kinds that could not be listed — an uninstalled CRD, or
 	// RBAC that stops short of it. A partial answer beats no answer, so these
@@ -67,14 +63,6 @@ func fetchSnapshot(ctx context.Context, c client.Client) (*snapshot, error) {
 	f.list("ForgeActionVariable", &actionVars, func() { s.ActionVars = actionVars.Items })
 	var oauthApps platformv1alpha1.ForgeOAuthApplicationList
 	f.list("ForgeOAuthApplication", &oauthApps, func() { s.OAuthApps = oauthApps.Items })
-	var globalSecrets platformv1alpha1.CIGlobalSecretList
-	f.list("CIGlobalSecret", &globalSecrets, func() { s.GlobalSecrets = globalSecrets.Items })
-	var orgSecrets platformv1alpha1.CIOrganizationSecretList
-	f.list("CIOrganizationSecret", &orgSecrets, func() { s.OrgSecrets = orgSecrets.Items })
-	var repoSecrets platformv1alpha1.CIRepositorySecretList
-	f.list("CIRepositorySecret", &repoSecrets, func() { s.RepoSecrets = repoSecrets.Items })
-	var cronJobs platformv1alpha1.CICronJobList
-	f.list("CICronJob", &cronJobs, func() { s.CronJobs = cronJobs.Items })
 
 	f.wait()
 
@@ -152,14 +140,6 @@ func (s *snapshot) byKind(kind string) []client.Object {
 		return objectsOf(s.ActionVars)
 	case "ForgeOAuthApplication":
 		return objectsOf(s.OAuthApps)
-	case "CIGlobalSecret":
-		return objectsOf(s.GlobalSecrets)
-	case "CIOrganizationSecret":
-		return objectsOf(s.OrgSecrets)
-	case "CIRepositorySecret":
-		return objectsOf(s.RepoSecrets)
-	case "CICronJob":
-		return objectsOf(s.CronJobs)
 	default:
 		return nil
 	}
@@ -213,23 +193,6 @@ func stateOf(kind string, obj client.Object) resourceState {
 	st.Message, _, _ = unstructured.NestedString(u, "status", "lastError")
 	st.Conditions = conditionsOf(u)
 
-	// CIGlobalSecret carries no phase field; derive one from its condition so
-	// the health table has something to show.
-	if st.Phase == "" {
-		if c := findCondition(st.Conditions, "Synced"); c != nil {
-			switch c.Status {
-			case metav1.ConditionTrue:
-				st.Phase = "Ready"
-			case metav1.ConditionFalse:
-				st.Phase = "Error"
-			default:
-				st.Phase = "Unknown"
-			}
-			if st.Message == "" && c.Status != metav1.ConditionTrue {
-				st.Message = c.Message
-			}
-		}
-	}
 	if st.Deleting {
 		st.Phase = "Terminating"
 	}
@@ -265,13 +228,4 @@ func conditionsOf(u map[string]any) []metav1.Condition {
 		out = append(out, c)
 	}
 	return out
-}
-
-func findCondition(conds []metav1.Condition, condType string) *metav1.Condition {
-	for i := range conds {
-		if conds[i].Type == condType {
-			return &conds[i]
-		}
-	}
-	return nil
 }

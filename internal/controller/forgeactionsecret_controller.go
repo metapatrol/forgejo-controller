@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"time"
 
@@ -331,4 +332,12 @@ func (r *ForgeActionSecretReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.secretToActionSecrets)).
 		Named("forgeactionsecret").
 		Complete(r)
+}
+
+// secretHash returns a short SHA256 hex digest of a secret value, so a change
+// can be detected without keeping the value itself in status. Forgejo Actions
+// secrets are write-only, so this hash is the only handle on what was written.
+func secretHash(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return fmt.Sprintf("%x", sum[:8])
 }

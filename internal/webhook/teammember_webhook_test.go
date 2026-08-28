@@ -14,7 +14,7 @@ func validTeamMember() *platformv1alpha1.TeamMember {
 	return &platformv1alpha1.TeamMember{
 		ObjectMeta: metav1.ObjectMeta{Name: "alice-platform"},
 		Spec: platformv1alpha1.TeamMemberSpec{
-			UserRef:      "alice",
+			UserRef:         "alice",
 			OrganizationRef: "my-org",
 		},
 	}

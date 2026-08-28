@@ -56,8 +56,7 @@ func TestDescribe_Platform_YAML(t *testing.T) {
 	plat := api.Platform{
 		Name: "my-platform",
 		Spec: api.PlatformSpec{
-			Forgejo:    api.ServiceConfig{Url: "https://forgejo.example.com"},
-			Woodpecker: api.ServiceConfig{Url: "https://woodpecker.example.com"},
+			Forgejo: api.ServiceConfig{Url: "https://forgejo.example.com"},
 		},
 		Status: &api.ResourceStatus{Phase: &phase},
 	}
@@ -99,7 +98,7 @@ func TestDescribe_ForgeOrganization_JSON(t *testing.T) {
 
 // TestDescribe_TeamMember_YAML verifies YAML output for a TeamMember.
 func TestDescribe_TeamMember_YAML(t *testing.T) {
-	phase := api.Ready
+	phase := api.TeamMemberStatusPhaseReady
 	tm := api.TeamMember{
 		Name: "alice",
 		Spec: api.TeamMemberSpec{
@@ -119,50 +118,6 @@ func TestDescribe_TeamMember_YAML(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out, "alice")
 	assert.Contains(t, out, "Ready")
-}
-
-// TestDescribe_CIOrgSecret_JSON verifies JSON output for a CIOrganizationSecret.
-func TestDescribe_CIOrgSecret_JSON(t *testing.T) {
-	sec := api.CIOrganizationSecret{
-		Name: "my-secret",
-		Spec: api.CIOrganizationSecretSpec{
-			Organization: "my-org",
-			Woodpecker:   api.WoodpeckerSecretSpec{Name: "MY_SECRET"},
-		},
-	}
-
-	handler := func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/api/v1/ciorganizationsecrets/my-secret", r.URL.Path)
-		w.Header().Set("Content-Type", "application/json")
-		require.NoError(t, json.NewEncoder(w).Encode(sec))
-	}
-
-	out, err := runDescribeWithServer(t, handler, []string{"ciorgsecret", "my-secret"}, "json")
-	require.NoError(t, err)
-	assert.Contains(t, out, "my-secret")
-	assert.Contains(t, out, "MY_SECRET")
-}
-
-// TestDescribe_CIRepoSecret_YAML verifies YAML output for a CIRepositorySecret.
-func TestDescribe_CIRepoSecret_YAML(t *testing.T) {
-	sec := api.CIRepositorySecret{
-		Name: "repo-secret",
-		Spec: api.CIRepositorySecretSpec{
-			Repository: "my-org/my-repo",
-			Woodpecker: api.WoodpeckerSecretSpec{Name: "REPO_SECRET"},
-		},
-	}
-
-	handler := func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/api/v1/cirepositorysecrets/repo-secret", r.URL.Path)
-		w.Header().Set("Content-Type", "application/json")
-		require.NoError(t, json.NewEncoder(w).Encode(sec))
-	}
-
-	out, err := runDescribeWithServer(t, handler, []string{"cireposecret", "repo-secret"}, "yaml")
-	require.NoError(t, err)
-	assert.Contains(t, out, "repo-secret")
-	assert.Contains(t, out, "my-org/my-repo")
 }
 
 // TestDescribe_InvalidOutputFormat verifies that an unknown -o flag returns an error.

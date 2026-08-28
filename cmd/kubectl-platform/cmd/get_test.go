@@ -172,7 +172,7 @@ func TestGetAllWarnsAboutUnreadableKindsAndKeepsGoing(t *testing.T) {
 	assert.Contains(t, out, "ForgeOrganization:")
 	assert.Contains(t, out, "bots")
 	assert.Contains(t, errOut, "warning: could not list Platform")
-	assert.Contains(t, errOut, "warning: could not list CICronJob")
+	assert.Contains(t, errOut, "warning: could not list ForgeWebhook")
 }
 
 // A single kind the caller cannot read is an error, not a warning: there is

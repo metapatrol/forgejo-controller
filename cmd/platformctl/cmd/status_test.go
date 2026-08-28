@@ -51,8 +51,7 @@ func TestRunStatus_SinglePlatform(t *testing.T) {
 	platform := api.Platform{
 		Name: "my-platform",
 		Spec: api.PlatformSpec{
-			Forgejo:    api.ServiceConfig{Url: "https://forgejo.example.com"},
-			Woodpecker: api.ServiceConfig{Url: "https://woodpecker.example.com"},
+			Forgejo: api.ServiceConfig{Url: "https://forgejo.example.com"},
 		},
 		Status: &api.ResourceStatus{
 			Phase: &phase,
@@ -69,7 +68,6 @@ func TestRunStatus_SinglePlatform(t *testing.T) {
 	assert.Contains(t, out, "my-platform")
 	assert.Contains(t, out, "Ready")
 	assert.Contains(t, out, "Forgejo")
-	assert.Contains(t, out, "Woodpecker")
 	assert.Contains(t, out, "✓ configured")
 }
 
@@ -94,15 +92,14 @@ func TestRunStatus_NotConfiguredAdapters(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out, "bare-platform")
 	assert.Contains(t, out, "Pending")
-	assert.Equal(t, 2, strings.Count(out, "not configured"), "expected 2 not-configured adapters")
+	assert.Equal(t, 1, strings.Count(out, "not configured"), "expected 1 not-configured adapter")
 }
 
 func TestPrintPlatformStatus_NoStatus(t *testing.T) {
 	p := &api.Platform{
 		Name: "no-status-platform",
 		Spec: api.PlatformSpec{
-			Forgejo:    api.ServiceConfig{Url: "https://forgejo.example.com"},
-			Woodpecker: api.ServiceConfig{Url: ""},
+			Forgejo: api.ServiceConfig{Url: "https://forgejo.example.com"},
 		},
 	}
 
@@ -114,5 +111,4 @@ func TestPrintPlatformStatus_NoStatus(t *testing.T) {
 	assert.Contains(t, out, "<unknown>")
 	assert.Contains(t, out, "Forgejo")
 	assert.Contains(t, out, "✓ configured")
-	assert.Contains(t, out, "✗ not configured")
 }

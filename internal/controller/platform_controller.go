@@ -147,7 +147,6 @@ func referencesSecret(platform *platformv1alpha1.Platform, secretName string) bo
 	if platform.Spec.Forgejo.CredentialsSecretRef != nil {
 		refs = append(refs, *platform.Spec.Forgejo.CredentialsSecretRef)
 	}
-	refs = append(refs, platform.Spec.Woodpecker.TokenSecretRef)
 	for _, ref := range refs {
 		if ref.Name == secretName {
 			return true

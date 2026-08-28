@@ -80,17 +80,6 @@ spec:
                 description: AutoInit initializes the repository with a README on
                   creation.
                 type: boolean
-              ci:
-                description: CI controls whether Woodpecker CI is activated for this
-                  repository.
-                properties:
-                  enabled:
-                    default: true
-                    description: Enabled activates the repository in Woodpecker CI.
-                    type: boolean
-                required:
-                - enabled
-                type: object
               collaborators:
                 description: |-
                   Collaborators defines users with direct access to this repository.
@@ -226,8 +215,7 @@ spec:
                   type: object
                 type: array
               forgeRepoID:
-                description: ForgeRepoID is the numeric Forgejo repository ID, used
-                  for Woodpecker activation.
+                description: ForgeRepoID is the numeric Forgejo repository ID.
                 format: int64
                 type: integer
               htmlURL:

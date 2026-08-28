@@ -18,7 +18,7 @@ the entire platform layer. You describe the desired state of your platform in YA
 continuously reconciles that state across all integrated systems.
 
 ```
-Desired State (CRDs in K8s)  ──►  platform-operator  ──►  Actual State (Forgejo, Woodpecker)
+Desired State (CRDs in K8s)  ──►  platform-operator  ──►  Actual State (Forgejo)
 ```
 
 Think of it as Crossplane or ACK — but purpose-built for your self-hosted developer platform.
@@ -50,26 +50,16 @@ The platform-operator manages resources across two external systems:
   exactly once and regenerates it on every update, so the operator writes only on
   real drift — a steady-state reconcile never rotates.
 
-### CI — Woodpecker
-
-- **Organization-scoped secrets** (`CIOrganizationSecret`) — sync K8s Secrets to Woodpecker
-  org secrets
-- **Repository-scoped secrets** (`CIRepositorySecret`) — sync K8s Secrets to Woodpecker repo
-  secrets
-- **Global secrets** (`CIGlobalSecret`) — sync K8s Secrets to instance-wide Woodpecker global
-  secrets; also supports resolving values from `PlatformUser` fields (e.g. `username`)
-
 ### Platform Root Config
 
 - **Platform** (`Platform`) — the singleton root config CR. Holds connection details (URLs,
-  admin token references) for Forgejo and Woodpecker. All other CRDs depend on it.
+  admin credentials) for Forgejo. All other CRDs depend on it.
 
 ### Identity & Membership
 
 - **PlatformUser** — represents a user identity across integrated services. One CR
   maps to one user in Forgejo (with optional SSH keypair and operator-managed
-  Personal Access Token) and, when `serviceAccount: true`, also a Woodpecker
-  service account with a copied admin-level token.
+  Personal Access Token).
 - **TeamMember** — authoritative association between a `PlatformUser` and a named
   Forgejo team. One TeamMember CR = one team membership. Reference the built-in
   `Owners` team to grant org-admin permissions.
@@ -143,9 +133,8 @@ External resources (Forgejo orgs, users, repos) are **retained** when a CR is de
 | Controller framework | controller-runtime (Kubebuilder) |
 | CRD API group | `metapatrol.local/v1alpha1` |
 | Forgejo client | `code.gitea.io/sdk/gitea` |
-| Woodpecker client | `go.woodpecker-ci.org/woodpecker/v3/woodpecker-go` |
 | Packaging | Helm chart |
-| CI | Woodpecker CI |
+| CI | Forgejo Actions |
 
 ---
 

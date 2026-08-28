@@ -153,14 +153,6 @@ type PlatformUserStatus struct {
 	// +optional
 	SSHSecretName string `json:"sshSecretName,omitempty"`
 
-	// WoodpeckerTokenSecretName is the name of the K8s Secret holding the Woodpecker API token.
-	// Only set for service accounts (spec.serviceAccount=true).
-	// WARNING: This token is a COPY of the Woodpecker admin token from the Platform CR.
-	// All service accounts share the same admin-level token. This is a workaround for
-	// Woodpecker not supporting per-user token generation via API.
-	// +optional
-	WoodpeckerTokenSecretName string `json:"woodpeckerTokenSecretName,omitempty"`
-
 	// ForgejoTokenID is the numeric ID of the Forgejo Personal Access Token created
 	// for this user. Used for revocation on rotation or user deletion.
 	// +optional

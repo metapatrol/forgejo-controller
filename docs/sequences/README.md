@@ -12,7 +12,6 @@ This directory contains Mermaid sequence diagrams documenting the reconciliation
 | [forgeteam.md](./forgeteam.md) | `ForgeTeam` | [#62](https://forgejo.metapatrol.local/platform/platform-operator/issues/62) |
 | [forgerepository.md](./forgerepository.md) | `ForgeRepository` | [#63](https://forgejo.metapatrol.local/platform/platform-operator/issues/63) |
 | [teammember.md](./teammember.md) | `TeamMember` | [#64](https://forgejo.metapatrol.local/platform/platform-operator/issues/64), [#92](https://forgejo.metapatrol.local/platform/platform-operator/issues/92) |
-| [cisecrets.md](./cisecrets.md) | `CIOrganizationSecret`, `CIRepositorySecret` | [#65](https://forgejo.metapatrol.local/platform/platform-operator/issues/65) |
 | [forgeactions.md](./forgeactions.md) | `ForgeActionSecret`, `ForgeActionVariable` | — |
 | [forgeoauthapplication.md](./forgeoauthapplication.md) | `ForgeOAuthApplication` | — |
 | [webhooks.md](./webhooks.md) | Platform & TeamMember admission webhooks | [#66](https://forgejo.metapatrol.local/platform/platform-operator/issues/66) |

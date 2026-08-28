@@ -18,8 +18,6 @@ var validDescribeResources = []string{
 	"forgerepository",
 	"platformuser",
 	"teammember",
-	"ciorgsecret",
-	"cireposecret",
 }
 
 var describeOutputFormat string
@@ -92,20 +90,6 @@ func runDescribe(cmd *cobra.Command, args []string) error {
 
 	case "teammember":
 		item, err := c.GetTeamMember(ctx, name)
-		if err != nil {
-			return err
-		}
-		return printSingle(out, describeOutputFormat, item)
-
-	case "ciorgsecret":
-		item, err := c.GetCIOrgSecret(ctx, name)
-		if err != nil {
-			return err
-		}
-		return printSingle(out, describeOutputFormat, item)
-
-	case "cireposecret":
-		item, err := c.GetCIRepoSecret(ctx, name)
 		if err != nil {
 			return err
 		}

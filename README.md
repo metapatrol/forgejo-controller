@@ -31,59 +31,38 @@ graph TD
         FOA["ForgeOAuthApplication"]
     end
 
-    subgraph CI
-        CGS["CIGlobalSecret"]
-        COS["CIOrganizationSecret"]
-        CRS["CIRepositorySecret"]
-        CCJ["CICronJob"]
-    end
-
     subgraph "External Systems"
         Forgejo["Forgejo"]
-        Woodpecker["Woodpecker CI"]
     end
 
     Platform --> PU
     Platform --> FO
-    Platform --> CGS
-    Platform --> COS
-    Platform --> CRS
 
     PU -->|"user + SSH key + PAT"| Forgejo
-    PU -->|"service account token"| Woodpecker
     TM -->|"team membership"| FT
     FO -->|"org"| Forgejo
     FT -->|"team + members"| Forgejo
-    FR -->|"repo + CI activation"| Forgejo
-    FR -->|"activate repo"| Woodpecker
+    FR -->|"repo + Actions unit"| Forgejo
     FW -->|"webhook"| Forgejo
     FAS -->|"Actions secrets"| Forgejo
     FAV -->|"Actions variables"| Forgejo
     FOA -->|"OAuth2 app + client secret"| Forgejo
-    CGS -->|"global secret"| Woodpecker
-    COS -->|"org secret"| Woodpecker
-    CRS -->|"repo secret"| Woodpecker
-    CCJ -->|"cron job"| Woodpecker
 ```
 
-## CRDs (14)
+## CRDs (10)
 
 | CRD | Scope | Description |
 |---|---|---|
-| **Platform** | Cluster | Singleton root config — Forgejo and Woodpecker connection details |
-| **PlatformUser** | Cluster | User identity across services (Forgejo account, SSH keys, optional auto-provisioned Forgejo PAT, Woodpecker service-account token) |
+| **Platform** | Cluster | Singleton root config — Forgejo connection details |
+| **PlatformUser** | Cluster | User identity (Forgejo account, SSH keys, optional auto-provisioned Forgejo PAT) |
 | **TeamMember** | Cluster | Authoritative association: adds a PlatformUser to a named Forgejo team (which grants org membership) |
 | **ForgeOrganization** | Cluster | Forgejo organization |
 | **ForgeTeam** | Cluster | Team declaration in a Forgejo organization (permission, units, repo access). Membership is owned by TeamMember CRs. |
-| **ForgeRepository** | Cluster | Forgejo repository (org or personal, with Woodpecker CI activation, Forgejo Actions unit and collaborators) |
+| **ForgeRepository** | Cluster | Forgejo repository (org or personal, with the Forgejo Actions unit and collaborators) |
 | **ForgeWebhook** | Cluster | Forgejo webhook on a repository or organization |
 | **ForgeActionSecret** | Cluster | Forgejo Actions secrets (`${{ secrets.NAME }}`) at user, organization or repository scope |
 | **ForgeActionVariable** | Cluster | Forgejo Actions variables (`${{ vars.NAME }}`) — the non-secret, readable counterpart |
 | **ForgeOAuthApplication** | Cluster | Forgejo OAuth2 application (Forgejo as an OIDC provider); publishes client ID, client secret and the OIDC endpoints as a K8s Secret |
-| **CIGlobalSecret** | Cluster | Woodpecker global (instance-level) secrets |
-| **CIOrganizationSecret** | Cluster | Woodpecker organization-scoped secret |
-| **CIRepositorySecret** | Cluster | Woodpecker repository-scoped secret |
-| **CICronJob** | Cluster | Woodpecker cron pipeline |
 
 → Full field reference: **[CRD Reference](./docs/crd-reference.md)**
 
@@ -99,7 +78,7 @@ helm install platformd oci://zot.metapatrol.local/charts/platform/platformd \
 # repository.
 ```
 
-### 2. Create Platform secrets
+### 2. Create the Forgejo admin credentials
 
 ```yaml
 apiVersion: v1
@@ -110,14 +89,6 @@ metadata:
 stringData:
   username: admin
   password: <your-forgejo-admin-password>
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: platform-woodpecker-token
-  namespace: platform-system
-stringData:
-  token: <your-woodpecker-api-token>
 ```
 
 ### 3. Create the Platform singleton
@@ -133,18 +104,12 @@ spec:
     insecure: true
     credentialsSecretRef:
       name: forgejo-admin-credentials
-  woodpecker:
-    url: https://woodpecker.example.com
-    insecure: true
-    tokenSecretRef:
-      name: platform-woodpecker-token
-      key: token
 ```
 
 ### 4. Create resources
 
-A typical service-account setup — Forgejo user, SSH key, auto-managed Forgejo PAT,
-Woodpecker service account, and CI-activated repo:
+A typical service-account setup — Forgejo user, SSH key, auto-managed Forgejo PAT
+and a repository:
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
@@ -214,7 +179,6 @@ After reconcile the operator creates these Secrets in the operator namespace:
 | `ci-bot-credentials` | operator (if not pre-populated) | `username`, `password` |
 | `ci-bot-forgejo-token` | operator | `token` — Forgejo PAT for the user |
 | `ci-bot-ssh-key` | operator | `id_ed25519`, `id_ed25519.pub` |
-| `ci-bot-woodpecker-token` | operator | `token` — see Known Limitations |
 
 ## Auth Modes
 
@@ -222,8 +186,6 @@ After reconcile the operator creates these Secrets in the operator namespace:
 - `Platform.spec.forgejo.tokenSecretRef` — admin API token (classic). Managing
   `ForgeOAuthApplication` additionally requires the **`write:user`** scope on that token.
 - `Platform.spec.forgejo.credentialsSecretRef` — admin username/password (Basic Auth, for SOPS secrets)
-
-**Operator → Woodpecker:** `Platform.spec.woodpecker.tokenSecretRef` (admin Personal API Token)
 
 **PlatformUser → Forgejo (per-user PAT):** see [Service Account Tokens](docs/crd-reference.md#forgejo-personal-access-token-specforgejotoken). Requires `spec.credentials.secretRef` (Forgejo's per-user token endpoint accepts no admin sudo).
 
@@ -243,8 +205,8 @@ subcommand. It answers the questions that span resources, which is what plain
 
 ```bash
 kubectl platform get orgs                     # kubectl's columns, plus short names
-kubectl platform get all                      # all 14 kinds — kubectl's "all" has none of them
-kubectl platform status                       # health of all 14 kinds in one flat table
+kubectl platform get all                      # all 10 kinds — kubectl's "all" has none of them
+kubectl platform status                       # health of all 10 kinds in one flat table
 kubectl platform tree                         # the reference graph, Platform down to leaves
 kubectl platform describe platformuser/automation
 kubectl platform oidc envoy-gateway -o securitypolicy
@@ -260,23 +222,14 @@ credentials of its own and is bound by the caller's RBAC.
 
 ## Service Account Token Provisioning
 
-For service accounts (`spec.serviceAccount: true`) the operator can provision two
-separate tokens, on opt-in:
+For service accounts (`spec.serviceAccount: true`) the operator provisions a
+Forgejo PAT on opt-in:
 
 | Token | Triggered by | Stored in | Lifecycle |
 |---|---|---|---|
 | **Forgejo PAT** | `spec.forgejoToken: {}` (+ requires `credentials.secretRef`) | `<username>-forgejo-token` | Operator creates/revokes via the user's own Basic Auth. Rotates when the K8s Secret is deleted. |
-| **Woodpecker token** | `serviceAccount: true` | `<username>-woodpecker-token` | Operator copies the Woodpecker admin token (see limitation below). |
 
 ## Known Limitations
-
-### Woodpecker Token Sharing
-
-When the operator provisions Woodpecker tokens for service accounts (`spec.serviceAccount: true`), all service accounts receive a **copy of the Woodpecker admin token** from `spec.woodpecker.tokenSecretRef`. This is because Woodpecker does not expose an API for per-user token generation (`user.Hash` is `json:"-"`).
-
-**Impact:** Every service account Secret `<username>-woodpecker-token` contains an admin-level Woodpecker token. Restrict Secret access via RBAC.
-
-See [CRD Reference — Service Account Behaviour](docs/crd-reference.md#service-account-behaviour) for details.
 
 ### Forgejo PAT Requires a Persisted Password
 

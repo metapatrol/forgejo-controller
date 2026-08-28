@@ -1,6 +1,6 @@
 apiVersion: v2
 name: platformd
-description: Kubernetes operator for managing Forgejo, Woodpecker CI, and Mattermost platform resources.
+description: Kubernetes operator for managing Forgejo platform resources.
 type: application
 version: 4.9.0
 appVersion: "4.9.0"
@@ -8,7 +8,6 @@ keywords:
   - platform
   - operator
   - forgejo
-  - woodpecker
   - mattermost
 home: https://forgejo.metapatrol.local/platform/platform-operator
 sources:

@@ -1,6 +1,6 @@
 # platformd
 
-Kubernetes operator for managing Forgejo, Woodpecker CI, and Mattermost platform resources.
+Kubernetes operator for managing Forgejo platform resources.
 
 ## Chart Info
 

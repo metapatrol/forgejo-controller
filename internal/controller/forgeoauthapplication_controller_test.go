@@ -39,9 +39,9 @@ func oauthAppCR(name string, uris ...string) *platformv1alpha1.ForgeOAuthApplica
 
 func newOAuthAppReconciler(fg *mocks.ForgejoMock, objs ...client.Object) *ForgeOAuthApplicationReconciler {
 	store := clients.NewStore()
-	store.SetForTest(fg, &mocks.WoodpeckerMock{})
+	store.SetForTest(fg)
 	return &ForgeOAuthApplicationReconciler{
-		Client:  newCIFakeClient(objs...),
+		Client:  newOperatorFakeClient(objs...),
 		Clients: store,
 	}
 }

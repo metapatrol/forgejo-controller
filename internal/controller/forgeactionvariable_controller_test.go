@@ -52,7 +52,7 @@ func TestForgeActionVariable_SyncsInlineValue(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionVariableReconciler{
-		Client:  newCIFakeClient(fav),
+		Client:  newOperatorFakeClient(fav),
 		Clients: newActionSecretStore(fg),
 	}
 
@@ -90,7 +90,7 @@ func TestForgeActionVariable_ResolvesConfigMapValue(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionVariableReconciler{
-		Client:  newCIFakeClient(cm, fav),
+		Client:  newOperatorFakeClient(cm, fav),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionVariable(t, r, fav.Name)
@@ -115,7 +115,7 @@ func TestForgeActionVariable_ResolvesPlatformUserField(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionVariableReconciler{
-		Client:  newCIFakeClient(user, fav),
+		Client:  newOperatorFakeClient(user, fav),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionVariable(t, r, fav.Name)
@@ -135,7 +135,7 @@ func TestForgeActionVariable_FansOutAcrossScopes(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionVariableReconciler{
-		Client:  newCIFakeClient(fav),
+		Client:  newOperatorFakeClient(fav),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionVariable(t, r, fav.Name)
@@ -161,7 +161,7 @@ func TestForgeActionVariable_UnchangedValueReportsNoWrite(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionVariableReconciler{
-		Client:  newCIFakeClient(fav),
+		Client:  newOperatorFakeClient(fav),
 		Clients: newActionSecretStore(fg),
 	}
 
@@ -184,7 +184,7 @@ func TestForgeActionVariable_DeletesEntriesRemovedFromSpec(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionVariableReconciler{
-		Client:  newCIFakeClient(fav),
+		Client:  newOperatorFakeClient(fav),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionVariable(t, r, fav.Name)
@@ -209,7 +209,7 @@ func TestForgeActionVariable_CleansUpRemovedScope(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionVariableReconciler{
-		Client:  newCIFakeClient(fav),
+		Client:  newOperatorFakeClient(fav),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionVariable(t, r, fav.Name)
@@ -229,7 +229,7 @@ func TestForgeActionVariable_DeletionRemovesVariablesAndFinalizer(t *testing.T) 
 	}}
 
 	fg := &mocks.ForgejoMock{}
-	c := newCIFakeClient(fav)
+	c := newOperatorFakeClient(fav)
 	r := &ForgeActionVariableReconciler{Client: c, Clients: newActionSecretStore(fg)}
 
 	require.NoError(t, c.Delete(context.Background(), fav))
@@ -260,7 +260,7 @@ func TestForgeActionVariable_MissingConfigMapKeyFails(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionVariableReconciler{
-		Client:  newCIFakeClient(cm, fav),
+		Client:  newOperatorFakeClient(cm, fav),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionVariable(t, r, fav.Name)
@@ -289,7 +289,7 @@ func TestForgeActionVariable_ConfigMapWatchMapsToOwners(t *testing.T) {
 		platformv1alpha1.ForgeActionVariableEntry{Name: "OTHER", Value: "v"})
 
 	r := &ForgeActionVariableReconciler{
-		Client:  newCIFakeClient(referencing, unrelated),
+		Client:  newOperatorFakeClient(referencing, unrelated),
 		Clients: newActionSecretStore(&mocks.ForgejoMock{}),
 	}
 

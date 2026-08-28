@@ -20,7 +20,7 @@ import (
 // between two runs against the same cluster.
 func TestFetchSnapshotReturnsWarningsInAStableOrder(t *testing.T) {
 	denied := map[string]bool{
-		"ForgeTeamList": true, "CICronJobList": true, "PlatformUserList": true,
+		"ForgeTeamList": true, "ForgeWebhookList": true, "PlatformUserList": true,
 	}
 	c := fake.NewClientBuilder().
 		WithScheme(newScheme()).
@@ -44,7 +44,7 @@ func TestFetchSnapshotReturnsWarningsInAStableOrder(t *testing.T) {
 	first, err := fetchSnapshot(context.Background(), c)
 	require.NoError(t, err)
 	require.Len(t, first.Warnings, 3)
-	assert.Equal(t, []string{"CICronJob", "ForgeTeam", "PlatformUser"},
+	assert.Equal(t, []string{"ForgeTeam", "ForgeWebhook", "PlatformUser"},
 		[]string{kindOf(first.Warnings[0]), kindOf(first.Warnings[1]), kindOf(first.Warnings[2])})
 
 	// A partial read is still a useful read.

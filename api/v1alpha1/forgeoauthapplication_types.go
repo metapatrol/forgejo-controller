@@ -6,7 +6,7 @@ import (
 
 // ForgeOAuthApplicationSpec defines a Forgejo OAuth2 application — the client
 // registration that lets another service authenticate its users against Forgejo
-// via OAuth2/OIDC (Grafana, oauth2-proxy, Woodpecker, …).
+// via OAuth2/OIDC (Grafana, oauth2-proxy, Envoy Gateway, …).
 //
 // Forgejo hands out the client secret exactly once, in the response to the
 // create and update calls; reads return it empty. The operator therefore stores

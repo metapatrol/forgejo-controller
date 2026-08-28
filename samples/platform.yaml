@@ -13,9 +13,3 @@ spec:
     # tokenSecretRef:
     #   name: platform-forgejo-token
     #   key: token
-  woodpecker:
-    url: https://woodpecker.metapatrol.local
-    insecure: true
-    tokenSecretRef:
-      name: platform-woodpecker-token
-      key: token

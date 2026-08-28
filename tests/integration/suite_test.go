@@ -8,8 +8,6 @@
 //	                   for Basic Auth (the mode a SOPS-managed Platform uses). A token
 //	                   additionally needs the write:user scope for the OAuth2
 //	                   application endpoints.
-//	WOODPECKER_URL   — base URL of the Woodpecker CI instance
-//	WOODPECKER_TOKEN — Woodpecker API token
 //
 // Optional:
 //
@@ -21,7 +19,6 @@ import (
 	"testing"
 
 	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/woodpecker"
 )
 
 // skipUnlessIntegration skips the test unless INTEGRATION=true is set.
@@ -56,16 +53,4 @@ func forgejoClient(t *testing.T) forgejo.Client {
 		t.Fatalf("creating forgejo client: %v", err)
 	}
 	return c
-}
-
-// woodpeckerClient returns a Woodpecker client configured from environment variables.
-// It skips the test if the required environment variables are not set.
-func woodpeckerClient(t *testing.T) *woodpecker.Client {
-	t.Helper()
-	server := os.Getenv("WOODPECKER_URL")
-	token := os.Getenv("WOODPECKER_TOKEN")
-	if server == "" || token == "" {
-		t.Skip("skipping: WOODPECKER_URL and WOODPECKER_TOKEN must be set")
-	}
-	return woodpecker.NewClient(server, token)
 }

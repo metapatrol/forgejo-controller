@@ -11,7 +11,7 @@ That choice is the whole design:
   knows.
 - **Authorization is RBAC.** A command can never show more than its caller may
   read; a kind the caller cannot list is reported as a warning, not a failure.
-- **Coverage is complete.** platformd's REST API exposes 8 of the 14 kinds. The
+- **Coverage is complete.** platformd's REST API exposes 8 of the 10 kinds. The
   Kubernetes API exposes all of them, including `ForgeOAuthApplication`.
 
 It follows kubectl's own shape: `get` and `describe` mean what they always mean,
@@ -79,7 +79,7 @@ What it adds over plain kubectl:
   `forgeoauthapplications` spelled out. Here `oauthapp`, `orgs`, `repos`,
   `teams`, `members`, `users`, `crons` and the rest all resolve.
 - **Several kinds at once** — `kubectl platform get orgs,repos,teams`.
-- **`all` means all fourteen platform kinds**, which kubectl's own `all` never
+- **`all` means all ten platform kinds**, which kubectl's own `all` never
   includes. A kind the caller cannot read becomes a warning, not a failure.
 
 Every argument shape kubectl accepts works:
@@ -100,7 +100,7 @@ accepted as an alias for muscle memory, though kubectl itself has no such verb.
 ### `status` — is the platform healthy?
 
 Where `get all` shows each kind with its own columns, `status` flattens all
-fourteen into one table with the operator's last error inline — the difference
+ten into one table with the operator's last error inline — the difference
 between "what is there" and "what is broken".
 
 ```console
@@ -113,7 +113,7 @@ ForgeOrganization       games                   Ready   129d
 ForgeRepository         apex-frontier           Error   129d   EnsureRepo failed: 404 Not Found
 ForgeOAuthApplication   envoy-gateway           Ready   2d7h
 
-14 resources across 10 kinds — 13 Ready, 1 not Ready.
+11 resources across 8 kinds — 10 Ready, 1 not Ready.
 ```
 
 - `--problems` lists only what is not `Ready`; the summary still counts
@@ -121,18 +121,15 @@ ForgeOAuthApplication   envoy-gateway           Ready   2d7h
 - `--exit-code` exits 1 when anything is not `Ready`, for use in a health check.
 - `-o json|yaml` for machine consumption.
 
-`CIGlobalSecret` has no `status.phase`; its phase is derived from the `Synced`
-condition so it does not read as permanently unhealthy.
-
-The fourteen list calls run concurrently, so a run costs one round trip rather
-than fourteen — which matters over a high-latency link, and turns a kubeconfig
-pointed at an unreachable cluster into one connect timeout instead of fourteen.
+The ten list calls run concurrently, so a run costs one round trip rather
+than ten — which matters over a high-latency link, and turns a kubeconfig
+pointed at an unreachable cluster into one connect timeout instead of ten.
 Warnings are sorted afterwards, so the output does not shift between runs.
 
 ### `tree` — how do these resources relate?
 
 The CRDs reference each other by plain name strings — a `ForgeTeam` names an
-organization, a `CICronJob` names a repository, a `ForgeOAuthApplication` names
+organization, a `TeamMember` names a team, a `ForgeOAuthApplication` names
 the `PlatformUser` that owns it. No label selector or `ownerReference`
 reconstructs that shape. This walks it.
 
@@ -146,7 +143,6 @@ Platform/default                            https://forgejo.metapatrol.local    
 │  ├─ ForgeTeam/games-automation            admin                                   Ready
 │  │  └─ TeamMember/games-automation-user   automation                              Ready
 │  └─ ForgeRepository/apex-frontier         public, CI                              Ready
-└─ CIGlobalSecret/woodpecker                1 secret                                Ready
 (external)/references no CR declares        -                                       -
 ├─ ForgeActionSecret/ci-credentials         2 secrets — organization "platform"     Ready
 └─ ForgeActionVariable/ci-config            2 variables — organization "nerva"      Ready
@@ -180,7 +176,6 @@ Secrets:
   SECRET                                        KEY   STATE   KEYS PRESENT
   platform-system/automation-credentials        -     found   password, username
   platform-system/automation-forgejo-token      -     found   token
-  platform-system/automation-woodpecker-token   -     found   token
   (key names only — this plugin never prints Secret values)
 
 Related:

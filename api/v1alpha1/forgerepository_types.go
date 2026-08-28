@@ -31,10 +31,6 @@ type ForgeRepositorySpec struct {
 	// +optional
 	Topics []string `json:"topics,omitempty"`
 
-	// CI controls whether Woodpecker CI is activated for this repository.
-	// +optional
-	CI *ForgeRepositoryCISpec `json:"ci,omitempty"`
-
 	// Actions controls the repository's Forgejo Actions unit. Omitting the field
 	// leaves the unit untouched, so repositories switched on by hand keep working;
 	// setting it makes the operator enforce the value.
@@ -78,13 +74,6 @@ type OwnerRef struct {
 	Kind string `json:"kind,omitempty"`
 }
 
-// ForgeRepositoryCISpec configures Woodpecker CI activation for the repository.
-type ForgeRepositoryCISpec struct {
-	// Enabled activates the repository in Woodpecker CI.
-	// +kubebuilder:default=true
-	Enabled bool `json:"enabled"`
-}
-
 // ForgeRepositoryActionsSpec configures the repository's Forgejo Actions unit.
 type ForgeRepositoryActionsSpec struct {
 	// Enabled turns the Actions unit on or off. Setting it to false disables
@@ -108,7 +97,7 @@ type ForgeRepositoryStatus struct {
 	// +optional
 	LastSyncedAt *metav1.Time `json:"lastSyncedAt,omitempty"`
 
-	// ForgeRepoID is the numeric Forgejo repository ID, used for Woodpecker activation.
+	// ForgeRepoID is the numeric Forgejo repository ID.
 	// +optional
 	ForgeRepoID int64 `json:"forgeRepoID,omitempty"`
 

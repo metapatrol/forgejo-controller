@@ -96,9 +96,9 @@ jobs:
       - run: go test -v -count=1 ./...
 
   # `make integration-test` is deliberately not here: it wants INTEGRATION=true
-  # plus live Forgejo and Woodpecker credentials, so on this runner it would
-  # either skip quietly or fail for want of configuration. The Woodpecker
-  # pipeline did not run it either.
+  # plus live Forgejo credentials, so on this runner it would either skip
+  # quietly or fail for want of configuration. The Woodpecker pipeline this
+  # replaces did not run it either.
 
   # The CRDs the chart installs are generated from the Go types. If they are
   # stale, the API the chart ships is not the one the code implements.

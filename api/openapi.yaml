@@ -253,76 +253,6 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  # ─── CIOrganizationSecret ─────────────────────────────────────────────────────
-
-  /api/v1/ciorganizationsecrets:
-    get:
-      summary: List CIOrganizationSecret resources
-      operationId: listCIOrganizationSecrets
-      tags: [ciorganizationsecrets]
-      parameters:
-        - $ref: "#/components/parameters/cursor"
-        - $ref: "#/components/parameters/limit"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CIOrganizationSecretList"
-
-  /api/v1/ciorganizationsecrets/{name}:
-    get:
-      summary: Get a CIOrganizationSecret resource by name
-      operationId: getCIOrganizationSecret
-      tags: [ciorganizationsecrets]
-      parameters:
-        - $ref: "#/components/parameters/name"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CIOrganizationSecret"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
-  # ─── CIRepositorySecret ───────────────────────────────────────────────────────
-
-  /api/v1/cirepositorysecrets:
-    get:
-      summary: List CIRepositorySecret resources
-      operationId: listCIRepositorySecrets
-      tags: [cirepositorysecrets]
-      parameters:
-        - $ref: "#/components/parameters/cursor"
-        - $ref: "#/components/parameters/limit"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CIRepositorySecretList"
-
-  /api/v1/cirepositorysecrets/{name}:
-    get:
-      summary: Get a CIRepositorySecret resource by name
-      operationId: getCIRepositorySecret
-      tags: [cirepositorysecrets]
-      parameters:
-        - $ref: "#/components/parameters/name"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CIRepositorySecret"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
 components:
   parameters:
     name:
@@ -431,11 +361,9 @@ components:
 
     PlatformSpec:
       type: object
-      required: [forgejo, woodpecker]
+      required: [forgejo]
       properties:
         forgejo:
-          $ref: "#/components/schemas/ServiceConfig"
-        woodpecker:
           $ref: "#/components/schemas/ServiceConfig"
 
     ServiceConfig:
@@ -514,8 +442,6 @@ components:
         description:
           type: string
         private:
-          type: boolean
-        ciEnabled:
           type: boolean
 
     ForgeRepositoryStatus:
@@ -668,93 +594,3 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TeamMember"
-
-    # ─── CIOrganizationSecret ─────────────────────────────────────────────────
-
-    CIOrganizationSecret:
-      type: object
-      required: [name, spec]
-      properties:
-        name:
-          type: string
-        spec:
-          $ref: "#/components/schemas/CIOrganizationSecretSpec"
-        status:
-          $ref: "#/components/schemas/CISecretStatus"
-
-    CIOrganizationSecretSpec:
-      type: object
-      required: [organization, woodpecker]
-      properties:
-        organization:
-          type: string
-        woodpecker:
-          $ref: "#/components/schemas/WoodpeckerSecretSpec"
-
-    CIOrganizationSecretList:
-      type: object
-      required: [items, meta]
-      properties:
-        meta:
-          $ref: "#/components/schemas/ListMeta"
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/CIOrganizationSecret"
-
-    # ─── CIRepositorySecret ───────────────────────────────────────────────────
-
-    CIRepositorySecret:
-      type: object
-      required: [name, spec]
-      properties:
-        name:
-          type: string
-        spec:
-          $ref: "#/components/schemas/CIRepositorySecretSpec"
-        status:
-          $ref: "#/components/schemas/CISecretStatus"
-
-    CIRepositorySecretSpec:
-      type: object
-      required: [repository, woodpecker]
-      properties:
-        repository:
-          type: string
-        woodpecker:
-          $ref: "#/components/schemas/WoodpeckerSecretSpec"
-
-    CIRepositorySecretList:
-      type: object
-      required: [items, meta]
-      properties:
-        meta:
-          $ref: "#/components/schemas/ListMeta"
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/CIRepositorySecret"
-
-    # ─── Shared ───────────────────────────────────────────────────────────────
-
-    WoodpeckerSecretSpec:
-      type: object
-      required: [name]
-      properties:
-        name:
-          type: string
-        events:
-          type: array
-          items:
-            type: string
-            enum: [push, tag, pull_request, deploy, manual, cron]
-
-    CISecretStatus:
-      allOf:
-        - $ref: "#/components/schemas/ResourceStatus"
-        - type: object
-          properties:
-            syncedTo:
-              type: string
-              format: uri
-              nullable: true

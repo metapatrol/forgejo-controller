@@ -29,19 +29,11 @@ graph TB
                 ForgeWebhook["ForgeWebhook"]
                 ForgeOAuthApp["ForgeOAuthApplication"]
             end
-
-            subgraph "CI Secret CRDs"
-                CIGlobal["CIGlobalSecret"]
-                CIOrg["CIOrganizationSecret"]
-                CIRepo["CIRepositorySecret"]
-                CICronJob["CICronJob"]
-            end
         end
     end
 
     subgraph "External Systems"
         Forgejo["Forgejo\n(code forge)"]
-        Woodpecker["Woodpecker CI"]
     end
 
     %% Controller-CRD relationships
@@ -51,10 +43,6 @@ graph TB
     platformd -->|reconciles| ForgeOrg
     platformd -->|reconciles| ForgeTeam
     platformd -->|reconciles| ForgeRepo
-    platformd -->|reconciles| CIGlobal
-    platformd -->|reconciles| CIOrg
-    platformd -->|reconciles| CIRepo
-    platformd -->|reconciles| CICronJob
     platformd -->|reconciles| ForgeWebhook
     platformd -->|reconciles| ForgeOAuthApp
 
@@ -64,7 +52,6 @@ graph TB
     %% External system calls
     platformd -->|"users, SSH keys"| Forgejo
     platformd -->|"orgs, teams, repos"| Forgejo
-    platformd -->|"global/org/repo secrets"| Woodpecker
 
     %% platformctl self-update
     platformctl -->|"self-update trigger"| platformd
@@ -79,16 +66,13 @@ The operator runs one reconciler per CRD kind. All reconcilers share a single
 
 | Controller | CRD | External System | Key Operation |
 |---|---|---|---|
-| `PlatformReconciler` | `Platform` | — | Initialises `clients.Store` with Forgejo and Woodpecker clients |
-| `PlatformUserReconciler` | `PlatformUser` | Forgejo, Woodpecker | `EnsureUser`, `EnsureSSHKey`, Woodpecker service-account provisioning, **operator-managed Forgejo PAT** (opt-in via `spec.forgejoToken`) |
+| `PlatformReconciler` | `Platform` | — | Initialises `clients.Store` with the Forgejo client |
+| `PlatformUserReconciler` | `PlatformUser` | Forgejo | `EnsureUser`, `EnsureSSHKey`, **operator-managed Forgejo PAT** (opt-in via `spec.forgejoToken`) |
 | `TeamMemberReconciler` | `TeamMember` | Forgejo | `EnsureTeamMembership` (authoritative grant of org+team membership) |
 | `ForgeOrganizationReconciler` | `ForgeOrganization` | Forgejo | `EnsureOrg` |
 | `ForgeTeamReconciler` | `ForgeTeam` | Forgejo | `EnsureTeam` (team declaration only — no member sync) |
-| `ForgeRepositoryReconciler` | `ForgeRepository` | Forgejo, Woodpecker | `EnsureRepo`, `EnsureRepoActive` |
+| `ForgeRepositoryReconciler` | `ForgeRepository` | Forgejo | `EnsureRepo`, Actions unit, collaborators |
 | `ForgeOAuthApplicationReconciler` | `ForgeOAuthApplication` | Forgejo | `FindOAuthApp`/`CreateOAuthApp`/`UpdateOAuthApp` — drift-gated, because every update regenerates the client secret |
-| `CIGlobalSecretReconciler` | `CIGlobalSecret` | Woodpecker | `EnsureGlobalSecret` (multi-secret) |
-| `CIOrganizationSecretReconciler` | `CIOrganizationSecret` | Woodpecker | `EnsureSecret` (org-scoped) |
-| `CIRepositorySecretReconciler` | `CIRepositorySecret` | Woodpecker | `EnsureSecret` (repo-scoped) |
 
 ---
 
@@ -103,17 +87,14 @@ sequenceDiagram
     participant Store as clients.Store
     participant K8s as Kubernetes Secrets
     participant Forgejo
-    participant Woodpecker
 
     PlatformReconciler->>Store: Refresh(ctx, k8sClient, platform)
-    Store->>K8s: Get forgejo token secret
-    Store->>K8s: Get woodpecker token secret
+    Store->>K8s: Get forgejo token or credentials secret
     Store->>Forgejo: Initialise forgejo.Client
-    Store->>Woodpecker: Initialise woodpecker.Client
-    Store-->>PlatformReconciler: clients ready
+    Store-->>PlatformReconciler: client ready
 ```
 
-All other reconcilers call `clients.Store.Forgejo()` / `clients.Store.Woodpecker()`.
+All other reconcilers call `clients.Store.Forgejo()`.
 If the store is not yet initialised (Platform not yet synced),
 they requeue with a fixed `requeueNotReady = 10s` delay — **without** incrementing the
 retry counter.

@@ -22,13 +22,6 @@ func validPlatform() *platformv1alpha1.Platform {
 					Key:                  "token",
 				},
 			},
-			Woodpecker: platformv1alpha1.WoodpeckerConfig{
-				URL: "https://woodpecker.example.com",
-				TokenSecretRef: corev1.SecretKeySelector{
-					LocalObjectReference: corev1.LocalObjectReference{Name: "woodpecker-token"},
-					Key:                  "token",
-				},
-			},
 		},
 	}
 }

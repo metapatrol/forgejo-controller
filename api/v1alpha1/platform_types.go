@@ -7,13 +7,10 @@ import (
 
 // PlatformSpec defines the desired state of Platform.
 // Platform is a cluster-scoped singleton (name: "default") that holds
-// connection details for all integrated services.
+// the connection details for Forgejo.
 type PlatformSpec struct {
 	// Forgejo holds connection details for the Forgejo git hosting instance.
 	Forgejo ForgejoConfig `json:"forgejo"`
-
-	// Woodpecker holds connection details for the Woodpecker CI instance.
-	Woodpecker WoodpeckerConfig `json:"woodpecker"`
 }
 
 // ForgejoConfig holds connection details for a Forgejo instance.
@@ -31,20 +28,6 @@ type ForgejoConfig struct {
 	// for basic authentication. The secret must have "username" and "password" keys.
 	// +optional
 	CredentialsSecretRef *corev1.SecretKeySelector `json:"credentialsSecretRef,omitempty"`
-
-	// Insecure skips TLS verification. Only for internal CAs.
-	// +optional
-	Insecure bool `json:"insecure,omitempty"`
-}
-
-// WoodpeckerConfig holds connection details for a Woodpecker CI instance.
-type WoodpeckerConfig struct {
-	// URL is the base URL of the Woodpecker instance (e.g. https://woodpecker.example.com).
-	// +kubebuilder:validation:Format=uri
-	URL string `json:"url"`
-
-	// TokenSecretRef references a Kubernetes Secret containing the admin API token.
-	TokenSecretRef corev1.SecretKeySelector `json:"tokenSecretRef"`
 
 	// Insecure skips TLS verification. Only for internal CAs.
 	// +optional

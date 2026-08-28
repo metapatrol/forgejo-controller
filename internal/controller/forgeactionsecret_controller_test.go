@@ -21,7 +21,7 @@ import (
 
 func newActionSecretStore(fg *mocks.ForgejoMock) *clients.Store {
 	s := clients.NewStore()
-	s.SetForTest(fg, &mocks.WoodpeckerMock{})
+	s.SetForTest(fg)
 	return s
 }
 
@@ -69,7 +69,7 @@ func TestForgeActionSecret_SyncsOrgScope(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionSecretReconciler{
-		Client:  newCIFakeClient(k8sSecret, fas),
+		Client:  newOperatorFakeClient(k8sSecret, fas),
 		Clients: newActionSecretStore(fg),
 	}
 
@@ -107,7 +107,7 @@ func TestForgeActionSecret_FansOutAcrossScopes(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionSecretReconciler{
-		Client:  newCIFakeClient(k8sSecret, fas),
+		Client:  newOperatorFakeClient(k8sSecret, fas),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionSecret(t, r, fas.Name)
@@ -140,7 +140,7 @@ func TestForgeActionSecret_ResolvesUserScopeViaPlatformUser(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionSecretReconciler{
-		Client:  newCIFakeClient(user, fas),
+		Client:  newOperatorFakeClient(user, fas),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionSecret(t, r, fas.Name)
@@ -158,7 +158,7 @@ func TestForgeActionSecret_UserScopeFallsBackToLiteralName(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionSecretReconciler{
-		Client:  newCIFakeClient(fas),
+		Client:  newOperatorFakeClient(fas),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionSecret(t, r, fas.Name)
@@ -175,7 +175,7 @@ func TestForgeActionSecret_SkipsUnchangedValues(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionSecretReconciler{
-		Client:  newCIFakeClient(k8sSecret, fas),
+		Client:  newOperatorFakeClient(k8sSecret, fas),
 		Clients: newActionSecretStore(fg),
 	}
 
@@ -207,7 +207,7 @@ func TestForgeActionSecret_RewritesAfterResyncInterval(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionSecretReconciler{
-		Client:  newCIFakeClient(k8sSecret, fas),
+		Client:  newOperatorFakeClient(k8sSecret, fas),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionSecret(t, r, fas.Name)
@@ -237,7 +237,7 @@ func TestForgeActionSecret_DeletesEntriesRemovedFromSpec(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionSecretReconciler{
-		Client:  newCIFakeClient(k8sSecret, fas),
+		Client:  newOperatorFakeClient(k8sSecret, fas),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionSecret(t, r, fas.Name)
@@ -273,7 +273,7 @@ func TestForgeActionSecret_CleansUpRemovedScope(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionSecretReconciler{
-		Client:  newCIFakeClient(fas),
+		Client:  newOperatorFakeClient(fas),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionSecret(t, r, fas.Name)
@@ -298,7 +298,7 @@ func TestForgeActionSecret_DeletionRemovesSecretsAndFinalizer(t *testing.T) {
 	}}
 
 	fg := &mocks.ForgejoMock{}
-	c := newCIFakeClient(fas)
+	c := newOperatorFakeClient(fas)
 	r := &ForgeActionSecretReconciler{Client: c, Clients: newActionSecretStore(fg)}
 
 	require.NoError(t, c.Delete(context.Background(), fas))
@@ -326,7 +326,7 @@ func TestForgeActionSecret_DeletionPolicyRetainKeepsSecrets(t *testing.T) {
 	}}
 
 	fg := &mocks.ForgejoMock{}
-	c := newCIFakeClient(fas)
+	c := newOperatorFakeClient(fas)
 	r := &ForgeActionSecretReconciler{Client: c, Clients: newActionSecretStore(fg)}
 
 	require.NoError(t, c.Delete(context.Background(), fas))
@@ -344,7 +344,7 @@ func TestForgeActionSecret_MissingSecretKeyFails(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionSecretReconciler{
-		Client:  newCIFakeClient(k8sSecret, fas),
+		Client:  newOperatorFakeClient(k8sSecret, fas),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionSecret(t, r, fas.Name)
@@ -366,7 +366,7 @@ func TestForgeActionSecret_RejectsDuplicateNames(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionSecretReconciler{
-		Client:  newCIFakeClient(fas),
+		Client:  newOperatorFakeClient(fas),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionSecret(t, r, fas.Name)
@@ -385,7 +385,7 @@ func TestForgeActionSecret_RejectsDuplicateScopes(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := &ForgeActionSecretReconciler{
-		Client:  newCIFakeClient(fas),
+		Client:  newOperatorFakeClient(fas),
 		Clients: newActionSecretStore(fg),
 	}
 	reconcileActionSecret(t, r, fas.Name)
@@ -408,7 +408,7 @@ func TestForgeActionSecret_SecretWatchMapsToOwners(t *testing.T) {
 		platformv1alpha1.ForgeActionSecretEntry{Name: "OTHER", Value: "v"})
 
 	r := &ForgeActionSecretReconciler{
-		Client:  newCIFakeClient(referencing, unrelated),
+		Client:  newOperatorFakeClient(referencing, unrelated),
 		Clients: newActionSecretStore(&mocks.ForgejoMock{}),
 	}
 

@@ -33,9 +33,9 @@ func TestForgeRepositoryReconciler_NoCIHappy(t *testing.T) {
 	repo := &platformv1alpha1.ForgeRepository{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
-			Description:  "A test repo",
-			Private:      false,
+			OwnerRef:    platformv1alpha1.OwnerRef{Name: "test-org"},
+			Description: "A test repo",
+			Private:     false,
 		},
 	}
 	fakeClient := newFakeClient(repo,
@@ -46,8 +46,7 @@ func TestForgeRepositoryReconciler_NoCIHappy(t *testing.T) {
 			EnsureRepoResult: forgejoAdapter.RepoResult{ID: 42, HTMLURL: "https://forgejo/test-org/my-repo"},
 		},
 	}
-	wp := &mocks.WoodpeckerMock{}
-	store := newStore(fj, wp)
+	store := newStore(fj)
 
 	r := &ForgeRepositoryReconciler{
 		Client:  fakeClient,
@@ -59,49 +58,10 @@ func TestForgeRepositoryReconciler_NoCIHappy(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
 	assert.True(t, fj.Called.EnsureRepoCalled)
-	// Woodpecker should NOT be called when CI is nil
-	assert.False(t, wp.EnsureActiveCalled)
-
 	var updated platformv1alpha1.ForgeRepository
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
-}
-
-func TestForgeRepositoryReconciler_WithCIHappy(t *testing.T) {
-	repo := &platformv1alpha1.ForgeRepository{
-		ObjectMeta: metav1.ObjectMeta{Name: "ci-repo"},
-		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
-			CI:           &platformv1alpha1.ForgeRepositoryCISpec{Enabled: true},
-		},
-	}
-	fakeClient := newFakeClient(repo,
-		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
-	)
-	fj := &mocks.ForgejoMock{
-		Called: mocks.ForgejoCalled{
-			EnsureRepoResult: forgejoAdapter.RepoResult{ID: 99, HTMLURL: "https://forgejo/test-org/ci-repo"},
-		},
-	}
-	wp := &mocks.WoodpeckerMock{}
-	store := newStore(fj, wp)
-
-	r := &ForgeRepositoryReconciler{
-		Client:  fakeClient,
-		Scheme:  fakeClient.Scheme(),
-		Clients: store,
-	}
-	result, err := reconcileRepoTwice(t, r, "ci-repo")
-
-	assert.NoError(t, err)
-	assert.Equal(t, ctrl.Result{}, result)
-	assert.True(t, fj.Called.EnsureRepoCalled)
-	assert.True(t, wp.EnsureActiveCalled)
-
-	var updated platformv1alpha1.ForgeRepository
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "ci-repo"}, &updated))
-	assert.Equal(t, phaseReady, updated.Status.Phase)
 }
 
 func TestForgeRepositoryReconciler_FinalizerAdded(t *testing.T) {
@@ -115,7 +75,7 @@ func TestForgeRepositoryReconciler_FinalizerAdded(t *testing.T) {
 		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeRepositoryReconciler{
 		Client:  fakeClient,
@@ -144,7 +104,7 @@ func TestForgeRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
 			},
 		},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
+			OwnerRef:       platformv1alpha1.OwnerRef{Name: "test-org"},
 			DeletionPolicy: platformv1alpha1.DeletionPolicyDelete,
 		},
 	}
@@ -152,7 +112,7 @@ func TestForgeRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
 		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeRepositoryReconciler{
 		Client:  fakeClient,
@@ -184,7 +144,7 @@ func TestForgeRepositoryReconciler_DeletionPolicyRetain(t *testing.T) {
 			},
 		},
 		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OwnerRef: platformv1alpha1.OwnerRef{Name: "test-org"},
+			OwnerRef:       platformv1alpha1.OwnerRef{Name: "test-org"},
 			DeletionPolicy: platformv1alpha1.DeletionPolicyRetain,
 		},
 	}
@@ -192,7 +152,7 @@ func TestForgeRepositoryReconciler_DeletionPolicyRetain(t *testing.T) {
 		&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeRepositoryReconciler{
 		Client:  fakeClient,
@@ -225,7 +185,7 @@ func TestForgeRepositoryReconciler_ForgejoError(t *testing.T) {
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{Error: errors.New("forgejo error")},
 	}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeRepositoryReconciler{
 		Client:  fakeClient,
@@ -285,7 +245,7 @@ func TestForgeRepositoryReconciler_ActionsUnsetLeavesUnitAlone(t *testing.T) {
 			EnsureRepoResult: forgejoAdapter.RepoResult{ID: 42, ActionsEnabled: true},
 		},
 	}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeRepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	_, err := reconcileRepoTwice(t, r, "my-repo")
@@ -314,7 +274,7 @@ func TestForgeRepositoryReconciler_ActionsEnabled(t *testing.T) {
 			EnsureRepoResult: forgejoAdapter.RepoResult{ID: 42, ActionsEnabled: true},
 		},
 	}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeRepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	_, err := reconcileRepoTwice(t, r, "my-repo")
@@ -345,7 +305,7 @@ func TestForgeRepositoryReconciler_ActionsDisabled(t *testing.T) {
 			EnsureRepoResult: forgejoAdapter.RepoResult{ID: 42, ActionsEnabled: false},
 		},
 	}
-	store := newStore(fj, &mocks.WoodpeckerMock{})
+	store := newStore(fj)
 
 	r := &ForgeRepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	_, err := reconcileRepoTwice(t, r, "my-repo")

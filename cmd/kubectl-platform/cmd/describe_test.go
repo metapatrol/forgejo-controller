@@ -126,16 +126,14 @@ func TestDescribeSecretRefsNeverReadsValues(t *testing.T) {
 	assert.Contains(t, out, "this plugin never prints Secret values")
 }
 
-// PlatformUser records its generated Secrets as forgejoTokenSecretName and
-// woodpeckerTokenSecretName, so the walk has to recognise the suffix, not just
-// the exact field name.
+// PlatformUser records its generated Secret as forgejoTokenSecretName, so the
+// walk has to recognise the suffix, not just the exact field name.
 func TestCollectSecretRefsPicksUpGeneratedSecretNames(t *testing.T) {
 	user := &platformv1alpha1.PlatformUser{
 		ObjectMeta: metav1.ObjectMeta{Name: "automation"},
 		Spec:       platformv1alpha1.PlatformUserSpec{Username: "automation"},
 		Status: platformv1alpha1.PlatformUserStatus{
-			ForgejoTokenSecretName:    "automation-forgejo-token",
-			WoodpeckerTokenSecretName: "automation-woodpecker-token",
+			ForgejoTokenSecretName: "automation-forgejo-token",
 		},
 	}
 
@@ -144,5 +142,5 @@ func TestCollectSecretRefsPicksUpGeneratedSecretNames(t *testing.T) {
 	for _, r := range refs {
 		names = append(names, r.Name)
 	}
-	assert.ElementsMatch(t, []string{"automation-forgejo-token", "automation-woodpecker-token"}, names)
+	assert.ElementsMatch(t, []string{"automation-forgejo-token"}, names)
 }

@@ -12,8 +12,6 @@ spec:
   topics:
     - golang
     - platform
-  ci:
-    enabled: true
   # Forgejo Actions unit — omit this block to leave it untouched.
   actions:
     enabled: true

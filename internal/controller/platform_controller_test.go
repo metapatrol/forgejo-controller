@@ -13,7 +13,7 @@ import (
 )
 
 // newPlatformWithSecrets returns a Platform CR referencing the given secret names.
-func newPlatformWithSecrets(forgejoSecret, woodpeckerSecret string) *platformv1alpha1.Platform {
+func newPlatformWithSecrets(forgejoSecret string) *platformv1alpha1.Platform {
 	return &platformv1alpha1.Platform{
 		ObjectMeta: metav1.ObjectMeta{Name: "default"},
 		Spec: platformv1alpha1.PlatformSpec{
@@ -21,13 +21,6 @@ func newPlatformWithSecrets(forgejoSecret, woodpeckerSecret string) *platformv1a
 				URL: "https://forgejo.example.com",
 				TokenSecretRef: &corev1.SecretKeySelector{
 					LocalObjectReference: corev1.LocalObjectReference{Name: forgejoSecret},
-					Key:                  "token",
-				},
-			},
-			Woodpecker: platformv1alpha1.WoodpeckerConfig{
-				URL: "https://woodpecker.example.com",
-				TokenSecretRef: corev1.SecretKeySelector{
-					LocalObjectReference: corev1.LocalObjectReference{Name: woodpeckerSecret},
 					Key:                  "token",
 				},
 			},
@@ -49,7 +42,7 @@ func newPlatformReconciler(objs ...client.Object) *PlatformReconciler {
 // TestFindPlatformsForSecret_Match verifies that a secret referenced by a Platform
 // triggers a reconcile request for that Platform.
 func TestFindPlatformsForSecret_Match(t *testing.T) {
-	platform := newPlatformWithSecrets("forgejo-token", "woodpecker-token")
+	platform := newPlatformWithSecrets("forgejo-token")
 	r := newPlatformReconciler(platform)
 
 	secret := &corev1.Secret{
@@ -68,7 +61,7 @@ func TestFindPlatformsForSecret_Match(t *testing.T) {
 // TestFindPlatformsForSecret_NoMatch verifies that an unreferenced secret
 // does not produce any reconcile requests.
 func TestFindPlatformsForSecret_NoMatch(t *testing.T) {
-	platform := newPlatformWithSecrets("forgejo-token", "woodpecker-token")
+	platform := newPlatformWithSecrets("forgejo-token")
 	r := newPlatformReconciler(platform)
 
 	secret := &corev1.Secret{
@@ -86,7 +79,7 @@ func TestFindPlatformsForSecret_NoMatch(t *testing.T) {
 // TestFindPlatformsForSecret_WrongNamespace verifies that secrets from namespaces
 // other than the operator namespace are ignored, even when the name matches.
 func TestFindPlatformsForSecret_WrongNamespace(t *testing.T) {
-	platform := newPlatformWithSecrets("forgejo-token", "woodpecker-token")
+	platform := newPlatformWithSecrets("forgejo-token")
 	r := newPlatformReconciler(platform)
 
 	secret := &corev1.Secret{

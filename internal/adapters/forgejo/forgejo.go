@@ -343,7 +343,7 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 	}
 
 	if resp != nil && resp.StatusCode == http.StatusNotFound {
-				defaultBranch := spec.DefaultBranch
+		defaultBranch := spec.DefaultBranch
 		if defaultBranch == "" {
 			defaultBranch = "main"
 		}

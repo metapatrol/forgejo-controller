@@ -109,8 +109,7 @@ func mapPlatform(o *platformv1alpha1.Platform) openapi.Platform {
 	return openapi.Platform{
 		Name: o.Name,
 		Spec: openapi.PlatformSpec{
-			Forgejo:    openapi.ServiceConfig{Url: o.Spec.Forgejo.URL, Insecure: &o.Spec.Forgejo.Insecure},
-			Woodpecker: openapi.ServiceConfig{Url: o.Spec.Woodpecker.URL, Insecure: &o.Spec.Woodpecker.Insecure},
+			Forgejo: openapi.ServiceConfig{Url: o.Spec.Forgejo.URL, Insecure: &o.Spec.Forgejo.Insecure},
 		},
 		Status: mapResourceStatus(o.Status.Phase, o.Status.LastSyncedAt),
 	}
@@ -180,7 +179,6 @@ func (h *Handler) GetForgeRepository(w http.ResponseWriter, r *http.Request, nam
 }
 
 func mapForgeRepository(o *platformv1alpha1.ForgeRepository) openapi.ForgeRepository {
-	ciEnabled := o.Spec.CI != nil && o.Spec.CI.Enabled
 	htmlURL := o.Status.HTMLURL
 	phase := openapi.ForgeRepositoryStatusPhase(o.Status.Phase)
 	return openapi.ForgeRepository{
@@ -189,7 +187,6 @@ func mapForgeRepository(o *platformv1alpha1.ForgeRepository) openapi.ForgeReposi
 			Organization: o.Spec.OwnerRef.Name,
 			Description:  &o.Spec.Description,
 			Private:      &o.Spec.Private,
-			CiEnabled:    &ciEnabled,
 		},
 		Status: &openapi.ForgeRepositoryStatus{
 			Phase:   &phase,
@@ -324,103 +321,9 @@ func mapTeamMember(o *platformv1alpha1.TeamMember) openapi.TeamMember {
 	}
 }
 
-// --- CIOrganizationSecret --------------------------------------------------------
-
-func (h *Handler) ListCIOrganizationSecrets(w http.ResponseWriter, r *http.Request, params openapi.ListCIOrganizationSecretsParams) {
-	var list platformv1alpha1.CIOrganizationSecretList
-	if err := h.client.List(context.Background(), &list, listOptions(params.Cursor, params.Limit)...); err != nil {
-		writeInternalError(w, err)
-		return
-	}
-	items := make([]openapi.CIOrganizationSecret, 0, len(list.Items))
-	for i := range list.Items {
-		items = append(items, mapCIOrganizationSecret(&list.Items[i]))
-	}
-	writeJSON(w, http.StatusOK, openapi.CIOrganizationSecretList{
-		Items: items,
-		Meta:  openapi.ListMeta{NextCursor: nextCursor(list.Continue)},
-	})
-}
-
-func (h *Handler) GetCIOrganizationSecret(w http.ResponseWriter, r *http.Request, name openapi.Name) {
-	var obj platformv1alpha1.CIOrganizationSecret
-	if err := h.client.Get(context.Background(), client.ObjectKey{Name: name}, &obj); err != nil {
-		writeNotFound(w, name)
-		return
-	}
-	writeJSON(w, http.StatusOK, mapCIOrganizationSecret(&obj))
-}
-
-func mapCIOrganizationSecret(o *platformv1alpha1.CIOrganizationSecret) openapi.CIOrganizationSecret {
-	events := make([]openapi.WoodpeckerSecretSpecEvents, 0, len(o.Spec.Woodpecker.Events))
-	for _, e := range o.Spec.Woodpecker.Events {
-		events = append(events, openapi.WoodpeckerSecretSpecEvents(e))
-	}
-	syncedTo := o.Status.SyncedTo
-	phase := openapi.CISecretStatusPhase(o.Status.Phase)
-	return openapi.CIOrganizationSecret{
-		Name: o.Name,
-		Spec: openapi.CIOrganizationSecretSpec{
-			Organization: o.Spec.OrganizationRef,
-			Woodpecker:   openapi.WoodpeckerSecretSpec{Name: o.Spec.Woodpecker.Name, Events: &events},
-		},
-		Status: &openapi.CISecretStatus{
-			Phase:    &phase,
-			SyncedTo: &syncedTo,
-		},
-	}
-}
-
-// --- CIRepositorySecret ----------------------------------------------------------
-
-func (h *Handler) ListCIRepositorySecrets(w http.ResponseWriter, r *http.Request, params openapi.ListCIRepositorySecretsParams) {
-	var list platformv1alpha1.CIRepositorySecretList
-	if err := h.client.List(context.Background(), &list, listOptions(params.Cursor, params.Limit)...); err != nil {
-		writeInternalError(w, err)
-		return
-	}
-	items := make([]openapi.CIRepositorySecret, 0, len(list.Items))
-	for i := range list.Items {
-		items = append(items, mapCIRepositorySecret(&list.Items[i]))
-	}
-	writeJSON(w, http.StatusOK, openapi.CIRepositorySecretList{
-		Items: items,
-		Meta:  openapi.ListMeta{NextCursor: nextCursor(list.Continue)},
-	})
-}
-
-func (h *Handler) GetCIRepositorySecret(w http.ResponseWriter, r *http.Request, name openapi.Name) {
-	var obj platformv1alpha1.CIRepositorySecret
-	if err := h.client.Get(context.Background(), client.ObjectKey{Name: name}, &obj); err != nil {
-		writeNotFound(w, name)
-		return
-	}
-	writeJSON(w, http.StatusOK, mapCIRepositorySecret(&obj))
-}
-
-func mapCIRepositorySecret(o *platformv1alpha1.CIRepositorySecret) openapi.CIRepositorySecret {
-	events := make([]openapi.WoodpeckerSecretSpecEvents, 0, len(o.Spec.Woodpecker.Events))
-	for _, e := range o.Spec.Woodpecker.Events {
-		events = append(events, openapi.WoodpeckerSecretSpecEvents(e))
-	}
-	syncedTo := o.Status.SyncedTo
-	phase := openapi.CISecretStatusPhase(o.Status.Phase)
-	return openapi.CIRepositorySecret{
-		Name: o.Name,
-		Spec: openapi.CIRepositorySecretSpec{
-			Repository: o.Spec.RepositoryRef,
-			Woodpecker: openapi.WoodpeckerSecretSpec{Name: o.Spec.Woodpecker.Name, Events: &events},
-		},
-		Status: &openapi.CISecretStatus{
-			Phase:    &phase,
-			SyncedTo: &syncedTo,
-		},
-	}
-}
-
 // --- helpers ---------------------------------------------------------------------
 
-func mapResourceStatus(phase string, lastSyncedAt interface{ }) *openapi.ResourceStatus {
+func mapResourceStatus(phase string, lastSyncedAt interface{}) *openapi.ResourceStatus {
 	p := openapi.ResourceStatusPhase(phase)
 	return &openapi.ResourceStatus{Phase: &p}
 }

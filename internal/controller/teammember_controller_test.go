@@ -31,7 +31,7 @@ func newTeamMemberFakeClient(objs ...client.Object) client.Client {
 
 func newTeamMemberStore(fg *mocks.ForgejoMock) *clients.Store {
 	s := clients.NewStore()
-	s.SetForTest(fg, &mocks.WoodpeckerMock{})
+	s.SetForTest(fg)
 	return s
 }
 

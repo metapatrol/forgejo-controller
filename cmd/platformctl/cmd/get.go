@@ -20,8 +20,6 @@ var validResources = []string{
 	"forgerepositories",
 	"platformusers",
 	"teammembers",
-	"ciorgsecrets",
-	"cireposecrets",
 }
 
 var outputFormat string
@@ -117,32 +115,6 @@ Supported resource types:
 				return rows
 			})
 
-		case "ciorgsecrets":
-			items, err := c.ListCIOrgSecrets(cmd.Context())
-			if err != nil {
-				return err
-			}
-			return printOutput(outputFormat, items, func() [][]string {
-				rows := make([][]string, len(items))
-				for i, item := range items {
-					rows[i] = []string{item.Name, phaseFromCISecretStatus(item.Status), "N/A"}
-				}
-				return rows
-			})
-
-		case "cireposecrets":
-			items, err := c.ListCIRepoSecrets(cmd.Context())
-			if err != nil {
-				return err
-			}
-			return printOutput(outputFormat, items, func() [][]string {
-				rows := make([][]string, len(items))
-				for i, item := range items {
-					rows[i] = []string{item.Name, phaseFromCISecretStatus(item.Status), "N/A"}
-				}
-				return rows
-			})
-
 		default:
 			return fmt.Errorf("unknown resource type %q; supported types: %s", resource, strings.Join(validResources, ", "))
 		}
@@ -200,13 +172,6 @@ func phaseFromPlatformUserStatus(s *api.PlatformUserStatus) string {
 }
 
 func phaseFromTeamMemberStatus(s *api.TeamMemberStatus) string {
-	if s == nil || s.Phase == nil {
-		return ""
-	}
-	return string(*s.Phase)
-}
-
-func phaseFromCISecretStatus(s *api.CISecretStatus) string {
 	if s == nil || s.Phase == nil {
 		return ""
 	}

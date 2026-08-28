@@ -115,27 +115,6 @@ func (r *ForgeRepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	// variables can work at all.
 	repo.Status.ActionsEnabled = result.ActionsEnabled
 
-	// Handle Woodpecker CI activation if requested.
-	if repo.Spec.CI != nil && repo.Spec.CI.Enabled {
-		wpClient, err := r.Clients.Woodpecker()
-		if err != nil {
-			logger.Info("Woodpecker client not ready, requeuing", "reason", err.Error())
-			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
-		}
-
-		fullName := fmt.Sprintf("%s/%s", ownerName, repo.Name)
-		if err := wpClient.EnsureRepoActive(ctx, fullName, result.ID); err != nil {
-			logger.Error(err, "failed to activate repo in Woodpecker", "repo", fullName)
-			repo.Status.RetryCount++
-			repo.Status.LastError = err.Error()
-			if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("Woodpecker activation failed: %v", err), result.ID, result.HTMLURL); statusErr != nil {
-				logger.Error(statusErr, "failed to update ForgeRepository status")
-			}
-			return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
-		}
-		logger.Info("Woodpecker CI activated", "repo", fullName)
-	}
-
 	// Sync collaborators
 	if len(repo.Spec.Collaborators) > 0 {
 		if err := r.syncCollaborators(ctx, &repo, forgeClient); err != nil {

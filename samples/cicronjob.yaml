@@ -1,9 +1,0 @@
-apiVersion: metapatrol.local/v1alpha1
-kind: CICronJob
-metadata:
-  name: nightly-build
-spec:
-  repositoryRef: platform/my-service
-  name: nightly-build
-  schedule: "0 2 * * *"
-  branch: main
