@@ -1,3 +1,10 @@
+## [0.4.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.4.0...v0.4.1) (2026-08-30)
+
+
+### Bug Fixes
+
+* make spec.forgejoRef genuinely optional, and let instances hear each other ([85bbb67](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/85bbb67eb2c33908b5632b95ee47706781723cd0))
+
 # [0.4.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.3.1...v0.4.0) (2026-08-30)
 
 
