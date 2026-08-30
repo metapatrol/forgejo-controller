@@ -1,3 +1,10 @@
+## [0.3.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.3.0...v0.3.1) (2026-08-30)
+
+
+### Bug Fixes
+
+* make the chart and the running binary come from the same commit ([c215233](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/c2152339e52d22a8d8585d035442a4af382f8678))
+
 # [0.3.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.2.0...v0.3.0) (2026-08-30)
 
 
