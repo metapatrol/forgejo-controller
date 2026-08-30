@@ -16,6 +16,9 @@ type ForgejoCalled struct {
 	PushMirrors                []forgejo.PushMirrorState
 	PushMirrorsCreated         []forgejo.PushMirrorSpec
 	PushMirrorsDeleted         []string
+	DeployKeys                 []forgejo.DeployKeyState
+	DeployKeysCreated          []forgejo.DeployKeySpec
+	DeployKeysDeleted          []int64
 	SetUserPolicyCalled        bool
 	SetUserPolicyArgs          forgejo.UserPolicy
 	MembershipVisibility       []MembershipVisibilityCall
@@ -454,5 +457,22 @@ func (m *ForgejoMock) CreatePushMirror(_ context.Context, _, _ string, spec forg
 
 func (m *ForgejoMock) DeletePushMirror(_ context.Context, _, _, remoteName string) error {
 	m.Called.PushMirrorsDeleted = append(m.Called.PushMirrorsDeleted, remoteName)
+	return m.Called.Error
+}
+
+func (m *ForgejoMock) ListDeployKeys(_ context.Context, _, _ string) ([]forgejo.DeployKeyState, error) {
+	return m.Called.DeployKeys, m.Called.Error
+}
+
+func (m *ForgejoMock) CreateDeployKey(_ context.Context, _, _ string, spec forgejo.DeployKeySpec) (forgejo.DeployKeyState, error) {
+	m.Called.DeployKeysCreated = append(m.Called.DeployKeysCreated, spec)
+	return forgejo.DeployKeyState{
+		ID: int64(len(m.Called.DeployKeysCreated)), Title: spec.Title,
+		PublicKey: spec.PublicKey, ReadOnly: spec.ReadOnly,
+	}, m.Called.Error
+}
+
+func (m *ForgejoMock) DeleteDeployKey(_ context.Context, _, _ string, id int64) error {
+	m.Called.DeployKeysDeleted = append(m.Called.DeployKeysDeleted, id)
 	return m.Called.Error
 }

@@ -191,6 +191,17 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		}
 		repo.Status.PushMirrors = mirrors
 
+		keys, err := syncDeployKeys(ctx, r.Client, r.Scheme, forgeClient, &repo, ownerName)
+		if err != nil {
+			repo.Status.RetryCount++
+			repo.Status.LastError = err.Error()
+			if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("deploy keys: %v", err), result.ID, result.HTMLURL); statusErr != nil {
+				logger.Error(statusErr, "failed to update Repository status")
+			}
+			return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
+		}
+		repo.Status.DeployKeys = keys
+
 		if err := r.syncCollaborators(ctx, &repo, forgeClient); err != nil {
 			logger.Error(err, "failed to sync collaborators", "repo", repo.Name)
 			repo.Status.RetryCount++

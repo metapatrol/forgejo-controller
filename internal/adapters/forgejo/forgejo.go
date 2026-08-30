@@ -128,6 +128,12 @@ type Client interface {
 	CreatePushMirror(ctx context.Context, owner, repo string, spec PushMirrorSpec) (PushMirrorState, error)
 	DeletePushMirror(ctx context.Context, owner, repo, remoteName string) error
 
+	// Deploy keys. There is no update either — a changed key is deleted and
+	// created, which is also the only honest way to rotate one.
+	ListDeployKeys(ctx context.Context, owner, repo string) ([]DeployKeyState, error)
+	CreateDeployKey(ctx context.Context, owner, repo string, spec DeployKeySpec) (DeployKeyState, error)
+	DeleteDeployKey(ctx context.Context, owner, repo string, id int64) error
+
 	// --- Collaborator management ---
 
 	// EnsureCollaborator adds or updates a collaborator on a repository.

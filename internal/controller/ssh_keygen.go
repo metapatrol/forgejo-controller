@@ -67,3 +67,15 @@ func derivePublicKey(privPEM []byte) (pubKeyStr string, fingerprint string, err 
 
 	return pubKeyStr, fingerprint, nil
 }
+
+// fingerprintOf computes the SHA256 fingerprint of a public key in
+// authorized_keys form, so a key the operator did not generate can still be
+// reported the same way as one it did.
+func fingerprintOf(authorizedKey string) string {
+	pub, _, _, _, err := ssh.ParseAuthorizedKey([]byte(authorizedKey))
+	if err != nil {
+		return ""
+	}
+	hash := sha256.Sum256(pub.Marshal())
+	return "SHA256:" + base64.RawStdEncoding.EncodeToString(hash[:])
+}

@@ -103,6 +103,60 @@ spec:
                 - Retain
                 - Delete
                 type: string
+              deployKeys:
+                description: DeployKeys are SSH keys that reach this repository and
+                  nothing else.
+                items:
+                  description: |-
+                    DeployKey is an SSH key scoped to one repository.
+
+                    It is less capability than a service account, not more: a machine that needs
+                    one repository gets one repository, and revoking it touches nothing else. That
+                    is the whole reason to prefer one over a shared account credential.
+                  properties:
+                    generate:
+                      description: |-
+                        Generate has the operator make an ed25519 keypair and keep the private
+                        half in a Secret, the same way User.spec.ssh.autoGenerate does. Use this
+                        when the consumer is in the cluster — a Flux GitRepository, a CI job — and
+                        exactly one of the two is set.
+                      properties:
+                        key:
+                          default: id_ed25519
+                          description: |-
+                            Key is the data key the private half is stored under. The public half is
+                            stored beside it under the same name with ".pub" appended.
+                          type: string
+                        secretName:
+                          description: |-
+                            SecretRef names the Secret in this resource's own namespace. It is created
+                            and owned by the Repository, so it goes when the repository resource does.
+                          minLength: 1
+                          type: string
+                      required:
+                      - secretName
+                      type: object
+                    publicKey:
+                      description: |-
+                        PublicKey in authorized_keys form. Give this when the private half lives
+                        somewhere the operator should not know about.
+                      type: string
+                    readOnly:
+                      default: true
+                      description: |-
+                        ReadOnly denies push. Defaults to true: a key that can write is a key that
+                        can rewrite history, and most consumers only ever clone.
+                      type: boolean
+                    title:
+                      description: |-
+                        Title identifies the key on the repository, and is what a manifest matches
+                        on — Forgejo rejects two keys with the same title.
+                      minLength: 1
+                      type: string
+                  required:
+                  - title
+                  type: object
+                type: array
               description:
                 description: Description is an optional short description of the repository.
                 type: string
@@ -352,6 +406,34 @@ spec:
                   - reason
                   - status
                   - type
+                  type: object
+                type: array
+              deployKeys:
+                description: DeployKeys is the observed state of each key.
+                items:
+                  description: DeployKeyStatus is one key as Forgejo reports it.
+                  properties:
+                    fingerprint:
+                      description: Fingerprint of the public key, so a rotation is
+                        visible.
+                      type: string
+                    id:
+                      description: ID Forgejo assigned, and the only way to delete
+                        it.
+                      format: int64
+                      type: integer
+                    readOnly:
+                      description: ReadOnly as Forgejo has it.
+                      type: boolean
+                    secretName:
+                      description: SecretName holds the generated private key, when
+                        the operator made one.
+                      type: string
+                    title:
+                      description: Title of the key.
+                      type: string
+                  required:
+                  - title
                   type: object
                 type: array
               forgeRepoID:

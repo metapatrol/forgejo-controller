@@ -65,6 +65,10 @@ type RepositorySpec struct {
 	// +optional
 	PushMirrors []PushMirror `json:"pushMirrors,omitempty"`
 
+	// DeployKeys are SSH keys that reach this repository and nothing else.
+	// +optional
+	DeployKeys []DeployKey `json:"deployKeys,omitempty"`
+
 	// DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
 	// Defaults to Retain.
 	// +optional
@@ -174,6 +178,10 @@ type RepositoryMerge struct {
 
 // RepositoryStatus defines the observed state of Repository.
 type RepositoryStatus struct {
+	// DeployKeys is the observed state of each key.
+	// +optional
+	DeployKeys []DeployKeyStatus `json:"deployKeys,omitempty"`
+
 	// PushMirrors is the observed state of each mirror.
 	// +optional
 	PushMirrors []PushMirrorStatus `json:"pushMirrors,omitempty"`
@@ -302,4 +310,65 @@ type PushMirrorStatus struct {
 	// for days is otherwise invisible.
 	// +optional
 	LastError string `json:"lastError,omitempty"`
+}
+
+// DeployKey is an SSH key scoped to one repository.
+//
+// It is less capability than a service account, not more: a machine that needs
+// one repository gets one repository, and revoking it touches nothing else. That
+// is the whole reason to prefer one over a shared account credential.
+type DeployKey struct {
+	// Title identifies the key on the repository, and is what a manifest matches
+	// on — Forgejo rejects two keys with the same title.
+	// +kubebuilder:validation:MinLength=1
+	Title string `json:"title"`
+
+	// PublicKey in authorized_keys form. Give this when the private half lives
+	// somewhere the operator should not know about.
+	// +optional
+	PublicKey string `json:"publicKey,omitempty"`
+
+	// Generate has the operator make an ed25519 keypair and keep the private
+	// half in a Secret, the same way User.spec.ssh.autoGenerate does. Use this
+	// when the consumer is in the cluster — a Flux GitRepository, a CI job — and
+	// exactly one of the two is set.
+	// +optional
+	Generate *DeployKeyGenerate `json:"generate,omitempty"`
+
+	// ReadOnly denies push. Defaults to true: a key that can write is a key that
+	// can rewrite history, and most consumers only ever clone.
+	// +optional
+	// +kubebuilder:default=true
+	ReadOnly *bool `json:"readOnly,omitempty"`
+}
+
+// DeployKeyGenerate is where a generated private key is kept.
+type DeployKeyGenerate struct {
+	// SecretRef names the Secret in this resource's own namespace. It is created
+	// and owned by the Repository, so it goes when the repository resource does.
+	// +kubebuilder:validation:MinLength=1
+	SecretName string `json:"secretName"`
+
+	// Key is the data key the private half is stored under. The public half is
+	// stored beside it under the same name with ".pub" appended.
+	// +optional
+	// +kubebuilder:default=id_ed25519
+	Key string `json:"key,omitempty"`
+}
+
+// DeployKeyStatus is one key as Forgejo reports it.
+type DeployKeyStatus struct {
+	// Title of the key.
+	Title string `json:"title"`
+	// ID Forgejo assigned, and the only way to delete it.
+	ID int64 `json:"id,omitempty"`
+	// Fingerprint of the public key, so a rotation is visible.
+	// +optional
+	Fingerprint string `json:"fingerprint,omitempty"`
+	// ReadOnly as Forgejo has it.
+	// +optional
+	ReadOnly bool `json:"readOnly,omitempty"`
+	// SecretName holds the generated private key, when the operator made one.
+	// +optional
+	SecretName string `json:"secretName,omitempty"`
 }

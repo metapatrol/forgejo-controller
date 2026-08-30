@@ -1,0 +1,155 @@
+package controller
+
+import (
+	"context"
+	"fmt"
+
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+)
+
+// syncDeployKeys brings a repository's deploy keys in line with its spec.
+//
+// Keys are matched by title, because that is the only thing Forgejo will not let
+// two keys share. There is no update endpoint, so a key whose public half or
+// read-only flag changed is deleted and created again — which is also the only
+// honest way to rotate one.
+//
+// A key Forgejo has that the spec does not name is removed, on the same
+// reasoning as the push mirrors: the manifest is the list.
+func syncDeployKeys(
+	ctx context.Context,
+	c client.Client,
+	scheme *runtime.Scheme,
+	forge fjAdapter.Client,
+	repo *forgev1alpha1.Repository,
+	owner string,
+) ([]forgev1alpha1.DeployKeyStatus, error) {
+	existing, err := forge.ListDeployKeys(ctx, owner, repo.Name)
+	if err != nil {
+		return nil, err
+	}
+	byTitle := make(map[string]fjAdapter.DeployKeyState, len(existing))
+	for _, k := range existing {
+		byTitle[k.Title] = k
+	}
+
+	desired := make(map[string]bool, len(repo.Spec.DeployKeys))
+	out := make([]forgev1alpha1.DeployKeyStatus, 0, len(repo.Spec.DeployKeys))
+
+	for i := range repo.Spec.DeployKeys {
+		want := repo.Spec.DeployKeys[i]
+		desired[want.Title] = true
+
+		if (want.PublicKey == "") == (want.Generate == nil) {
+			return nil, fmt.Errorf("deploy key %q: set exactly one of publicKey or generate", want.Title)
+		}
+
+		publicKey, fingerprint, secretName := want.PublicKey, "", ""
+		if want.Generate != nil {
+			publicKey, fingerprint, err = ensureDeployKeySecret(ctx, c, scheme, repo, want)
+			if err != nil {
+				return nil, err
+			}
+			secretName = want.Generate.SecretName
+		}
+
+		readOnly := true
+		if want.ReadOnly != nil {
+			readOnly = *want.ReadOnly
+		}
+
+		have, present := byTitle[want.Title]
+		if present && (have.PublicKey != publicKey || have.ReadOnly != readOnly) {
+			if err := forge.DeleteDeployKey(ctx, owner, repo.Name, have.ID); err != nil {
+				return nil, err
+			}
+			present = false
+		}
+		if !present {
+			have, err = forge.CreateDeployKey(ctx, owner, repo.Name, fjAdapter.DeployKeySpec{
+				Title: want.Title, PublicKey: publicKey, ReadOnly: readOnly,
+			})
+			if err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, forgev1alpha1.DeployKeyStatus{
+			Title: have.Title, ID: have.ID, ReadOnly: have.ReadOnly,
+			Fingerprint: fingerprint, SecretName: secretName,
+		})
+	}
+
+	for _, k := range existing {
+		if desired[k.Title] {
+			continue
+		}
+		if err := forge.DeleteDeployKey(ctx, owner, repo.Name, k.ID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// ensureDeployKeySecret returns the public half of a generated keypair, making
+// one on first use.
+//
+// The Secret is owned by the Repository, so it goes when the resource does —
+// leaving a private key behind for a repository that no longer exists is the
+// same orphan class that a managed-by label alone allowed.
+func ensureDeployKeySecret(
+	ctx context.Context,
+	c client.Client,
+	scheme *runtime.Scheme,
+	repo *forgev1alpha1.Repository,
+	want forgev1alpha1.DeployKey,
+) (publicKey, fingerprint string, err error) {
+	key := want.Generate.Key
+	if key == "" {
+		key = "id_ed25519"
+	}
+	name := types.NamespacedName{Namespace: repo.Namespace, Name: want.Generate.SecretName}
+
+	var existing corev1.Secret
+	switch err := c.Get(ctx, name, &existing); {
+	case err == nil:
+		pub, ok := existing.Data[key+".pub"]
+		if !ok || len(pub) == 0 {
+			return "", "", fmt.Errorf("deploy key %q: secret %s has no %q", want.Title, name, key+".pub")
+		}
+		return string(pub), fingerprintOf(string(pub)), nil
+	case !apierrors.IsNotFound(err):
+		return "", "", fmt.Errorf("reading deploy key secret %s: %w", name, err)
+	}
+
+	pub, priv, fp, err := generateEd25519Keypair(fmt.Sprintf("%s/%s", repo.Namespace, want.Title))
+	if err != nil {
+		return "", "", fmt.Errorf("deploy key %q: %w", want.Title, err)
+	}
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name.Name,
+			Namespace: name.Namespace,
+			Labels: map[string]string{
+				"app.kubernetes.io/managed-by":    "forge-operator",
+				"forge.metapatrol.com/repository": repo.Name,
+			},
+		},
+		Data: map[string][]byte{key: priv, key + ".pub": []byte(pub)},
+	}
+	if err := controllerutil.SetControllerReference(repo, secret, scheme); err != nil {
+		return "", "", fmt.Errorf("owning deploy key secret %s: %w", name, err)
+	}
+	if err := c.Create(ctx, secret); err != nil {
+		return "", "", fmt.Errorf("creating deploy key secret %s: %w", name, err)
+	}
+	return pub, fp, nil
+}

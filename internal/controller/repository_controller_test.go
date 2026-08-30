@@ -478,3 +478,61 @@ func TestPushMirrorsRemoveWhatIsNotDeclared(t *testing.T) {
 	assert.Empty(t, got)
 	assert.Equal(t, []string{"stale"}, fg.Called.PushMirrorsDeleted)
 }
+
+// A generated deploy key's private half is owned by the Repository, so it goes
+// when the resource does — leaving one behind for a repository that no longer
+// exists is the orphan class a managed-by label alone allowed.
+func TestGeneratedDeployKeyIsOwnedAndReused(t *testing.T) {
+	ctx := context.Background()
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "payload"},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef: testForgejoRef(),
+			DeployKeys: []forgev1alpha1.DeployKey{{
+				Title:    "flux",
+				Generate: &forgev1alpha1.DeployKeyGenerate{SecretName: "payload-deploy-key"},
+				ReadOnly: ptr.To(true),
+			}},
+		},
+	}
+	c := newOperatorFakeClient(repo)
+	fg := &mocks.ForgejoMock{}
+
+	got, err := syncDeployKeys(ctx, c, c.Scheme(), fg, repo, "virt")
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.NotEmpty(t, got[0].Fingerprint)
+	require.Len(t, fg.Called.DeployKeysCreated, 1)
+	assert.True(t, fg.Called.DeployKeysCreated[0].ReadOnly, "read-only unless asked otherwise")
+
+	var secret corev1.Secret
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "payload-deploy-key"}, &secret))
+	assert.Contains(t, secret.Data, "id_ed25519")
+	assert.Contains(t, secret.Data, "id_ed25519.pub")
+	require.Len(t, secret.OwnerReferences, 1)
+	assert.Equal(t, "Repository", secret.OwnerReferences[0].Kind)
+
+	// A second pass reuses the key rather than rotating it.
+	fg.Called.DeployKeys = []forgejoAdapter.DeployKeyState{{
+		ID: 1, Title: "flux", PublicKey: string(secret.Data["id_ed25519.pub"]), ReadOnly: true,
+	}}
+	fg.Called.DeployKeysCreated = nil
+	_, err = syncDeployKeys(ctx, c, c.Scheme(), fg, repo, "virt")
+	require.NoError(t, err)
+	assert.Empty(t, fg.Called.DeployKeysCreated, "an unchanged key is left alone")
+	assert.Empty(t, fg.Called.DeployKeysDeleted)
+}
+
+func TestDeployKeyNeedsExactlyOneSource(t *testing.T) {
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "payload"},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef: testForgejoRef(),
+			DeployKeys: []forgev1alpha1.DeployKey{{Title: "neither"}},
+		},
+	}
+	c := newOperatorFakeClient(repo)
+	_, err := syncDeployKeys(context.Background(), c, c.Scheme(), &mocks.ForgejoMock{}, repo, "virt")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "exactly one of publicKey or generate")
+}
