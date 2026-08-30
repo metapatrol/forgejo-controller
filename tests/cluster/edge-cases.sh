@@ -16,19 +16,17 @@
 # It builds its own namespaces and resources and removes them on exit, including
 # on failure. It does not touch anything it did not create, apart from the two
 # Forgejo resources whose spec.default and spec.allowedFrom it sets and unsets.
-# Edge-Cases gegen den echten Testcluster.
-# Baut sich seinen Zustand selbst auf und raeumt am Ende ab.
 A="${FORGEJO_A:-forgejo-a}"
 B="${FORGEJO_B:-forgejo-b}"
 K=kubectl
 pass=0; fail=0
 ok()  { printf "  \033[32m ok \033[0m %s\n" "$1"; pass=$((pass+1)); }
-bad() { printf "  \033[31mFAIL\033[0m %s\n       erwartet: %s\n       bekommen: %s\n" "$1" "$2" "$3"; fail=$((fail+1)); }
+bad() { printf "  \033[31mFAIL\033[0m %s\n       want: %s\n       got:  %s\n" "$1" "$2" "$3"; fail=$((fail+1)); }
 want(){ if echo "$3" | grep -q -- "$2"; then ok "$1"; else bad "$1" "$2" "$3"; fi; }
 f()   { $K get "$1" "$2" -n "$3" -o jsonpath="$4" 2>&1; }
 apply(){ $K apply -f - 2>&1 | grep -v "unchanged\|created\|configured" || true; }
 
-# Wartet, bis ein jsonpath ein Muster erfuellt, hoechstens $4 Sekunden.
+# Waits until a jsonpath matches, or gives up.
 until_match(){ # kind name ns jsonpath muster timeout
   local t=${6:-60}
   for _ in $(seq 1 $((t/3))); do
@@ -39,8 +37,12 @@ until_match(){ # kind name ns jsonpath muster timeout
 }
 
 cleanup(){
+  # Delete the resources and wait: their finalizers have to run before the
+  # namespaces go, or a following run starts against a namespace in Terminating.
   for ns in ec-owner ec-dup ec-free; do
-    $K delete organizations,actionsecrets -n $ns --all --timeout=60s >/dev/null 2>&1
+    $K delete organizations,actionsecrets -n $ns --all --timeout=90s >/dev/null 2>&1
+  done
+  for ns in ec-owner ec-dup ec-free; do
     $K delete ns $ns --wait=false >/dev/null 2>&1
   done
   $K patch forgejo default -n ${A} --type merge -p '{"spec":{"default":false}}' >/dev/null 2>&1
@@ -48,16 +50,51 @@ cleanup(){
   $K patch forgejo default -n ${A} --type json -p '[{"op":"remove","path":"/spec/allowedFrom"}]' >/dev/null 2>&1
 }
 trap cleanup EXIT
-for ns in ec-owner ec-dup ec-free; do $K create ns $ns >/dev/null 2>&1; done
+# Preflight. Without this a cluster that is simply not set up reports seventeen
+# failures instead of the one thing that is actually wrong.
+preflight_failed=0
+require(){ # description command...
+  if "${@:2}" >/dev/null 2>&1; then return; fi
+  printf "  \033[31mmissing\033[0m %s\n" "$1"; preflight_failed=1
+}
+require "a reachable cluster"                     $K version
+require "the Forgejo CRD"                         $K get crd forgejos.forge.metapatrol.com
+require "a Forgejo in $A"                         $K get forgejo default -n "$A"
+require "a Forgejo in $B"                         $K get forgejo default -n "$B"
+if [ "$preflight_failed" = 1 ]; then
+  echo
+  echo "Set FORGEJO_A / FORGEJO_B if the instances live elsewhere."
+  exit 2
+fi
+for ns in "$A" "$B"; do
+  if ! until_match forgejo default "$ns" '{.status.phase}' Ready 60; then
+    echo "  the Forgejo in $ns is not Ready; the operator has to be running first"
+    exit 2
+  fi
+done
 
-echo "=== 1. Claim: die aeltere Ressource besitzt die Organisation ==="
+# A namespace from a previous run may still be Terminating. Creating resources in
+# one that is fails, which is how two runs back to back produced a failure that
+# had nothing to do with the operator.
+for ns in ec-owner ec-dup ec-free; do
+  for _ in $(seq 1 40); do
+    phase=$($K get ns "$ns" -o jsonpath='{.status.phase}' 2>/dev/null)
+    [ -z "$phase" ] && break            # gone
+    [ "$phase" = Active ] && [ "$($K get organizations -n "$ns" --no-headers 2>/dev/null | wc -l)" = 0 ] && break
+    sleep 3
+  done
+  $K create ns "$ns" >/dev/null 2>&1
+  $K label ns "$ns" forge.metapatrol.com/attach- >/dev/null 2>&1
+done
+
+echo "== 1. the older resource owns the organisation"
 cat <<YAML | apply
 apiVersion: forge.metapatrol.com/v1alpha1
 kind: Organization
 metadata: {name: shared, namespace: ec-owner}
 spec: {forgejoRef: {name: default, namespace: ${A}}, displayName: "owner"}
 YAML
-until_match organization shared ec-owner '{.status.phase}' Ready 60 || echo "  (Besitzer wurde nicht Ready)"
+until_match organization shared ec-owner '{.status.phase}' Ready 60 || echo "  (the owner never became Ready)"
 cat <<YAML | apply
 apiVersion: forge.metapatrol.com/v1alpha1
 kind: Organization
@@ -65,18 +102,18 @@ metadata: {name: shared, namespace: ec-dup}
 spec: {forgejoRef: {name: default, namespace: ${A}}, displayName: "loser"}
 YAML
 until_match organization shared ec-dup '{.status.phase}' Error 60
-want "Verlierer geht auf Error"          "Error"          "$(f organization shared ec-dup '{.status.phase}')"
-want "Verlierer nennt den Besitzer"      "ec-owner/shared" "$(f organization shared ec-dup '{.status.lastError}')"
-want "Verlierer traegt keinen Finalizer" "^$"             "$(f organization shared ec-dup '{.metadata.finalizers}')"
-want "Besitzer bleibt Ready"             "Ready"          "$(f organization shared ec-owner '{.status.phase}')"
+want "the loser goes to Error"          "Error"          "$(f organization shared ec-dup '{.status.phase}')"
+want "and names the owner"      "ec-owner/shared" "$(f organization shared ec-dup '{.status.lastError}')"
+want "and carries no finalizer" "^$"             "$(f organization shared ec-dup '{.metadata.finalizers}')"
+want "the owner stays Ready"             "Ready"          "$(f organization shared ec-owner '{.status.phase}')"
 
-echo "=== 2. Besitz wandert beim Loeschen des Besitzers ==="
+echo "== 2. ownership transfers when the owner is deleted"
 $K delete organization shared -n ec-owner --timeout=60s >/dev/null 2>&1
 until_match organization shared ec-dup '{.status.phase}' Ready 90
-want "Zweitplatzierter uebernimmt"       "Ready"          "$(f organization shared ec-dup '{.status.phase}')"
-want "und traegt jetzt einen Finalizer"  "forge-cleanup"  "$(f organization shared ec-dup '{.metadata.finalizers}')"
+want "the runner-up takes over"       "Ready"          "$(f organization shared ec-dup '{.status.phase}')"
+want "and now carries a finalizer"  "forge-cleanup"  "$(f organization shared ec-dup '{.metadata.finalizers}')"
 
-echo "=== 3. Default-Instanz, ohne forgejoRef ==="
+echo "== 3. a resource with no forgejoRef binds to the default"
 $K patch forgejo default -n ${A} --type merge -p '{"spec":{"default":true}}' >/dev/null
 cat <<YAML | apply
 apiVersion: forge.metapatrol.com/v1alpha1
@@ -85,18 +122,18 @@ metadata: {name: bare, namespace: ec-free}
 spec: {displayName: "no ref"}
 YAML
 until_match organization bare ec-free '{.status.phase}' Ready 60
-want "bindet an den Default"             "Ready"          "$(f organization bare ec-free '{.status.phase}')"
-want "und schreibt die Bindung fest"     "${A}"      "$(f organization bare ec-free '{.status.forgejoRef.namespace}')"
+want "binds to the default"             "Ready"          "$(f organization bare ec-free '{.status.phase}')"
+want "and records the binding"     "${A}"      "$(f organization bare ec-free '{.status.forgejoRef.namespace}')"
 
-echo "=== 4. Zweiter Default: beide Instanzen melden es ==="
+echo "== 4. a second default is reported by both instances"
 $K patch forgejo default -n ${B} --type merge -p '{"spec":{"default":true}}' >/dev/null
 until_match forgejo default ${A} '{.status.phase}' Error 60
-want "Instanz A meldet den Konflikt"     "Error"             "$(f forgejo default ${A} '{.status.phase}')"
-want "A nennt B"                         "${B}/default" "$(f forgejo default ${A} '{.status.lastError}')"
-want "B nennt A"                         "${A}/default" "$(f forgejo default ${B} '{.status.lastError}')"
-want "gebundene Ressource wandert nicht" "${A}"         "$(f organization bare ec-free '{.status.forgejoRef.namespace}')"
+want "instance A reports the conflict"     "Error"             "$(f forgejo default ${A} '{.status.phase}')"
+want "A names B"                         "${B}/default" "$(f forgejo default ${A} '{.status.lastError}')"
+want "B names A"                         "${A}/default" "$(f forgejo default ${B} '{.status.lastError}')"
+want "a bound resource does not move" "${A}"         "$(f organization bare ec-free '{.status.forgejoRef.namespace}')"
 
-echo "=== 5. Kein Default, kein Ref ==="
+echo "== 5. no ref and no default is refused"
 $K patch forgejo default -n ${A} --type merge -p '{"spec":{"default":false}}' >/dev/null
 $K patch forgejo default -n ${B} --type merge -p '{"spec":{"default":false}}' >/dev/null
 cat <<YAML | apply
@@ -106,26 +143,26 @@ metadata: {name: orphan, namespace: ec-free}
 spec: {displayName: "nowhere"}
 YAML
 until_match organization orphan ec-free '{.status.lastError}' "spec.default" 60
-want "unbindbar meldet den Grund"        "no Forgejo marked spec.default" "$(f organization orphan ec-free '{.status.lastError}')"
+want "the reason is reported"        "no Forgejo marked spec.default" "$(f organization orphan ec-free '{.status.lastError}')"
 
-echo "=== 6. Umbinden wird verweigert ==="
+echo "== 6. rebinding a bound resource is refused"
 $K patch organization bare -n ec-free --type merge -p '{"spec":{"forgejoRef":{"name":"default","namespace":"${B}"}}}' >/dev/null
 until_match organization bare ec-free '{.status.lastError}' "rebinding" 60
-want "Umbinden verweigert"               "rebinding is not automatic" "$(f organization bare ec-free '{.status.lastError}')"
-want "und die Bindung bleibt"            "${A}"                  "$(f organization bare ec-free '{.status.forgejoRef.namespace}')"
+want "rebinding refused"               "rebinding is not automatic" "$(f organization bare ec-free '{.status.lastError}')"
+want "and the binding stands"            "${A}"                  "$(f organization bare ec-free '{.status.forgejoRef.namespace}')"
 
-echo "=== 7. allowedFrom ==="
+echo "== 7. allowedFrom admits and refuses"
 $K patch forgejo default -n ${A} --type merge \
   -p '{"spec":{"allowedFrom":{"namespaceSelector":{"matchLabels":{"forge.metapatrol.com/attach":"true"}}}}}' >/dev/null
-# Kein Anstupsen: der Watch auf die Forgejo muss die gebundene Ressource selbst
-# wecken. Dass hier nichts nachhilft, ist der Test.
+# Nothing nudges the resource here. The watch on the Forgejo has to wake it by
+# itself, and that it is left alone is the test.
 until_match organization shared ec-dup '{.status.lastError}' "may not bind" 90
-want "Instanzaenderung weckt die Ressource" "may not bind" "$(f organization shared ec-dup '{.status.lastError}')"
+want "an instance change wakes the resource" "may not bind" "$(f organization shared ec-dup '{.status.lastError}')"
 $K label ns ec-dup forge.metapatrol.com/attach=true --overwrite >/dev/null
 until_match organization shared ec-dup '{.status.phase}' Ready 90
-want "gelabelt wird zugelassen"          "Ready"          "$(f organization shared ec-dup '{.status.phase}')"
+want "a labelled namespace is admitted"          "Ready"          "$(f organization shared ec-dup '{.status.phase}')"
 $K patch forgejo default -n ${A} --type json -p '[{"op":"remove","path":"/spec/allowedFrom"}]' >/dev/null
 
 echo
-echo "=== $pass bestanden, $fail fehlgeschlagen ==="
+echo "== $pass passed, $fail failed"
 exit $((fail > 0))

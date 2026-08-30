@@ -10,7 +10,7 @@ CONTROLLER_GEN_VERSION ?= v0.20.1
 GOLANGCI_LINT_VERSION ?= v2.11.4
 GITLEAKS_VERSION ?= v8.30.1
 
-.PHONY: secret-scan secret-scan-history generate generate-crds build test integration-test lint clean build-forge-operator build-kubectl-forge build-all changelog helm-docs helm-lint helm-package install-tools
+.PHONY: secret-scan secret-scan-history generate generate-crds build test integration-test lint clean build-forge-operator build-kubectl-forge build-all changelog helm-docs helm-lint helm-package install-tools cluster-test
 
 VERSION ?= $(shell git describe --tags --always --dirty)
 
@@ -19,6 +19,18 @@ build:
 
 test:
 	go test -v -count=1 ./...
+
+# System tests against a live cluster: binding, ownership and admission, checked
+# against a real API server rather than a fake client. Needs KUBECONFIG pointing
+# at a cluster running the operator, with a Forgejo in each of two namespaces.
+#
+#   make cluster-test KUBECONFIG=... FORGEJO_A=forgejo-a FORGEJO_B=forgejo-b
+#
+# It creates and removes everything it uses. Safe to run repeatedly, and worth
+# running after anything that touches binding or claims — that is where the bugs
+# a fake client cannot show have all been.
+cluster-test:
+	./tests/cluster/edge-cases.sh
 
 # Run integration tests (requires INTEGRATION=true and service credentials).
 # Set FORGEJO_URL and FORGEJO_TOKEN (or FORGEJO_USERNAME + FORGEJO_PASSWORD) before running.
