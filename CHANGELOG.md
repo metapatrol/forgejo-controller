@@ -1,3 +1,10 @@
+## [0.6.3](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.6.2...v0.6.3) (2026-08-30)
+
+
+### Bug Fixes
+
+* let one failing sub-resource not take the whole repository down ([d7f1098](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/d7f1098e0ccdedb5715042dc6508561bed2a0ff5))
+
 ## [0.6.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.6.1...v0.6.2) (2026-08-30)
 
 
