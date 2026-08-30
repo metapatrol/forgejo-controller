@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
@@ -30,6 +31,11 @@ func syncPushMirrors(
 	repo *forgev1alpha1.Repository,
 	owner string,
 ) ([]forgev1alpha1.PushMirrorStatus, error) {
+	// Errors are collected rather than returned at the first one. A remote that
+	// refuses a connection must not stop the mirror beside it from being
+	// configured: they are independent, and failing all of them because one
+	// failed loses work for no reason.
+	var problems []error
 	existing, err := forge.ListPushMirrors(ctx, owner, repo.Name)
 	if err != nil {
 		return nil, err
@@ -53,7 +59,8 @@ func syncPushMirrors(
 
 		password, err := resolveMirrorPassword(ctx, c, repo.Namespace, want.PasswordSecretRef)
 		if err != nil {
-			return nil, err
+			problems = append(problems, err)
+			continue
 		}
 		hash := secretHash(want.Username + "\x00" + password)
 
@@ -66,7 +73,8 @@ func syncPushMirrors(
 			recordedHash[want.RemoteAddress] != hash:
 			// Changed, and there is no edit — so it goes and comes back.
 			if err := forge.DeletePushMirror(ctx, owner, repo.Name, have.RemoteName); err != nil {
-				return nil, err
+				problems = append(problems, err)
+				continue
 			}
 			present = false
 		}
@@ -82,7 +90,8 @@ func syncPushMirrors(
 				CredentialHash: hash,
 			})
 			if err != nil {
-				return nil, err
+				problems = append(problems, err)
+				continue
 			}
 		}
 		out = append(out, forgev1alpha1.PushMirrorStatus{
@@ -100,10 +109,10 @@ func syncPushMirrors(
 			continue
 		}
 		if err := forge.DeletePushMirror(ctx, owner, repo.Name, m.RemoteName); err != nil {
-			return nil, err
+			problems = append(problems, err)
 		}
 	}
-	return out, nil
+	return out, errors.Join(problems...)
 }
 
 // resolveMirrorPassword reads the remote's credential from the referring

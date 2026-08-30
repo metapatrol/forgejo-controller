@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -161,57 +162,56 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// variables can work at all.
 	repo.Status.ActionsEnabled = result.ActionsEnabled
 
+	// What follows is independent of one another, so each part runs regardless
+	// of how the ones before it fared and the failures are reported together.
+	// Stopping at the first would let a single unreachable mirror remote leave a
+	// repository without its deploy keys and its collaborators — the same shape
+	// of bug as putting them behind the collaborator guard.
+	var problems []string
+
 	// Forgejo answers 200 to a default-branch change it will not make — pointing
 	// it at a branch that does not exist is silently refused. Reporting Ready
 	// there would claim the spec was met when it was not. It resolves by itself
 	// the moment the branch appears.
 	if repo.Spec.DefaultBranch != "" && result.DefaultBranch != "" && result.DefaultBranch != repo.Spec.DefaultBranch {
-		msg := fmt.Sprintf("spec.defaultBranch is %q but the repository still uses %q: Forgejo will not point the default at a branch that does not exist",
-			repo.Spec.DefaultBranch, result.DefaultBranch)
+		problems = append(problems, fmt.Sprintf(
+			"spec.defaultBranch is %q but the repository still uses %q: Forgejo will not point the default at a branch that does not exist",
+			repo.Spec.DefaultBranch, result.DefaultBranch))
+	}
+
+	// Push mirrors and deploy keys, both outside the collaborator guard: they have
+	// nothing to do with collaborators, and putting them inside it means a
+	// repository with none of those silently gets neither. Each returns what it
+	// did manage alongside its error, so a partial result still reaches status.
+	mirrors, err := syncPushMirrors(ctx, r.Client, forgeClient, &repo, ownerName)
+	if err != nil {
+		logger.Error(err, "failed to sync push mirrors", "repo", repo.Name)
+		problems = append(problems, fmt.Sprintf("push mirrors: %v", err))
+	}
+	repo.Status.PushMirrors = mirrors
+
+	keys, err := syncDeployKeys(ctx, r.Client, r.Scheme, forgeClient, &repo, ownerName)
+	if err != nil {
+		logger.Error(err, "failed to sync deploy keys", "repo", repo.Name)
+		problems = append(problems, fmt.Sprintf("deploy keys: %v", err))
+	}
+	repo.Status.DeployKeys = keys
+
+	if len(repo.Spec.Collaborators) > 0 {
+		if err := r.syncCollaborators(ctx, &repo, forgeClient); err != nil {
+			logger.Error(err, "failed to sync collaborators", "repo", repo.Name)
+			problems = append(problems, fmt.Sprintf("collaborators: %v", err))
+		}
+	}
+
+	if len(problems) > 0 {
+		msg := strings.Join(problems, "; ")
 		repo.Status.RetryCount++
 		repo.Status.LastError = msg
 		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, msg, result.ID, result.HTMLURL); statusErr != nil {
 			logger.Error(statusErr, "failed to update Repository status")
 		}
 		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
-	}
-
-	// Push mirrors and deploy keys, both outside the collaborator guard: they have
-	// nothing to do with collaborators, and putting them inside it means a
-	// repository with none of those silently gets neither.
-	mirrors, err := syncPushMirrors(ctx, r.Client, forgeClient, &repo, ownerName)
-	if err != nil {
-		repo.Status.RetryCount++
-		repo.Status.LastError = err.Error()
-		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("push mirrors: %v", err), result.ID, result.HTMLURL); statusErr != nil {
-			logger.Error(statusErr, "failed to update Repository status")
-		}
-		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
-	}
-	repo.Status.PushMirrors = mirrors
-
-	keys, err := syncDeployKeys(ctx, r.Client, r.Scheme, forgeClient, &repo, ownerName)
-	if err != nil {
-		repo.Status.RetryCount++
-		repo.Status.LastError = err.Error()
-		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("deploy keys: %v", err), result.ID, result.HTMLURL); statusErr != nil {
-			logger.Error(statusErr, "failed to update Repository status")
-		}
-		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
-	}
-	repo.Status.DeployKeys = keys
-
-	// Sync collaborators
-	if len(repo.Spec.Collaborators) > 0 {
-		if err := r.syncCollaborators(ctx, &repo, forgeClient); err != nil {
-			logger.Error(err, "failed to sync collaborators", "repo", repo.Name)
-			repo.Status.RetryCount++
-			repo.Status.LastError = err.Error()
-			if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("collaborator sync failed: %v", err), result.ID, result.HTMLURL); statusErr != nil {
-				logger.Error(statusErr, "failed to update Repository status")
-			}
-			return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
-		}
 	}
 
 	logger.Info("Repository synced", "name", repo.Name, "org", ownerName, "htmlURL", result.HTMLURL)

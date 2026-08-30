@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
@@ -40,6 +41,10 @@ func syncDeployKeys(
 	repo *forgev1alpha1.Repository,
 	owner string,
 ) ([]forgev1alpha1.DeployKeyStatus, error) {
+	// Collected, not returned at the first: one key that cannot be made is no
+	// reason to leave the others unmade.
+	var problems []error
+
 	existing, err := forge.ListDeployKeys(ctx, owner, repo.Name)
 	if err != nil {
 		return nil, err
@@ -57,14 +62,16 @@ func syncDeployKeys(
 		desired[want.Title] = true
 
 		if (want.PublicKey == "") == (want.Generate == nil) {
-			return nil, fmt.Errorf("deploy key %q: set exactly one of publicKey or generate", want.Title)
+			problems = append(problems, fmt.Errorf("deploy key %q: set exactly one of publicKey or generate", want.Title))
+			continue
 		}
 
 		publicKey, fingerprint, secretName := want.PublicKey, "", ""
 		if want.Generate != nil {
 			publicKey, fingerprint, err = ensureDeployKeySecret(ctx, c, scheme, repo, want)
 			if err != nil {
-				return nil, err
+				problems = append(problems, err)
+				continue
 			}
 			secretName = want.Generate.SecretName
 		}
@@ -77,7 +84,8 @@ func syncDeployKeys(
 		have, present := byTitle[want.Title]
 		if present && (have.PublicKey != publicKey || have.ReadOnly != readOnly) {
 			if err := forge.DeleteDeployKey(ctx, owner, repo.Name, have.ID); err != nil {
-				return nil, err
+				problems = append(problems, err)
+				continue
 			}
 			present = false
 		}
@@ -86,7 +94,8 @@ func syncDeployKeys(
 				Title: want.Title, PublicKey: publicKey, ReadOnly: readOnly,
 			})
 			if err != nil {
-				return nil, err
+				problems = append(problems, err)
+				continue
 			}
 		}
 		out = append(out, forgev1alpha1.DeployKeyStatus{
@@ -100,10 +109,10 @@ func syncDeployKeys(
 			continue
 		}
 		if err := forge.DeleteDeployKey(ctx, owner, repo.Name, k.ID); err != nil {
-			return nil, err
+			problems = append(problems, err)
 		}
 	}
-	return out, nil
+	return out, errors.Join(problems...)
 }
 
 // ensureDeployKeySecret returns the public half of a generated keypair, making

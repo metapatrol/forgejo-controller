@@ -583,3 +583,54 @@ func TestReconcileReachesMirrorsAndKeysWithoutCollaborators(t *testing.T) {
 	assert.Len(t, got.Status.PushMirrors, 1, "and both are recorded in status")
 	assert.Len(t, got.Status.DeployKeys, 1)
 }
+
+// A push mirror pointing at a remote that refuses the connection must not cost
+// the repository its deploy keys or its collaborators. This is the failure the
+// test cluster showed: one stand-in credential returned "Permission denied" and
+// nothing after it in the reconcile ran.
+func TestFailingPushMirrorDoesNotBlockDeployKeys(t *testing.T) {
+	ctx := context.Background()
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: testNamespace, Name: "partial", Finalizers: []string{forgeFinalizerName},
+		},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef:  testForgejoRef(),
+			OwnerRef:    forgev1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
+			PushMirrors: []forgev1alpha1.PushMirror{{RemoteAddress: "https://refused.invalid/x.git"}},
+			DeployKeys: []forgev1alpha1.DeployKey{{
+				Title:    "flux",
+				Generate: &forgev1alpha1.DeployKeyGenerate{SecretName: "partial-deploy-key"},
+			}},
+		},
+	}
+	org := &forgev1alpha1.Organization{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
+		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
+	}
+	c := newOperatorFakeClient(repo, org)
+	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
+		EnsureRepoResult: forgejoAdapter.RepoResult{ID: 1, Exists: true},
+		PushMirrorError:  errors.New("Permission denied"),
+	}}
+	store := clients.NewStore()
+	store.SetForTest(testForgejoKey, fg)
+	r := &RepositoryReconciler{Client: c, Scheme: c.Scheme(), Clients: store}
+
+	_, err := r.Reconcile(ctx, ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "partial"}})
+	require.NoError(t, err)
+
+	assert.Len(t, fg.Called.DeployKeysCreated, 1, "the key is created even though the mirror failed")
+
+	var got forgev1alpha1.Repository
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "partial"}, &got))
+	assert.Equal(t, phaseError, got.Status.Phase, "and the failure is still reported")
+	assert.Contains(t, got.Status.LastError, "Permission denied")
+	assert.Len(t, got.Status.DeployKeys, 1, "with the part that worked recorded")
+	assert.Empty(t, got.Status.PushMirrors, "and the part that did not left out")
+
+	var sec corev1.Secret
+	require.NoError(t, c.Get(ctx, types.NamespacedName{
+		Namespace: testNamespace, Name: "partial-deploy-key"}, &sec), "the key material still lands")
+}

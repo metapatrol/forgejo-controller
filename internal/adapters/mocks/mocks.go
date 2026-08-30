@@ -80,6 +80,11 @@ type ForgejoCalled struct {
 	// instead of Error, so a test can fail those calls in isolation.
 	OAuthAppError error
 
+	// PushMirrorError, when set, fails the push mirror methods alone, so a test
+	// can check that a failing mirror does not take the rest of the reconcile
+	// down with it.
+	PushMirrorError error
+
 	oauthAppSeq    int64
 	oauthSecretSeq int64
 }
@@ -449,6 +454,9 @@ func (m *ForgejoMock) ListPushMirrors(_ context.Context, _, _ string) ([]forgejo
 
 func (m *ForgejoMock) CreatePushMirror(_ context.Context, _, _ string, spec forgejo.PushMirrorSpec) (forgejo.PushMirrorState, error) {
 	m.Called.PushMirrorsCreated = append(m.Called.PushMirrorsCreated, spec)
+	if m.Called.PushMirrorError != nil {
+		return forgejo.PushMirrorState{}, m.Called.PushMirrorError
+	}
 	return forgejo.PushMirrorState{
 		RemoteAddress: spec.RemoteAddress,
 		RemoteName:    "mirror-" + spec.RemoteAddress,
