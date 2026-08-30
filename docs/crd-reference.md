@@ -10,10 +10,10 @@ Singleton root configuration (name: `default`). Holds connection details for all
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `spec.forgejo.url` | string (URI) | ✅ | Base URL of the Forgejo instance |
-| `spec.forgejo.tokenSecretRef` | *SecretKeySelector | ❌ | K8s Secret with Forgejo admin API token |
-| `spec.forgejo.credentialsSecretRef` | *SecretKeySelector | ❌ | K8s Secret with `username` + `password` keys (Basic Auth) |
-| `spec.forgejo.insecure` | bool | ❌ | Skip TLS verification |
+| `spec.url` | string (URI) | ✅ | Base URL of the Forgejo instance |
+| `spec.tokenSecretRef` | *SecretKeySelector | ❌ | K8s Secret with Forgejo admin API token |
+| `spec.credentialsSecretRef` | *SecretKeySelector | ❌ | K8s Secret with `username` + `password` keys (Basic Auth) |
+| `spec.insecure` | bool | ❌ | Skip TLS verification |
 
 > Forgejo auth: exactly one of `tokenSecretRef` or `credentialsSecretRef` must be set.
 
@@ -25,11 +25,10 @@ kind: Forgejo
 metadata:
   name: default
 spec:
-  forgejo:
-    url: https://forgejo.example.com
-    insecure: true
-    credentialsSecretRef:
-      name: forgejo-admin-credentials
+  url: https://forgejo.example.com
+  insecure: true
+  credentialsSecretRef:
+    name: forgejo-admin-credentials
 ```
 
 ---
@@ -520,7 +519,7 @@ pick what it needs with a `secretKeyRef` without having to learn the Forgejo URL
 |---|---|
 | `clientID` | OAuth2 client ID |
 | `clientSecret` | OAuth2 client secret |
-| `issuer` | Forgejo base URL from `Forgejo.spec.forgejo.url` |
+| `issuer` | Forgejo base URL from `Forgejo.spec.url` |
 | `authorizationURL` | `<issuer>/login/oauth/authorize` |
 | `tokenURL` | `<issuer>/login/oauth/access_token` |
 | `userinfoURL` | `<issuer>/login/oauth/userinfo` |
@@ -579,7 +578,7 @@ when it has to:
 | `spec` changed (name, redirect URIs, confidential flag) | update | **yes** |
 | Application edited in the Forgejo web UI | update, correcting the drift | **yes** |
 | Credentials Secret deleted | update, to obtain a fresh secret | **yes** |
-| `Forgejo.spec.forgejo.url` changed | rewrite the endpoint keys only | no |
+| `Forgejo.spec.url` changed | rewrite the endpoint keys only | no |
 | `spec.secretRef.name`/`.namespace` changed | write the new Secret, delete the previous one | no |
 | `spec.secretRef.keys` changed | rewrite the same Secret under the new key names | no |
 | `spec.ownerRef` changed | delete under the old owner, create under the new one | **yes** (new registration) |
@@ -600,7 +599,7 @@ without progress ([gitea#22779](https://github.com/go-gitea/gitea/issues/22779),
 [gitea#38093](https://github.com/go-gitea/gitea/issues/38093)), and neither Forgejo 16 nor
 Gitea 1.27 has it.
 
-Without `spec.ownerRef` the owner is whichever account `Forgejo.spec.forgejo` names — which
+Without `spec.ownerRef` the owner is whichever account `Forgejo.spec` names — which
 makes ownership an accident of the operator's credentials. Point them at a different admin and
 the operator stops seeing its own applications and starts creating duplicates. `spec.ownerRef`
 pins it instead:
@@ -621,7 +620,7 @@ accounts, and the old owner's copy would linger invisible to the new one. The op
 deletes the application under its previous owner (recorded in `status.owner`) and creates a
 fresh one — new client ID, new client secret. Plan that like any other rotation.
 
-> **Token scope:** a Forgejo configured with `spec.forgejo.tokenSecretRef` needs
+> **Token scope:** a Forgejo configured with `spec.tokenSecretRef` needs
 > **`write:user`** on that admin token. Without it Forgejo answers
 > `token does not have at least one of required scope(s): [write:user]` on create and update,
 > while reads still succeed — the resource goes to `phase: Error` with that message in

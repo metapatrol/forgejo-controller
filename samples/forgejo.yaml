@@ -3,13 +3,12 @@ kind: Forgejo
 metadata:
   name: default
 spec:
-  forgejo:
-    url: https://forgejo.metapatrol.local
-    insecure: true
-    # Option A: Basic auth (username/password from SOPS secret)
-    credentialsSecretRef:
-      name: forgejo-admin-credentials
-    # Option B: API token auth
-    # tokenSecretRef:
-    #   name: platform-forgejo-token
-    #   key: token
+  url: https://forgejo.metapatrol.local
+  insecure: true
+  # Option A: Basic auth (username/password from SOPS secret)
+  credentialsSecretRef:
+    name: forgejo-admin-credentials
+  # Option B: API token auth
+  # tokenSecretRef:
+  #   name: forgejo-admin-token
+  #   key: token

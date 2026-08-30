@@ -16,10 +16,8 @@ func testSnapshot() *snapshot {
 	return &snapshot{
 		Forgejos: []forgev1alpha1.Forgejo{{
 			ObjectMeta: metav1.ObjectMeta{Name: "default"},
-			Spec: forgev1alpha1.ForgejoSpec{
-				Forgejo: forgev1alpha1.ForgejoConfig{URL: "https://forgejo.example.com"},
-			},
-			Status: forgev1alpha1.ForgejoStatus{Phase: "Ready"},
+			Spec:       forgev1alpha1.ForgejoSpec{URL: "https://forgejo.example.com"},
+			Status:     forgev1alpha1.ForgejoStatus{Phase: "Ready"},
 		}},
 		Users: []forgev1alpha1.User{
 			{

@@ -18,7 +18,7 @@ application (name, redirect URIs, confidential flag) *is* readable, so drift det
 costs nothing.
 
 Applications live under `/user/applications/oauth2` and belong to one account — there is no
-instance-wide endpoint. By default that is the admin identity from `Forgejo.spec.forgejo`;
+instance-wide endpoint. By default that is the admin identity from `Forgejo.spec`;
 `spec.ownerRef` pins a `User` instead, which the operator reaches through the **`Sudo`
 header** with its own admin credentials (no per-user password, unlike the PAT endpoints).
 Retargeting the owner is a delete-and-recreate: Forgejo cannot move an application between
@@ -47,7 +47,7 @@ sequenceDiagram
     K8s->>R: Reconcile(req)
     Note over R: Validate redirect URIs<br/>(absolute, no duplicates)
     R->>K8s: Get Forgejo "default"
-    K8s-->>R: spec.forgejo.url → OIDC endpoints
+    K8s-->>R: spec.url → OIDC endpoints
 
     R->>FJ: GET /user/applications/oauth2 (find by name)
     FJ-->>R: 200 — no match

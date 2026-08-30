@@ -17,12 +17,10 @@ func newForgejoWithSecrets(forgejoSecret string) *forgev1alpha1.Forgejo {
 	return &forgev1alpha1.Forgejo{
 		ObjectMeta: metav1.ObjectMeta{Name: "default"},
 		Spec: forgev1alpha1.ForgejoSpec{
-			Forgejo: forgev1alpha1.ForgejoConfig{
-				URL: "https://instance.example.com",
-				TokenSecretRef: &corev1.SecretKeySelector{
-					LocalObjectReference: corev1.LocalObjectReference{Name: forgejoSecret},
-					Key:                  "token",
-				},
+			URL: "https://instance.example.com",
+			TokenSecretRef: &corev1.SecretKeySelector{
+				LocalObjectReference: corev1.LocalObjectReference{Name: forgejoSecret},
+				Key:                  "token",
 			},
 		},
 	}

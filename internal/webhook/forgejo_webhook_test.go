@@ -15,12 +15,10 @@ func validForgejo() *forgev1alpha1.Forgejo {
 	return &forgev1alpha1.Forgejo{
 		ObjectMeta: metav1.ObjectMeta{Name: "default"},
 		Spec: forgev1alpha1.ForgejoSpec{
-			Forgejo: forgev1alpha1.ForgejoConfig{
-				URL: "https://forgejo.example.com",
-				TokenSecretRef: &corev1.SecretKeySelector{
-					LocalObjectReference: corev1.LocalObjectReference{Name: "forgejo-token"},
-					Key:                  "token",
-				},
+			URL: "https://forgejo.example.com",
+			TokenSecretRef: &corev1.SecretKeySelector{
+				LocalObjectReference: corev1.LocalObjectReference{Name: "forgejo-token"},
+				Key:                  "token",
 			},
 		},
 	}
@@ -37,7 +35,7 @@ func TestForgejoValidator_ValidateCreate_Valid(t *testing.T) {
 func TestForgejoValidator_ValidateCreate_MissingURL(t *testing.T) {
 	v := &webhook.ForgejoValidator{}
 	p := validForgejo()
-	p.Spec.Forgejo.URL = ""
+	p.Spec.URL = ""
 	_, err := v.ValidateCreate(context.Background(), p)
 	if err == nil {
 		t.Fatal("expected error for missing forgejo url, got nil")
@@ -50,7 +48,7 @@ func TestForgejoValidator_ValidateCreate_MissingURL(t *testing.T) {
 func TestForgejoValidator_ValidateCreate_MissingAuth(t *testing.T) {
 	v := &webhook.ForgejoValidator{}
 	p := validForgejo()
-	p.Spec.Forgejo.TokenSecretRef = nil
+	p.Spec.TokenSecretRef = nil
 	_, err := v.ValidateCreate(context.Background(), p)
 	if err == nil {
 		t.Fatal("expected error for missing auth, got nil")
@@ -71,7 +69,7 @@ func TestForgejoValidator_ValidateUpdate_Valid(t *testing.T) {
 func TestForgejoValidator_ValidateUpdate_Invalid(t *testing.T) {
 	v := &webhook.ForgejoValidator{}
 	newP := validForgejo()
-	newP.Spec.Forgejo.URL = ""
+	newP.Spec.URL = ""
 	_, err := v.ValidateUpdate(context.Background(), validForgejo(), newP)
 	if err == nil {
 		t.Fatal("expected error for missing forgejo url, got nil")

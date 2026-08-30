@@ -188,7 +188,7 @@ func (b *treeBuilder) forgejoNode(name string) *treeNode {
 func (b *treeBuilder) addForgejos() {
 	for i := range b.snap.Forgejos {
 		p := &b.snap.Forgejos[i]
-		n := b.node("Forgejo", p.Name, p.Spec.Forgejo.URL)
+		n := b.node("Forgejo", p.Name, p.Spec.URL)
 		b.forgejos[p.Name] = n
 	}
 }

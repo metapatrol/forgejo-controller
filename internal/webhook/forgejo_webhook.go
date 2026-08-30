@@ -45,11 +45,11 @@ func (v *ForgejoValidator) ValidateDelete(_ context.Context, _ runtime.Object) (
 }
 
 func (v *ForgejoValidator) validate(p *forgev1alpha1.Forgejo) error {
-	if p.Spec.Forgejo.URL == "" {
+	if p.Spec.URL == "" {
 		return fmt.Errorf("spec.forgejo.url must not be empty")
 	}
-	hasToken := p.Spec.Forgejo.TokenSecretRef != nil && p.Spec.Forgejo.TokenSecretRef.Name != ""
-	hasCreds := p.Spec.Forgejo.CredentialsSecretRef != nil && p.Spec.Forgejo.CredentialsSecretRef.Name != ""
+	hasToken := p.Spec.TokenSecretRef != nil && p.Spec.TokenSecretRef.Name != ""
+	hasCreds := p.Spec.CredentialsSecretRef != nil && p.Spec.CredentialsSecretRef.Name != ""
 	if !hasToken && !hasCreds {
 		return fmt.Errorf("spec.forgejo: either tokenSecretRef or credentialsSecretRef must be set")
 	}

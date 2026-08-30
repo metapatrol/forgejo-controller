@@ -138,7 +138,7 @@ The operator ships three validating admission webhooks:
 
 | Webhook | Resource | Validates |
 |---|---|---|
-| `ForgejoValidator` | `Forgejo` | `spec.forgejo.url`, `spec.forgejo.tokenSecretRef.name` |
+| `ForgejoValidator` | `Forgejo` | `spec.url`, `spec.tokenSecretRef.name` |
 | `RepositoryValidator` | `Repository` | `spec.organization`, `metadata.name` |
 | `MembershipValidator` | `Membership` | `spec.userRef`, `spec.organization` |
 

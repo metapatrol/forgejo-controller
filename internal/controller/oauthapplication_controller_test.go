@@ -22,9 +22,7 @@ import (
 func oauthTestForgejo() *forgev1alpha1.Forgejo {
 	return &forgev1alpha1.Forgejo{
 		ObjectMeta: metav1.ObjectMeta{Name: "default"},
-		Spec: forgev1alpha1.ForgejoSpec{
-			Forgejo: forgev1alpha1.ForgejoConfig{URL: "https://forgejo.example.com/"},
-		},
+		Spec:       forgev1alpha1.ForgejoSpec{URL: "https://forgejo.example.com/"},
 	}
 }
 

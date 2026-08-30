@@ -141,11 +141,11 @@ func (r *ForgejoReconciler) findForgejosForSecret(ctx context.Context, obj clien
 // in any of its secretRef fields.
 func referencesSecret(instance *forgev1alpha1.Forgejo, secretName string) bool {
 	var refs []corev1.SecretKeySelector
-	if instance.Spec.Forgejo.TokenSecretRef != nil {
-		refs = append(refs, *instance.Spec.Forgejo.TokenSecretRef)
+	if instance.Spec.TokenSecretRef != nil {
+		refs = append(refs, *instance.Spec.TokenSecretRef)
 	}
-	if instance.Spec.Forgejo.CredentialsSecretRef != nil {
-		refs = append(refs, *instance.Spec.Forgejo.CredentialsSecretRef)
+	if instance.Spec.CredentialsSecretRef != nil {
+		refs = append(refs, *instance.Spec.CredentialsSecretRef)
 	}
 	for _, ref := range refs {
 		if ref.Name == secretName {

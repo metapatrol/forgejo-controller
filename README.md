@@ -99,11 +99,10 @@ kind: Forgejo
 metadata:
   name: default
 spec:
-  forgejo:
-    url: https://forgejo.example.com
-    insecure: true
-    credentialsSecretRef:
-      name: forgejo-admin-credentials
+  url: https://forgejo.example.com
+  insecure: true
+  credentialsSecretRef:
+    name: forgejo-admin-credentials
 ```
 
 ### 4. Create resources
@@ -183,9 +182,9 @@ After reconcile the operator creates these Secrets in the operator namespace:
 ## Auth Modes
 
 **Operator → Forgejo (admin):**
-- `Forgejo.spec.forgejo.tokenSecretRef` — admin API token (classic). Managing
+- `Forgejo.spec.tokenSecretRef` — admin API token (classic). Managing
   `OAuthApplication` additionally requires the **`write:user`** scope on that token.
-- `Forgejo.spec.forgejo.credentialsSecretRef` — admin username/password (Basic Auth, for SOPS secrets)
+- `Forgejo.spec.credentialsSecretRef` — admin username/password (Basic Auth, for SOPS secrets)
 
 **User → Forgejo (per-user PAT):** see [Service Account Tokens](docs/crd-reference.md#forgejo-personal-access-token-specforgejotoken). Requires `spec.credentials.secretRef` (Forgejo's per-user token endpoint accepts no admin sudo).
 

@@ -5,17 +5,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// ForgejoSpec defines the desired state of Forgejo.
-// Forgejo is a cluster-scoped singleton (name: "default") that holds
-// the connection details for Forgejo.
-type ForgejoSpec struct {
-	// Forgejo holds connection details for the Forgejo git hosting instance.
-	Forgejo ForgejoConfig `json:"forgejo"`
-}
-
-// ForgejoConfig holds connection details for a Forgejo instance.
+// ForgejoSpec is the connection to one Forgejo instance.
 // Exactly one of tokenSecretRef or credentialsSecretRef must be set.
-type ForgejoConfig struct {
+type ForgejoSpec struct {
 	// URL is the base URL of the Forgejo instance (e.g. https://forgejo.example.com).
 	// +kubebuilder:validation:Format=uri
 	URL string `json:"url"`

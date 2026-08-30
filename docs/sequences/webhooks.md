@@ -9,8 +9,8 @@ server.
 
 ## 1. Forgejo CREATE — Valid
 
-A `Forgejo` resource with both `spec.forgejo.url` and
-`spec.forgejo.tokenSecretRef.name` set passes validation and is
+A `Forgejo` resource with both `spec.url` and
+`spec.tokenSecretRef.name` set passes validation and is
 persisted by the API server.
 
 ```mermaid
@@ -23,7 +23,7 @@ sequenceDiagram
     User->>API: kubectl apply -f forgejo.yaml (CREATE)
     API->>WH: AdmissionReview (operation=CREATE, kind=Forgejo)
     WH->>Val: ValidateCreate(ctx, obj)
-    Val->>Val: validate(p)<br/>spec.forgejo.url ✓<br/>spec.forgejo.tokenSecretRef.name ✓
+    Val->>Val: validate(p)<br/>spec.url ✓<br/>spec.tokenSecretRef.name ✓
     Val-->>WH: (nil warnings, nil error)
     WH-->>API: AdmissionResponse{allowed: true}
     API-->>User: forgejo.metapatrol.local/my-forgejo created
@@ -31,9 +31,9 @@ sequenceDiagram
 
 ---
 
-## 2. Forgejo CREATE — Invalid (missing `spec.forgejo.url`)
+## 2. Forgejo CREATE — Invalid (missing `spec.url`)
 
-When `spec.forgejo.url` is empty the validator rejects the request and
+When `spec.url` is empty the validator rejects the request and
 the resource is never stored.
 
 ```mermaid
@@ -46,10 +46,10 @@ sequenceDiagram
     User->>API: kubectl apply -f forgejo-bad.yaml (CREATE)
     API->>WH: AdmissionReview (operation=CREATE, kind=Forgejo)
     WH->>Val: ValidateCreate(ctx, obj)
-    Val->>Val: validate(p)<br/>spec.forgejo.url == "" ✗
-    Val-->>WH: (nil, error("spec.forgejo.url must not be empty"))
-    WH-->>API: AdmissionResponse{allowed: false,<br/>status.message: "spec.forgejo.url must not be empty"}
-    API-->>User: Error from server (Forbidden):<br/>admission webhook denied the request:<br/>spec.forgejo.url must not be empty
+    Val->>Val: validate(p)<br/>spec.url == "" ✗
+    Val-->>WH: (nil, error("spec.url must not be empty"))
+    WH-->>API: AdmissionResponse{allowed: false,<br/>status.message: "spec.url must not be empty"}
+    API-->>User: Error from server (Forbidden):<br/>admission webhook denied the request:<br/>spec.url must not be empty
 ```
 
 ---
@@ -122,6 +122,6 @@ sequenceDiagram
 
 | Validator | Resource | Key checks |
 |---|---|---|
-| `ForgejoValidator` | `Forgejo` | `spec.forgejo.url`, `spec.forgejo.tokenSecretRef.name` |
+| `ForgejoValidator` | `Forgejo` | `spec.url`, `spec.tokenSecretRef.name` |
 | `RepositoryValidator` | `Repository` | `spec.organization`, `metadata.name` |
 | `MembershipValidator` | `Membership` | `spec.userRef`, `spec.organization` |

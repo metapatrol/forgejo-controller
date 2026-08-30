@@ -616,7 +616,7 @@ func (r *OAuthApplicationReconciler) resolveOIDCEndpoints(ctx context.Context) (
 	if err := r.Get(ctx, types.NamespacedName{Name: "default"}, &instance); err != nil {
 		return oidcEndpoints{}, fmt.Errorf("reading Forgejo: %w", err)
 	}
-	base := strings.TrimRight(instance.Spec.Forgejo.URL, "/")
+	base := strings.TrimRight(instance.Spec.URL, "/")
 	if base == "" {
 		return oidcEndpoints{}, fmt.Errorf("spec.instance.url on the Forgejo is empty")
 	}

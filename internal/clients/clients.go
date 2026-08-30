@@ -60,18 +60,18 @@ func (s *Store) Refresh(ctx context.Context, k8s client.Client, instance *forgev
 
 	// Build Forgejo config — either token or basic auth.
 	forgejoCfg := forgejo.Config{
-		URL:      instance.Spec.Forgejo.URL,
-		Insecure: instance.Spec.Forgejo.Insecure,
+		URL:      instance.Spec.URL,
+		Insecure: instance.Spec.Insecure,
 	}
 	switch {
-	case instance.Spec.Forgejo.TokenSecretRef != nil:
-		token, err := resolveSecret(ctx, k8s, ns, *instance.Spec.Forgejo.TokenSecretRef)
+	case instance.Spec.TokenSecretRef != nil:
+		token, err := resolveSecret(ctx, k8s, ns, *instance.Spec.TokenSecretRef)
 		if err != nil {
 			return fmt.Errorf("resolving forgejo token: %w", err)
 		}
 		forgejoCfg.AdminToken = token
-	case instance.Spec.Forgejo.CredentialsSecretRef != nil:
-		creds, err := resolveCredentials(ctx, k8s, ns, *instance.Spec.Forgejo.CredentialsSecretRef)
+	case instance.Spec.CredentialsSecretRef != nil:
+		creds, err := resolveCredentials(ctx, k8s, ns, *instance.Spec.CredentialsSecretRef)
 		if err != nil {
 			return fmt.Errorf("resolving forgejo credentials: %w", err)
 		}
