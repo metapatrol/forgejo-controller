@@ -390,6 +390,14 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 		edit.Private = &spec.Private
 		needsEdit = true
 	}
+	// Only when asked for and actually different. An adopted repository keeps a
+	// branch the spec does not name — but if it names one, it means it, and
+	// leaving this to creation alone made spec.defaultBranch silently inert on
+	// anything that already existed.
+	if spec.DefaultBranch != "" && repo.DefaultBranch != spec.DefaultBranch {
+		edit.DefaultBranch = &spec.DefaultBranch
+		needsEdit = true
+	}
 	if spec.HasActions != nil && repo.HasActions != *spec.HasActions {
 		edit.HasActions = spec.HasActions
 		needsEdit = true

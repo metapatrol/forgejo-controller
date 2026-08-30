@@ -18,7 +18,7 @@ type OrgSpec struct {
 
 // EnsureOrg creates or updates a Forgejo organization to match the desired spec.
 func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) error {
-	_, resp, err := c.inner.GetOrg(spec.Name)
+	current, resp, err := c.inner.GetOrg(spec.Name)
 	if err != nil && (resp == nil || resp.StatusCode != http.StatusNotFound) {
 		return fmt.Errorf("getting org %s: %w", spec.Name, err)
 	}
@@ -37,11 +37,30 @@ func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) error {
 		return nil
 	}
 
-	// Org exists — sync display name and visibility
-	if _, err := c.inner.EditOrg(spec.Name, gitea.EditOrgOption{
+	// The org exists, so this is an edit — and Forgejo's edit is a replace of
+	// every field the option carries. EditOrgOption's Description, Email,
+	// Website and Location are plain strings with no omitempty, so sending a
+	// zero value wipes whatever was there. The operator does not manage those
+	// four, so they are read back and carried through rather than cleared.
+	//
+	// It matters most when adopting an organisation that already existed: the
+	// first reconcile would otherwise delete a description nobody asked it to
+	// touch.
+	//
+	// Visibility is sent and Forgejo ignores it on edit — verified against the
+	// API directly, not only through this client. spec.visibility therefore
+	// applies at creation and not after.
+	edit := gitea.EditOrgOption{
 		FullName:   spec.DisplayName,
 		Visibility: visibility,
-	}); err != nil {
+	}
+	if current != nil {
+		edit.Description = current.Description
+		edit.Website = current.Website
+		edit.Location = current.Location
+		edit.Email = current.Email
+	}
+	if _, err := c.inner.EditOrg(spec.Name, edit); err != nil {
 		return fmt.Errorf("updating org %s: %w", spec.Name, err)
 	}
 	return nil

@@ -16,6 +16,12 @@ type UserSpec struct {
 	Username string `json:"username"`
 
 	// Email is the user's email address.
+	//
+	// Applied when the account is created. An account that already exists is
+	// adopted as it is: the operator does not rewrite the email or the full name
+	// of an account it did not make, because an admin edit there also carries
+	// login_name and source_id and getting those wrong detaches the account from
+	// its authentication source.
 	// +kubebuilder:validation:Format=email
 	Email string `json:"email"`
 

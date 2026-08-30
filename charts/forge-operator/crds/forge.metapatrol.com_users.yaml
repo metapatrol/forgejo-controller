@@ -91,7 +91,14 @@ spec:
                 - Delete
                 type: string
               email:
-                description: Email is the user's email address.
+                description: |-
+                  Email is the user's email address.
+
+                  Applied when the account is created. An account that already exists is
+                  adopted as it is: the operator does not rewrite the email or the full name
+                  of an account it did not make, because an admin edit there also carries
+                  login_name and source_id and getting those wrong detaches the account from
+                  its authentication source.
                 format: email
                 type: string
               forgejoRef:
