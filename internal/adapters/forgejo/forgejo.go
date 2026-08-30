@@ -95,8 +95,10 @@ type Client interface {
 
 	// --- Organization management ---
 
-	// EnsureOrg creates or updates a Forgejo organization to match the desired spec.
-	EnsureOrg(ctx context.Context, spec OrgSpec) error
+	// EnsureOrg creates or updates a Forgejo organization to match the desired
+	// spec and reports the visibility it actually has, which is not always the
+	// one that was asked for.
+	EnsureOrg(ctx context.Context, spec OrgSpec) (OrgResult, error)
 
 	// EnsureTeam ensures a named team exists in the org with the given permission.
 	// Returns the team ID.

@@ -110,11 +110,28 @@ func (r *OrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		Email:       org.Spec.Email,
 	}
 
-	if err := forgeClient.EnsureOrg(ctx, spec); err != nil {
+	result, err := forgeClient.EnsureOrg(ctx, spec)
+	if err != nil {
 		logger.Error(err, "failed to ensure Forgejo organization", "org", org.Name)
 		org.Status.RetryCount++
 		org.Status.LastError = err.Error()
 		if statusErr := r.setOrgStatus(ctx, &org, phaseError, fmt.Sprintf("EnsureOrg failed: %v", err)); statusErr != nil {
+			logger.Error(statusErr, "failed to update Organization status")
+		}
+		return ctrl.Result{RequeueAfter: requeueBackoff(org.Status.RetryCount)}, nil
+	}
+
+	// Forgejo accepts a visibility change on an organisation that already exists
+	// and does not make it — it answers 200 and leaves it alone. Reporting Ready
+	// there would claim the spec was met when it was not, the same way a
+	// default branch that does not exist would. It applies at creation, so this
+	// only ever concerns an organisation adopted or created with another value.
+	if org.Spec.Visibility != "" && result.Visibility != "" && result.Visibility != org.Spec.Visibility {
+		msg := fmt.Sprintf("spec.visibility is %q but the organization is %q: Forgejo applies visibility when an organization is created and ignores it afterwards",
+			org.Spec.Visibility, result.Visibility)
+		org.Status.RetryCount++
+		org.Status.LastError = msg
+		if statusErr := r.setOrgStatus(ctx, &org, phaseError, msg); statusErr != nil {
 			logger.Error(statusErr, "failed to update Organization status")
 		}
 		return ctrl.Result{RequeueAfter: requeueBackoff(org.Status.RetryCount)}, nil

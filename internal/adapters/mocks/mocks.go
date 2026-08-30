@@ -9,8 +9,16 @@ import (
 
 // ForgejoCalled tracks which methods were called.
 type ForgejoCalled struct {
+	// WebhookSpecs records every webhook the controller asked for, so a test can
+	// check that a credential resolved from a Secret actually reaches Forgejo —
+	// Forgejo never reads one back, so nothing else can show it.
+	WebhookSpecs []forgejo.WebhookSpec
+
 	EnsureOrgCalled            bool
 	EnsureOrgSpec              forgejo.OrgSpec
+	// EnsureOrgResult is what EnsureOrg reports back. The zero value means "the
+	// visibility the spec asked for", so tests that do not care are unaffected.
+	EnsureOrgResult forgejo.OrgResult
 	EnsureTeamCalled           bool
 	EnsureTeamName             string
 	PushMirrors                []forgejo.PushMirrorState
@@ -190,10 +198,14 @@ func (m *ForgejoMock) CountAdmins(_ context.Context) (int, error) {
 	return m.Called.CountAdminsResult, m.Called.Error
 }
 
-func (m *ForgejoMock) EnsureOrg(_ context.Context, spec forgejo.OrgSpec) error {
+func (m *ForgejoMock) EnsureOrg(_ context.Context, spec forgejo.OrgSpec) (forgejo.OrgResult, error) {
 	m.Called.EnsureOrgCalled = true
 	m.Called.EnsureOrgSpec = spec
-	return m.Called.Error
+	res := m.Called.EnsureOrgResult
+	if res.Visibility == "" {
+		res.Visibility = spec.Visibility
+	}
+	return res, m.Called.Error
 }
 
 func (m *ForgejoMock) EnsureTeam(_ context.Context, spec forgejo.TeamSpec) (int64, error) {
@@ -306,11 +318,13 @@ func (m *ForgejoMock) DeleteUser(_ context.Context, _ string) error {
 	return nil
 }
 
-func (m *ForgejoMock) EnsureRepoWebhook(_ context.Context, _, _ string, _ forgejo.WebhookSpec) (int64, error) {
+func (m *ForgejoMock) EnsureRepoWebhook(_ context.Context, _, _ string, spec forgejo.WebhookSpec) (int64, error) {
+	m.Called.WebhookSpecs = append(m.Called.WebhookSpecs, spec)
 	return 1, nil
 }
 
-func (m *ForgejoMock) EnsureOrgWebhook(_ context.Context, _ string, _ forgejo.WebhookSpec) (int64, error) {
+func (m *ForgejoMock) EnsureOrgWebhook(_ context.Context, _ string, spec forgejo.WebhookSpec) (int64, error) {
+	m.Called.WebhookSpecs = append(m.Called.WebhookSpecs, spec)
 	return 1, nil
 }
 

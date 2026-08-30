@@ -169,7 +169,7 @@ Creates and manages a Forgejo organization.
 |---|---|---|---|
 | `spec.displayName` | string | ❌ | Display name |
 | `spec.description` `.website` `.location` `.email` | *string | ❌ | Omit one and Forgejo keeps what it has — which is what lets an organization be adopted without losing a description nobody declared |
-| `spec.visibility` | `public` / `private` | ❌ | Organization visibility |
+| `spec.visibility` | `public` / `private` | ❌ | Organization visibility. Applied when the organization is created; Forgejo answers 200 to a later change and does not make it, so a mismatch is reported as `Error` rather than passed off as Ready |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete org in Forgejo on CR deletion |
 
 ### Example

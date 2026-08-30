@@ -10,6 +10,14 @@ import (
 )
 
 // OrgSpec describes the desired state of a Forgejo organization.
+// OrgResult reports what an organisation looks like after EnsureOrg.
+type OrgResult struct {
+	// Visibility as Forgejo has it, which may differ from the spec: Forgejo
+	// accepts a visibility change on an existing organisation and does not make
+	// it. The caller compares and reports rather than claiming success.
+	Visibility string
+}
+
 type OrgSpec struct {
 	Name        string
 	DisplayName string
@@ -25,10 +33,10 @@ type OrgSpec struct {
 }
 
 // EnsureOrg creates or updates a Forgejo organization to match the desired spec.
-func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) error {
+func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) (OrgResult, error) {
 	current, resp, err := c.inner.GetOrg(spec.Name)
 	if err != nil && (resp == nil || resp.StatusCode != http.StatusNotFound) {
-		return fmt.Errorf("getting org %s: %w", spec.Name, err)
+		return OrgResult{}, fmt.Errorf("getting org %s: %w", spec.Name, err)
 	}
 
 	visibility := gitea.VisibleType(spec.Visibility)
@@ -51,11 +59,14 @@ func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) error {
 		if spec.Email != nil {
 			create.Email = *spec.Email
 		}
-		_, _, err := c.inner.CreateOrg(create)
+		created, _, err := c.inner.CreateOrg(create)
 		if err != nil {
-			return fmt.Errorf("creating org %s: %w", spec.Name, err)
+			return OrgResult{}, fmt.Errorf("creating org %s: %w", spec.Name, err)
 		}
-		return nil
+		if created != nil {
+			return OrgResult{Visibility: created.Visibility}, nil
+		}
+		return OrgResult{Visibility: spec.Visibility}, nil
 	}
 
 	// The org exists, so this is an edit — and Forgejo's edit is a replace of
@@ -69,8 +80,11 @@ func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) error {
 	// touch.
 	//
 	// Visibility is sent and Forgejo ignores it on edit — verified against the
-	// API directly, not only through this client. spec.visibility therefore
-	// applies at creation and not after.
+	// API directly, not only through this client: a PATCH that changes it
+	// answers 200 and leaves the organisation as it was. spec.visibility
+	// therefore applies at creation and not after, so the result carries what
+	// Forgejo actually has and the caller reports the difference instead of
+	// reconciling for ever or, worse, claiming Ready.
 	edit := gitea.EditOrgOption{
 		FullName:   spec.DisplayName,
 		Visibility: visibility,
@@ -95,9 +109,12 @@ func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) error {
 		edit.Email = *spec.Email
 	}
 	if _, err := c.inner.EditOrg(spec.Name, edit); err != nil {
-		return fmt.Errorf("updating org %s: %w", spec.Name, err)
+		return OrgResult{}, fmt.Errorf("updating org %s: %w", spec.Name, err)
 	}
-	return nil
+	if current != nil {
+		return OrgResult{Visibility: current.Visibility}, nil
+	}
+	return OrgResult{}, nil
 }
 
 // permissionToAccessMode maps a Team permission string to the Gitea AccessMode.
@@ -364,10 +381,3 @@ func sameUnits(a, b []gitea.RepoUnitType) bool {
 	return true
 }
 
-// SetOrgMembershipVisibility makes a membership public or private.
-func (c *GiteaClient) SetOrgMembershipVisibility(_ context.Context, orgName, username string, public bool) error {
-	if _, err := c.inner.SetPublicOrgMembership(orgName, username, public); err != nil {
-		return fmt.Errorf("setting membership visibility for %s in %s: %w", username, orgName, err)
-	}
-	return nil
-}

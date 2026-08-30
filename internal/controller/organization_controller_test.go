@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -233,4 +235,36 @@ func TestOrganizationReconciler_ClientsNotReady(t *testing.T) {
 
 	assert.NoError(t, err)
 	assert.Equal(t, requeueNotReady, result.RequeueAfter)
+}
+
+// Forgejo answers 200 to a visibility change on an organisation that already
+// exists and then leaves it alone. Ready would claim the spec was met.
+func TestVisibilityForgejoRefusedIsReported(t *testing.T) {
+	ctx := context.Background()
+	org := &forgev1alpha1.Organization{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: testNamespace, Name: "adopted", Finalizers: []string{forgeFinalizerName},
+		},
+		Spec: forgev1alpha1.OrganizationSpec{
+			ForgejoRef: testForgejoRef(),
+			Visibility: "public",
+		},
+	}
+	c := newOperatorFakeClient(org)
+	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
+		EnsureOrgResult: fjAdapter.OrgResult{Visibility: "private"},
+	}}
+	store := clients.NewStore()
+	store.SetForTest(testForgejoKey, fg)
+	r := &OrganizationReconciler{Client: c, Scheme: c.Scheme(), Clients: store}
+
+	_, err := r.Reconcile(ctx, ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "adopted"}})
+	require.NoError(t, err)
+
+	var got forgev1alpha1.Organization
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "adopted"}, &got))
+	assert.Equal(t, phaseError, got.Status.Phase)
+	assert.Contains(t, got.Status.LastError, "spec.visibility")
+	assert.Contains(t, got.Status.LastError, "ignores it afterwards")
 }

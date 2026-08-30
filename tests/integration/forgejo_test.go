@@ -34,11 +34,11 @@ func TestForgejoEnsureOrg(t *testing.T) {
 		Visibility:  "private",
 	}
 
-	err := client.EnsureOrg(ctx, spec)
+	_, err := client.EnsureOrg(ctx, spec)
 	require.NoError(t, err, "EnsureOrg should not return an error")
 
 	// Call EnsureOrg again — should be idempotent
-	err = client.EnsureOrg(ctx, spec)
+	_, err = client.EnsureOrg(ctx, spec)
 	assert.NoError(t, err, "EnsureOrg should be idempotent")
 }
 
@@ -54,7 +54,7 @@ func TestForgejoEnsureRepo(t *testing.T) {
 	repoName := fmt.Sprintf("repo-%d", ts)
 
 	// Create the parent org first
-	err := client.EnsureOrg(ctx, forgejo.OrgSpec{
+	_, err := client.EnsureOrg(ctx, forgejo.OrgSpec{
 		Name:        orgName,
 		DisplayName: "Integration Test Org",
 		Visibility:  "private",
@@ -101,7 +101,7 @@ func TestForgejoEnsureTeam(t *testing.T) {
 	teamName := fmt.Sprintf("team-%d", ts)
 
 	// Create the parent org first
-	err := client.EnsureOrg(ctx, forgejo.OrgSpec{
+	_, err := client.EnsureOrg(ctx, forgejo.OrgSpec{
 		Name:        orgName,
 		DisplayName: "Integration Test Org",
 		Visibility:  "private",
