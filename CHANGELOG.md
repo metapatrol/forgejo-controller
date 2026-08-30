@@ -1,3 +1,10 @@
+## [0.7.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.7.0...v0.7.1) (2026-08-30)
+
+
+### Bug Fixes
+
+* report a visibility Forgejo refused to apply instead of claiming Ready ([5ca7a46](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/5ca7a462e0122b8780c477a4dc87f3b9a63b105e))
+
 # [0.7.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.6.3...v0.7.0) (2026-08-30)
 
 
