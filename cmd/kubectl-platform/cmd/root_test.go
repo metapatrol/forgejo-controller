@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
@@ -82,7 +82,7 @@ var (
 // so the operator's own Deployment decides where its Secrets are looked up.
 func TestOperatorNamespaceFollowsTheOperatorsDeployment(t *testing.T) {
 	deployment := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
-		Name:      "platform-operator-platformd",
+		Name:      "forge-operator-platformd",
 		Namespace: "platform-ops",
 		Labels:    map[string]string{"app.kubernetes.io/name": operatorNamespaceLabel},
 	}}
@@ -100,7 +100,7 @@ func TestOperatorNamespaceFallsBackToTheChartDefault(t *testing.T) {
 
 func TestOperatorNamespaceHonoursTheFlag(t *testing.T) {
 	deployment := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
-		Name:      "platform-operator-platformd",
+		Name:      "forge-operator-platformd",
 		Namespace: "platform-ops",
 		Labels:    map[string]string{"app.kubernetes.io/name": operatorNamespaceLabel},
 	}}

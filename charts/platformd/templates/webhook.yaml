@@ -2,19 +2,19 @@
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingWebhookConfiguration
 metadata:
-  name: {{ include "platform-operator.fullname" . }}
+  name: {{ include "forge-operator.fullname" . }}
   labels:
-    {{- include "platform-operator.labels" . | nindent 4 }}
+    {{- include "forge-operator.labels" . | nindent 4 }}
   annotations:
     {{- if .Values.webhook.certManager.enabled }}
-    cert-manager.io/inject-ca-from: {{ .Release.Namespace }}/{{ include "platform-operator.fullname" . }}-serving-cert
+    cert-manager.io/inject-ca-from: {{ .Release.Namespace }}/{{ include "forge-operator.fullname" . }}-serving-cert
     {{- end }}
 webhooks:
   - name: vplatform.kb.io
     admissionReviewVersions: ["v1"]
     clientConfig:
       service:
-        name: {{ include "platform-operator.fullname" . }}-webhook-service
+        name: {{ include "forge-operator.fullname" . }}-webhook-service
         namespace: {{ .Release.Namespace }}
         path: /validate-platform-metapatrol-local-v1alpha1-platform
     failurePolicy: Fail
@@ -29,7 +29,7 @@ webhooks:
     admissionReviewVersions: ["v1"]
     clientConfig:
       service:
-        name: {{ include "platform-operator.fullname" . }}-webhook-service
+        name: {{ include "forge-operator.fullname" . }}-webhook-service
         namespace: {{ .Release.Namespace }}
         path: /validate-platform-metapatrol-local-v1alpha1-forgerepository
     failurePolicy: Fail
@@ -44,7 +44,7 @@ webhooks:
     admissionReviewVersions: ["v1"]
     clientConfig:
       service:
-        name: {{ include "platform-operator.fullname" . }}-webhook-service
+        name: {{ include "forge-operator.fullname" . }}-webhook-service
         namespace: {{ .Release.Namespace }}
         path: /validate-platform-metapatrol-local-v1alpha1-teammember
     failurePolicy: Fail

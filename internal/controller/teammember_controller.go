@@ -16,9 +16,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 const teamMemberFinalizerName = "metapatrol.local/teammember-cleanup"

@@ -63,7 +63,7 @@ sequenceDiagram
         R->>K8s: Read password from credentials Secret
         R->>FC: CreateUserPAT(username, password, "operator-managed:<username>", scopes)
         FC-->>R: token, id
-        R->>K8s: Create/Update Secret "<username>-forgejo-token"<br/>{token: <PAT>, labels: app.kubernetes.io/managed-by=platform-operator}
+        R->>K8s: Create/Update Secret "<username>-forgejo-token"<br/>{token: <PAT>, labels: app.kubernetes.io/managed-by=forge-operator}
         R->>K8s: Status().Update — forgejoTokenID=<id>, forgejoTokenSecretName=<name>
     end
 

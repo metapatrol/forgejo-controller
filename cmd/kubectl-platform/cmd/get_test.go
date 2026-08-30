@@ -81,7 +81,7 @@ func TestParseGetArgsAcceptsEveryKubectlShape(t *testing.T) {
 		{[]string{"orgs"}, []string{"ForgeOrganization"}, ""},
 		{[]string{"forgeorganizations"}, []string{"ForgeOrganization"}, ""},
 		{[]string{"oauthapp", "envoy-gateway"}, []string{"ForgeOAuthApplication"}, "envoy-gateway"},
-		{[]string{"forgerepository/platform-operator"}, []string{"ForgeRepository"}, "platform-operator"},
+		{[]string{"forgerepository/forge-operator"}, []string{"ForgeRepository"}, "forge-operator"},
 		{[]string{"orgs,repos"}, []string{"ForgeOrganization", "ForgeRepository"}, ""},
 	} {
 		targets, name, err := parseGetArgs(tc.args)

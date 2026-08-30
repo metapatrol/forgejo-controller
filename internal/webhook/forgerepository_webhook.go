@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"

@@ -1,4 +1,4 @@
-// kubectl-platform is a kubectl plugin for the platform-operator's CRDs.
+// kubectl-platform is a kubectl plugin for the forge-operator's CRDs.
 //
 // Installed as "kubectl-platform" on PATH, kubectl exposes it as
 // "kubectl platform <command>". It authenticates the same way kubectl does —
@@ -12,7 +12,7 @@ package main
 import (
 	"os"
 
-	"forgejo.metapatrol.local/platform/platform-operator/cmd/kubectl-platform/cmd"
+	"forgejo.metapatrol.local/platform/forge-operator/cmd/kubectl-platform/cmd"
 )
 
 // Populated at build time via -ldflags "-X main.version=... -X main.commit=...".

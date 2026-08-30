@@ -5,8 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"forgejo.metapatrol.local/platform/platform-operator/internal/api"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/auth"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/api"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/auth"
 )
 
 // mockAuthenticator is a simple test double for auth.Authenticator.

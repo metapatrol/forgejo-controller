@@ -1,4 +1,4 @@
-// Package auth provides the method-agnostic authentication interface for platform-operator.
+// Package auth provides the method-agnostic authentication interface for forge-operator.
 //
 // Two auth methods are supported:
 //   - apikey: static agent_id→key mapping, server is authority, hot-reloadable

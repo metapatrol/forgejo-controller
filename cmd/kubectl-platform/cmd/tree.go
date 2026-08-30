@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/spf13/cobra"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )

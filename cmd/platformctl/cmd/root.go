@@ -5,11 +5,11 @@ import (
 	"os"
 	"strings"
 
-	"forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/client"
+	"forgejo.metapatrol.local/platform/forge-operator/cmd/platformctl/client"
 	"github.com/spf13/cobra"
 )
 
-// apiURL is the platform-operator API base URL, populated from --api-url flag or PLATFORM_API_URL env.
+// apiURL is the forge-operator API base URL, populated from --api-url flag or PLATFORM_API_URL env.
 var apiURL string
 
 // currentAuthToken holds the resolved Bearer token for the current session.
@@ -23,8 +23,8 @@ var globalOAuthCfg *oauthConfig
 
 var rootCmd = &cobra.Command{
 	Use:   "platformctl",
-	Short: "CLI for platform-operator",
-	Long:  "platformctl is the command-line interface for interacting with platform-operator.",
+	Short: "CLI for forge-operator",
+	Long:  "platformctl is the command-line interface for interacting with forge-operator.",
 }
 
 // Execute runs the root command.
@@ -39,7 +39,7 @@ func init() {
 	}
 
 	rootCmd.PersistentFlags().StringVar(&apiURL, "api-url", defaultURL,
-		"Base URL of the platform-operator API (env: PLATFORM_API_URL)")
+		"Base URL of the forge-operator API (env: PLATFORM_API_URL)")
 
 	// Auth flags — all optional; backward compatible (no auth = no header).
 	rootCmd.PersistentFlags().String("api-key", "",

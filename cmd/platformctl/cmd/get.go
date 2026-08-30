@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	api "forgejo.metapatrol.local/platform/platform-operator/api"
-	"forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/formatter"
+	api "forgejo.metapatrol.local/platform/forge-operator/api"
+	"forgejo.metapatrol.local/platform/forge-operator/cmd/platformctl/formatter"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 )
@@ -27,7 +27,7 @@ var outputFormat string
 var getCmd = &cobra.Command{
 	Use:   "get <resource>",
 	Short: "List resources of a given type",
-	Long: fmt.Sprintf(`List resources from the platform-operator API.
+	Long: fmt.Sprintf(`List resources from the forge-operator API.
 
 Supported resource types:
   %s`, strings.Join(validResources, "\n  ")),

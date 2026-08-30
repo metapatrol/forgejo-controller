@@ -25,7 +25,7 @@ var describeOutputFormat string
 var describeCmd = &cobra.Command{
 	Use:   "describe <resource> <name>",
 	Short: "Show detailed information about a single resource",
-	Long: fmt.Sprintf(`Show detailed information about a single resource from the platform-operator API.
+	Long: fmt.Sprintf(`Show detailed information about a single resource from the forge-operator API.
 
 Supported resource types:
   %s

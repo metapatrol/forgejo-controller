@@ -15,8 +15,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	openapi "forgejo.metapatrol.local/platform/platform-operator/api"
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	openapi "forgejo.metapatrol.local/platform/forge-operator/api"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 )
 
 func newTestServer(objs ...client.Object) *httptest.Server {

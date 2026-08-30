@@ -7,7 +7,7 @@ Platform Operator has been deployed.
 The operator is now watching for PlatformProject CRDs.
 
 To check the operator status:
-  kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "platform-operator.name" . }}
+  kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "forge-operator.name" . }}
 
 To view operator logs:
-  kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "platform-operator.name" . }} -f
+  kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "forge-operator.name" . }} -f

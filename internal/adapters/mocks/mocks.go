@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 )
 
 // ForgejoCalled tracks which methods were called.

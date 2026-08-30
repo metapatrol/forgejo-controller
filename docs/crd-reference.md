@@ -1,4 +1,4 @@
-# CRD Reference — platform-operator
+# CRD Reference — forge-operator
 
 All CRDs belong to the API group `metapatrol.local/v1alpha1`. All are cluster-scoped.
 
@@ -130,7 +130,7 @@ spec:
 ```
 
 After reconcile the operator creates (or updates) these Secrets in the operator
-namespace, all labelled `app.kubernetes.io/managed-by=platform-operator`:
+namespace, all labelled `app.kubernetes.io/managed-by=forge-operator`:
 
 - `bot-ci-credentials` — `username`, `password` (auto-generated if not pre-populated)
 - `bot-ci-forgejo-token` — `token` (Forgejo PAT)

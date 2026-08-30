@@ -44,7 +44,7 @@ func updateCmd() *cobra.Command {
 		Use:   "update",
 		Short: "Update platformctl to the latest version from the platformd server",
 		Long: `Download and atomically replace the platformctl binary with the version
-embedded in the connected platform-operator server.
+embedded in the connected forge-operator server.
 
 By default, the current executable is replaced (self-update).
 Use --output to write the downloaded binary to a different path.

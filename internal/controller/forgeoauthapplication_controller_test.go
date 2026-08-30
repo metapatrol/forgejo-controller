@@ -13,10 +13,10 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
-	fjAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mocks"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
 )
 
 func oauthTestPlatform() *platformv1alpha1.Platform {
@@ -98,7 +98,7 @@ func TestForgeOAuthApplication_CreatesApplicationAndSecret(t *testing.T) {
 	assert.Equal(t, "https://forgejo.example.com/login/oauth/userinfo", string(secret.Data[oauthKeyUserinfoURL]))
 	assert.Equal(t, "https://forgejo.example.com/login/oauth/keys", string(secret.Data[oauthKeyJWKSURL]))
 	assert.Equal(t, "https://forgejo.example.com/.well-known/openid-configuration", string(secret.Data[oauthKeyDiscoveryURL]))
-	assert.Equal(t, "platform-operator", secret.Labels["app.kubernetes.io/managed-by"])
+	assert.Equal(t, "forge-operator", secret.Labels["app.kubernetes.io/managed-by"])
 }
 
 func TestForgeOAuthApplication_SteadyStateDoesNotRotate(t *testing.T) {

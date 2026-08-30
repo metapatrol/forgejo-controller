@@ -1,6 +1,6 @@
-# Architecture — platform-operator
+# Architecture — forge-operator
 
-This document describes the high-level component architecture of the platform-operator.
+This document describes the high-level component architecture of the forge-operator.
 
 ---
 

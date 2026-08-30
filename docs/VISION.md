@@ -1,6 +1,6 @@
-# Vision — platform-operator
+# Vision — forge-operator
 
-> **The platform-operator is the glue layer** for all platform-relevant components and user
+> **The forge-operator is the glue layer** for all platform-relevant components and user
 > enablement. It lets you define your entire developer platform — forge, CI, users,
 > teams, and secrets — as Kubernetes custom resources and have the operator reconcile them into
 > reality.
@@ -13,12 +13,12 @@ Modern developer platforms consist of many interconnected services: a code forge
 team structures, user identities, and secrets. Managing these manually is
 error-prone, hard to audit, and impossible to reproduce reliably.
 
-The platform-operator solves this by providing a **declarative, Kubernetes-native API** for
+The forge-operator solves this by providing a **declarative, Kubernetes-native API** for
 the entire platform layer. You describe the desired state of your platform in YAML; the operator
 continuously reconciles that state across all integrated systems.
 
 ```
-Desired State (CRDs in K8s)  ──►  platform-operator  ──►  Actual State (Forgejo)
+Desired State (CRDs in K8s)  ──►  forge-operator  ──►  Actual State (Forgejo)
 ```
 
 Think of it as Crossplane or ACK — but purpose-built for your self-hosted developer platform.
@@ -27,7 +27,7 @@ Think of it as Crossplane or ACK — but purpose-built for your self-hosted deve
 
 ## What's In Scope
 
-The platform-operator manages resources across two external systems:
+The forge-operator manages resources across two external systems:
 
 ### Forge — Forgejo
 
@@ -68,7 +68,7 @@ The platform-operator manages resources across two external systems:
 
 ## What's Out of Scope
 
-The platform-operator deliberately **does not** manage:
+The forge-operator deliberately **does not** manage:
 
 | Concern | Managed by |
 |---|---|

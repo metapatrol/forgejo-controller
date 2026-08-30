@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/client"
+	"forgejo.metapatrol.local/platform/forge-operator/cmd/platformctl/client"
 )
 
-// TestPlatformAPIListPlatforms calls ListPlatforms against the real platform-operator HTTP API.
+// TestPlatformAPIListPlatforms calls ListPlatforms against the real forge-operator HTTP API.
 // The test is skipped if PLATFORM_API_URL is not set.
 func TestPlatformAPIListPlatforms(t *testing.T) {
 	skipUnlessIntegration(t)

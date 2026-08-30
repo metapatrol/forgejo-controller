@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/spf13/cobra"
 	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -64,8 +64,8 @@ func NewRootCommand() *cobra.Command {
 	name, viaKubectl := invocation()
 	root := &cobra.Command{
 		Use:   name,
-		Short: "Inspect platform-operator resources through the Kubernetes API",
-		Long: `Inspect the platform-operator's resources through the Kubernetes API.
+		Short: "Inspect forge-operator resources through the Kubernetes API",
+		Long: `Inspect the forge-operator's resources through the Kubernetes API.
 
 Authentication comes from the kubeconfig, exactly as for kubectl, so this plugin
 holds no credentials of its own and can never read more than its caller may.

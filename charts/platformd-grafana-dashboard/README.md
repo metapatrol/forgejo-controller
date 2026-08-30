@@ -1,6 +1,6 @@
 # platformd-grafana-dashboard
 
-Grafana dashboard for the platform-operator (deployed as a ConfigMap for the Grafana sidecar)
+Grafana dashboard for the forge-operator (deployed as a ConfigMap for the Grafana sidecar)
 
 ## Chart Info
 
@@ -12,7 +12,7 @@ Grafana dashboard for the platform-operator (deployed as a ConfigMap for the Gra
 
 ## Usage
 
-This chart deploys the Grafana dashboard for the platform-operator as a ConfigMap.
+This chart deploys the Grafana dashboard for the forge-operator as a ConfigMap.
 It is designed to work with the [Grafana sidecar](https://github.com/grafana/helm-charts/tree/main/charts/grafana#sidecar-for-dashboards)
 which auto-discovers dashboards via a configurable label.
 

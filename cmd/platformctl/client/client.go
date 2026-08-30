@@ -1,4 +1,4 @@
-// Package client provides an HTTP client for the platform-operator API.
+// Package client provides an HTTP client for the forge-operator API.
 package client
 
 import (
@@ -9,10 +9,10 @@ import (
 	"net/http"
 	"net/url"
 
-	api "forgejo.metapatrol.local/platform/platform-operator/api"
+	api "forgejo.metapatrol.local/platform/forge-operator/api"
 )
 
-// Client is an HTTP client for the platform-operator API.
+// Client is an HTTP client for the forge-operator API.
 type Client struct {
 	BaseURL    string
 	HTTPClient *http.Client

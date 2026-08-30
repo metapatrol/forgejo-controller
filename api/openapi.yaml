@@ -3,12 +3,12 @@ openapi: "3.0.3"
 info:
   title: Platform Operator API
   description: |
-    Management API for the platform-operator daemon.
+    Management API for the forge-operator daemon.
     Provides read access to all platform resources and operator health endpoints.
   version: "0.1.0"
   contact:
     name: platform
-    url: https://forgejo.metapatrol.local/platform/platform-operator
+    url: https://forgejo.metapatrol.local/platform/forge-operator
 
 servers:
   - url: http://localhost:8080

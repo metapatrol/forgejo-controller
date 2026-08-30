@@ -1,31 +1,31 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "platform-operator.fullname" . }}
+  name: {{ include "forge-operator.fullname" . }}
   labels:
-    {{- include "platform-operator.labels" . | nindent 4 }}
+    {{- include "forge-operator.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      {{- include "platform-operator.selectorLabels" . | nindent 6 }}
+      {{- include "forge-operator.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "platform-operator.selectorLabels" . | nindent 8 }}
+        {{- include "forge-operator.selectorLabels" . | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "platform-operator.serviceAccountName" . }}
+      serviceAccountName: {{ include "forge-operator.serviceAccountName" . }}
       securityContext:
         runAsNonRoot: true
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: manager
-          image: {{ include "platform-operator.image" . }}
+          image: {{ include "forge-operator.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - --metrics-bind-address={{ .Values.manager.metricsBindAddress }}
@@ -36,7 +36,7 @@ spec:
             {{- end }}
             - --log-format={{ .Values.logging.format }}
             {{- if .Values.auth.enabled }}
-            - --auth-config=/etc/platform-operator/auth/{{ .Values.auth.configSecretRef.key }}
+            - --auth-config=/etc/forge-operator/auth/{{ .Values.auth.configSecretRef.key }}
             {{- end }}
             {{- if not .Values.webhook.enabled }}
             - --disable-webhooks
@@ -84,7 +84,7 @@ spec:
           {{- if .Values.auth.enabled }}
           volumeMounts:
             - name: auth-config
-              mountPath: /etc/platform-operator/auth
+              mountPath: /etc/forge-operator/auth
               readOnly: true
           {{- end }}
       {{- if .Values.auth.enabled }}

@@ -11,9 +11,9 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
-	fjAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mocks"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
 )
 
 func reconcileActionVariable(t *testing.T, r *ForgeActionVariableReconciler, name string) ctrl.Result {

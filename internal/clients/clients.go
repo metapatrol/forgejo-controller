@@ -10,8 +10,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 )
 
 // Store holds the shared adapter clients built from the Platform singleton.

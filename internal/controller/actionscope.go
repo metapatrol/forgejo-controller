@@ -10,8 +10,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
-	fjAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 )
 
 // Shared scope handling for the Forgejo Actions controllers. Secrets and

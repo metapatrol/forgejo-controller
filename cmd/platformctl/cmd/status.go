@@ -5,15 +5,15 @@ import (
 	"io"
 	"time"
 
-	api "forgejo.metapatrol.local/platform/platform-operator/api"
-	"forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/client"
+	api "forgejo.metapatrol.local/platform/forge-operator/api"
+	"forgejo.metapatrol.local/platform/forge-operator/cmd/platformctl/client"
 	"github.com/spf13/cobra"
 )
 
 var statusCmd = &cobra.Command{
 	Use:   "status",
-	Short: "Show platform-operator status",
-	Long:  "Connect to platform-operator and display operator health and adapter connection status.",
+	Short: "Show forge-operator status",
+	Long:  "Connect to forge-operator and display operator health and adapter connection status.",
 	RunE:  runStatus,
 }
 
@@ -31,7 +31,7 @@ func runStatus(cmd *cobra.Command, _ []string) error {
 	out := cmd.OutOrStdout()
 
 	if len(platforms) == 0 {
-		_, _ = fmt.Fprintln(out, "No Platform resource found. Is platform-operator deployed?")
+		_, _ = fmt.Fprintln(out, "No Platform resource found. Is forge-operator deployed?")
 		return nil
 	}
 

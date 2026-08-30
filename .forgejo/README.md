@@ -236,5 +236,5 @@ against the pinned v0.20.1 — so the flag went with it.
 This instance's API has no endpoint for job logs, so a job's own output is only
 reachable in the browser. The API answers other questions:
 
-    GET /api/v1/repos/platform/platform-operator/actions/runs      # runs and status
-    GET /api/v1/repos/platform/platform-operator/actions/tasks     # tasks per run
+    GET /api/v1/repos/platform/forge-operator/actions/runs      # runs and status
+    GET /api/v1/repos/platform/forge-operator/actions/tasks     # tasks per run

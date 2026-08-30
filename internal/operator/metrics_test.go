@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 // gatherGauge collects the first metric from a GaugeVec using the given registry.
@@ -33,7 +33,7 @@ func TestSetBuildInfo(t *testing.T) {
 	buildInfo := prometheus.NewGaugeVec(
 		prometheus.GaugeOpts{
 			Name: "test_build_info",
-			Help: "Build information for platform-operator.",
+			Help: "Build information for forge-operator.",
 		},
 		[]string{"version", "commit", "built_at", "go_version"},
 	)

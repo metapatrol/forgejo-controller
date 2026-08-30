@@ -17,10 +17,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
-	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mocks"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgejoAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
@@ -257,7 +257,7 @@ func TestPlatformUserReconciler_DeletionCleansManagedSecrets(t *testing.T) {
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      name,
 				Namespace: ns,
-				Labels:    map[string]string{"app.kubernetes.io/managed-by": "platform-operator"},
+				Labels:    map[string]string{"app.kubernetes.io/managed-by": "forge-operator"},
 			},
 		}
 	}
@@ -372,7 +372,7 @@ func TestPlatformUserReconciler_ForgejoTokenProvisioned(t *testing.T) {
 	require.NoError(t, fakeClient.Get(context.Background(),
 		types.NamespacedName{Namespace: ns, Name: "pat-bot-forgejo-token"}, &patSecret))
 	assert.Equal(t, "f82510abcdef", string(patSecret.Data["token"]))
-	assert.Equal(t, "platform-operator", patSecret.Labels["app.kubernetes.io/managed-by"])
+	assert.Equal(t, "forge-operator", patSecret.Labels["app.kubernetes.io/managed-by"])
 
 	// Status reflects the provisioning.
 	var updatedUser platformv1alpha1.PlatformUser
@@ -393,7 +393,7 @@ func TestPlatformUserReconciler_ForgejoTokenIdempotent(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "pat-bot-forgejo-token",
 			Namespace: ns,
-			Labels:    map[string]string{"app.kubernetes.io/managed-by": "platform-operator"},
+			Labels:    map[string]string{"app.kubernetes.io/managed-by": "forge-operator"},
 		},
 		Data: map[string][]byte{"token": []byte("existing-pat")},
 	}
@@ -630,7 +630,7 @@ func patScopeFixture(recorded []string, spec []string) (*platformv1alpha1.Platfo
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "scope-bot-forgejo-token",
 			Namespace: ns,
-			Labels:    map[string]string{"app.kubernetes.io/managed-by": "platform-operator"},
+			Labels:    map[string]string{"app.kubernetes.io/managed-by": "forge-operator"},
 		},
 		Data: map[string][]byte{"token": []byte("existing-pat")},
 	}

@@ -6,8 +6,8 @@ import (
 	"errors"
 	"net/http"
 
-	"forgejo.metapatrol.local/platform/platform-operator/internal/auth"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/auth"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 type contextKey string

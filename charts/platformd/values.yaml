@@ -1,4 +1,4 @@
-# Default values for platform-operator.
+# Default values for forge-operator.
 
 replicaCount: 1
 
@@ -46,7 +46,7 @@ env: []
 
 envFrom: []
 # - secretRef:
-#     name: platform-operator-secrets
+#     name: forge-operator-secrets
 
 nodeSelector: {}
 tolerations: []

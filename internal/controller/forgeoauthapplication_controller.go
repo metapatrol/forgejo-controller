@@ -22,10 +22,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
-	fjAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 const (
@@ -488,7 +488,7 @@ func (r *ForgeOAuthApplicationReconciler) ensureCredentialsSecret(
 		target.keys.discoveryURL:     []byte(endpoints.discovery),
 	}
 	labels := map[string]string{
-		"app.kubernetes.io/managed-by":            "platform-operator",
+		"app.kubernetes.io/managed-by":            "forge-operator",
 		"platform.metapatrol.local/oauth-app":     app.Name,
 		"platform.metapatrol.local/oauth-client":  observed.ClientID,
 		"platform.metapatrol.local/secret-origin": "forgeoauthapplication",
@@ -588,7 +588,7 @@ func (r *ForgeOAuthApplicationReconciler) deleteCredentialsSecret(ctx context.Co
 		}
 		return
 	}
-	if secret.Labels["app.kubernetes.io/managed-by"] != "platform-operator" {
+	if secret.Labels["app.kubernetes.io/managed-by"] != "forge-operator" {
 		logger.Info("credentials Secret is not operator-managed, leaving it in place",
 			"namespace", namespace, "secret", name)
 		return

@@ -7,8 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	api "forgejo.metapatrol.local/platform/platform-operator/api"
-	"forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/client"
+	api "forgejo.metapatrol.local/platform/forge-operator/api"
+	"forgejo.metapatrol.local/platform/forge-operator/cmd/platformctl/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

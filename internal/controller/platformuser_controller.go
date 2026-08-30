@@ -19,10 +19,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
-	forgejoAdapter "forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgejoAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 const platformUserFinalizerName = "metapatrol.local/platformuser-cleanup"
@@ -260,7 +260,7 @@ func (r *PlatformUserReconciler) handleUserDeletion(ctx context.Context, user *p
 }
 
 // deleteManagedSecret deletes a K8s Secret in the operator namespace, but only if it
-// carries the "app.kubernetes.io/managed-by: platform-operator" label. User-provided
+// carries the "app.kubernetes.io/managed-by: forge-operator" label. User-provided
 // Secrets that happen to share a name are never touched. Errors are logged but non-fatal.
 func (r *PlatformUserReconciler) deleteManagedSecret(ctx context.Context, name, kind string) {
 	logger := log.FromContext(ctx)
@@ -273,8 +273,8 @@ func (r *PlatformUserReconciler) deleteManagedSecret(ctx context.Context, name, 
 		logger.Error(err, "failed to get secret for deletion (continuing)", "kind", kind, "secret", name)
 		return
 	}
-	if secret.Labels["app.kubernetes.io/managed-by"] != "platform-operator" &&
-		secret.Labels["metapatrol.local/managed-by"] != "platform-operator" {
+	if secret.Labels["app.kubernetes.io/managed-by"] != "forge-operator" &&
+		secret.Labels["metapatrol.local/managed-by"] != "forge-operator" {
 		logger.Info("skipping deletion of unmanaged secret", "kind", kind, "secret", name)
 		return
 	}
@@ -335,7 +335,7 @@ func (r *PlatformUserReconciler) ensureSSHKeypair(ctx context.Context, user *pla
 			Name:      ref.Name,
 			Namespace: clients.OperatorNamespace(),
 			Labels: map[string]string{
-				"app.kubernetes.io/managed-by":   "platform-operator",
+				"app.kubernetes.io/managed-by":   "forge-operator",
 				"platform.metapatrol.local/user": user.Spec.Username,
 			},
 		},
@@ -390,7 +390,7 @@ func (r *PlatformUserReconciler) resolvePassword(ctx context.Context, user *plat
 			Name:      secretName,
 			Namespace: ns,
 			Labels: map[string]string{
-				"app.kubernetes.io/managed-by":   "platform-operator",
+				"app.kubernetes.io/managed-by":   "forge-operator",
 				"platform.metapatrol.local/user": user.Spec.Username,
 			},
 		},
@@ -509,7 +509,7 @@ func (r *PlatformUserReconciler) ensureForgejoPAT(
 			Name:      secretName,
 			Namespace: ns,
 			Labels: map[string]string{
-				"app.kubernetes.io/managed-by":   "platform-operator",
+				"app.kubernetes.io/managed-by":   "forge-operator",
 				"platform.metapatrol.local/user": user.Spec.Username,
 			},
 		},

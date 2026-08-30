@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	api "forgejo.metapatrol.local/platform/platform-operator/api"
+	api "forgejo.metapatrol.local/platform/forge-operator/api"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

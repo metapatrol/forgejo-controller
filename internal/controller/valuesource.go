@@ -8,8 +8,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
 )
 
 // resolveValue returns the effective value for a secret entry: either the inline

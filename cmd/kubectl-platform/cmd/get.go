@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/spf13/cobra"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
@@ -52,7 +52,7 @@ fourteen platform kinds — which kubectl's own "all" never includes.
 
   kubectl platform get orgs
   kubectl platform get oauthapp envoy-gateway
-  kubectl platform get forgerepository/platform-operator -o yaml
+  kubectl platform get forgerepository/forge-operator -o yaml
   kubectl platform get orgs,repos,teams
   kubectl platform get all
   kubectl platform get users -l app.kubernetes.io/part-of=platform`,

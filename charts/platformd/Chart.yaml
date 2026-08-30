@@ -9,9 +9,9 @@ keywords:
   - operator
   - forgejo
   - mattermost
-home: https://forgejo.metapatrol.local/platform/platform-operator
+home: https://forgejo.metapatrol.local/platform/forge-operator
 sources:
-  - https://forgejo.metapatrol.local/platform/platform-operator
+  - https://forgejo.metapatrol.local/platform/forge-operator
 maintainers:
   - name: Magnus
     email: magnus@metapatrol.local

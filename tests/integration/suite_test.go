@@ -1,4 +1,4 @@
-// Package integration_test contains integration tests for platform-operator adapters.
+// Package integration_test contains integration tests for forge-operator adapters.
 // All tests in this package are skipped unless INTEGRATION=true is set in the environment.
 //
 // Required environment variables:
@@ -11,14 +11,14 @@
 //
 // Optional:
 //
-//	PLATFORM_API_URL — base URL of the platform-operator HTTP API
+//	PLATFORM_API_URL — base URL of the forge-operator HTTP API
 package integration_test
 
 import (
 	"os"
 	"testing"
 
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 )
 
 // skipUnlessIntegration skips the test unless INTEGRATION=true is set.

@@ -50,7 +50,7 @@ func TestLoadConfig_JWTValid(t *testing.T) {
 		"jwt": {
 			"jwks_url": "https://hydra.example.com/.well-known/jwks.json",
 			"issuer": "https://hydra.example.com",
-			"audience": "platform-operator",
+			"audience": "forge-operator",
 			"agent_claim": "sub",
 			"scope_claim": "plat_scopes",
 			"admin_claim": "plat_admin"
@@ -85,7 +85,7 @@ func TestLoadConfig_BothMethodsValid(t *testing.T) {
 		"jwt": {
 			"jwks_url": "https://hydra.example.com/.well-known/jwks.json",
 			"issuer": "https://hydra.example.com",
-			"audience": "platform-operator"
+			"audience": "forge-operator"
 		}
 	}`
 	path := writeTemp(t, cfg)

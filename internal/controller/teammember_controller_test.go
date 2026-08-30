@@ -16,9 +16,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mocks"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 

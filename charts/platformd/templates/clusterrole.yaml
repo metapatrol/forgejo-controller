@@ -2,9 +2,9 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ include "platform-operator.fullname" . }}
+  name: {{ include "forge-operator.fullname" . }}
   labels:
-    {{- include "platform-operator.labels" . | nindent 4 }}
+    {{- include "forge-operator.labels" . | nindent 4 }}
 rules:
   # Core CRDs
   - apiGroups: ["metapatrol.local"]

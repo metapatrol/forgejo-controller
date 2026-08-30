@@ -15,9 +15,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/adapters/mocks"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
 )
 
 // reconcileTeamTwice calls Reconcile twice: first to add the finalizer, then to do real work.

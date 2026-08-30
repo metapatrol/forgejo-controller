@@ -1065,7 +1065,7 @@
   "refresh": "30s",
   "schemaVersion": 38,
   "tags": [
-    "platform-operator",
+    "forge-operator",
     "controller-runtime"
   ],
   "templating": {
@@ -1106,6 +1106,6 @@
   "timepicker": {},
   "timezone": "browser",
   "title": "Platform Operator",
-  "uid": "platform-operator",
+  "uid": "forge-operator",
   "version": 1
 }

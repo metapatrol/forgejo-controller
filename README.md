@@ -1,4 +1,4 @@
-# platform-operator
+# forge-operator
 
 Kubernetes operator for managing platform-level resources as Kubernetes CRDs.
 

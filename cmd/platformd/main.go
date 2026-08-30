@@ -19,14 +19,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	openapi "forgejo.metapatrol.local/platform/platform-operator/api"
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
-	internalapi "forgejo.metapatrol.local/platform/platform-operator/internal/api"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/auth"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/controller"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/operator"
-	"forgejo.metapatrol.local/platform/platform-operator/internal/webhook"
+	openapi "forgejo.metapatrol.local/platform/forge-operator/api"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	internalapi "forgejo.metapatrol.local/platform/forge-operator/internal/api"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/auth"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/controller"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/webhook"
 )
 
 var (
@@ -71,7 +71,7 @@ func main() {
 	}
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
 
-	setupLog.Info("starting platform-operator",
+	setupLog.Info("starting forge-operator",
 		"version", version,
 		"commit", commit,
 		"builtAt", builtAt,
@@ -84,7 +84,7 @@ func main() {
 		Metrics:                metricsserver.Options{BindAddress: metricsAddr},
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
-		LeaderElectionID:       "platform-operator.metapatrol.local",
+		LeaderElectionID:       "forge-operator.metapatrol.local",
 	})
 	if err != nil {
 		setupLog.Error(err, "unable to start manager")

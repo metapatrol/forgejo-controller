@@ -87,7 +87,7 @@ Every argument shape kubectl accepts works:
 ```bash
 kubectl platform get orgs
 kubectl platform get oauthapp envoy-gateway
-kubectl platform get forgerepository/platform-operator -o yaml
+kubectl platform get forgerepository/forge-operator -o yaml
 kubectl platform get all
 kubectl platform get users -l app.kubernetes.io/part-of=platform
 ```
@@ -241,7 +241,7 @@ kubectl platform rotate forgejo-token automation
 ```
 
 Both prompt for confirmation (`-y` skips it) and both **refuse to touch a Secret
-that is not labelled `app.kubernetes.io/managed-by: platform-operator`**, so a
+that is not labelled `app.kubernetes.io/managed-by: forge-operator`**, so a
 typo cannot destroy a hand-written one. Rotation is immediate and one-way: the
 previous credential stops working the moment the operator writes the new one, so
 every consumer has to be restarted or reloaded afterwards.

@@ -10,11 +10,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 )
 
 // testOperatorNamespace is the namespace the controllers resolve Secrets in.
-const testOperatorNamespace = "platform-operator"
+const testOperatorNamespace = "forge-operator"
 
 func init() {
 	// The controllers read the namespace from the Downward API env var.

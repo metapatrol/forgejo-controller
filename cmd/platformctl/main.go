@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"forgejo.metapatrol.local/platform/platform-operator/cmd/platformctl/cmd"
+	"forgejo.metapatrol.local/platform/forge-operator/cmd/platformctl/cmd"
 )
 
 func main() {

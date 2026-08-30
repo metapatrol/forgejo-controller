@@ -1,4 +1,4 @@
-// Package api implements the HTTP API handlers for the platform-operator REST API.
+// Package api implements the HTTP API handlers for the forge-operator REST API.
 package api
 
 import (
@@ -9,8 +9,8 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openapi "forgejo.metapatrol.local/platform/platform-operator/api"
-	platformv1alpha1 "forgejo.metapatrol.local/platform/platform-operator/api/v1alpha1"
+	openapi "forgejo.metapatrol.local/platform/forge-operator/api"
+	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 )
 
 const defaultLimit = 50

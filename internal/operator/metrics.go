@@ -1,4 +1,4 @@
-// Package operator provides Prometheus metrics for the platform-operator process.
+// Package operator provides Prometheus metrics for the forge-operator process.
 package operator
 
 import (
@@ -14,7 +14,7 @@ var (
 	BuildInfo = prometheus.NewGaugeVec(
 		prometheus.GaugeOpts{
 			Name: "platform_operator_build_info",
-			Help: "Build information for platform-operator.",
+			Help: "Build information for forge-operator.",
 		},
 		[]string{"version", "commit", "built_at", "go_version"},
 	)

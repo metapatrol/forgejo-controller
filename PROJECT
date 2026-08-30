@@ -1,6 +1,6 @@
 domain: metapatrol.local
 layout:
 - go.kubebuilder.io/v4
-projectName: platform-operator
-repo: forgejo.metapatrol.local/platform/platform-operator
+projectName: forge-operator
+repo: forgejo.metapatrol.local/platform/forge-operator
 version: "3"
