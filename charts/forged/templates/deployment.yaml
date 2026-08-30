@@ -30,14 +30,10 @@ spec:
           args:
             - --metrics-bind-address={{ .Values.manager.metricsBindAddress }}
             - --health-probe-bind-address={{ .Values.manager.healthProbeBindAddress }}
-            - --api-bind-address={{ .Values.manager.apiBindAddress }}
             {{- if .Values.manager.leaderElect }}
             - --leader-elect
             {{- end }}
             - --log-format={{ .Values.logging.format }}
-            {{- if .Values.auth.enabled }}
-            - --auth-config=/etc/forge-operator/auth/{{ .Values.auth.configSecretRef.key }}
-            {{- end }}
             {{- if not .Values.webhook.enabled }}
             - --disable-webhooks
             {{- end }}
@@ -47,9 +43,6 @@ spec:
               protocol: TCP
             - name: health
               containerPort: 8081
-              protocol: TCP
-            - name: api
-              containerPort: 8090
               protocol: TCP
           livenessProbe:
             httpGet:
@@ -81,18 +74,6 @@ spec:
           envFrom:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- if .Values.auth.enabled }}
-          volumeMounts:
-            - name: auth-config
-              mountPath: /etc/forge-operator/auth
-              readOnly: true
-          {{- end }}
-      {{- if .Values.auth.enabled }}
-      volumes:
-        - name: auth-config
-          secret:
-            secretName: {{ .Values.auth.configSecretRef.name }}
-      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

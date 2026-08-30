@@ -120,15 +120,6 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
       - run: go test -v -count=1 ./...
 
-  # forged embeds forgectl: cmd/forged/update.go carries
-  # `//go:embed all:embedded`, and the Dockerfile's `COPY . .` picks up
-  # whatever cmd/forged/embedded/ holds at build time.
-  #
-  # In Woodpecker the cross-compile was a separate step that happened to leave
-  # its output in the shared workspace. Actions jobs do not share one, so the
-  # cross-compile and the image build are one job here. Splitting them would
-  # need the binaries passed as artefacts — more moving parts for a build that
-  # takes a minute.
   image-forged:
     needs: [verify, config]
     if: needs.config.outputs.publish == 'true'
@@ -160,18 +151,6 @@ jobs:
             exit 1
           fi
           echo "secrets present"
-      # The Makefile owns the chain, so a local `make build-forged-release`
-      # and this job cannot drift apart.
-      - name: Cross-compile forgectl and embed it
-        env:
-          COMMIT_SHA: ${{ github.sha }}
-          CGO_ENABLED: "0"
-        run: |
-          set -eu
-          COMMIT=$(echo "$COMMIT_SHA" | cut -c1-7)
-          make build-forgectl-all generate-manifest embed-binaries verify-manifest VERSION="$COMMIT"
-          echo "Embedded:"
-          ls -lh cmd/forged/embedded/
       # podman rather than buildah: this runner's package sources have no
       # buildah, and no docker daemon or socket to fall back on. The commands
       # are the same and the Dockerfile is unchanged.
@@ -195,51 +174,6 @@ jobs:
           podman login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
           podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forged:latest"
           podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forged:$COMMIT_SHA"
-
-  # forgectl embeds nothing, so this one is a plain build.
-  image-forgectl:
-    needs: [verify, config]
-    if: needs.config.outputs.publish == 'true'
-    runs-on: docker
-    env:
-      ZOT_URL: ${{ vars.ZOT_URL }}
-      ZOT_USERNAME: ${{ vars.ZOT_USERNAME }}
-      ZOT_TOKEN: ${{ secrets.ZOT_TOKEN }}
-    steps:
-      - uses: https://data.forgejo.org/actions/checkout@v6
-      - name: Check the secrets this job needs
-        run: |
-          missing=""
-          for name in ZOT_URL ZOT_USERNAME ZOT_TOKEN; do
-            eval "value=\$$name"
-            [ -n "$value" ] || missing="$missing $name"
-          done
-          if [ -n "$missing" ]; then
-            echo "ERROR: unset secret or variable:$missing"
-            echo "See .forgejo/README.md for what each one is."
-            exit 1
-          fi
-          echo "secrets present"
-      - name: Install podman
-        run: command -v podman >/dev/null || (apt-get update -qq && apt-get install -y -qq podman)
-      - name: Build and push
-        env:
-          COMMIT_SHA: ${{ github.sha }}
-        run: |
-          set -eu
-          REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
-          COMMIT=$(echo "$COMMIT_SHA" | cut -c1-7)
-          BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          podman --storage-driver=vfs build --tls-verify=false \
-            --build-arg VERSION="$COMMIT" \
-            --build-arg COMMIT="$COMMIT" \
-            --build-arg BUILT_AT="$BUILD_TIME" \
-            -t "$REGISTRY/images/platform/forgectl:latest" \
-            -t "$REGISTRY/images/platform/forgectl:$COMMIT_SHA" \
-            -f Dockerfile.forgectl .
-          podman login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forgectl:latest"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forgectl:$COMMIT_SHA"
 
   semantic-release:
     needs: [verify, config]

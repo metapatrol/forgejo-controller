@@ -1,18 +1,18 @@
 # `kubectl forge` — the kubectl plugin
 
-`kubectl-forge` is a second CLI in this repository. It answers questions that
-span the operator's resources, and it does so through the **Kubernetes API**, not
-through forged's REST API.
+`kubectl-forge` is the operator's only client, and it reaches it the way
+everything else does — through the **Kubernetes API**. The operator exposes no
+other one.
 
-That choice is the whole design:
+That falls out of the design rather than being a feature of the plugin:
 
 - **Authentication is the kubeconfig.** The plugin holds no credentials, needs no
   API key and no OAuth client. Whoever runs it is whoever the cluster already
   knows.
 - **Authorization is RBAC.** A command can never show more than its caller may
   read; a kind the caller cannot list is reported as a warning, not a failure.
-- **Coverage is complete.** forged's REST API exposes 8 of the 10 kinds. The
-  Kubernetes API exposes all of them, including `OAuthApplication`.
+- **Coverage is complete by construction.** Every kind is a custom resource, so
+  there is no second surface that could expose a different subset.
 
 It follows kubectl's own shape: `get` and `describe` mean what they always mean,
 and `get`'s columns are literally kubectl's, because the API server renders them.
@@ -20,10 +20,8 @@ What the plugin adds is the part kubectl cannot reach — short resource names,
 questions that span several kinds, and the operator-specific knowledge that lives
 nowhere in the API.
 
-| Binary | Talks to | Authenticates with | Use it for |
-|---|---|---|---|
-| `kubectl-forge` | Kubernetes API | kubeconfig | humans and operators at a terminal |
-| `forgectl` | forged REST API | API key or OAuth client credentials | agents and scripts with no kubeconfig |
+It talks to the Kubernetes API and authenticates with the kubeconfig, like any
+other kubectl command — the operator exposes no other API to talk to.
 
 ---
 

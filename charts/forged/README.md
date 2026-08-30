@@ -17,9 +17,6 @@ Kubernetes operator for managing Forgejo forge resources.
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | affinity | object | `{}` |  |
-| auth.configSecretRef.key | string | `"auth.yaml"` |  |
-| auth.configSecretRef.name | string | `""` |  |
-| auth.enabled | bool | `false` |  |
 | env | list | `[]` |  |
 | envFrom | list | `[]` |  |
 | fullnameOverride | string | `""` |  |
@@ -28,7 +25,6 @@ Kubernetes operator for managing Forgejo forge resources.
 | image.tag | string | `""` |  |
 | imagePullSecrets | list | `[]` |  |
 | logging.format | string | `"json"` |  |
-| manager.apiBindAddress | string | `":8090"` |  |
 | manager.healthProbeBindAddress | string | `":8081"` |  |
 | manager.leaderElect | bool | `false` |  |
 | manager.metricsBindAddress | string | `":8080"` |  |

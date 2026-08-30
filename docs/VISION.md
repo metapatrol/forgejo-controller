@@ -112,12 +112,6 @@ If an external service is temporarily unavailable, the operator:
 Other controllers are not affected. The Forgejo CR becoming temporarily unreachable does not
 crash the operator — it simply retries.
 
-### Self-Update via forgectl
-
-The operator ships a companion CLI (`forgectl`) that can trigger in-cluster self-updates
-via `forged`. This allows zero-downtime operator upgrades initiated from outside the cluster
-without requiring `kubectl` access to the operator namespace.
-
 ### DeletionPolicy: Retain by Default
 
 External resources (Forgejo orgs, users, repos) are **retained** when a CR is deleted unless

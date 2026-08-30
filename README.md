@@ -194,8 +194,11 @@ After reconcile the operator creates these Secrets in the operator namespace:
 | Binary | Description |
 |---|---|
 | `forged` | The operator daemon (controller-manager) |
-| `forgectl` | CLI for the operator's REST API — for agents and scripts with no kubeconfig |
 | `kubectl-forge` | kubectl plugin (`kubectl forge ...`) — reads the CRDs through the Kubernetes API, authenticated by the kubeconfig |
+
+The Kubernetes API is the only API. There is no REST endpoint and no separate
+CLI: what the operator can be asked to do is what a custom resource can express,
+and `kubectl` is the client.
 
 ### `kubectl forge`
 

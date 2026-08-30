@@ -336,7 +336,7 @@ func (r *UserReconciler) ensureSSHKeypair(ctx context.Context, user *forgev1alph
 			Namespace: clients.OperatorNamespace(),
 			Labels: map[string]string{
 				"app.kubernetes.io/managed-by": "forge-operator",
-				"forge.metapatrol.com/user":        user.Spec.Username,
+				"forge.metapatrol.com/user":    user.Spec.Username,
 			},
 		},
 		Data: map[string][]byte{
@@ -391,7 +391,7 @@ func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgev1alpha
 			Namespace: ns,
 			Labels: map[string]string{
 				"app.kubernetes.io/managed-by": "forge-operator",
-				"forge.metapatrol.com/user":        user.Spec.Username,
+				"forge.metapatrol.com/user":    user.Spec.Username,
 			},
 		},
 		Data: map[string][]byte{
@@ -510,7 +510,7 @@ func (r *UserReconciler) ensureForgejoPAT(
 			Namespace: ns,
 			Labels: map[string]string{
 				"app.kubernetes.io/managed-by": "forge-operator",
-				"forge.metapatrol.com/user":        user.Spec.Username,
+				"forge.metapatrol.com/user":    user.Spec.Username,
 			},
 		},
 		Data: map[string][]byte{secretKey: []byte(pat)},

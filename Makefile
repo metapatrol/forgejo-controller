@@ -10,7 +10,7 @@ CONTROLLER_GEN_VERSION ?= v0.20.1
 GOLANGCI_LINT_VERSION ?= v2.11.4
 GITLEAKS_VERSION ?= v8.30.1
 
-.PHONY: secret-scan secret-scan-history generate generate-crds build test integration-test lint clean build-forged build-forgectl build-kubectl-forge build-all changelog helm-docs helm-lint helm-package install-tools
+.PHONY: secret-scan secret-scan-history generate generate-crds build test integration-test lint clean build-forged build-kubectl-forge build-all changelog helm-docs helm-lint helm-package install-tools
 
 VERSION ?= $(shell git describe --tags --always --dirty)
 
@@ -29,7 +29,7 @@ lint:
 	golangci-lint run ./...
 
 clean:
-	rm -f forged forgectl kubectl-forge forged-* forgectl-* kubectl-forge-*
+	rm -f forged kubectl-forge forged-* kubectl-forge-*
 	rm -rf bin/
 
 # Build binaries for current platform (quick dev build)
@@ -37,10 +37,6 @@ build-forged:
 	CGO_ENABLED=0 go build \
 		-ldflags="-s -w -X main.version=$(VERSION) -X main.commit=$(shell git rev-parse --short HEAD) -X main.builtAt=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
 		-o bin/forged ./cmd/forged
-
-build-forgectl:
-	CGO_ENABLED=0 go build -ldflags="-X main.version=$(VERSION)" \
-		-o bin/forgectl ./cmd/forgectl
 
 # kubectl plugin: kubectl finds it on PATH as "kubectl-forge" and exposes it
 # as "kubectl forge <command>".
@@ -51,7 +47,7 @@ build-kubectl-forge:
 # Cross-compile all binaries for release platforms
 build-all:
 	@mkdir -p bin
-	@for bin in forged forgectl kubectl-forge; do \
+	@for bin in forged kubectl-forge; do \
 		for arch in amd64 arm64; do \
 			echo "Building $$bin linux/$$arch..."; \
 			CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build \
@@ -60,11 +56,9 @@ build-all:
 		done; \
 	done
 
-# Generate deepcopy + CRD manifests + API types
+# Generate deepcopy
 generate:
 	controller-gen object paths="./..."
-	@echo "NOTE: run 'cd api && oapi-codegen -config oapi-codegen.yaml openapi.yaml' to regenerate API types"
-	@echo "      (the config sets output: gen.go — the tool writes the file, do not redirect stdout into it)"
 
 # Install pinned tool versions
 install-tools:
@@ -91,28 +85,6 @@ helm-lint:
 # Package the Helm chart
 helm-package:
 	helm package charts/forged --destination bin/
-
-# Cross-compile forgectl for all supported platforms
-build-forgectl-all:
-	@mkdir -p bin
-	GOOS=linux GOARCH=amd64 go build -ldflags="-X main.version=$(VERSION)" -o bin/forgectl-linux-amd64 ./cmd/forgectl
-	GOOS=linux GOARCH=arm64 go build -ldflags="-X main.version=$(VERSION)" -o bin/forgectl-linux-arm64 ./cmd/forgectl
-
-# Generate manifest.json from cross-compiled binaries
-generate-manifest:
-	go run ./cmd/internal/gen-manifest bin/ $(VERSION) > cmd/forged/embedded/manifest.json
-
-# Copy binaries to embedded directory
-embed-binaries:
-	cp bin/forgectl-* cmd/forged/embedded/
-
-# Verify embedded manifest
-verify-manifest:
-	go run ./cmd/internal/gen-manifest --verify cmd/forged/embedded/
-
-# Full build: cross-compile → embed → verify → build forged
-build-forged-release: build-forgectl-all generate-manifest embed-binaries verify-manifest
-	CGO_ENABLED=0 go build -ldflags="-X main.version=$(VERSION)" -o bin/forged ./cmd/forged
 
 # Generate CHANGELOG.md from conventional commits
 changelog:

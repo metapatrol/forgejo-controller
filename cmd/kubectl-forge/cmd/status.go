@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"forgejo.metapatrol.local/platform/forge-operator/cmd/forgectl/formatter"
+	"forgejo.metapatrol.local/platform/forge-operator/cmd/kubectl-forge/formatter"
 	"github.com/spf13/cobra"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )

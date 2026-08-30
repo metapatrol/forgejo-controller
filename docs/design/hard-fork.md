@@ -31,7 +31,6 @@ and no one holds a claim on it. The API vocabulary already committed to it.
 | --- | --- |
 | repository, project | `forge-operator` |
 | daemon | `forged` |
-| CLI | `forgectl` |
 | kubectl plugin | `kubectl forge` |
 | chart | `forged` |
 | API group | `forge.<domain>` |
@@ -143,9 +142,29 @@ was removed, which is the kind of thing a future reader will want.
 **The adapter layer.** `internal/adapters/forgejo` is independent of how the CRDs
 are shaped.
 
-**The REST API and the kubectl plugin**, both of which need their kind registries
-rewritten but not their structure. The plugin gets more important, not less: it
-is what absorbs the ambiguity of generic kind names like `User` and `Team`.
+**The kubectl plugin**, which needs its kind registry rewritten but not its
+structure. It gets more important, not less: it is what absorbs the ambiguity of
+generic kind names like `User` and `Team`, and it is now the only client.
+
+**Not** the REST API, the `forgectl` CLI or the self-update server. The
+Kubernetes API is the operator's only surface — see
+[Only one API](#only-one-api).
+
+## Only one API
+
+The operator is reached through the Kubernetes API and nothing else. The REST
+API, its OpenAPI spec and generated types, the authentication that guarded it
+(JWT, API keys, the config reloader), the `forgectl` CLI and the self-update
+server it talked to are all gone.
+
+The reason is not that they were broken. It is that a second surface over the
+same resources has to be kept in step by hand: the REST API exposed eight of the
+ten kinds, and nothing but discipline made that number move when a kind was
+added. A custom resource is already an API — one with authentication, RBAC,
+watch semantics, admission and a client everyone has installed.
+
+The concrete cost was five direct dependencies and their transitive closure —
+chi, kin-openapi, oapi-codegen's runtime, lestrrat-go/jwx and fsnotify.
 
 ## What does not
 

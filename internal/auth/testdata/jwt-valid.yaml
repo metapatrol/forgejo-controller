@@ -1,7 +1,0 @@
-jwt:
-  jwks_url: https://hydra.example.com/.well-known/jwks.json
-  issuer: https://hydra.example.com
-  audience: forge-operator
-  agent_claim: sub
-  scope_claim: plat_scopes
-  admin_claim: plat_admin

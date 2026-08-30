@@ -1,4 +1,4 @@
-// Package formatter provides output formatting utilities for forgectl.
+// Package formatter provides output formatting utilities for the kubectl plugin.
 package formatter
 
 import (

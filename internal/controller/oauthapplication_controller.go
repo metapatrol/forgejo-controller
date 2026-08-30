@@ -488,7 +488,7 @@ func (r *OAuthApplicationReconciler) ensureCredentialsSecret(
 		target.keys.discoveryURL:     []byte(endpoints.discovery),
 	}
 	labels := map[string]string{
-		"app.kubernetes.io/managed-by":   "forge-operator",
+		"app.kubernetes.io/managed-by":       "forge-operator",
 		"forge.metapatrol.com/oauth-app":     app.Name,
 		"forge.metapatrol.com/oauth-client":  observed.ClientID,
 		"forge.metapatrol.com/secret-origin": "oauthapplication",

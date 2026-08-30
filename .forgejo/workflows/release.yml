@@ -5,10 +5,10 @@
 # nothing but the fact that it failed, while a job per phase makes the name
 # that goes red the diagnosis.
 #
-#   validate -> test -> image-forged  ─┬─> notes ─┬─> binaries ─┬─> docs
-#                       image-forgectl ┘          └─> chart ────┘
+#   validate -> test -> image-forged -> notes ─┬─> binaries ─┬─> docs
+#                                              └─> chart ────┘
 #
-# Nothing is published until both images are built and pushed. `notes` creates
+# Nothing is published until the image is built and pushed. `notes` creates
 # the Forgejo release, and a release that exists for a version whose image
 # does not is worse than no release at all: the tag is already public and the
 # fix has to be a new version. Building first means a failed image leaves the
@@ -72,8 +72,6 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
       - run: go test ./...
 
-  # As in main.yml: forged embeds forgectl, so the cross-compile and the
-  # image build share one job rather than a workspace that no longer exists.
   image-forged:
     needs: test
     runs-on: docker
@@ -102,15 +100,6 @@ jobs:
             exit 1
           fi
           echo "secrets present"
-      - name: Cross-compile forgectl and embed it
-        env:
-          TAG: ${{ inputs.tag || github.ref_name }}
-          CGO_ENABLED: "0"
-        run: |
-          set -eu
-          make build-forgectl-all generate-manifest embed-binaries verify-manifest VERSION="${TAG#v}"
-          echo "Embedded:"
-          ls -lh cmd/forged/embedded/
       - name: Install podman
         run: command -v podman >/dev/null || (apt-get update -qq && apt-get install -y -qq podman)
       - name: Build and push the tagged image
@@ -134,55 +123,8 @@ jobs:
           podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forged:$VERSION"
           podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forged:latest"
 
-  image-forgectl:
-    needs: test
-    runs-on: docker
-    env:
-      ZOT_URL: ${{ vars.ZOT_URL }}
-      ZOT_USERNAME: ${{ vars.ZOT_USERNAME }}
-      ZOT_TOKEN: ${{ secrets.ZOT_TOKEN }}
-    steps:
-      - uses: https://data.forgejo.org/actions/checkout@v6
-        with:
-          ref: ${{ inputs.tag || github.ref_name }}
-      - name: Check the secrets this job needs
-        run: |
-          missing=""
-          for name in ZOT_URL ZOT_USERNAME ZOT_TOKEN; do
-            eval "value=\$$name"
-            [ -n "$value" ] || missing="$missing $name"
-          done
-          if [ -n "$missing" ]; then
-            echo "ERROR: unset secret or variable:$missing"
-            echo "See .forgejo/README.md for what each one is."
-            exit 1
-          fi
-          echo "secrets present"
-      - name: Install podman
-        run: command -v podman >/dev/null || (apt-get update -qq && apt-get install -y -qq podman)
-      - name: Build and push the tagged image
-        env:
-          COMMIT_SHA: ${{ github.sha }}
-          TAG: ${{ inputs.tag || github.ref_name }}
-        run: |
-          set -eu
-          REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
-          COMMIT=$(echo "$COMMIT_SHA" | cut -c1-7)
-          VERSION="${TAG#v}"
-          BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          podman --storage-driver=vfs build --tls-verify=false \
-            --build-arg VERSION="$VERSION" \
-            --build-arg COMMIT="$COMMIT" \
-            --build-arg BUILT_AT="$BUILD_TIME" \
-            -t "$REGISTRY/images/platform/forgectl:$VERSION" \
-            -t "$REGISTRY/images/platform/forgectl:latest" \
-            -f Dockerfile.forgectl .
-          podman login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forgectl:$VERSION"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forgectl:latest"
-
   notes:
-    needs: [image-forged, image-forgectl]
+    needs: image-forged
     runs-on: docker
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -250,13 +192,13 @@ jobs:
           VERSION="${TAG#v}"
           BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           for GOARCH in amd64 arm64; do
-            for BIN in forged forgectl kubectl-forge; do
+            for BIN in forged kubectl-forge; do
               GOOS=linux GOARCH=$GOARCH go build -trimpath \
                 -ldflags "-s -w -X main.version=$VERSION -X main.commit=$COMMIT -X main.builtAt=$BUILD_TIME" \
                 -o "$BIN-linux-$GOARCH" "./cmd/$BIN"
             done
           done
-          ls -lh forged-linux-* forgectl-linux-* kubectl-forge-linux-*
+          ls -lh forged-linux-* kubectl-forge-linux-*
 
           RELEASE_ID=$(curl -k -sf -H "Authorization: token $AUTOMATION_TOKEN" \
             "$FORGEJO_BASE_URL/api/v1/repos/$FORGEJO_REPO/releases/tags/$TAG" | jq -r '.id')
@@ -264,7 +206,6 @@ jobs:
           [ -n "$RELEASE_ID" ] && [ "$RELEASE_ID" != "null" ]
 
           for BIN in forged-linux-amd64 forged-linux-arm64 \
-                     forgectl-linux-amd64 forgectl-linux-arm64 \
                      kubectl-forge-linux-amd64 kubectl-forge-linux-arm64; do
             # The release asset is the artefact of record. It needs only
             # write:repository, which the automation token has.

@@ -19,12 +19,11 @@ the expensive one.
     ci.yml       secret-scan ─┐
                  lint ────────┴─> test, generated, helm
 
-    main.yml     config, secret-scan, lint ─> verify ─> image-forged
-                                                        image-forgectl
-                                                        semantic-release
+    main.yml     config, secret-scan, lint ─> verify ─┬─> image-forged
+                                                     └─> semantic-release
 
-    release.yml  validate ─> test ─> image-forged  ─┬─> notes ─┬─> binaries ─┬─> docs
-                                     image-forgectl ┘          └─> chart ────┘
+    release.yml  validate ─> test ─> image-forged ─> notes ─┬─> binaries ─┬─> docs
+                                                            └─> chart ────┘
 
 `test`, `generated` and `helm` each `go install` a toolchain before they do
 anything — controller-gen, helm and helm-docs — which is most of the minutes in
@@ -154,15 +153,6 @@ only on `**/*.go`, `crd-check` only on `api/v1alpha1/**`. Actions filters paths
 per *workflow*, so filtering per job is not expressible. Every check now runs
 on every push. They are cheap, and a check that silently does not run is worse
 than one that runs needlessly.
-
-**The cross-compile and the forged image are one job.** `cmd/forged/update.go`
-carries `//go:embed all:embedded`, and the Dockerfile's `COPY . .` picks up
-whatever `cmd/forged/embedded/` holds at build time. In Woodpecker the
-cross-compile was a separate step that left its output in a shared workspace.
-Actions jobs do not share one, so `image-forged` runs the Makefile's
-`build-forgectl-all generate-manifest embed-binaries verify-manifest` chain
-itself. Splitting it would mean passing the binaries as artefacts — more moving
-parts for a build that takes a minute.
 
 **The secret scan is gitleaks now.** The Woodpecker one was three hand-written
 patterns and could not have gone green: `BEGIN.*PRIVATE` matched the line it

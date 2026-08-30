@@ -11,7 +11,6 @@ graph TB
     subgraph "Kubernetes Cluster"
         subgraph "forge-system namespace"
             forged["forged\n(controller-manager)"]
-            forgectl["forgectl\n(CLI / self-update)"]
         end
 
         subgraph "CRDs — forge.metapatrol.com/v1alpha1"
@@ -52,9 +51,6 @@ graph TB
     %% External system calls
     forged -->|"users, SSH keys"| Forgejo
     forged -->|"orgs, teams, repos"| Forgejo
-
-    %% forgectl self-update
-    forgectl -->|"self-update trigger"| forged
 ```
 
 ---
@@ -114,25 +110,6 @@ user, using the password read from the `spec.credentials.secretRef` Secret. This
 path lives in `internal/adapters/forgejo/user_pat.go`; the main SDK-backed client
 state is untouched. Validation in the `UserValidator` webhook rejects
 `forgejoToken` configurations without an accompanying `credentials.secretRef`.
-
----
-
-## Self-Update Flow (forgectl → forged)
-
-```mermaid
-sequenceDiagram
-    actor Admin
-    participant forgectl
-    participant forged
-    participant K8s as Kubernetes API
-
-    Admin->>forgectl: forgectl self-update --version v1.2.3
-    forgectl->>forged: POST /api/v1/update (version, image ref)
-    forged->>K8s: Update Deployment image tag
-    K8s-->>forged: ok
-    forged-->>forgectl: {"status": "updating"}
-    forgectl-->>Admin: Update triggered, new version: v1.2.3
-```
 
 ---
 
