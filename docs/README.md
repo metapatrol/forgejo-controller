@@ -6,3 +6,4 @@
 - **[Vision](./VISION.md)** — where this is going
 - **[Sequence diagrams](./sequences/)** — per-controller lifecycles
 - **[Design: namespaced resource model](./design/namespaced-resource-model.md)** — the shape the next major version takes
+- **[Design: hard fork](./design/hard-fork.md)** — naming, what carries over, migrating a live cluster

@@ -243,6 +243,62 @@ elsewhere — the Envoy Gateway OIDC credential belongs next to the
 `SecurityPolicy`, not next to the CR. A narrow, declared cross-namespace **write**
 is far easier to justify than a general read, and it stays the only one.
 
+## Ownership and cleanup
+
+Objects the operator creates must carry `ownerReferences` back to the CR that
+caused them, so that Kubernetes garbage collection removes them when the CR
+goes.
+
+The current operator does not do this. It labels generated Secrets with
+`app.kubernetes.io/managed-by: platform-operator` and nothing else, which is
+descriptive but has no effect — a label does not make anything collect. That is
+why `automation-woodpecker-token` outlived the integration that created it by
+three months: the code that deleted it was removed together with the adapter,
+and no other mechanism was ever responsible.
+
+The exception is the same one as under [Secrets](#secrets), for the same reason
+inverted: cross-namespace owner references are disallowed by Kubernetes, so a
+Secret that `OAuthApplication` writes into another namespace cannot be owned by
+the CR. That one needs explicit deletion in the finalizer, and it is worth a
+comment saying why it is the only place that does.
+
+## Alternatives considered
+
+Recorded so the question is not reopened from scratch.
+
+**Everything stays cluster-scoped, multi-instance via `forgejoRef` alone.**
+Cheapest change, and it maps Forgejo's reality exactly: an org name is
+instance-global, so one CR per object with no possibility of conflict. Rejected
+because it keeps every Secret in the operator's namespace, which means declaring
+an Actions secret requires write access there — effectively cluster-admin — and
+because a cluster-scoped instance CR needs a `{namespace, name}` reference to its
+credentials, which is a read-any-Secret escalation.
+
+Its real cost is smaller than it looks, though: the price is name collisions
+(`games-prod`, `games-staging` where Forgejo has `games` twice). If delegation
+never happens, this remains the better design.
+
+**Namespace *is* the instance: `Forgejo` namespaced, everything binds to the
+`Forgejo` in its own namespace, no reference field at all.** Structurally the
+cleanest option. Name collisions disappear, claim conflicts become impossible —
+Kubernetes already guarantees one `Organization/games` per namespace, and a
+namespace maps to exactly one instance — and Secrets are local by construction.
+Rejected because delegation then works per *instance* rather than per
+*organization*: whoever holds the namespace holds the whole Forgejo instance.
+The chosen model gives up structural conflict-freedom to buy per-org delegation,
+and pays for it with the claim machinery.
+
+**Defaulting the binding through an admission webhook**, the way
+`DefaultStorageClass` does. Same durability property as recording it in status,
+and closer to the precedent. Rejected for the operational weight: serving TLS,
+managing the certificate, and choosing a `failurePolicy` that is wrong either way
+— `Fail` makes the operator a hard dependency of creating any CR, `Ignore`
+silently admits unbound objects. Status-recording gets the property for free.
+
+**A claim field written on first come.** Rejected because it is a race that needs
+coordination and can be lost to a stale cache. A pure function of the observed
+set needs neither.
+
 ## What this does not buy
 
 Stated plainly, so the trade is visible:
