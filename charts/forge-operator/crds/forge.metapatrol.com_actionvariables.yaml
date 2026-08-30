@@ -114,9 +114,14 @@ spec:
                       type: string
                     userRef:
                       description: |-
-                        UserRef references a User by metadata.name; the entries are created
-                        in that user's personal scope. Falls back to using the value as a literal
-                        Forgejo username when no such User exists.
+                        UserRef names the personal scope the entries are created in.
+
+                        It is resolved against a User in *this resource's own namespace*, and
+                        falls back to the value as a literal Forgejo username when there is none.
+                        Unlike organizationRef and repositoryRef, which are Forgejo names and so
+                        namespace-agnostic, this one cannot reach a User in another namespace: it
+                        is not found there, and the fallback then treats the name as an account.
+                        Use the Forgejo username directly when the User lives elsewhere.
                       maxLength: 40
                       type: string
                   type: object

@@ -334,6 +334,23 @@ cost if in practice one administrator declares everything.
 The decision therefore rests on whether namespaces are actually going to be
 handed out, not on the shape of the API.
 
+## Known asymmetry: Actions scopes
+
+`organizationRef` and `repositoryRef` on an Actions scope are Forgejo names, so
+they reach anything on the instance regardless of which namespace declares them —
+which is what lets an `ActionSecret` in one namespace target an organisation whose
+resource lives in another.
+
+`userRef` is not. It resolves against a `User` in the referring resource's own
+namespace and falls back to the value as a literal Forgejo username when there is
+none. While everything was cluster-scoped, "no such User" meant unmanaged;
+namespaced it can also mean "in another namespace", and the fallback then guesses.
+
+It fails loudly in the ordinary case — the scope does not exist and Forgejo says
+so — and is silently wrong only when a Forgejo account happens to share the
+resource's name. Making it a `{name, namespace}` reference would close it. Nothing
+uses it today, which is why it is recorded rather than changed.
+
 ## Open questions
 
 - ~~The domain the API group hangs off.~~ Settled: the group is
