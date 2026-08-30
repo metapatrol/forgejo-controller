@@ -1,3 +1,16 @@
+# [0.4.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.3.1...v0.4.0) (2026-08-30)
+
+
+### Bug Fixes
+
+* own the Secrets the operator generates instead of only labelling them ([82323d9](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/82323d932ddd00d9bbec940c977dd42c7c6939cb))
+
+
+### Features
+
+* bind to a default Forgejo when a resource names none ([7018712](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/7018712fe037e128c7b7e62e1fdc1c585f9172c8))
+* claim Actions secrets and variables per entry, not per resource ([9ec5e3f](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/9ec5e3fc8a112267f935dc2090108f73f402d3d8))
+
 ## [0.3.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.3.0...v0.3.1) (2026-08-30)
 
 
