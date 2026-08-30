@@ -30,6 +30,7 @@ type snapshot struct {
 	ActionSecrets []forgev1alpha1.ActionSecret
 	ActionVars    []forgev1alpha1.ActionVariable
 	OAuthApps     []forgev1alpha1.OAuthApplication
+	BranchRules   []forgev1alpha1.BranchProtection
 
 	// Warnings records kinds that could not be listed — an uninstalled CRD, or
 	// RBAC that stops short of it. A partial answer beats no answer, so these
@@ -63,6 +64,9 @@ func fetchSnapshot(ctx context.Context, c client.Client, opts ...client.ListOpti
 	f.list("ActionVariable", &actionVars, func() { s.ActionVars = actionVars.Items })
 	var oauthApps forgev1alpha1.OAuthApplicationList
 	f.list("OAuthApplication", &oauthApps, func() { s.OAuthApps = oauthApps.Items })
+
+	var branchRules forgev1alpha1.BranchProtectionList
+	f.list("BranchProtection", &branchRules, func() { s.BranchRules = branchRules.Items })
 
 	f.wait()
 
@@ -141,6 +145,8 @@ func (s *snapshot) byKind(kind string) []client.Object {
 		return objectsOf(s.ActionVars)
 	case "OAuthApplication":
 		return objectsOf(s.OAuthApps)
+	case "BranchProtection":
+		return objectsOf(s.BranchRules)
 	default:
 		return nil
 	}
@@ -163,7 +169,7 @@ func objectsOf[T any, PT interface {
 
 // resourceState is the part of a status every forge CRD shares. Reading it
 // through the unstructured converter rather than a type switch keeps this file
-// from needing an arm per kind — the field names are conventional across all ten.
+// from needing an arm per kind — the field names are conventional across all eleven.
 type resourceState struct {
 	Kind       string
 	Name       string

@@ -65,6 +65,7 @@ from the codebase entirely.
 | `ActionSecret` | `ActionSecret` | scope + name |
 | `ActionVariable` | `ActionVariable` | scope + name |
 | `OAuthApplication` | `OAuthApplication` | app name |
+| `BranchProtection` | repository + rule name |
 
 The `Forge` prefix goes because the API group carries the domain now —
 `organizations.forge.<domain>`, not `Organization`. This follows

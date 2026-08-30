@@ -99,7 +99,10 @@ func claimIsOurs[T claimable](self T, all []T) (claimHolder, bool) {
 		return claimHolder{}, true
 	}
 	holder := claimHolder{Namespace: owner.GetNamespace(), Name: owner.GetName()}
-	return holder, owner.GetUID() == self.GetUID()
+	// Namespace and name, not UID. They are the identity Kubernetes enforces as
+	// unique, and they are never empty — a UID comparison reads as "everyone
+	// wins" for any object that does not have one yet.
+	return holder, holder.Namespace == self.GetNamespace() && holder.Name == self.GetName()
 }
 
 // claimConflictMessage is the one wording every kind reports, so the reason

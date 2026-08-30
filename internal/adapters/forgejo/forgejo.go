@@ -134,6 +134,11 @@ type Client interface {
 	CreateDeployKey(ctx context.Context, owner, repo string, spec DeployKeySpec) (DeployKeyState, error)
 	DeleteDeployKey(ctx context.Context, owner, repo string, id int64) error
 
+	// Branch protection. This one has a full CRUD, so a change is an edit —
+	// deleting a rule to recreate it would leave the branch open in between.
+	EnsureBranchProtection(ctx context.Context, owner, repo string, spec BranchProtectionSpec) error
+	DeleteBranchProtection(ctx context.Context, owner, repo, ruleName string) error
+
 	// --- Collaborator management ---
 
 	// EnsureCollaborator adds or updates a collaborator on a repository.

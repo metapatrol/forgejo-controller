@@ -94,6 +94,7 @@ func main() {
 		&controller.ActionVariableReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 		&controller.WebhookReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 		&controller.OAuthApplicationReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.BranchProtectionReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 	}
 	for _, c := range controllers {
 		if err := c.SetupWithManager(mgr); err != nil {

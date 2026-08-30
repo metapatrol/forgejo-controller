@@ -40,6 +40,7 @@ func TestCRDScopes(t *testing.T) {
 		"forge.metapatrol.com_actionsecrets":     "Namespaced",
 		"forge.metapatrol.com_actionvariables":   "Namespaced",
 		"forge.metapatrol.com_oauthapplications": "Namespaced",
+		"forge.metapatrol.com_branchprotections": "Namespaced",
 	}
 
 	crdDir := filepath.Join("..", "..", "charts", "forge-operator", "crds")

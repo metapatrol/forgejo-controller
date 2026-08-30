@@ -1,0 +1,26 @@
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: BranchProtection
+metadata:
+  name: apex-main
+spec:
+  # The instance this belongs to. Namespace defaults to this resource's own.
+  forgejoRef:
+    name: default
+  repositoryRef: games/apex-frontier
+  # A plain name protects that branch; a glob such as "release/*" protects
+  # everything under it. It is also the rule's identity in Forgejo.
+  ruleName: main
+  push:
+    # Nothing reaches main except through a pull request.
+    enabled: false
+  merge:
+    teams: [Automation]
+  statusChecks:
+    contexts: [lint, test]
+  approvals:
+    required: 1
+    dismissStale: true
+    blockOnRejectedReviews: true
+  blockOnOutdatedBranch: true
+  # Retain by default: dropping this manifest must not quietly unprotect main.
+  deletionPolicy: Retain

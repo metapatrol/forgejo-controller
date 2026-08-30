@@ -26,6 +26,7 @@ var kinds = []kindInfo{
 	{"ActionSecret", "actionsecrets", nil},
 	{"ActionVariable", "actionvariables", []string{"actionvar", "actionvars"}},
 	{"OAuthApplication", "oauthapplications", []string{"oauthapp", "oauthapps"}},
+	{"BranchProtection", "branchprotections", []string{"bp"}},
 }
 
 var (

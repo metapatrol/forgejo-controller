@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
-// The ten list calls run concurrently, so the order they finish in is
+// The eleven list calls run concurrently, so the order they finish in is
 // arbitrary. Warnings have to come back sorted or the output would differ
 // between two runs against the same cluster.
 func TestFetchSnapshotReturnsWarningsInAStableOrder(t *testing.T) {

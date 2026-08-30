@@ -19,6 +19,8 @@ type ForgejoCalled struct {
 	DeployKeys                 []forgejo.DeployKeyState
 	DeployKeysCreated          []forgejo.DeployKeySpec
 	DeployKeysDeleted          []int64
+	BranchProtections          []forgejo.BranchProtectionSpec
+	BranchProtectionsDeleted   []string
 	SetUserPolicyCalled        bool
 	SetUserPolicyArgs          forgejo.UserPolicy
 	MembershipVisibility       []MembershipVisibilityCall
@@ -474,5 +476,15 @@ func (m *ForgejoMock) CreateDeployKey(_ context.Context, _, _ string, spec forge
 
 func (m *ForgejoMock) DeleteDeployKey(_ context.Context, _, _ string, id int64) error {
 	m.Called.DeployKeysDeleted = append(m.Called.DeployKeysDeleted, id)
+	return m.Called.Error
+}
+
+func (m *ForgejoMock) EnsureBranchProtection(_ context.Context, _, _ string, spec forgejo.BranchProtectionSpec) error {
+	m.Called.BranchProtections = append(m.Called.BranchProtections, spec)
+	return m.Called.Error
+}
+
+func (m *ForgejoMock) DeleteBranchProtection(_ context.Context, _, _, ruleName string) error {
+	m.Called.BranchProtectionsDeleted = append(m.Called.BranchProtectionsDeleted, ruleName)
 	return m.Called.Error
 }
