@@ -10,48 +10,34 @@ metadata:
     cert-manager.io/inject-ca-from: {{ .Release.Namespace }}/{{ include "forge-operator.fullname" . }}-serving-cert
     {{- end }}
 webhooks:
-  - name: vplatform.kb.io
-    admissionReviewVersions: ["v1"]
-    clientConfig:
-      service:
-        name: {{ include "forge-operator.fullname" . }}-webhook-service
-        namespace: {{ .Release.Namespace }}
-        path: /validate-platform-metapatrol-local-v1alpha1-platform
-    failurePolicy: Fail
-    rules:
-      - apiGroups: ["platform.metapatrol.local"]
-        apiVersions: ["v1alpha1"]
-        operations: ["CREATE", "UPDATE"]
-        resources: ["platforms"]
-    sideEffects: None
+{{- /*
+  One entry per validator registered in cmd/forged/main.go — keep the two in
+  step, a validator with no entry here is simply never called.
 
-  - name: vforgerepository.kb.io
+  Neither the group nor the path is free-form. The rule matches on the CRDs'
+  actual API group, and controller-runtime derives the path from the GVK as
+  /validate-<group, dots replaced by dashes>-<version>-<lowercase kind>. Spell
+  either differently and the API server calls a path the webhook server does not
+  serve, or matches no resource at all — silently, because a rule that matches
+  nothing never fires and failurePolicy never applies.
+*/}}
+{{- $group := "metapatrol.local" }}
+{{- $version := "v1alpha1" }}
+{{- $kinds := dict "platform" "platforms" "platformuser" "platformusers" "forgerepository" "forgerepositories" "teammember" "teammembers" }}
+{{- range $kind, $resource := $kinds }}
+  - name: v{{ $kind }}.kb.io
     admissionReviewVersions: ["v1"]
     clientConfig:
       service:
-        name: {{ include "forge-operator.fullname" . }}-webhook-service
-        namespace: {{ .Release.Namespace }}
-        path: /validate-platform-metapatrol-local-v1alpha1-forgerepository
+        name: {{ include "forge-operator.fullname" $ }}-webhook-service
+        namespace: {{ $.Release.Namespace }}
+        path: /validate-{{ replace "." "-" $group }}-{{ $version }}-{{ $kind }}
     failurePolicy: Fail
     rules:
-      - apiGroups: ["platform.metapatrol.local"]
-        apiVersions: ["v1alpha1"]
+      - apiGroups: [{{ $group | quote }}]
+        apiVersions: [{{ $version | quote }}]
         operations: ["CREATE", "UPDATE"]
-        resources: ["forgerepositories"]
+        resources: [{{ $resource | quote }}]
     sideEffects: None
-
-  - name: vteammember.kb.io
-    admissionReviewVersions: ["v1"]
-    clientConfig:
-      service:
-        name: {{ include "forge-operator.fullname" . }}-webhook-service
-        namespace: {{ .Release.Namespace }}
-        path: /validate-platform-metapatrol-local-v1alpha1-teammember
-    failurePolicy: Fail
-    rules:
-      - apiGroups: ["platform.metapatrol.local"]
-        apiVersions: ["v1alpha1"]
-        operations: ["CREATE", "UPDATE"]
-        resources: ["teammembers"]
-    sideEffects: None
+{{- end }}
 {{- end }}
