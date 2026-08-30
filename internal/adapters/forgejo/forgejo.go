@@ -234,6 +234,10 @@ type RepoResult struct {
 	Exists  bool
 	// ActionsEnabled is the observed state of the Actions unit.
 	ActionsEnabled bool
+	// DefaultBranch is the observed default branch. Forgejo refuses to point it
+	// at a branch that does not exist, and answers 200 while doing so, so the
+	// caller has to compare rather than assume the edit took.
+	DefaultBranch string
 }
 
 // GiteaClient implements Client using the Forgejo/Gitea SDK.
@@ -380,7 +384,7 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 			}
 			created = updated
 		}
-		return RepoResult{ID: created.ID, HTMLURL: created.HTMLURL, Exists: true, ActionsEnabled: created.HasActions}, nil
+		return RepoResult{ID: created.ID, HTMLURL: created.HTMLURL, Exists: true, ActionsEnabled: created.HasActions, DefaultBranch: created.DefaultBranch}, nil
 	}
 
 	edit := gitea.EditRepoOption{}
@@ -417,7 +421,7 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 		}
 	}
 
-	return RepoResult{ID: repo.ID, HTMLURL: repo.HTMLURL, Exists: true, ActionsEnabled: repo.HasActions}, nil
+	return RepoResult{ID: repo.ID, HTMLURL: repo.HTMLURL, Exists: true, ActionsEnabled: repo.HasActions, DefaultBranch: repo.DefaultBranch}, nil
 }
 
 // ArchiveRepo archives a Forgejo repository (soft delete on removal).

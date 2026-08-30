@@ -149,6 +149,21 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// variables can work at all.
 	repo.Status.ActionsEnabled = result.ActionsEnabled
 
+	// Forgejo answers 200 to a default-branch change it will not make — pointing
+	// it at a branch that does not exist is silently refused. Reporting Ready
+	// there would claim the spec was met when it was not. It resolves by itself
+	// the moment the branch appears.
+	if repo.Spec.DefaultBranch != "" && result.DefaultBranch != "" && result.DefaultBranch != repo.Spec.DefaultBranch {
+		msg := fmt.Sprintf("spec.defaultBranch is %q but the repository still uses %q: Forgejo will not point the default at a branch that does not exist",
+			repo.Spec.DefaultBranch, result.DefaultBranch)
+		repo.Status.RetryCount++
+		repo.Status.LastError = msg
+		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, msg, result.ID, result.HTMLURL); statusErr != nil {
+			logger.Error(statusErr, "failed to update Repository status")
+		}
+		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
+	}
+
 	// Sync collaborators
 	if len(repo.Spec.Collaborators) > 0 {
 		if err := r.syncCollaborators(ctx, &repo, forgeClient); err != nil {

@@ -320,3 +320,43 @@ func TestRepositoryReconciler_ActionsDisabled(t *testing.T) {
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated))
 	assert.False(t, updated.Status.ActionsEnabled)
 }
+
+// Forgejo answers 200 to a default-branch change it will not make: pointing the
+// default at a branch that does not exist is silently refused. Reporting Ready
+// there would claim the spec was met.
+func TestRepositoryReportsADefaultBranchThatDidNotTake(t *testing.T) {
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: testNamespace, Name: "handmade",
+			Finalizers: []string{forgeFinalizerName},
+		},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef:    testForgejoRef(),
+			OwnerRef:      forgev1alpha1.OwnerRef{Kind: "Organization", Name: "legacy"},
+			DefaultBranch: "main",
+		},
+	}
+	org := &forgev1alpha1.Organization{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "legacy"},
+		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
+	}
+	c := newOperatorFakeClient(repo, org)
+	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
+		EnsureRepoResult: forgejoAdapter.RepoResult{
+			ID: 1, HTMLURL: "http://x/legacy/handmade", Exists: true, DefaultBranch: "trunk",
+		},
+	}}
+	store := clients.NewStore()
+	store.SetForTest(testForgejoKey, fg)
+	r := &RepositoryReconciler{Client: c, Scheme: c.Scheme(), Clients: store}
+
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "handmade"}})
+	require.NoError(t, err)
+
+	var got forgev1alpha1.Repository
+	require.NoError(t, c.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "handmade"}, &got))
+	assert.Equal(t, phaseError, got.Status.Phase)
+	assert.Contains(t, got.Status.LastError, `spec.defaultBranch is "main"`)
+	assert.Contains(t, got.Status.LastError, `still uses "trunk"`)
+}
