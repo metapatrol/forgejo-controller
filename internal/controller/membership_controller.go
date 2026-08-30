@@ -126,13 +126,11 @@ func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return r.fail(ctx, &member, fmt.Sprintf("EnsureTeamMembership failed: %v", err))
 	}
 
-	// Visibility is a separate call, and only made when declared — Forgejo's
-	// default is private and flipping it unasked would expose a membership.
-	if member.Spec.Public != nil {
-		if err := forgeClient.SetOrgMembershipVisibility(ctx, member.Spec.OrganizationRef, username, *member.Spec.Public); err != nil {
-			return r.fail(ctx, &member, fmt.Sprintf("setting membership visibility failed: %v", err))
-		}
-	}
+	// Membership visibility is deliberately not offered. Forgejo's publicize and
+	// conceal endpoints answer 403 to anyone but the member themselves — an
+	// organisation owner and a site admin are both refused — so the operator,
+	// which holds an admin credential and not each user's, cannot set it. A
+	// field that silently never works is worse than no field.
 
 	logger.Info("Membership synced", "userRef", member.Spec.UserRef, "org", member.Spec.OrganizationRef, "team", member.Spec.Team)
 

@@ -358,8 +358,14 @@ built-in `Owners` team.
 | `spec.userRef` | string | ✅ | User CR name |
 | `spec.organizationRef` | string | ✅ | Organization CR name |
 | `spec.team` | string | ✅ | Forgejo team name (use `Owners` for org-admin) |
-| `spec.public` | *bool | ❌ | Show the membership on the profile and the member list. Forgejo keeps memberships private unless asked, so omitting this means private |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Remove team membership on CR deletion |
+
+Membership visibility is deliberately absent. Forgejo's publicize and
+conceal endpoints answer 403 to anyone but the member themselves — an
+organisation owner and a site admin are both refused, which the test
+cluster confirmed: 204 for the caller's own membership, 403 for another's.
+The operator holds an admin credential, not each user's, so it cannot set
+this. A field that silently never works is worse than no field.
 
 ### Example — regular team member
 

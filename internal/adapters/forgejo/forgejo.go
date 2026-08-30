@@ -106,9 +106,6 @@ type Client interface {
 	// Forgejo treats team membership as the authoritative grant of org membership.
 	EnsureTeamMembership(ctx context.Context, orgName, teamName, username string) error
 
-	// SetOrgMembershipVisibility makes a membership public or private. Forgejo
-	// keeps memberships private by default, so a public one has to be asked for.
-	SetOrgMembershipVisibility(ctx context.Context, orgName, username string, public bool) error
 
 	// RemoveTeamMembership removes a user from the named team in the given org (idempotent).
 	// If the team does not exist or the user is not a member, the call is a no-op.
