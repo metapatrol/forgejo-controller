@@ -1,3 +1,10 @@
+## [0.6.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.6.1...v0.6.2) (2026-08-30)
+
+
+### Bug Fixes
+
+* publish the release commit's image tag too ([024393d](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/024393d5716b43b52d9f327323da3b179155d8d3))
+
 ## [0.6.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.6.0...v0.6.1) (2026-08-30)
 
 
