@@ -63,7 +63,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return r.handleActionSecretDeletion(ctx, &fas)
 	}
 
-	forgeClient, err := r.Clients.Forgejo()
+	forgeClient, err := r.Clients.Forgejo(boundTo(fas.Spec.ForgejoRef, fas.Namespace))
 	if err != nil {
 		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
@@ -79,7 +79,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 
 	// Resolve every scope up front: writing half a fan-out and failing on the
 	// second scope would leave the value in some organizations but not others.
-	targets, err := resolveActionScopes(ctx, r.Client, fas.Spec.Scopes)
+	targets, err := resolveActionScopes(ctx, r.Client, fas.Namespace, fas.Spec.Scopes)
 	if err != nil {
 		return r.failActionSecret(ctx, &fas, fmt.Sprintf("resolving scopes: %v", err))
 	}
@@ -195,7 +195,7 @@ func (r *ActionSecretReconciler) handleActionSecretDeletion(
 	}
 
 	if fas.Spec.DeletionPolicy != forgev1alpha1.DeletionPolicyRetain && len(fas.Status.SyncedScopes) > 0 {
-		forgeClient, err := r.Clients.Forgejo()
+		forgeClient, err := r.Clients.Forgejo(boundTo(fas.Spec.ForgejoRef, fas.Namespace))
 		if err != nil {
 			logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",
 				"name", fas.Name)
@@ -238,7 +238,7 @@ func (r *ActionSecretReconciler) resolveEntryValues(
 		}
 		seen[name] = true
 
-		value, err := resolveValue(ctx, r.Client, entry.Name, entry.Value, entry.ValueFrom)
+		value, err := resolveValue(ctx, r.Client, fas.Namespace, entry.Name, entry.Value, entry.ValueFrom)
 		if err != nil {
 			return nil, fmt.Errorf("resolving secret %q: %w", entry.Name, err)
 		}
@@ -299,12 +299,10 @@ func (r *ActionSecretReconciler) setActionSecretStatus(
 // Forgejo on the next resync, since a Secret change does not bump the CR's
 // generation.
 func (r *ActionSecretReconciler) secretToActionSecrets(ctx context.Context, obj client.Object) []reconcile.Request {
-	if obj.GetNamespace() != clients.OperatorNamespace() {
-		return nil
-	}
-
+	// A Secret can only be read by an ActionSecret in its own namespace, so the
+	// candidates are exactly the ones there.
 	var list forgev1alpha1.ActionSecretList
-	if err := r.List(ctx, &list); err != nil {
+	if err := r.List(ctx, &list, client.InNamespace(obj.GetNamespace())); err != nil {
 		return nil
 	}
 
@@ -318,7 +316,7 @@ func (r *ActionSecretReconciler) secretToActionSecrets(ctx context.Context, obj 
 				continue
 			}
 			requests = append(requests, reconcile.Request{
-				NamespacedName: types.NamespacedName{Name: list.Items[i].Name},
+				NamespacedName: types.NamespacedName{Namespace: list.Items[i].Namespace, Name: list.Items[i].Name},
 			})
 			break
 		}

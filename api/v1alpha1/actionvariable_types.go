@@ -12,6 +12,9 @@ import (
 // (`${{ vars.NAME }}`): their values are readable through the API and shown in
 // plain text in job logs. Anything sensitive belongs in a ActionSecret.
 type ActionVariableSpec struct {
+	// ForgejoRef names the instance this resource belongs to.
+	ForgejoRef ForgejoRef `json:"forgejoRef"`
+
 	// Scopes selects where in Forgejo the variables are created. The same set of
 	// variables is written to every listed scope.
 	//
@@ -119,7 +122,6 @@ type SyncedVariableScope struct {
 }
 
 // +kubebuilder:object:root=true
-// +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Scopes",type=string,JSONPath=`.status.scopeSummary`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`

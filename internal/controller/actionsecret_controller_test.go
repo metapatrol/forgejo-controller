@@ -21,7 +21,7 @@ import (
 
 func newActionSecretStore(fg *mocks.ForgejoMock) *clients.Store {
 	s := clients.NewStore()
-	s.SetForTest(fg)
+	s.SetForTest(testForgejoKey, fg)
 	return s
 }
 
@@ -29,7 +29,7 @@ func newActionSecretStore(fg *mocks.ForgejoMock) *clients.Store {
 // so tests assert on the sync itself.
 func reconcileActionSecret(t *testing.T, r *ActionSecretReconciler, name string) ctrl.Result {
 	t.Helper()
-	req := ctrl.Request{NamespacedName: types.NamespacedName{Name: name}}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: name}}
 	res, err := r.Reconcile(context.Background(), req)
 	require.NoError(t, err)
 	if res.Requeue {
@@ -41,8 +41,8 @@ func reconcileActionSecret(t *testing.T, r *ActionSecretReconciler, name string)
 
 func actionSecretCR(name string, scopes []forgev1alpha1.ActionScope, entries ...forgev1alpha1.ActionSecretEntry) *forgev1alpha1.ActionSecret {
 	return &forgev1alpha1.ActionSecret{
-		ObjectMeta: metav1.ObjectMeta{Name: name},
-		Spec: forgev1alpha1.ActionSecretSpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
+		Spec: forgev1alpha1.ActionSecretSpec{ForgejoRef: testForgejoRef(),
 			Scopes:  scopes,
 			Secrets: entries,
 		},
@@ -83,7 +83,7 @@ func TestActionSecret_SyncsOrgScope(t *testing.T) {
 	assert.Equal(t, "s3cr3t", call.Value)
 
 	var got forgev1alpha1.ActionSecret
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: fas.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	assert.Equal(t, phaseReady, got.Status.Phase)
 	require.Len(t, got.Status.SyncedScopes, 1)
 	assert.Equal(t, "orgs/bots", got.Status.SyncedScopes[0].Scope)
@@ -125,14 +125,14 @@ func TestActionSecret_FansOutAcrossScopes(t *testing.T) {
 	}, scopes)
 
 	var got forgev1alpha1.ActionSecret
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: fas.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	assert.Len(t, got.Status.SyncedScopes, 3)
 }
 
 func TestActionSecret_ResolvesUserScopeViaUser(t *testing.T) {
 	user := &forgev1alpha1.User{
-		ObjectMeta: metav1.ObjectMeta{Name: "automation-user"},
-		Spec:       forgev1alpha1.UserSpec{Username: "automation", Email: "a@example.com"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "automation-user"},
+		Spec:       forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "automation", Email: "a@example.com"},
 	}
 	fas := actionSecretCR("automation-secrets",
 		[]forgev1alpha1.ActionScope{{UserRef: "automation-user"}},
@@ -248,7 +248,7 @@ func TestActionSecret_DeletesEntriesRemovedFromSpec(t *testing.T) {
 	assert.Empty(t, fg.Called.EnsureActionSecretCalled, "unchanged entry must not be rewritten")
 
 	var got forgev1alpha1.ActionSecret
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: fas.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	require.Len(t, got.Status.SyncedScopes, 1)
 	require.Len(t, got.Status.SyncedScopes[0].Secrets, 1)
 	assert.Equal(t, "KEPT", got.Status.SyncedScopes[0].Secrets[0].Name)
@@ -282,7 +282,7 @@ func TestActionSecret_CleansUpRemovedScope(t *testing.T) {
 	assert.Equal(t, fjAdapter.OrgScope("games"), fg.Called.DeleteActionSecretCalled[0].Scope)
 
 	var got forgev1alpha1.ActionSecret
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: fas.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	require.Len(t, got.Status.SyncedScopes, 1)
 	assert.Equal(t, "orgs/platform", got.Status.SyncedScopes[0].Scope)
 }
@@ -302,7 +302,7 @@ func TestActionSecret_DeletionRemovesSecretsAndFinalizer(t *testing.T) {
 	r := &ActionSecretReconciler{Client: c, Clients: newActionSecretStore(fg)}
 
 	require.NoError(t, c.Delete(context.Background(), fas))
-	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: fas.Name}})
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: fas.Name}})
 	require.NoError(t, err)
 
 	require.Len(t, fg.Called.DeleteActionSecretCalled, 1)
@@ -310,7 +310,7 @@ func TestActionSecret_DeletionRemovesSecretsAndFinalizer(t *testing.T) {
 	assert.Equal(t, fjAdapter.OrgScope("bots"), fg.Called.DeleteActionSecretCalled[0].Scope)
 
 	var got forgev1alpha1.ActionSecret
-	err = c.Get(context.Background(), types.NamespacedName{Name: fas.Name}, &got)
+	err = c.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got)
 	assert.True(t, client.IgnoreNotFound(err) == nil && err != nil, "CR must be gone once the finalizer is removed")
 }
 
@@ -330,7 +330,7 @@ func TestActionSecret_DeletionPolicyRetainKeepsSecrets(t *testing.T) {
 	r := &ActionSecretReconciler{Client: c, Clients: newActionSecretStore(fg)}
 
 	require.NoError(t, c.Delete(context.Background(), fas))
-	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: fas.Name}})
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: fas.Name}})
 	require.NoError(t, err)
 
 	assert.Empty(t, fg.Called.DeleteActionSecretCalled)
@@ -351,7 +351,7 @@ func TestActionSecret_MissingSecretKeyFails(t *testing.T) {
 
 	assert.Empty(t, fg.Called.EnsureActionSecretCalled)
 	var got forgev1alpha1.ActionSecret
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: fas.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "missing-key")
 }
@@ -373,7 +373,7 @@ func TestActionSecret_RejectsDuplicateNames(t *testing.T) {
 
 	assert.Empty(t, fg.Called.EnsureActionSecretCalled)
 	var got forgev1alpha1.ActionSecret
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: fas.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "duplicate secret name")
 }
@@ -392,7 +392,7 @@ func TestActionSecret_RejectsDuplicateScopes(t *testing.T) {
 
 	assert.Empty(t, fg.Called.EnsureActionSecretCalled)
 	var got forgev1alpha1.ActionSecret
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: fas.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "listed more than once")
 }

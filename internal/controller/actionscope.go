@@ -31,11 +31,12 @@ type resolvedEntry struct {
 func resolveActionScopes(
 	ctx context.Context,
 	c client.Client,
+	ns string,
 	scopes []forgev1alpha1.ActionScope,
 ) (map[string]fjAdapter.ActionScope, error) {
 	resolved := make(map[string]fjAdapter.ActionScope, len(scopes))
 	for _, scope := range scopes {
-		target, err := resolveActionScope(ctx, c, scope)
+		target, err := resolveActionScope(ctx, c, ns, scope)
 		if err != nil {
 			return nil, err
 		}
@@ -55,6 +56,7 @@ func resolveActionScopes(
 func resolveActionScope(
 	ctx context.Context,
 	c client.Client,
+	ns string,
 	scope forgev1alpha1.ActionScope,
 ) (fjAdapter.ActionScope, error) {
 	switch {
@@ -72,7 +74,7 @@ func resolveActionScope(
 
 	case scope.UserRef != "":
 		var pu forgev1alpha1.User
-		err := c.Get(ctx, types.NamespacedName{Name: scope.UserRef}, &pu)
+		err := c.Get(ctx, types.NamespacedName{Namespace: ns, Name: scope.UserRef}, &pu)
 		switch {
 		case err == nil:
 			return fjAdapter.UserScope(pu.Spec.Username), nil

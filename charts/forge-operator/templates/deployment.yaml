@@ -32,11 +32,11 @@ spec:
             - --health-probe-bind-address={{ .Values.manager.healthProbeBindAddress }}
             {{- if .Values.manager.leaderElect }}
             - --leader-elect
-            {{- end }}
+          {{- end }}
             - --log-format={{ .Values.logging.format }}
             {{- if not .Values.webhook.enabled }}
             - --disable-webhooks
-            {{- end }}
+          {{- end }}
           ports:
             - name: metrics
               containerPort: 8080
@@ -62,14 +62,10 @@ spec:
               drop: ["ALL"]
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          {{- with .Values.env }}
           env:
-            - name: OPERATOR_NAMESPACE
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.namespace
-            {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
-            {{- end }}
+          {{- end }}
           {{- with .Values.envFrom }}
           envFrom:
             {{- toYaml . | nindent 12 }}

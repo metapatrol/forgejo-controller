@@ -45,6 +45,10 @@ func (r *ForgejoReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 	var instance forgev1alpha1.Forgejo
 	if err := r.Get(ctx, req.NamespacedName, &instance); err != nil {
 		if apierrors.IsNotFound(err) {
+			// The instance is gone; so is any reason to hold a client for it.
+			// Resources still pointing at it now fail to resolve, which is the
+			// honest outcome — they name something that does not exist.
+			r.Clients.Forget(req.NamespacedName)
 			return ctrl.Result{}, nil
 		}
 		return ctrl.Result{}, err
@@ -112,13 +116,10 @@ func (r *ForgejoReconciler) setStatus(ctx context.Context, instance *forgev1alph
 func (r *ForgejoReconciler) findForgejosForSecret(ctx context.Context, obj client.Object) []reconcile.Request {
 	logger := log.FromContext(ctx)
 
-	// Only react to secrets in the operator's own namespace.
-	if obj.GetNamespace() != clients.OperatorNamespace() {
-		return nil
-	}
-
+	// A Forgejo's credentials live in its own namespace, so only the Forgejos
+	// there can be referring to this Secret.
 	var forgejoList forgev1alpha1.ForgejoList
-	if err := r.List(ctx, &forgejoList); err != nil {
+	if err := r.List(ctx, &forgejoList, client.InNamespace(obj.GetNamespace())); err != nil {
 		logger.Error(err, "failed to list Forgejos for Secret watch")
 		return nil
 	}
@@ -129,7 +130,7 @@ func (r *ForgejoReconciler) findForgejosForSecret(ctx context.Context, obj clien
 	for _, instance := range forgejoList.Items {
 		if referencesSecret(&instance, secretName) {
 			requests = append(requests, reconcile.Request{
-				NamespacedName: types.NamespacedName{Name: instance.Name},
+				NamespacedName: types.NamespacedName{Namespace: instance.Namespace, Name: instance.Name},
 			})
 		}
 	}

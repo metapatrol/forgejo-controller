@@ -14,7 +14,7 @@ import (
 // consumer's namespace, under the key names Envoy insists on.
 func envoyApp() *forgev1alpha1.OAuthApplication {
 	return &forgev1alpha1.OAuthApplication{
-		ObjectMeta: metav1.ObjectMeta{Name: "envoy-gateway"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "envoy-gateway"},
 		Spec: forgev1alpha1.OAuthApplicationSpec{
 			RedirectURIs: []string{"https://id.example.com/oauth2/callback"},
 			SecretRef: &forgev1alpha1.OAuthApplicationSecretRef{
@@ -58,7 +58,7 @@ func envoySecret() *corev1.Secret {
 }
 
 func TestResolveSecretTargetAppliesTheControllersDefaults(t *testing.T) {
-	bare := &forgev1alpha1.OAuthApplication{ObjectMeta: metav1.ObjectMeta{Name: "grafana"}}
+	bare := &forgev1alpha1.OAuthApplication{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "grafana"}}
 	ns, name, keys := resolveSecretTarget(bare, testNamespace)
 	assert.Equal(t, testNamespace, ns)
 	assert.Equal(t, "grafana-oauth", name)

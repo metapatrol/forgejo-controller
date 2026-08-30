@@ -15,29 +15,29 @@ import (
 func testSnapshot() *snapshot {
 	return &snapshot{
 		Forgejos: []forgev1alpha1.Forgejo{{
-			ObjectMeta: metav1.ObjectMeta{Name: "default"},
+			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "default"},
 			Spec:       forgev1alpha1.ForgejoSpec{URL: "https://forgejo.example.com"},
 			Status:     forgev1alpha1.ForgejoStatus{Phase: "Ready"},
 		}},
 		Users: []forgev1alpha1.User{
 			{
-				ObjectMeta: metav1.ObjectMeta{Name: "automation"},
+				ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "automation"},
 				Spec:       forgev1alpha1.UserSpec{Username: "automation", ServiceAccount: true},
 				Status:     forgev1alpha1.UserStatus{Phase: "Ready"},
 			},
 			{
-				ObjectMeta: metav1.ObjectMeta{Name: "denis"},
+				ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "denis"},
 				Spec:       forgev1alpha1.UserSpec{Username: "denis"},
 				Status:     forgev1alpha1.UserStatus{Phase: "Ready"},
 			},
 		},
 		Orgs: []forgev1alpha1.Organization{{
-			ObjectMeta: metav1.ObjectMeta{Name: "platform"},
+			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "platform"},
 			Spec:       forgev1alpha1.OrganizationSpec{Visibility: "private"},
 			Status:     forgev1alpha1.OrganizationStatus{Phase: "Ready"},
 		}},
 		Teams: []forgev1alpha1.Team{{
-			ObjectMeta: metav1.ObjectMeta{Name: "maintainers"},
+			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "maintainers"},
 			Spec: forgev1alpha1.TeamSpec{
 				OrganizationRef: "platform",
 				Permission:      "write",
@@ -45,7 +45,7 @@ func testSnapshot() *snapshot {
 			Status: forgev1alpha1.TeamStatus{Phase: "Ready"},
 		}},
 		Members: []forgev1alpha1.Membership{{
-			ObjectMeta: metav1.ObjectMeta{Name: "denis-maintainers"},
+			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "denis-maintainers"},
 			Spec: forgev1alpha1.MembershipSpec{
 				UserRef:         "denis",
 				OrganizationRef: "platform",
@@ -54,7 +54,7 @@ func testSnapshot() *snapshot {
 			Status: forgev1alpha1.MembershipStatus{Phase: "Ready"},
 		}},
 		Repos: []forgev1alpha1.Repository{{
-			ObjectMeta: metav1.ObjectMeta{Name: "forge-operator"},
+			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "forge-operator"},
 			Spec: forgev1alpha1.RepositorySpec{
 				OwnerRef: forgev1alpha1.OwnerRef{Name: "platform"},
 				Private:  true,
@@ -62,7 +62,7 @@ func testSnapshot() *snapshot {
 			Status: forgev1alpha1.RepositoryStatus{Phase: "Ready"},
 		}},
 		OAuthApps: []forgev1alpha1.OAuthApplication{{
-			ObjectMeta: metav1.ObjectMeta{Name: "envoy-gateway"},
+			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "envoy-gateway"},
 			Spec: forgev1alpha1.OAuthApplicationSpec{
 				OwnerRef:     &forgev1alpha1.OAuthApplicationOwnerRef{Name: "automation"},
 				RedirectURIs: []string{"https://id.example.com/oauth2/callback"},
@@ -106,7 +106,7 @@ func TestBuildTreeResolvesUserOwnedRepositoriesByUsername(t *testing.T) {
 	// the CR may spell differently from its resource name.
 	snap.Users[1].Spec.Username = "dneuling"
 	snap.Repos = append(snap.Repos, forgev1alpha1.Repository{
-		ObjectMeta: metav1.ObjectMeta{Name: "dotfiles"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "dotfiles"},
 		Spec: forgev1alpha1.RepositorySpec{
 			OwnerRef: forgev1alpha1.OwnerRef{Name: "denis", Kind: "User"},
 		},
@@ -122,14 +122,14 @@ func TestBuildTreeListsUndeclaredReferencesSeparately(t *testing.T) {
 	// The Owners team is built into Forgejo and needs no Team CR, so this
 	// member falls back to the organization rather than becoming an orphan.
 	snap.Members = append(snap.Members, forgev1alpha1.Membership{
-		ObjectMeta: metav1.ObjectMeta{Name: "denis-owners"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "denis-owners"},
 		Spec: forgev1alpha1.MembershipSpec{
 			UserRef: "denis", OrganizationRef: "platform", Team: "Owners",
 		},
 	})
 	// This one names an organization no CR declares.
 	snap.Members = append(snap.Members, forgev1alpha1.Membership{
-		ObjectMeta: metav1.ObjectMeta{Name: "denis-elsewhere"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "denis-elsewhere"},
 		Spec: forgev1alpha1.MembershipSpec{
 			UserRef: "denis", OrganizationRef: "not-declared", Team: "devs",
 		},
@@ -150,7 +150,7 @@ func TestBuildTreeListsUndeclaredReferencesSeparately(t *testing.T) {
 func TestBuildTreePlacesScopedActionSecretsOncePerScope(t *testing.T) {
 	snap := testSnapshot()
 	snap.ActionSecrets = append(snap.ActionSecrets, forgev1alpha1.ActionSecret{
-		ObjectMeta: metav1.ObjectMeta{Name: "registry"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "registry"},
 		Spec: forgev1alpha1.ActionSecretSpec{
 			Scopes: []forgev1alpha1.ActionScope{
 				{OrganizationRef: "platform"},

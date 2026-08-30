@@ -11,6 +11,9 @@ kind: OAuthApplication
 metadata:
   name: grafana
 spec:
+  # The instance this belongs to. Namespace defaults to this resource's own.
+  forgejoRef:
+    name: default
   # Optional — defaults to metadata.name. This is the name shown in Forgejo and
   # the handle the operator adopts an existing application by.
   name: Grafana
@@ -30,6 +33,9 @@ kind: OAuthApplication
 metadata:
   name: forge-cli
 spec:
+  # The instance this belongs to. Namespace defaults to this resource's own.
+  forgejoRef:
+    name: default
   redirectURIs:
     - http://127.0.0.1:8085/callback
     - http://localhost:8085/callback
@@ -49,6 +55,9 @@ kind: OAuthApplication
 metadata:
   name: envoy-gateway
 spec:
+  # The instance this belongs to. Namespace defaults to this resource's own.
+  forgejoRef:
+    name: default
   redirectURIs:
     - https://id.metapatrol.local/platform/oauth2/callback
   # Bind the application to a service account instead of whichever admin the

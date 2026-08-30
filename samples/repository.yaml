@@ -3,6 +3,9 @@ kind: Repository
 metadata:
   name: platform-my-service
 spec:
+  # The instance this belongs to. Namespace defaults to this resource's own.
+  forgejoRef:
+    name: default
   ownerRef:
     name: platform
   description: My service repository

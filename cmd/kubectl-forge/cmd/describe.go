@@ -39,7 +39,7 @@ read or printed.
 				return err
 			}
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
-				snap, err := fetchSnapshot(ctx, c)
+				snap, err := fetchSnapshot(ctx, c, o.inNamespace())
 				if err != nil {
 					return err
 				}
@@ -153,7 +153,7 @@ type secretReference struct {
 }
 
 func (o *options) writeSecretRefs(ctx context.Context, c client.Client, w io.Writer, u map[string]any, obj client.Object) error {
-	refs := collectSecretRefs(u, o.operatorNamespace(ctx, c))
+	refs := collectSecretRefs(u, obj.GetNamespace())
 	if len(refs) == 0 {
 		return nil
 	}

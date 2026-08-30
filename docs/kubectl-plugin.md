@@ -248,7 +248,7 @@ every consumer has to be restarted or reloaded afterwards.
 
 ## Namespaces
 
-Every forge CRD is cluster-scoped, so the kubeconfig's current namespace says
+Every forge CRD is namespaced, so the kubeconfig's current namespace says
 nothing about where the operator runs — and is deliberately ignored. Secrets that
 carry no namespace of their own are looked up in the namespace of the operator's
 own Deployment (found by its `app.kubernetes.io/name: forge-operator` label), falling

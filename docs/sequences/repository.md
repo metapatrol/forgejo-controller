@@ -9,7 +9,7 @@ Participants used throughout match the real code identifiers:
 | Participant | Source |
 |---|---|
 | `RepositoryReconciler` | `internal/controller/repository_controller.go` |
-| `clients.Store` | `internal/clients/store.go` — holds lazily-initialised client singletons |
+| `clients.Store` | `internal/clients/clients.go` — holds one lazily-initialised client per Forgejo |
 | `forgejo.Client` | `internal/adapters/forgejo` — returned by `clients.Store.Forgejo()` |
 | `Kubernetes API` | controller-runtime `client.Client` (Get / Update / Status().Update()) |
 

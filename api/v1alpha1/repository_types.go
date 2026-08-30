@@ -6,6 +6,9 @@ import (
 
 // RepositorySpec defines the desired state of a Forgejo repository.
 type RepositorySpec struct {
+	// ForgejoRef names the instance this resource belongs to.
+	ForgejoRef ForgejoRef `json:"forgejoRef"`
+
 	// OwnerRef identifies the owner of this repository — either a Organization or User.
 	// If Kind is omitted, the controller looks up Organization first, then User.
 	OwnerRef OwnerRef `json:"ownerRef"`
@@ -120,7 +123,6 @@ type RepositoryStatus struct {
 }
 
 // +kubebuilder:object:root=true
-// +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.ownerRef.name`
 // +kubebuilder:printcolumn:name="Private",type=boolean,JSONPath=`.spec.private`

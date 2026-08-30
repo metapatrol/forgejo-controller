@@ -12,7 +12,7 @@ spec:
     listKind: ForgejoList
     plural: forgejos
     singular: forgejo
-  scope: Cluster
+  scope: Namespaced
   versions:
   - additionalPrinterColumns:
     - jsonPath: .status.phase

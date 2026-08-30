@@ -54,7 +54,7 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	forgeClient, err := r.Clients.Forgejo()
+	forgeClient, err := r.Clients.Forgejo(boundTo(hook.Spec.ForgejoRef, hook.Namespace))
 	if err != nil {
 		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
@@ -63,7 +63,7 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 	// Resolve webhook secret
 	var secret string
 	if hook.Spec.SecretRef != nil {
-		ns := clients.OperatorNamespace()
+		ns := hook.Namespace
 		val, err := resolveWebhookSecret(ctx, r.Client, ns, *hook.Spec.SecretRef)
 		if err != nil {
 			hook.Status.RetryCount++
@@ -133,7 +133,7 @@ func (r *WebhookReconciler) handleDeletion(ctx context.Context, hook *forgev1alp
 
 	if controllerutil.ContainsFinalizer(hook, forgeWebhookFinalizer) {
 		if hook.Status.HookID != 0 {
-			fc, err := r.Clients.Forgejo()
+			fc, err := r.Clients.Forgejo(boundTo(hook.Spec.ForgejoRef, hook.Namespace))
 			if err == nil {
 				if hook.Spec.RepositoryRef != "" {
 					parts := strings.SplitN(hook.Spec.RepositoryRef, "/", 2)

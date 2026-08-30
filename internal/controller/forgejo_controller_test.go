@@ -15,7 +15,7 @@ import (
 // newForgejoWithSecrets returns a Forgejo CR referencing the given secret names.
 func newForgejoWithSecrets(forgejoSecret string) *forgev1alpha1.Forgejo {
 	return &forgev1alpha1.Forgejo{
-		ObjectMeta: metav1.ObjectMeta{Name: "default"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "default"},
 		Spec: forgev1alpha1.ForgejoSpec{
 			URL: "https://instance.example.com",
 			TokenSecretRef: &corev1.SecretKeySelector{
@@ -46,7 +46,7 @@ func TestFindForgejosForSecret_Match(t *testing.T) {
 	secret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "instance-token",
-			Namespace: testOperatorNamespace,
+			Namespace: testNamespace,
 		},
 	}
 
@@ -65,7 +65,7 @@ func TestFindForgejosForSecret_NoMatch(t *testing.T) {
 	secret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "unrelated-secret",
-			Namespace: testOperatorNamespace,
+			Namespace: testNamespace,
 		},
 	}
 

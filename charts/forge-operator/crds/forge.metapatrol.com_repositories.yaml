@@ -12,7 +12,7 @@ spec:
     listKind: RepositoryList
     plural: repositories
     singular: repository
-  scope: Cluster
+  scope: Namespaced
   versions:
   - additionalPrinterColumns:
     - jsonPath: .spec.ownerRef.name
@@ -117,6 +117,21 @@ spec:
               description:
                 description: Description is an optional short description of the repository.
                 type: string
+              forgejoRef:
+                description: ForgejoRef names the instance this resource belongs to.
+                properties:
+                  name:
+                    description: Name of the Forgejo resource.
+                    minLength: 1
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace the Forgejo lives in. Defaults to the referring resource's own
+                      namespace.
+                    type: string
+                required:
+                - name
+                type: object
               ownerRef:
                 description: |-
                   OwnerRef identifies the owner of this repository — either a Organization or User.
@@ -145,6 +160,7 @@ spec:
                   type: string
                 type: array
             required:
+            - forgejoRef
             - ownerRef
             type: object
           status:

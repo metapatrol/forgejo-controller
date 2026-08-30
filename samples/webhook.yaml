@@ -3,6 +3,9 @@ kind: Webhook
 metadata:
   name: acme-ci-webhook
 spec:
+  # The instance this belongs to. Namespace defaults to this resource's own.
+  forgejoRef:
+    name: default
   ownerRef:
     name: acme
     kind: Organization

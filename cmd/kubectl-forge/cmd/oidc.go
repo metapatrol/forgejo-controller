@@ -96,14 +96,14 @@ Formats:
 
 func (o *options) loadOIDCConfig(ctx context.Context, c client.Client, name string, withSecret bool) (*oidcConfig, error) {
 	var app forgev1alpha1.OAuthApplication
-	if err := c.Get(ctx, types.NamespacedName{Name: name}, &app); err != nil {
+	if err := c.Get(ctx, types.NamespacedName{Namespace: o.namespaceOrDefault(), Name: name}, &app); err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil, fmt.Errorf("OAuthApplication %q not found", name)
 		}
 		return nil, err
 	}
 
-	ns, secretName, keys := resolveSecretTarget(&app, o.operatorNamespace(ctx, c))
+	ns, secretName, keys := resolveSecretTarget(&app, app.Namespace)
 	cfg := &oidcConfig{
 		Application:     app.ApplicationName(),
 		Owner:           app.Status.Owner,

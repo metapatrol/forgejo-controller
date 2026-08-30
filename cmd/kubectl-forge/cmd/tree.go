@@ -47,7 +47,7 @@ built-in Owners team — are listed at the end rather than silently dropped.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
-				snap, err := fetchSnapshot(ctx, c)
+				snap, err := fetchSnapshot(ctx, c, o.inNamespace())
 				if err != nil {
 					return err
 				}
@@ -164,7 +164,7 @@ func (b *treeBuilder) attach(parent *treeNode, child *treeNode) {
 	parent.Children = append(parent.Children, child)
 }
 
-// orphanRoot is the stand-in parent used when the Forgejo singleton is absent
+// orphanRoot is the stand-in parent used when a resource's Forgejo is absent
 // or unreadable — the resources still exist and are worth showing.
 func (b *treeBuilder) orphanRoot() *treeNode {
 	if b.root == nil {
@@ -174,7 +174,7 @@ func (b *treeBuilder) orphanRoot() *treeNode {
 }
 
 // forgejoNode returns the Forgejo every top-level resource hangs from. With
-// the singleton in place that is "default"; otherwise the orphan root.
+// the Forgejo in place that is "default"; otherwise the orphan root.
 func (b *treeBuilder) forgejoNode(name string) *treeNode {
 	if n, ok := b.forgejos[name]; ok {
 		return n

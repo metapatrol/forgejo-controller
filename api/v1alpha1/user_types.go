@@ -6,6 +6,9 @@ import (
 
 // UserSpec defines the desired state of a forgejo user identity.
 type UserSpec struct {
+	// ForgejoRef names the instance this resource belongs to.
+	ForgejoRef ForgejoRef `json:"forgejoRef"`
+
 	// Username is the login name used across all integrated services.
 	Username string `json:"username"`
 
@@ -176,7 +179,6 @@ type UserStatus struct {
 }
 
 // +kubebuilder:object:root=true
-// +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Username",type=string,JSONPath=`.spec.username`
 // +kubebuilder:printcolumn:name="Email",type=string,JSONPath=`.spec.email`

@@ -6,6 +6,9 @@ import (
 
 // MembershipSpec defines the desired state of a forgejo team member (junction table).
 type MembershipSpec struct {
+	// ForgejoRef names the instance this resource belongs to.
+	ForgejoRef ForgejoRef `json:"forgejoRef"`
+
 	// UserRef references a User resource by metadata.name.
 	UserRef string `json:"userRef"`
 
@@ -49,7 +52,6 @@ type MembershipStatus struct {
 }
 
 // +kubebuilder:object:root=true
-// +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="UserRef",type=string,JSONPath=`.spec.userRef`
 // +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organizationRef`

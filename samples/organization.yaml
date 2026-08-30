@@ -3,5 +3,8 @@ kind: Organization
 metadata:
   name: platform
 spec:
+  # The instance this belongs to. Namespace defaults to this resource's own.
+  forgejoRef:
+    name: default
   displayName: Forgejo Team
   visibility: public

@@ -18,7 +18,7 @@ import (
 
 func reconcileActionVariable(t *testing.T, r *ActionVariableReconciler, name string) ctrl.Result {
 	t.Helper()
-	req := ctrl.Request{NamespacedName: types.NamespacedName{Name: name}}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: name}}
 	res, err := r.Reconcile(context.Background(), req)
 	require.NoError(t, err)
 	if res.Requeue {
@@ -30,8 +30,8 @@ func reconcileActionVariable(t *testing.T, r *ActionVariableReconciler, name str
 
 func actionVariableCR(name string, scopes []forgev1alpha1.ActionScope, entries ...forgev1alpha1.ActionVariableEntry) *forgev1alpha1.ActionVariable {
 	return &forgev1alpha1.ActionVariable{
-		ObjectMeta: metav1.ObjectMeta{Name: name},
-		Spec: forgev1alpha1.ActionVariableSpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
+		Spec: forgev1alpha1.ActionVariableSpec{ForgejoRef: testForgejoRef(),
 			Scopes:    scopes,
 			Variables: entries,
 		},
@@ -40,7 +40,7 @@ func actionVariableCR(name string, scopes []forgev1alpha1.ActionScope, entries .
 
 func testConfigMap(name, key, value string) *corev1.ConfigMap {
 	return &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testOperatorNamespace},
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
 		Data:       map[string]string{key: value},
 	}
 }
@@ -66,7 +66,7 @@ func TestActionVariable_SyncsInlineValue(t *testing.T) {
 	assert.Equal(t, "eu-central", call.Value)
 
 	var got forgev1alpha1.ActionVariable
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: fav.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fav.Name}, &got))
 	assert.Equal(t, phaseReady, got.Status.Phase)
 	require.Len(t, got.Status.SyncedScopes, 1)
 	assert.Equal(t, "orgs/platform", got.Status.SyncedScopes[0].Scope)
@@ -101,8 +101,8 @@ func TestActionVariable_ResolvesConfigMapValue(t *testing.T) {
 
 func TestActionVariable_ResolvesUserField(t *testing.T) {
 	user := &forgev1alpha1.User{
-		ObjectMeta: metav1.ObjectMeta{Name: "automation-user"},
-		Spec:       forgev1alpha1.UserSpec{Username: "automation", Email: "a@example.com"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "automation-user"},
+		Spec:       forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "automation", Email: "a@example.com"},
 	}
 	fav := actionVariableCR("bot-identity",
 		[]forgev1alpha1.ActionScope{{OrganizationRef: "platform"}},
@@ -193,7 +193,7 @@ func TestActionVariable_DeletesEntriesRemovedFromSpec(t *testing.T) {
 	assert.Equal(t, "DROPPED", fg.Called.DeleteActionVariableCalled[0].Name)
 
 	var got forgev1alpha1.ActionVariable
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: fav.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fav.Name}, &got))
 	assert.Equal(t, []string{"KEPT"}, got.Status.SyncedScopes[0].Variables)
 }
 
@@ -233,14 +233,14 @@ func TestActionVariable_DeletionRemovesVariablesAndFinalizer(t *testing.T) {
 	r := &ActionVariableReconciler{Client: c, Clients: newActionSecretStore(fg)}
 
 	require.NoError(t, c.Delete(context.Background(), fav))
-	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Name: fav.Name}})
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: fav.Name}})
 	require.NoError(t, err)
 
 	require.Len(t, fg.Called.DeleteActionVariableCalled, 1)
 	assert.Equal(t, "REGION", fg.Called.DeleteActionVariableCalled[0].Name)
 
 	var got forgev1alpha1.ActionVariable
-	err = c.Get(context.Background(), types.NamespacedName{Name: fav.Name}, &got)
+	err = c.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fav.Name}, &got)
 	assert.Error(t, err, "CR must be gone once the finalizer is removed")
 }
 
@@ -267,7 +267,7 @@ func TestActionVariable_MissingConfigMapKeyFails(t *testing.T) {
 
 	assert.Empty(t, fg.Called.EnsureActionVariableCalled)
 	var got forgev1alpha1.ActionVariable
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: fav.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fav.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "missing-key")
 }

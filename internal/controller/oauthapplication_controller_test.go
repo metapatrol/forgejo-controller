@@ -21,15 +21,15 @@ import (
 
 func oauthTestForgejo() *forgev1alpha1.Forgejo {
 	return &forgev1alpha1.Forgejo{
-		ObjectMeta: metav1.ObjectMeta{Name: "default"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "default"},
 		Spec:       forgev1alpha1.ForgejoSpec{URL: "https://forgejo.example.com/"},
 	}
 }
 
 func oauthAppCR(name string, uris ...string) *forgev1alpha1.OAuthApplication {
 	return &forgev1alpha1.OAuthApplication{
-		ObjectMeta: metav1.ObjectMeta{Name: name},
-		Spec: forgev1alpha1.OAuthApplicationSpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
+		Spec: forgev1alpha1.OAuthApplicationSpec{ForgejoRef: testForgejoRef(),
 			RedirectURIs: uris,
 		},
 	}
@@ -37,7 +37,7 @@ func oauthAppCR(name string, uris ...string) *forgev1alpha1.OAuthApplication {
 
 func newOAuthAppReconciler(fg *mocks.ForgejoMock, objs ...client.Object) *OAuthApplicationReconciler {
 	store := clients.NewStore()
-	store.SetForTest(fg)
+	store.SetForTest(testForgejoKey, fg)
 	return &OAuthApplicationReconciler{
 		Client:  newOperatorFakeClient(objs...),
 		Clients: store,
@@ -46,7 +46,7 @@ func newOAuthAppReconciler(fg *mocks.ForgejoMock, objs ...client.Object) *OAuthA
 
 func reconcileOAuthApp(t *testing.T, r *OAuthApplicationReconciler, name string) ctrl.Result {
 	t.Helper()
-	req := ctrl.Request{NamespacedName: types.NamespacedName{Name: name}}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: name}}
 	res, err := r.Reconcile(context.Background(), req)
 	require.NoError(t, err)
 	if res.Requeue {
@@ -60,7 +60,7 @@ func getOAuthSecret(t *testing.T, r *OAuthApplicationReconciler, name string) *c
 	t.Helper()
 	var secret corev1.Secret
 	require.NoError(t, r.Get(context.Background(),
-		types.NamespacedName{Namespace: testOperatorNamespace, Name: name}, &secret))
+		types.NamespacedName{Namespace: testNamespace, Name: name}, &secret))
 	return &secret
 }
 
@@ -79,7 +79,7 @@ func TestOAuthApplication_CreatesApplicationAndSecret(t *testing.T) {
 	assert.True(t, created.ConfidentialClient, "confidentialClient defaults to true")
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, phaseReady, got.Status.Phase)
 	assert.Equal(t, "client-1", got.Status.ClientID)
 	assert.Equal(t, "grafana-oauth", got.Status.SecretName)
@@ -109,7 +109,7 @@ func TestOAuthApplication_SteadyStateDoesNotRotate(t *testing.T) {
 	firstSecret := string(first.Data[oauthKeyClientSecret])
 
 	var afterCreate forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &afterCreate))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &afterCreate))
 	rotatedAt := afterCreate.Status.ClientSecretRotatedAt
 
 	reconcileOAuthApp(t, r, app.Name)
@@ -122,7 +122,7 @@ func TestOAuthApplication_SteadyStateDoesNotRotate(t *testing.T) {
 	assert.Equal(t, firstSecret, string(after.Data[oauthKeyClientSecret]), "client secret survives a resync")
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, rotatedAt, got.Status.ClientSecretRotatedAt, "rotation timestamp stays put")
 }
 
@@ -135,7 +135,7 @@ func TestOAuthApplication_ReorderedRedirectURIsAreNotDrift(t *testing.T) {
 	reconcileOAuthApp(t, r, app.Name)
 
 	var stored forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	stored.Spec.RedirectURIs = []string{"https://b.example.com/callback", "https://a.example.com/callback"}
 	require.NoError(t, r.Update(context.Background(), &stored))
 
@@ -151,7 +151,7 @@ func TestOAuthApplication_SpecChangeRotatesSecret(t *testing.T) {
 	before := string(getOAuthSecret(t, r, "grafana-oauth").Data[oauthKeyClientSecret])
 
 	var stored forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	stored.Spec.RedirectURIs = append(stored.Spec.RedirectURIs, "https://grafana.example.com/other")
 	require.NoError(t, r.Update(context.Background(), &stored))
 
@@ -205,7 +205,7 @@ func TestOAuthApplication_AdoptsExistingApplicationByName(t *testing.T) {
 	assert.Equal(t, int64(42), fg.Called.UpdateOAuthAppCalled[0].ID)
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, int64(42), got.Status.ApplicationID)
 	assert.Equal(t, "pre-existing", got.Status.ClientID)
 }
@@ -223,7 +223,7 @@ func TestOAuthApplication_RecreatesApplicationDeletedInForgejo(t *testing.T) {
 
 	assert.Len(t, fg.Called.CreateOAuthAppCalled, 2, "a vanished application is recreated")
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, "client-2", got.Status.ClientID)
 	assert.Equal(t, "client-2", string(getOAuthSecret(t, r, "grafana-oauth").Data[oauthKeyClientID]))
 }
@@ -257,7 +257,7 @@ func TestOAuthApplication_RejectsInvalidRedirectURI(t *testing.T) {
 	assert.Empty(t, fg.Called.CreateOAuthAppCalled)
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "absolute URI")
 }
@@ -269,7 +269,7 @@ func TestOAuthApplication_DeleteRemovesApplicationAndSecret(t *testing.T) {
 	reconcileOAuthApp(t, r, app.Name)
 
 	var stored forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	require.NoError(t, r.Delete(context.Background(), &stored))
 
 	reconcileOAuthApp(t, r, app.Name)
@@ -277,11 +277,11 @@ func TestOAuthApplication_DeleteRemovesApplicationAndSecret(t *testing.T) {
 	require.Len(t, fg.Called.DeleteOAuthAppCalled, 1, "Delete is the default policy for a credential")
 	var secret corev1.Secret
 	err := r.Get(context.Background(),
-		types.NamespacedName{Namespace: testOperatorNamespace, Name: "grafana-oauth"}, &secret)
+		types.NamespacedName{Namespace: testNamespace, Name: "grafana-oauth"}, &secret)
 	assert.True(t, apierrors.IsNotFound(err), "the credentials Secret goes with the application")
 
 	var gone forgev1alpha1.OAuthApplication
-	err = r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &gone)
+	err = r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &gone)
 	assert.True(t, apierrors.IsNotFound(err), "the finalizer is released")
 }
 
@@ -293,7 +293,7 @@ func TestOAuthApplication_RetainKeepsApplicationAndSecret(t *testing.T) {
 	reconcileOAuthApp(t, r, app.Name)
 
 	var stored forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	require.NoError(t, r.Delete(context.Background(), &stored))
 
 	reconcileOAuthApp(t, r, app.Name)
@@ -312,7 +312,7 @@ func TestOAuthApplication_RequeuesWhenForgejoMissing(t *testing.T) {
 	assert.Empty(t, fg.Called.CreateOAuthAppCalled, "no application without a known issuer URL")
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "reading Forgejo")
 }
@@ -377,7 +377,7 @@ func TestOAuthApplication_RejectsDuplicateApplicationName(t *testing.T) {
 
 	for _, name := range []string{first.Name, second.Name} {
 		var got forgev1alpha1.OAuthApplication
-		require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: name}, &got))
+		require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: name}, &got))
 		assert.Equal(t, phaseError, got.Status.Phase, "%s", name)
 		assert.Contains(t, got.Status.LastError, "already claimed", "%s", name)
 	}
@@ -391,7 +391,7 @@ func TestOAuthApplication_RetargetedSecretRefCleansUpTheOldSecret(t *testing.T) 
 	getOAuthSecret(t, r, "grafana-oauth")
 
 	var stored forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	stored.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "grafana-oidc"}
 	require.NoError(t, r.Update(context.Background(), &stored))
 
@@ -400,11 +400,11 @@ func TestOAuthApplication_RetargetedSecretRefCleansUpTheOldSecret(t *testing.T) 
 	getOAuthSecret(t, r, "grafana-oidc")
 	var old corev1.Secret
 	err := r.Get(context.Background(),
-		types.NamespacedName{Namespace: testOperatorNamespace, Name: "grafana-oauth"}, &old)
+		types.NamespacedName{Namespace: testNamespace, Name: "grafana-oauth"}, &old)
 	assert.True(t, apierrors.IsNotFound(err), "the previous Secret must not keep a live client secret")
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, "grafana-oidc", got.Status.SecretName)
 	assert.NotEmpty(t, string(getOAuthSecret(t, r, "grafana-oidc").Data[oauthKeyClientSecret]))
 }
@@ -442,7 +442,7 @@ func TestOAuthApplication_RemapsSecretKeys(t *testing.T) {
 		"keys that were not remapped keep their default name")
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	require.NotNil(t, got.Status.SecretKeys)
 	assert.Equal(t, "client-secret", got.Status.SecretKeys.ClientSecret)
 }
@@ -456,7 +456,7 @@ func TestOAuthApplication_KeyRenameDoesNotRotate(t *testing.T) {
 
 	// Adopt the Envoy spelling on an application that is already live.
 	var stored forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	stored.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{
 		Keys: &forgev1alpha1.OAuthApplicationSecretKeys{
 			ClientID:     "client-id",
@@ -490,11 +490,11 @@ func TestOAuthApplication_WritesIntoTargetNamespace(t *testing.T) {
 
 	var inOperatorNS corev1.Secret
 	err := r.Get(context.Background(),
-		types.NamespacedName{Namespace: testOperatorNamespace, Name: "envoy-gateway-oidc"}, &inOperatorNS)
+		types.NamespacedName{Namespace: testNamespace, Name: "envoy-gateway-oidc"}, &inOperatorNS)
 	assert.True(t, apierrors.IsNotFound(err), "nothing is left in the operator namespace")
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, "envoy-gateway-system", got.Status.SecretNamespace)
 }
 
@@ -506,7 +506,7 @@ func TestOAuthApplication_RetargetedNamespaceCleansUpTheOldSecret(t *testing.T) 
 	getOAuthSecret(t, r, "envoy-gateway-oauth")
 
 	var stored forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	stored.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Namespace: "envoy-gateway-system"}
 	require.NoError(t, r.Update(context.Background(), &stored))
 
@@ -515,7 +515,7 @@ func TestOAuthApplication_RetargetedNamespaceCleansUpTheOldSecret(t *testing.T) 
 	getOAuthSecretIn(t, r, "envoy-gateway-system", "envoy-gateway-oauth")
 	var old corev1.Secret
 	err := r.Get(context.Background(),
-		types.NamespacedName{Namespace: testOperatorNamespace, Name: "envoy-gateway-oauth"}, &old)
+		types.NamespacedName{Namespace: testNamespace, Name: "envoy-gateway-oauth"}, &old)
 	assert.True(t, apierrors.IsNotFound(err),
 		"a live client secret must not stay behind in the old namespace")
 }
@@ -529,7 +529,7 @@ func TestOAuthApplication_DeleteRemovesSecretFromTargetNamespace(t *testing.T) {
 	getOAuthSecretIn(t, r, "envoy-gateway-system", "envoy-gateway-oauth")
 
 	var stored forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	require.NoError(t, r.Delete(context.Background(), &stored))
 	reconcileOAuthApp(t, r, app.Name)
 
@@ -555,7 +555,7 @@ func TestOAuthApplication_RejectsCollidingKeyMapping(t *testing.T) {
 	assert.Empty(t, fg.Called.CreateOAuthAppCalled, "a mapping that would drop a value never reaches Forgejo")
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "more than one value to key")
 }
@@ -575,7 +575,7 @@ func TestOAuthApplication_SecretWatchMapsAcrossNamespaces(t *testing.T) {
 	assert.Equal(t, app.Name, reqs[0].Name)
 
 	sameNameElsewhere := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{
-		Name: "envoy-gateway-oidc", Namespace: testOperatorNamespace}}
+		Name: "envoy-gateway-oidc", Namespace: testNamespace}}
 	assert.Empty(t, r.secretToOAuthApplications(context.Background(), sameNameElsewhere),
 		"a same-named Secret in another namespace is somebody else's")
 }
@@ -583,17 +583,17 @@ func TestOAuthApplication_SecretWatchMapsAcrossNamespaces(t *testing.T) {
 func TestResolveOAuthSecretTarget_Defaults(t *testing.T) {
 	target, err := resolveOAuthSecretTarget(oauthAppCR("grafana", "https://x/cb"))
 	require.NoError(t, err)
-	assert.Equal(t, testOperatorNamespace, target.namespace)
+	assert.Equal(t, testNamespace, target.namespace)
 	assert.Equal(t, "grafana-oauth", target.name)
 	assert.Equal(t, oauthKeyClientID, target.keys.clientID)
 	assert.Equal(t, oauthKeyDiscoveryURL, target.keys.discoveryURL)
-	assert.Equal(t, testOperatorNamespace+"/grafana-oauth", target.String())
+	assert.Equal(t, testNamespace+"/grafana-oauth", target.String())
 }
 
 func oauthUser(name, username string) *forgev1alpha1.User {
 	return &forgev1alpha1.User{
-		ObjectMeta: metav1.ObjectMeta{Name: name},
-		Spec: forgev1alpha1.UserSpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
+		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username:       username,
 			Email:          username + "@example.com",
 			ServiceAccount: true,
@@ -614,7 +614,7 @@ func TestOAuthApplication_CreatesUnderReferencedOwner(t *testing.T) {
 		"the application is created under the referenced account, not the operator's")
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, "automation", got.Status.Owner)
 	assert.Equal(t, phaseReady, got.Status.Phase)
 }
@@ -630,7 +630,7 @@ func TestOAuthApplication_OwnerChangeRecreatesUnderNewAccount(t *testing.T) {
 	assert.Equal(t, "", fg.Called.CreateOAuthAppCalled[0].Owner)
 
 	var stored forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	previousID := stored.Status.ApplicationID
 	previousSecret := string(getOAuthSecret(t, r, "envoy-gateway-oauth").Data[oauthKeyClientSecret])
 
@@ -649,7 +649,7 @@ func TestOAuthApplication_OwnerChangeRecreatesUnderNewAccount(t *testing.T) {
 	assert.Empty(t, fg.Called.UpdateOAuthAppCalled, "a move is a recreate, never an update")
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, "automation", got.Status.Owner)
 	assert.NotEqual(t, previousID, got.Status.ApplicationID)
 
@@ -680,7 +680,7 @@ func TestOAuthApplication_DoesNotAdoptAnotherAccountsApplication(t *testing.T) {
 	assert.Empty(t, fg.Called.UpdateOAuthAppCalled)
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.NotEqual(t, int64(42), got.Status.ApplicationID)
 }
 
@@ -692,7 +692,7 @@ func TestOAuthApplication_DeletesUnderRecordedOwner(t *testing.T) {
 	reconcileOAuthApp(t, r, app.Name)
 
 	var stored forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &stored))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	require.NoError(t, r.Delete(context.Background(), &stored))
 	reconcileOAuthApp(t, r, app.Name)
 
@@ -712,7 +712,7 @@ func TestOAuthApplication_RejectsMissingOwnerUser(t *testing.T) {
 	assert.Empty(t, fg.Called.CreateOAuthAppCalled)
 
 	var got forgev1alpha1.OAuthApplication
-	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Name: app.Name}, &got))
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "does not exist")
 }

@@ -79,7 +79,7 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return r.handleOAuthApplicationDeletion(ctx, &app)
 	}
 
-	forgeClient, err := r.Clients.Forgejo()
+	forgeClient, err := r.Clients.Forgejo(boundTo(app.Spec.ForgejoRef, app.Namespace))
 	if err != nil {
 		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
@@ -98,7 +98,7 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return r.failOAuthApplication(ctx, &app, err.Error())
 	}
 
-	endpoints, err := r.resolveOIDCEndpoints(ctx)
+	endpoints, err := r.resolveOIDCEndpoints(ctx, boundTo(app.Spec.ForgejoRef, app.Namespace))
 	if err != nil {
 		return r.failOAuthApplication(ctx, &app, err.Error())
 	}
@@ -144,7 +144,7 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	// rename stays in place — same Secret, rewritten.
 	if prevNS, prevName := app.Status.SecretNamespace, app.Status.SecretName; prevName != "" {
 		if prevNS == "" {
-			prevNS = clients.OperatorNamespace()
+			prevNS = app.Namespace
 		}
 		if prevNS != target.namespace || prevName != target.name {
 			r.deleteCredentialsSecret(ctx, prevNS, prevName)
@@ -241,7 +241,7 @@ func (r *OAuthApplicationReconciler) handleOAuthApplicationDeletion(
 	// readable as well — dropping the Secret would strand a working client.
 	if app.Spec.DeletionPolicy != forgev1alpha1.DeletionPolicyRetain {
 		if app.Status.ApplicationID != 0 {
-			forgeClient, err := r.Clients.Forgejo()
+			forgeClient, err := r.Clients.Forgejo(boundTo(app.Spec.ForgejoRef, app.Namespace))
 			if err != nil {
 				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",
 					"name", app.Name)
@@ -327,7 +327,7 @@ func (r *OAuthApplicationReconciler) resolveOwner(
 	}
 
 	var user forgev1alpha1.User
-	if err := r.Get(ctx, types.NamespacedName{Name: ref.Name}, &user); err != nil {
+	if err := r.Get(ctx, types.NamespacedName{Namespace: app.Namespace, Name: ref.Name}, &user); err != nil {
 		if apierrors.IsNotFound(err) {
 			return "", fmt.Errorf("spec.ownerRef references User %q, which does not exist", ref.Name)
 		}
@@ -371,7 +371,7 @@ type oauthSecretKeys struct {
 // silently drop a value by pointing two entries at the same key.
 func resolveOAuthSecretTarget(app *forgev1alpha1.OAuthApplication) (oauthSecretTarget, error) {
 	target := oauthSecretTarget{
-		namespace: clients.OperatorNamespace(),
+		namespace: app.Namespace,
 		name:      app.Name + "-oauth",
 		keys: oauthSecretKeys{
 			clientID:         oauthKeyClientID,
@@ -578,7 +578,7 @@ func (r *OAuthApplicationReconciler) credentialsSecretIntact(
 func (r *OAuthApplicationReconciler) deleteCredentialsSecret(ctx context.Context, namespace, name string) {
 	logger := log.FromContext(ctx)
 	if namespace == "" {
-		namespace = clients.OperatorNamespace()
+		return
 	}
 
 	secret := &corev1.Secret{}
@@ -611,14 +611,18 @@ type oidcEndpoints struct {
 	discovery     string
 }
 
-func (r *OAuthApplicationReconciler) resolveOIDCEndpoints(ctx context.Context) (oidcEndpoints, error) {
+// resolveOIDCEndpoints reads the endpoints off the Forgejo this application is
+// bound to. It used to look up a Forgejo named "default" — a singleton
+// assumption sharper than the one in the client store, since it demanded not
+// just one instance but one with a particular name.
+func (r *OAuthApplicationReconciler) resolveOIDCEndpoints(ctx context.Context, key types.NamespacedName) (oidcEndpoints, error) {
 	var instance forgev1alpha1.Forgejo
-	if err := r.Get(ctx, types.NamespacedName{Name: "default"}, &instance); err != nil {
-		return oidcEndpoints{}, fmt.Errorf("reading Forgejo: %w", err)
+	if err := r.Get(ctx, key, &instance); err != nil {
+		return oidcEndpoints{}, fmt.Errorf("reading Forgejo %s: %w", key, err)
 	}
 	base := strings.TrimRight(instance.Spec.URL, "/")
 	if base == "" {
-		return oidcEndpoints{}, fmt.Errorf("spec.instance.url on the Forgejo is empty")
+		return oidcEndpoints{}, fmt.Errorf("spec.url on Forgejo %s is empty", key)
 	}
 	return oidcEndpoints{
 		issuer:        base,
@@ -758,7 +762,7 @@ func (r *OAuthApplicationReconciler) secretToOAuthApplications(ctx context.Conte
 			continue
 		}
 		requests = append(requests, reconcile.Request{
-			NamespacedName: types.NamespacedName{Name: list.Items[i].Name},
+			NamespacedName: types.NamespacedName{Namespace: list.Items[i].Namespace, Name: list.Items[i].Name},
 		})
 	}
 	return requests

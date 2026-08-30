@@ -64,7 +64,7 @@ func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	forgeClient, err := r.Clients.Forgejo()
+	forgeClient, err := r.Clients.Forgejo(boundTo(user.Spec.ForgejoRef, user.Namespace))
 	if err != nil {
 		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
@@ -225,7 +225,7 @@ func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgev1al
 
 	if controllerutil.ContainsFinalizer(user, userFinalizerName) {
 		if user.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
-			fc, err := r.Clients.Forgejo()
+			fc, err := r.Clients.Forgejo(boundTo(user.Spec.ForgejoRef, user.Namespace))
 			if err == nil {
 				if delErr := fc.DeleteUser(ctx, user.Spec.Username); delErr != nil {
 					logger.Error(delErr, "failed to delete Forgejo user, continuing with finalizer removal",
@@ -242,13 +242,13 @@ func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgev1al
 		// We only delete Secrets that carry our managed-by label so user-provided
 		// Secrets (e.g. a pre-created credentials Secret) are never touched.
 		if user.Status.SSHSecretName != "" {
-			r.deleteManagedSecret(ctx, user.Status.SSHSecretName, "ssh keypair")
+			r.deleteManagedSecret(ctx, user.Namespace, user.Status.SSHSecretName, "ssh keypair")
 		}
 		if user.Status.ForgejoTokenSecretName != "" {
-			r.deleteManagedSecret(ctx, user.Status.ForgejoTokenSecretName, "forgejo PAT")
+			r.deleteManagedSecret(ctx, user.Namespace, user.Status.ForgejoTokenSecretName, "forgejo PAT")
 		}
 		if user.Spec.Credentials != nil && user.Spec.Credentials.SecretRef != "" {
-			r.deleteManagedSecret(ctx, user.Spec.Credentials.SecretRef, "credentials")
+			r.deleteManagedSecret(ctx, user.Namespace, user.Spec.Credentials.SecretRef, "credentials")
 		}
 
 		controllerutil.RemoveFinalizer(user, userFinalizerName)
@@ -259,12 +259,12 @@ func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgev1al
 	return ctrl.Result{}, nil
 }
 
-// deleteManagedSecret deletes a K8s Secret in the operator namespace, but only if it
-// carries the "app.kubernetes.io/managed-by: forge-operator" label. User-provided
-// Secrets that happen to share a name are never touched. Errors are logged but non-fatal.
-func (r *UserReconciler) deleteManagedSecret(ctx context.Context, name, kind string) {
+// deleteManagedSecret deletes a K8s Secret in the User's own namespace, but only
+// if it carries the "app.kubernetes.io/managed-by: forge-operator" label.
+// User-provided Secrets that happen to share a name are never touched. Errors are
+// logged but non-fatal.
+func (r *UserReconciler) deleteManagedSecret(ctx context.Context, ns, name, kind string) {
 	logger := log.FromContext(ctx)
-	ns := clients.OperatorNamespace()
 	secret := &corev1.Secret{}
 	if err := r.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, secret); err != nil {
 		if apierrors.IsNotFound(err) {
@@ -304,7 +304,7 @@ func (r *UserReconciler) ensureSSHKeypair(ctx context.Context, user *forgev1alph
 
 	// Check if secret already exists with a private key
 	var existing corev1.Secret
-	err := r.Get(ctx, client.ObjectKey{Namespace: clients.OperatorNamespace(), Name: ref.Name}, &existing)
+	err := r.Get(ctx, client.ObjectKey{Namespace: user.Namespace, Name: ref.Name}, &existing)
 	if err == nil {
 		// Secret exists — derive public key from stored private key
 		privPEM, ok := existing.Data[secretKey]
@@ -333,7 +333,7 @@ func (r *UserReconciler) ensureSSHKeypair(ctx context.Context, user *forgev1alph
 	secret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      ref.Name,
-			Namespace: clients.OperatorNamespace(),
+			Namespace: user.Namespace,
 			Labels: map[string]string{
 				"app.kubernetes.io/managed-by": "forge-operator",
 				"forge.metapatrol.com/user":    user.Spec.Username,
@@ -364,7 +364,7 @@ func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgev1alpha
 	}
 
 	secretName := user.Spec.Credentials.SecretRef
-	ns := clients.OperatorNamespace()
+	ns := user.Namespace
 
 	// Check if Secret already exists
 	var existing corev1.Secret
@@ -450,7 +450,7 @@ func (r *UserReconciler) ensureForgejoPAT(
 	}
 
 	secretName, secretKey := resolveForgejoTokenTarget(user)
-	ns := clients.OperatorNamespace()
+	ns := user.Namespace
 
 	scopes := user.Spec.ForgejoToken.Scopes
 	if len(scopes) == 0 {

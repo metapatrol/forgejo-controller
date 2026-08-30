@@ -23,7 +23,7 @@ func toUnstructured(t *testing.T, obj runtime.Object) map[string]any {
 // to recognise all of them or describe would quietly miss references.
 func TestCollectSecretRefsFindsEveryShape(t *testing.T) {
 	user := &forgev1alpha1.User{
-		ObjectMeta: metav1.ObjectMeta{Name: "automation"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "automation"},
 		Spec: forgev1alpha1.UserSpec{
 			Username:    "automation",
 			Credentials: &forgev1alpha1.CredentialsSecretSpec{SecretRef: "automation-credentials"},
@@ -63,7 +63,7 @@ func TestDescribeShowsConditionsSecretKeysAndRelatives(t *testing.T) {
 		Message: "application in sync", LastTransitionTime: metav1.Now(),
 	}}
 	user := &forgev1alpha1.User{
-		ObjectMeta: metav1.ObjectMeta{Name: "automation"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "automation"},
 		Spec:       forgev1alpha1.UserSpec{Username: "automation", ServiceAccount: true},
 		Status:     forgev1alpha1.UserStatus{Phase: "Ready"},
 	}
@@ -107,7 +107,7 @@ func TestDescribeSecretRefsNeverReadsValues(t *testing.T) {
 		Data:       map[string][]byte{"token": []byte("never-print-me")},
 	}
 	user := &forgev1alpha1.User{
-		ObjectMeta: metav1.ObjectMeta{Name: "automation"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "automation"},
 		Spec: forgev1alpha1.UserSpec{
 			Username: "automation",
 			ForgejoToken: &forgev1alpha1.ForgejoTokenSpec{
@@ -130,7 +130,7 @@ func TestDescribeSecretRefsNeverReadsValues(t *testing.T) {
 // walk has to recognise the suffix, not just the exact field name.
 func TestCollectSecretRefsPicksUpGeneratedSecretNames(t *testing.T) {
 	user := &forgev1alpha1.User{
-		ObjectMeta: metav1.ObjectMeta{Name: "automation"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "automation"},
 		Spec:       forgev1alpha1.UserSpec{Username: "automation"},
 		Status: forgev1alpha1.UserStatus{
 			ForgejoTokenSecretName: "automation-forgejo-token",

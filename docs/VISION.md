@@ -52,7 +52,7 @@ The forge-operator manages resources across two external systems:
 
 ### Forgejo Root Config
 
-- **Forgejo** (`Forgejo`) — the singleton root config CR. Holds connection details (URLs,
+- **Forgejo** (`Forgejo`) — the instance CR, one per Forgejo. Holds connection details (URLs,
   admin credentials) for Forgejo. All other CRDs depend on it.
 
 ### Identity & Membership
@@ -90,7 +90,7 @@ reduces operational complexity and makes deployment straightforward (one Helm ch
 
 ### Cluster-Scoped CRDs
 
-Most forge resources are cluster-scoped. Forgejo users, organizations, teams, and
+Most forge resources are namespaced. Forgejo users, organizations, teams, and
 repositories are not namespace-specific — they represent global platform constructs.
 CI secret CRDs are namespace-scoped to support multi-tenant secret management.
 

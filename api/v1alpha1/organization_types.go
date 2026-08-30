@@ -18,6 +18,9 @@ const (
 
 // OrganizationSpec defines the desired state of a Forgejo organization.
 type OrganizationSpec struct {
+	// ForgejoRef names the instance this resource belongs to.
+	ForgejoRef ForgejoRef `json:"forgejoRef"`
+
 	// DisplayName is the human-readable name of the organization.
 	// +optional
 	DisplayName string `json:"displayName,omitempty"`
@@ -57,7 +60,6 @@ type OrganizationStatus struct {
 }
 
 // +kubebuilder:object:root=true
-// +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Visibility",type=string,JSONPath=`.spec.visibility`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`

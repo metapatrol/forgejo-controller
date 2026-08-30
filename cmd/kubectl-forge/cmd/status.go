@@ -59,7 +59,7 @@ warning instead of failing the command.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
-				snap, err := fetchSnapshot(ctx, c)
+				snap, err := fetchSnapshot(ctx, c, o.inNamespace())
 				if err != nil {
 					return err
 				}

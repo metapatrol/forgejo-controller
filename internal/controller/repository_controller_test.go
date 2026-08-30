@@ -23,7 +23,7 @@ import (
 // reconcileRepoTwice calls Reconcile twice: first to add the finalizer, then to do real work.
 func reconcileRepoTwice(t *testing.T, r *RepositoryReconciler, name string) (ctrl.Result, error) {
 	t.Helper()
-	req := ctrl.Request{NamespacedName: types.NamespacedName{Name: name}}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: name}}
 	_, err := r.Reconcile(context.Background(), req)
 	require.NoError(t, err, "first reconcile (add finalizer) should not error")
 	return r.Reconcile(context.Background(), req)
@@ -31,15 +31,15 @@ func reconcileRepoTwice(t *testing.T, r *RepositoryReconciler, name string) (ctr
 
 func TestRepositoryReconciler_NoCIHappy(t *testing.T) {
 	repo := &forgev1alpha1.Repository{
-		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
-		Spec: forgev1alpha1.RepositorySpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "my-repo"},
+		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
 			OwnerRef:    forgev1alpha1.OwnerRef{Name: "test-org"},
 			Description: "A test repo",
 			Private:     false,
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{
@@ -59,20 +59,20 @@ func TestRepositoryReconciler_NoCIHappy(t *testing.T) {
 	assert.Equal(t, ctrl.Result{}, result)
 	assert.True(t, fj.Called.EnsureRepoCalled)
 	var updated forgev1alpha1.Repository
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
 }
 
 func TestRepositoryReconciler_FinalizerAdded(t *testing.T) {
 	repo := &forgev1alpha1.Repository{
-		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
-		Spec: forgev1alpha1.RepositorySpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "my-repo"},
+		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
 			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{}
 	store := newStore(fj)
@@ -83,33 +83,34 @@ func TestRepositoryReconciler_FinalizerAdded(t *testing.T) {
 		Clients: store,
 	}
 	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "my-repo"},
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "my-repo"},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{Requeue: true}, result)
 	assert.False(t, fj.Called.EnsureRepoCalled, "EnsureRepo should not be called on first reconcile")
 
 	var updated forgev1alpha1.Repository
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated))
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
 }
 
 func TestRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
 	repo := &forgev1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
+			Namespace:  testNamespace,
 			Name:       "my-repo",
 			Finalizers: []string{forgeFinalizerName},
 			DeletionTimestamp: &metav1.Time{
 				Time: time.Now(),
 			},
 		},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
 			OwnerRef:       forgev1alpha1.OwnerRef{Name: "test-org"},
 			DeletionPolicy: forgev1alpha1.DeletionPolicyDelete,
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{}
 	store := newStore(fj)
@@ -120,7 +121,7 @@ func TestRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
 		Clients: store,
 	}
 	_, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "my-repo"},
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "my-repo"},
 	})
 	require.NoError(t, err)
 
@@ -129,7 +130,7 @@ func TestRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
 	assert.Equal(t, "my-repo", fj.Called.DeleteRepoCalled[0].Repo)
 
 	var updated forgev1alpha1.Repository
-	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated)
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
 		"finalizer should be removed after deletion")
 }
@@ -137,19 +138,20 @@ func TestRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
 func TestRepositoryReconciler_DeletionPolicyRetain(t *testing.T) {
 	repo := &forgev1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
+			Namespace:  testNamespace,
 			Name:       "my-repo",
 			Finalizers: []string{forgeFinalizerName},
 			DeletionTimestamp: &metav1.Time{
 				Time: time.Now(),
 			},
 		},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
 			OwnerRef:       forgev1alpha1.OwnerRef{Name: "test-org"},
 			DeletionPolicy: forgev1alpha1.DeletionPolicyRetain,
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{}
 	store := newStore(fj)
@@ -160,27 +162,27 @@ func TestRepositoryReconciler_DeletionPolicyRetain(t *testing.T) {
 		Clients: store,
 	}
 	_, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "my-repo"},
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "my-repo"},
 	})
 	require.NoError(t, err)
 
 	assert.Empty(t, fj.Called.DeleteRepoCalled, "DeleteRepo should not be called when DeletionPolicy=Retain")
 
 	var updated forgev1alpha1.Repository
-	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated)
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
 		"finalizer should be removed after deletion")
 }
 
 func TestRepositoryReconciler_ForgejoError(t *testing.T) {
 	repo := &forgev1alpha1.Repository{
-		ObjectMeta: metav1.ObjectMeta{Name: "err-repo"},
-		Spec: forgev1alpha1.RepositorySpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "err-repo"},
+		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
 			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{Error: errors.New("forgejo error")},
@@ -198,7 +200,7 @@ func TestRepositoryReconciler_ForgejoError(t *testing.T) {
 	assert.Greater(t, result.RequeueAfter, requeueNotReady, "backoff should be > requeueNotReady")
 
 	var updated forgev1alpha1.Repository
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "err-repo"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "err-repo"}, &updated))
 	assert.Equal(t, phaseError, updated.Status.Phase)
 	assert.Greater(t, updated.Status.RetryCount, 0, "RetryCount should be incremented on error")
 	assert.NotEmpty(t, updated.Status.LastError, "LastError should be set on error")
@@ -206,13 +208,13 @@ func TestRepositoryReconciler_ForgejoError(t *testing.T) {
 
 func TestRepositoryReconciler_ClientsNotReady(t *testing.T) {
 	repo := &forgev1alpha1.Repository{
-		ObjectMeta: metav1.ObjectMeta{Name: "pending-repo"},
-		Spec: forgev1alpha1.RepositorySpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "pending-repo"},
+		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
 			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	store := clients.NewStore()
 
@@ -231,13 +233,13 @@ func TestRepositoryReconciler_ClientsNotReady(t *testing.T) {
 // repository switched on by hand in the web UI keeps working.
 func TestRepositoryReconciler_ActionsUnsetLeavesUnitAlone(t *testing.T) {
 	repo := &forgev1alpha1.Repository{
-		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
-		Spec: forgev1alpha1.RepositorySpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "my-repo"},
+		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
 			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{
@@ -254,20 +256,20 @@ func TestRepositoryReconciler_ActionsUnsetLeavesUnitAlone(t *testing.T) {
 	assert.Nil(t, fj.Called.EnsureRepoSpec.HasActions, "unmanaged unit must be passed as nil")
 
 	var updated forgev1alpha1.Repository
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated))
 	assert.True(t, updated.Status.ActionsEnabled, "observed unit state is reported even when unmanaged")
 }
 
 func TestRepositoryReconciler_ActionsEnabled(t *testing.T) {
 	repo := &forgev1alpha1.Repository{
-		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
-		Spec: forgev1alpha1.RepositorySpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "my-repo"},
+		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
 			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
 			Actions:  &forgev1alpha1.RepositoryActionsSpec{Enabled: true},
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{
@@ -284,21 +286,21 @@ func TestRepositoryReconciler_ActionsEnabled(t *testing.T) {
 	assert.True(t, *fj.Called.EnsureRepoSpec.HasActions)
 
 	var updated forgev1alpha1.Repository
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated))
 	assert.True(t, updated.Status.ActionsEnabled)
 }
 
 // Enabled: false is an instruction to switch the unit off, not to stop managing it.
 func TestRepositoryReconciler_ActionsDisabled(t *testing.T) {
 	repo := &forgev1alpha1.Repository{
-		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
-		Spec: forgev1alpha1.RepositorySpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "my-repo"},
+		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
 			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
 			Actions:  &forgev1alpha1.RepositoryActionsSpec{Enabled: false},
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Name: "test-org"}},
+		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{
@@ -315,6 +317,6 @@ func TestRepositoryReconciler_ActionsDisabled(t *testing.T) {
 	assert.False(t, *fj.Called.EnsureRepoSpec.HasActions)
 
 	var updated forgev1alpha1.Repository
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "my-repo"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated))
 	assert.False(t, updated.Status.ActionsEnabled)
 }

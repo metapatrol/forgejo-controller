@@ -24,7 +24,7 @@ func TestFetchSnapshotReturnsWarningsInAStableOrder(t *testing.T) {
 	}
 	c := fake.NewClientBuilder().
 		WithScheme(newScheme()).
-		WithObjects(&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Name: "platform"}}).
+		WithObjects(&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "platform"}}).
 		WithInterceptorFuncs(interceptor.Funcs{
 			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
 				kind := list.GetObjectKind().GroupVersionKind().Kind

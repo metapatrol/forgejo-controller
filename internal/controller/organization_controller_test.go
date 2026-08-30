@@ -36,14 +36,14 @@ func newFakeClient(objs ...client.Object) client.Client {
 
 func newStore(fg *mocks.ForgejoMock) *clients.Store {
 	s := clients.NewStore()
-	s.SetForTest(fg)
+	s.SetForTest(testForgejoKey, fg)
 	return s
 }
 
 // reconcileTwice calls Reconcile twice: first to add the finalizer, then to do real work.
 func reconcileOrgTwice(t *testing.T, r *OrganizationReconciler, name string) (ctrl.Result, error) {
 	t.Helper()
-	req := ctrl.Request{NamespacedName: types.NamespacedName{Name: name}}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: name}}
 	// First call: adds finalizer
 	_, err := r.Reconcile(context.Background(), req)
 	require.NoError(t, err, "first reconcile (add finalizer) should not error")
@@ -53,8 +53,8 @@ func reconcileOrgTwice(t *testing.T, r *OrganizationReconciler, name string) (ct
 
 func TestOrganizationReconciler_Happy(t *testing.T) {
 	org := &forgev1alpha1.Organization{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-org"},
-		Spec: forgev1alpha1.OrganizationSpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
+		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef(),
 			DisplayName: "Test Org",
 			Visibility:  "public",
 		},
@@ -77,7 +77,7 @@ func TestOrganizationReconciler_Happy(t *testing.T) {
 
 	// Verify status was updated
 	var updated forgev1alpha1.Organization
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-org"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "test-org"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
 	// Finalizer should be present
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
@@ -85,8 +85,8 @@ func TestOrganizationReconciler_Happy(t *testing.T) {
 
 func TestOrganizationReconciler_FinalizerAdded(t *testing.T) {
 	org := &forgev1alpha1.Organization{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-org"},
-		Spec:       forgev1alpha1.OrganizationSpec{DisplayName: "Test Org"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
+		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef(), DisplayName: "Test Org"},
 	}
 	fakeClient := newFakeClient(org)
 	fj := &mocks.ForgejoMock{}
@@ -100,27 +100,28 @@ func TestOrganizationReconciler_FinalizerAdded(t *testing.T) {
 
 	// First call should add the finalizer and return early
 	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "test-org"},
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "test-org"},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{Requeue: true}, result)
 	assert.False(t, fj.Called.EnsureOrgCalled, "EnsureOrg should not be called on first reconcile")
 
 	var updated forgev1alpha1.Organization
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-org"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "test-org"}, &updated))
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
 }
 
 func TestOrganizationReconciler_DeletionPolicyDelete(t *testing.T) {
 	org := &forgev1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{
+			Namespace:  testNamespace,
 			Name:       "test-org",
 			Finalizers: []string{forgeFinalizerName},
 			DeletionTimestamp: &metav1.Time{
 				Time: time.Now(),
 			},
 		},
-		Spec: forgev1alpha1.OrganizationSpec{
+		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef(),
 			DisplayName:    "Test Org",
 			DeletionPolicy: forgev1alpha1.DeletionPolicyDelete,
 		},
@@ -135,7 +136,7 @@ func TestOrganizationReconciler_DeletionPolicyDelete(t *testing.T) {
 		Clients: store,
 	}
 	_, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "test-org"},
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "test-org"},
 	})
 	require.NoError(t, err)
 
@@ -144,7 +145,7 @@ func TestOrganizationReconciler_DeletionPolicyDelete(t *testing.T) {
 
 	// Object is deleted by the fake client once all finalizers are removed
 	var updated forgev1alpha1.Organization
-	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-org"}, &updated)
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "test-org"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
 		"finalizer should be removed after deletion")
 }
@@ -152,13 +153,14 @@ func TestOrganizationReconciler_DeletionPolicyDelete(t *testing.T) {
 func TestOrganizationReconciler_DeletionPolicyRetain(t *testing.T) {
 	org := &forgev1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{
+			Namespace:  testNamespace,
 			Name:       "test-org",
 			Finalizers: []string{forgeFinalizerName},
 			DeletionTimestamp: &metav1.Time{
 				Time: time.Now(),
 			},
 		},
-		Spec: forgev1alpha1.OrganizationSpec{
+		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef(),
 			DisplayName:    "Test Org",
 			DeletionPolicy: forgev1alpha1.DeletionPolicyRetain,
 		},
@@ -173,7 +175,7 @@ func TestOrganizationReconciler_DeletionPolicyRetain(t *testing.T) {
 		Clients: store,
 	}
 	_, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "test-org"},
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "test-org"},
 	})
 	require.NoError(t, err)
 
@@ -182,15 +184,15 @@ func TestOrganizationReconciler_DeletionPolicyRetain(t *testing.T) {
 
 	// Object is deleted by the fake client once all finalizers are removed
 	var updated forgev1alpha1.Organization
-	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-org"}, &updated)
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "test-org"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
 		"finalizer should be removed after deletion")
 }
 
 func TestOrganizationReconciler_ForgejoError(t *testing.T) {
 	org := &forgev1alpha1.Organization{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-org"},
-		Spec: forgev1alpha1.OrganizationSpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
+		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef(),
 			DisplayName: "Test Org",
 			Visibility:  "public",
 		},
@@ -212,7 +214,7 @@ func TestOrganizationReconciler_ForgejoError(t *testing.T) {
 	assert.Greater(t, result.RequeueAfter, requeueNotReady, "backoff should be > requeueNotReady")
 
 	var updated forgev1alpha1.Organization
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-org"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "test-org"}, &updated))
 	assert.Equal(t, phaseError, updated.Status.Phase)
 	assert.Greater(t, updated.Status.RetryCount, 0, "RetryCount should be incremented on error")
 	assert.NotEmpty(t, updated.Status.LastError, "LastError should be set on error")
@@ -220,8 +222,8 @@ func TestOrganizationReconciler_ForgejoError(t *testing.T) {
 
 func TestOrganizationReconciler_ClientsNotReady(t *testing.T) {
 	org := &forgev1alpha1.Organization{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-org"},
-		Spec:       forgev1alpha1.OrganizationSpec{DisplayName: "Test Org"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
+		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef(), DisplayName: "Test Org"},
 	}
 	fakeClient := newFakeClient(org)
 	// empty store — not ready

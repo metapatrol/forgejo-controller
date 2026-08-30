@@ -52,7 +52,7 @@ type ForgejoStatus struct {
 // +kubebuilder:object:root=true
 // The plural has to be spelled out: the default pluraliser turns Forgejo into
 // "forgejoes".
-// +kubebuilder:resource:scope=Cluster,path=forgejos
+// +kubebuilder:resource:path=forgejos
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`

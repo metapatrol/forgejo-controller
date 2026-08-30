@@ -42,6 +42,7 @@ func TestStateOfReportsTerminatingWhileDeleting(t *testing.T) {
 	now := metav1.Now()
 	org := &forgev1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{
+			Namespace:         testNamespace,
 			Name:              "going",
 			DeletionTimestamp: &now,
 			Finalizers:        []string{"forgejo.metapatrol.local/finalizer"},

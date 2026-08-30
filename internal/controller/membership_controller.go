@@ -61,7 +61,7 @@ func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 
 	// Look up User by userRef
 	var user forgev1alpha1.User
-	if err := r.Get(ctx, client.ObjectKey{Name: member.Spec.UserRef}, &user); err != nil {
+	if err := r.Get(ctx, client.ObjectKey{Namespace: member.Namespace, Name: member.Spec.UserRef}, &user); err != nil {
 		if apierrors.IsNotFound(err) {
 			logger.Info("User not found, waiting", "userRef", member.Spec.UserRef)
 			if statusErr := r.setStatus(ctx, &member, phaseWaiting, fmt.Sprintf("waiting for User %q to be created", member.Spec.UserRef)); statusErr != nil {
@@ -83,7 +83,7 @@ func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{RequeueAfter: requeueBackoff(member.Status.RetryCount)}, nil
 	}
 
-	forgeClient, err := r.Clients.Forgejo()
+	forgeClient, err := r.Clients.Forgejo(boundTo(member.Spec.ForgejoRef, member.Namespace))
 	if err != nil {
 		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
@@ -161,7 +161,7 @@ func (r *MembershipReconciler) handleMemberDeletion(ctx context.Context, member 
 			// Resolve User to get the Forgejo username.
 			var user forgev1alpha1.User
 			username := ""
-			if err := r.Get(ctx, client.ObjectKey{Name: member.Spec.UserRef}, &user); err == nil {
+			if err := r.Get(ctx, client.ObjectKey{Namespace: member.Namespace, Name: member.Spec.UserRef}, &user); err == nil {
 				username = user.Spec.Username
 			} else {
 				logger.Info("User not found during deletion, skipping team membership removal",
@@ -169,7 +169,7 @@ func (r *MembershipReconciler) handleMemberDeletion(ctx context.Context, member 
 			}
 
 			if username != "" {
-				fc, err := r.Clients.Forgejo()
+				fc, err := r.Clients.Forgejo(boundTo(member.Spec.ForgejoRef, member.Namespace))
 				if err == nil {
 					if rmErr := fc.RemoveMembershipship(ctx, member.Spec.OrganizationRef, member.Spec.Team, username); rmErr != nil {
 						logger.Error(rmErr, "failed to remove Forgejo team membership, continuing with finalizer removal",

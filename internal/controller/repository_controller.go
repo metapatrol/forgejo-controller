@@ -58,7 +58,7 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	forgeClient, err := r.Clients.Forgejo()
+	forgeClient, err := r.Clients.Forgejo(boundTo(repo.Spec.ForgejoRef, repo.Namespace))
 	if err != nil {
 		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
@@ -150,7 +150,7 @@ func (r *RepositoryReconciler) handleRepoDeletion(ctx context.Context, repo *for
 
 	if controllerutil.ContainsFinalizer(repo, forgeFinalizerName) {
 		if repo.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
-			fc, err := r.Clients.Forgejo()
+			fc, err := r.Clients.Forgejo(boundTo(repo.Spec.ForgejoRef, repo.Namespace))
 			if err == nil {
 				if delErr := fc.DeleteRepo(ctx, repo.Spec.OwnerRef.Name, repo.Name); delErr != nil {
 					logger.Error(delErr, "failed to delete Forgejo repository, continuing with finalizer removal", "repo", repo.Name, "org", repo.Spec.OwnerRef.Name)
@@ -219,7 +219,7 @@ func (r *RepositoryReconciler) resolveOwnerRef(ctx context.Context, repo *forgev
 
 	if ref.Kind == "User" {
 		var user forgev1alpha1.User
-		if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &user); err != nil {
+		if err := r.Get(ctx, client.ObjectKey{Namespace: repo.Namespace, Name: ref.Name}, &user); err != nil {
 			return "", false, err
 		}
 		return user.Spec.Username, true, nil
@@ -227,7 +227,7 @@ func (r *RepositoryReconciler) resolveOwnerRef(ctx context.Context, repo *forgev
 
 	if ref.Kind == "Organization" {
 		var org forgev1alpha1.Organization
-		if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &org); err != nil {
+		if err := r.Get(ctx, client.ObjectKey{Namespace: repo.Namespace, Name: ref.Name}, &org); err != nil {
 			return "", false, err
 		}
 		return org.Name, false, nil
@@ -235,12 +235,12 @@ func (r *RepositoryReconciler) resolveOwnerRef(ctx context.Context, repo *forgev
 
 	// Auto-lookup: Organization first, then User
 	var org forgev1alpha1.Organization
-	if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &org); err == nil {
+	if err := r.Get(ctx, client.ObjectKey{Namespace: repo.Namespace, Name: ref.Name}, &org); err == nil {
 		return org.Name, false, nil
 	}
 
 	var user forgev1alpha1.User
-	if err := r.Get(ctx, client.ObjectKey{Name: ref.Name}, &user); err != nil {
+	if err := r.Get(ctx, client.ObjectKey{Namespace: repo.Namespace, Name: ref.Name}, &user); err != nil {
 		return "", false, err
 	}
 	return user.Spec.Username, true, nil
@@ -255,7 +255,7 @@ func (r *RepositoryReconciler) syncCollaborators(ctx context.Context, repo *forg
 	for _, c := range repo.Spec.Collaborators {
 		// Resolve User to get the Forgejo username
 		var user forgev1alpha1.User
-		if err := r.Get(ctx, client.ObjectKey{Name: c.UserRef}, &user); err != nil {
+		if err := r.Get(ctx, client.ObjectKey{Namespace: repo.Namespace, Name: c.UserRef}, &user); err != nil {
 			if apierrors.IsNotFound(err) {
 				logger.Info("User not found, skipping collaborator", "userRef", c.UserRef)
 				continue

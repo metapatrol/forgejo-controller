@@ -15,6 +15,9 @@ import (
 // updates the application when the spec actually drifts from what Forgejo holds,
 // or when the Secret has gone missing — a steady-state reconcile never rotates.
 type OAuthApplicationSpec struct {
+	// ForgejoRef names the instance this resource belongs to.
+	ForgejoRef ForgejoRef `json:"forgejoRef"`
+
 	// Name is the application name as shown in Forgejo. Defaults to metadata.name.
 	//
 	// Forgejo does not enforce unique application names, but the operator adopts
@@ -226,7 +229,6 @@ type OAuthApplicationStatus struct {
 }
 
 // +kubebuilder:object:root=true
-// +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Owner",type=string,JSONPath=`.status.owner`
 // +kubebuilder:printcolumn:name="ClientID",type=string,JSONPath=`.status.clientID`

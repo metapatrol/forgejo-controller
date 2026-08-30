@@ -60,13 +60,13 @@ to authenticate until it reloads.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
 				var app forgev1alpha1.OAuthApplication
-				if err := c.Get(ctx, types.NamespacedName{Name: args[0]}, &app); err != nil {
+				if err := c.Get(ctx, types.NamespacedName{Namespace: o.namespaceOrDefault(), Name: args[0]}, &app); err != nil {
 					if apierrors.IsNotFound(err) {
 						return fmt.Errorf("OAuthApplication %q not found", args[0])
 					}
 					return err
 				}
-				ns, name, _ := resolveSecretTarget(&app, o.operatorNamespace(ctx, c))
+				ns, name, _ := resolveSecretTarget(&app, app.Namespace)
 
 				consequence := fmt.Sprintf(
 					"This deletes Secret %s/%s. The operator will issue a new client secret for\n"+
@@ -96,7 +96,7 @@ value.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
 				var user forgev1alpha1.User
-				if err := c.Get(ctx, types.NamespacedName{Name: args[0]}, &user); err != nil {
+				if err := c.Get(ctx, types.NamespacedName{Namespace: o.namespaceOrDefault(), Name: args[0]}, &user); err != nil {
 					if apierrors.IsNotFound(err) {
 						return fmt.Errorf("no User %q", args[0])
 					}
@@ -110,7 +110,7 @@ value.`,
 				if ref := user.Spec.ForgejoToken.SecretRef; ref != nil && ref.Name != "" {
 					name = ref.Name
 				}
-				ns := o.operatorNamespace(ctx, c)
+				ns := user.Namespace
 
 				consequence := fmt.Sprintf(
 					"This deletes Secret %s/%s. The operator will revoke the current Forgejo token\n"+

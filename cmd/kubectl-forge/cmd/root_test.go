@@ -2,16 +2,13 @@ package cmd
 
 import (
 	"bytes"
-	"context"
 	"os"
 	"testing"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func TestNewRootCommandWiresEverySubcommand(t *testing.T) {
@@ -78,34 +75,15 @@ var (
 	corev1GV = corev1.SchemeGroupVersion
 )
 
-// The kubeconfig's namespace is meaningless here — every CRD is cluster-scoped —
-// so the operator's own Deployment decides where its Secrets are looked up.
-func TestOperatorNamespaceFollowsTheOperatorsDeployment(t *testing.T) {
-	deployment := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
-		Name:      "forge-operator-forge-operator",
-		Namespace: "forgejo-ops",
-		Labels:    map[string]string{"app.kubernetes.io/name": operatorNamespaceLabel},
-	}}
+// --all-namespaces beats --namespace, and --namespace beats the kubeconfig.
+// The operator's own namespace no longer enters into it: every Secret is looked
+// up beside the resource that names it.
+func TestNamespaceSelection(t *testing.T) {
+	o, _ := newTestOptions()
 
-	o, c := newTestOptions(deployment)
-	o.namespace = ""
-	assert.Equal(t, "forgejo-ops", o.operatorNamespace(context.Background(), c))
-}
+	o.namespace = "games"
+	assert.Equal(t, "games", o.namespaceOrDefault())
 
-func TestOperatorNamespaceFallsBackToTheChartDefault(t *testing.T) {
-	o, c := newTestOptions()
-	o.namespace = ""
-	assert.Equal(t, defaultOperatorNamespace, o.operatorNamespace(context.Background(), c))
-}
-
-func TestOperatorNamespaceHonoursTheFlag(t *testing.T) {
-	deployment := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
-		Name:      "forge-operator-forge-operator",
-		Namespace: "forgejo-ops",
-		Labels:    map[string]string{"app.kubernetes.io/name": operatorNamespaceLabel},
-	}}
-
-	o, c := newTestOptions(deployment)
-	o.namespace = "explicit"
-	assert.Equal(t, "explicit", o.operatorNamespace(context.Background(), c))
+	o.allNamespaces = true
+	assert.Equal(t, "", o.namespaceOrDefault(), "all-namespaces lists across every namespace")
 }

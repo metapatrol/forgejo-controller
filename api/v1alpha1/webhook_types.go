@@ -7,6 +7,9 @@ import (
 
 // WebhookSpec defines the desired state of a Forgejo webhook.
 type WebhookSpec struct {
+	// ForgejoRef names the instance this resource belongs to.
+	ForgejoRef ForgejoRef `json:"forgejoRef"`
+
 	// OwnerRef identifies the org that owns this webhook (for org-level webhooks).
 	// Mutually exclusive with RepositoryRef.
 	// +optional
@@ -69,7 +72,6 @@ type WebhookStatus struct {
 }
 
 // +kubebuilder:object:root=true
-// +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="URL",type=string,JSONPath=`.spec.url`
 // +kubebuilder:printcolumn:name="Active",type=boolean,JSONPath=`.spec.active`

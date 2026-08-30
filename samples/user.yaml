@@ -8,6 +8,9 @@ kind: User
 metadata:
   name: alice
 spec:
+  # The instance this belongs to. Namespace defaults to this resource's own.
+  forgejoRef:
+    name: default
   username: alice
   email: alice@example.com
   fullName: Alice Smith
@@ -27,6 +30,9 @@ kind: User
 metadata:
   name: ci-bot
 spec:
+  # The instance this belongs to. Namespace defaults to this resource's own.
+  forgejoRef:
+    name: default
   username: ci-bot
   email: ci-bot@example.com
   fullName: CI Bot
@@ -47,6 +53,9 @@ kind: User
 metadata:
   name: readonly-bot
 spec:
+  # The instance this belongs to. Namespace defaults to this resource's own.
+  forgejoRef:
+    name: default
   username: readonly-bot
   email: readonly-bot@example.com
   serviceAccount: true
@@ -75,6 +84,9 @@ kind: User
 metadata:
   name: admin-bot
 spec:
+  # The instance this belongs to. Namespace defaults to this resource's own.
+  forgejoRef:
+    name: default
   username: admin-bot
   email: admin-bot@example.com
   serviceAccount: true

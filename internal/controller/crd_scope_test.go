@@ -22,20 +22,24 @@ type crdManifest struct {
 }
 
 // TestCRDScopes verifies that every CRD in the Helm chart has the expected scope.
-// This prevents accidental scope regressions (e.g. cluster-scoped CRD changed to Namespaced).
+//
+// Scope is immutable on a CRD — the API server rejects a change, and so does the
+// replace that Helm's CreateReplace policy performs. A scope regression is
+// therefore not a thing that gets fixed by the next release; it needs the CRDs
+// deleted by hand on every cluster that has them.
 func TestCRDScopes(t *testing.T) {
 	// Expected scope for each CRD (keyed by CRD filename prefix).
 	expected := map[string]string{
-		"forge.metapatrol.com_forgejos":          "Cluster",
-		"forge.metapatrol.com_users":             "Cluster",
-		"forge.metapatrol.com_memberships":       "Cluster",
-		"forge.metapatrol.com_organizations":     "Cluster",
-		"forge.metapatrol.com_teams":             "Cluster",
-		"forge.metapatrol.com_repositories":      "Cluster",
-		"forge.metapatrol.com_webhooks":          "Cluster",
-		"forge.metapatrol.com_actionsecrets":     "Cluster",
-		"forge.metapatrol.com_actionvariables":   "Cluster",
-		"forge.metapatrol.com_oauthapplications": "Cluster",
+		"forge.metapatrol.com_forgejos":          "Namespaced",
+		"forge.metapatrol.com_users":             "Namespaced",
+		"forge.metapatrol.com_memberships":       "Namespaced",
+		"forge.metapatrol.com_organizations":     "Namespaced",
+		"forge.metapatrol.com_teams":             "Namespaced",
+		"forge.metapatrol.com_repositories":      "Namespaced",
+		"forge.metapatrol.com_webhooks":          "Namespaced",
+		"forge.metapatrol.com_actionsecrets":     "Namespaced",
+		"forge.metapatrol.com_actionvariables":   "Namespaced",
+		"forge.metapatrol.com_oauthapplications": "Namespaced",
 	}
 
 	crdDir := filepath.Join("..", "..", "charts", "forge-operator", "crds")

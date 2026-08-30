@@ -60,7 +60,7 @@ func (r *TeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	forgeClient, err := r.Clients.Forgejo()
+	forgeClient, err := r.Clients.Forgejo(boundTo(team.Spec.ForgejoRef, team.Namespace))
 	if err != nil {
 		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
@@ -100,7 +100,7 @@ func (r *TeamReconciler) handleTeamDeletion(ctx context.Context, team *forgev1al
 
 	if controllerutil.ContainsFinalizer(team, forgeFinalizerName) {
 		if team.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
-			fc, err := r.Clients.Forgejo()
+			fc, err := r.Clients.Forgejo(boundTo(team.Spec.ForgejoRef, team.Namespace))
 			if err == nil {
 				if delErr := fc.DeleteTeam(ctx, team.Spec.OrganizationRef, team.TeamName()); delErr != nil {
 					logger.Error(delErr, "failed to delete Forgejo team, continuing with finalizer removal", "team", team.TeamName(), "org", team.Spec.OrganizationRef)

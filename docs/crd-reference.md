@@ -1,6 +1,6 @@
 # CRD Reference — forge-operator
 
-All CRDs belong to the API group `forge.metapatrol.com/v1alpha1`. All are cluster-scoped.
+All CRDs belong to the API group `forge.metapatrol.com/v1alpha1`. All are namespaced.
 
 ---
 

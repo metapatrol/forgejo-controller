@@ -84,7 +84,7 @@ func TestRotateExplainsAnAlreadyMissingSecret(t *testing.T) {
 
 func TestRotateForgejoTokenNeedsATokenToRotate(t *testing.T) {
 	user := &forgev1alpha1.User{
-		ObjectMeta: metav1.ObjectMeta{Name: "denis"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "denis"},
 		Spec:       forgev1alpha1.UserSpec{Username: "denis"},
 	}
 
@@ -95,7 +95,7 @@ func TestRotateForgejoTokenNeedsATokenToRotate(t *testing.T) {
 
 func TestRotateForgejoTokenUsesTheOperatorsNamingConvention(t *testing.T) {
 	user := &forgev1alpha1.User{
-		ObjectMeta: metav1.ObjectMeta{Name: "automation"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "automation"},
 		Spec: forgev1alpha1.UserSpec{
 			Username:       "automation",
 			ServiceAccount: true,

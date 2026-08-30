@@ -7,6 +7,9 @@ kind: ActionVariable
 metadata:
   name: forge-build-config
 spec:
+  # The instance this belongs to. Namespace defaults to this resource's own.
+  forgejoRef:
+    name: default
   scopes:
     - organizationRef: platform
     - organizationRef: games

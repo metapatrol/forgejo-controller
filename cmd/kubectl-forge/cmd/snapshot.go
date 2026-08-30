@@ -39,7 +39,7 @@ type snapshot struct {
 
 // fetchSnapshot lists every forgejo CRD, concurrently. Kinds the caller cannot
 // read are recorded in Warnings and left empty.
-func fetchSnapshot(ctx context.Context, c client.Client) (*snapshot, error) {
+func fetchSnapshot(ctx context.Context, c client.Client, opts ...client.ListOption) (*snapshot, error) {
 	s := &snapshot{}
 	f := newFetcher(ctx, c, s)
 
@@ -82,13 +82,14 @@ type fetcher struct {
 	ctx  context.Context
 	c    client.Client
 	snap *snapshot
+	opts []client.ListOption
 
 	wg sync.WaitGroup
 	mu sync.Mutex
 }
 
-func newFetcher(ctx context.Context, c client.Client, snap *snapshot) *fetcher {
-	return &fetcher{ctx: ctx, c: c, snap: snap}
+func newFetcher(ctx context.Context, c client.Client, snap *snapshot, opts ...client.ListOption) *fetcher {
+	return &fetcher{ctx: ctx, c: c, snap: snap, opts: opts}
 }
 
 // list schedules one kind. The list call itself runs unsynchronised; assign and
@@ -98,7 +99,7 @@ func (f *fetcher) list(kind string, into client.ObjectList, assign func()) {
 	f.wg.Add(1)
 	go func() {
 		defer f.wg.Done()
-		err := f.c.List(f.ctx, into)
+		err := f.c.List(f.ctx, into, f.opts...)
 
 		f.mu.Lock()
 		defer f.mu.Unlock()

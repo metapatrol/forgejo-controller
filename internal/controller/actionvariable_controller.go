@@ -62,7 +62,7 @@ func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		return r.handleActionVariableDeletion(ctx, &fav)
 	}
 
-	forgeClient, err := r.Clients.Forgejo()
+	forgeClient, err := r.Clients.Forgejo(boundTo(fav.Spec.ForgejoRef, fav.Namespace))
 	if err != nil {
 		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
 		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
@@ -78,7 +78,7 @@ func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 
 	// Resolve scopes and values up front so a failure cannot leave a fan-out
 	// half-written across organizations.
-	targets, err := resolveActionScopes(ctx, r.Client, fav.Spec.Scopes)
+	targets, err := resolveActionScopes(ctx, r.Client, fav.Namespace, fav.Spec.Scopes)
 	if err != nil {
 		return r.failActionVariable(ctx, &fav, fmt.Sprintf("resolving scopes: %v", err))
 	}
@@ -181,7 +181,7 @@ func (r *ActionVariableReconciler) handleActionVariableDeletion(
 	}
 
 	if fav.Spec.DeletionPolicy != forgev1alpha1.DeletionPolicyRetain && len(fav.Status.SyncedScopes) > 0 {
-		forgeClient, err := r.Clients.Forgejo()
+		forgeClient, err := r.Clients.Forgejo(boundTo(fav.Spec.ForgejoRef, fav.Namespace))
 		if err != nil {
 			logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",
 				"name", fav.Name)
@@ -226,7 +226,7 @@ func (r *ActionVariableReconciler) resolveVariableEntries(
 		}
 		seen[name] = true
 
-		value, err := resolveVariableValue(ctx, r.Client, entry.Name, entry.Value, entry.ValueFrom)
+		value, err := resolveVariableValue(ctx, r.Client, fav.Namespace, entry.Name, entry.Value, entry.ValueFrom)
 		if err != nil {
 			return nil, fmt.Errorf("resolving variable %q: %w", entry.Name, err)
 		}
@@ -286,12 +286,10 @@ func (r *ActionVariableReconciler) setActionVariableStatus(
 // resources that read from it — a ConfigMap change does not bump the CR's
 // generation, so without this the new value would wait for the resync.
 func (r *ActionVariableReconciler) configMapToActionVariables(ctx context.Context, obj client.Object) []reconcile.Request {
-	if obj.GetNamespace() != clients.OperatorNamespace() {
-		return nil
-	}
-
+	// A ConfigMap can only be read by an ActionVariable in its own namespace, so
+	// the candidates are exactly the ones there.
 	var list forgev1alpha1.ActionVariableList
-	if err := r.List(ctx, &list); err != nil {
+	if err := r.List(ctx, &list, client.InNamespace(obj.GetNamespace())); err != nil {
 		return nil
 	}
 
@@ -305,7 +303,7 @@ func (r *ActionVariableReconciler) configMapToActionVariables(ctx context.Contex
 				continue
 			}
 			requests = append(requests, reconcile.Request{
-				NamespacedName: types.NamespacedName{Name: list.Items[i].Name},
+				NamespacedName: types.NamespacedName{Namespace: list.Items[i].Namespace, Name: list.Items[i].Name},
 			})
 			break
 		}

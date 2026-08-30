@@ -23,7 +23,7 @@ import (
 // reconcileTeamTwice calls Reconcile twice: first to add the finalizer, then to do real work.
 func reconcileTeamTwice(t *testing.T, r *TeamReconciler, name string) (ctrl.Result, error) {
 	t.Helper()
-	req := ctrl.Request{NamespacedName: types.NamespacedName{Name: name}}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: name}}
 	_, err := r.Reconcile(context.Background(), req)
 	require.NoError(t, err, "first reconcile (add finalizer) should not error")
 	return r.Reconcile(context.Background(), req)
@@ -31,8 +31,8 @@ func reconcileTeamTwice(t *testing.T, r *TeamReconciler, name string) (ctrl.Resu
 
 func TestTeamReconciler_Happy(t *testing.T) {
 	team := &forgev1alpha1.Team{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
-		Spec: forgev1alpha1.TeamSpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-team"},
+		Spec: forgev1alpha1.TeamSpec{ForgejoRef: testForgejoRef(),
 			OrganizationRef: "test-org",
 			Permission:      "write",
 		},
@@ -53,7 +53,7 @@ func TestTeamReconciler_Happy(t *testing.T) {
 	assert.True(t, fj.Called.EnsureTeamCalled)
 
 	var updated forgev1alpha1.Team
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-team"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "test-team"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
 }
@@ -63,8 +63,8 @@ func TestTeamReconciler_Happy(t *testing.T) {
 // is authoritatively owned by Membership CRs.
 func TestTeamReconciler_DoesNotTouchMembers(t *testing.T) {
 	team := &forgev1alpha1.Team{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
-		Spec: forgev1alpha1.TeamSpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-team"},
+		Spec: forgev1alpha1.TeamSpec{ForgejoRef: testForgejoRef(),
 			OrganizationRef: "test-org",
 			Permission:      "write",
 		},
@@ -83,8 +83,8 @@ func TestTeamReconciler_DoesNotTouchMembers(t *testing.T) {
 
 func TestTeamReconciler_FinalizerAdded(t *testing.T) {
 	team := &forgev1alpha1.Team{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
-		Spec: forgev1alpha1.TeamSpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-team"},
+		Spec: forgev1alpha1.TeamSpec{ForgejoRef: testForgejoRef(),
 			OrganizationRef: "test-org",
 			Permission:      "read",
 		},
@@ -99,27 +99,28 @@ func TestTeamReconciler_FinalizerAdded(t *testing.T) {
 		Clients: store,
 	}
 	result, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "test-team"},
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "test-team"},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{Requeue: true}, result)
 	assert.False(t, fj.Called.EnsureTeamCalled, "EnsureTeam should not be called on first reconcile")
 
 	var updated forgev1alpha1.Team
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-team"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "test-team"}, &updated))
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
 }
 
 func TestTeamReconciler_DeletionPolicyDelete(t *testing.T) {
 	team := &forgev1alpha1.Team{
 		ObjectMeta: metav1.ObjectMeta{
+			Namespace:  testNamespace,
 			Name:       "test-team",
 			Finalizers: []string{forgeFinalizerName},
 			DeletionTimestamp: &metav1.Time{
 				Time: time.Now(),
 			},
 		},
-		Spec: forgev1alpha1.TeamSpec{
+		Spec: forgev1alpha1.TeamSpec{ForgejoRef: testForgejoRef(),
 			OrganizationRef: "test-org",
 			Permission:      "read",
 			DeletionPolicy:  forgev1alpha1.DeletionPolicyDelete,
@@ -135,7 +136,7 @@ func TestTeamReconciler_DeletionPolicyDelete(t *testing.T) {
 		Clients: store,
 	}
 	_, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "test-team"},
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "test-team"},
 	})
 	require.NoError(t, err)
 
@@ -144,7 +145,7 @@ func TestTeamReconciler_DeletionPolicyDelete(t *testing.T) {
 	assert.Equal(t, "test-team", fj.Called.DeleteTeamCalled[0].Team)
 
 	var updated forgev1alpha1.Team
-	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-team"}, &updated)
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "test-team"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
 		"finalizer should be removed after deletion")
 }
@@ -152,13 +153,14 @@ func TestTeamReconciler_DeletionPolicyDelete(t *testing.T) {
 func TestTeamReconciler_DeletionPolicyRetain(t *testing.T) {
 	team := &forgev1alpha1.Team{
 		ObjectMeta: metav1.ObjectMeta{
+			Namespace:  testNamespace,
 			Name:       "test-team",
 			Finalizers: []string{forgeFinalizerName},
 			DeletionTimestamp: &metav1.Time{
 				Time: time.Now(),
 			},
 		},
-		Spec: forgev1alpha1.TeamSpec{
+		Spec: forgev1alpha1.TeamSpec{ForgejoRef: testForgejoRef(),
 			OrganizationRef: "test-org",
 			Permission:      "read",
 			DeletionPolicy:  forgev1alpha1.DeletionPolicyRetain,
@@ -174,22 +176,22 @@ func TestTeamReconciler_DeletionPolicyRetain(t *testing.T) {
 		Clients: store,
 	}
 	_, err := r.Reconcile(context.Background(), ctrl.Request{
-		NamespacedName: types.NamespacedName{Name: "test-team"},
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "test-team"},
 	})
 	require.NoError(t, err)
 
 	assert.Empty(t, fj.Called.DeleteTeamCalled, "DeleteTeam should not be called when DeletionPolicy=Retain")
 
 	var updated forgev1alpha1.Team
-	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-team"}, &updated)
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "test-team"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
 		"finalizer should be removed after deletion")
 }
 
 func TestTeamReconciler_EnsureTeamError(t *testing.T) {
 	team := &forgev1alpha1.Team{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
-		Spec: forgev1alpha1.TeamSpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-team"},
+		Spec: forgev1alpha1.TeamSpec{ForgejoRef: testForgejoRef(),
 			OrganizationRef: "test-org",
 			Permission:      "write",
 		},
@@ -211,7 +213,7 @@ func TestTeamReconciler_EnsureTeamError(t *testing.T) {
 	assert.Greater(t, result.RequeueAfter, requeueNotReady, "backoff should be > requeueNotReady")
 
 	var updated forgev1alpha1.Team
-	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Name: "test-team"}, &updated))
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "test-team"}, &updated))
 	assert.Equal(t, phaseError, updated.Status.Phase)
 	assert.Greater(t, updated.Status.RetryCount, 0, "RetryCount should be incremented on error")
 	assert.NotEmpty(t, updated.Status.LastError, "LastError should be set on error")
@@ -219,8 +221,8 @@ func TestTeamReconciler_EnsureTeamError(t *testing.T) {
 
 func TestTeamReconciler_SpecNameOverridesMetadataName(t *testing.T) {
 	team := &forgev1alpha1.Team{
-		ObjectMeta: metav1.ObjectMeta{Name: "bots"},
-		Spec: forgev1alpha1.TeamSpec{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "bots"},
+		Spec: forgev1alpha1.TeamSpec{ForgejoRef: testForgejoRef(),
 			Name:            "Bots",
 			OrganizationRef: "bots",
 			Permission:      "admin",
@@ -246,8 +248,8 @@ func TestTeamReconciler_SpecNameOverridesMetadataName(t *testing.T) {
 
 func TestTeamReconciler_ClientsNotReady(t *testing.T) {
 	team := &forgev1alpha1.Team{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-team"},
-		Spec:       forgev1alpha1.TeamSpec{OrganizationRef: "test-org"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-team"},
+		Spec:       forgev1alpha1.TeamSpec{ForgejoRef: testForgejoRef(), OrganizationRef: "test-org"},
 	}
 	fakeClient := newFakeClient(team)
 	store := clients.NewStore()
@@ -268,23 +270,23 @@ func TestTeamReconciler_ClientsNotReady(t *testing.T) {
 func TestTeamReconciler_FindTeamsForOrg(t *testing.T) {
 	teams := []client.Object{
 		&forgev1alpha1.Team{
-			ObjectMeta: metav1.ObjectMeta{Name: "alpha-devs"},
-			Spec:       forgev1alpha1.TeamSpec{OrganizationRef: "alpha", Permission: "write"},
+			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "alpha-devs"},
+			Spec:       forgev1alpha1.TeamSpec{ForgejoRef: testForgejoRef(), OrganizationRef: "alpha", Permission: "write"},
 		},
 		&forgev1alpha1.Team{
-			ObjectMeta: metav1.ObjectMeta{Name: "alpha-qa"},
-			Spec:       forgev1alpha1.TeamSpec{OrganizationRef: "alpha", Permission: "read"},
+			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "alpha-qa"},
+			Spec:       forgev1alpha1.TeamSpec{ForgejoRef: testForgejoRef(), OrganizationRef: "alpha", Permission: "read"},
 		},
 		&forgev1alpha1.Team{
-			ObjectMeta: metav1.ObjectMeta{Name: "beta-devs"},
-			Spec:       forgev1alpha1.TeamSpec{OrganizationRef: "beta", Permission: "write"},
+			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "beta-devs"},
+			Spec:       forgev1alpha1.TeamSpec{ForgejoRef: testForgejoRef(), OrganizationRef: "beta", Permission: "write"},
 		},
 	}
 	fakeClient := newFakeClient(teams...)
 	r := &TeamReconciler{Client: fakeClient, Scheme: fakeClient.Scheme()}
 
 	requests := r.findTeamsForOrg(context.Background(), &forgev1alpha1.Organization{
-		ObjectMeta: metav1.ObjectMeta{Name: "alpha"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "alpha"},
 	})
 	got := make([]string, len(requests))
 	for i, req := range requests {

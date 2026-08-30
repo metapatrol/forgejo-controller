@@ -1,11 +1,10 @@
 package controller
 
 import (
-	"os"
-
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -13,12 +12,19 @@ import (
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 )
 
-// testOperatorNamespace is the namespace the controllers resolve Secrets in.
-const testOperatorNamespace = "forge-operator"
+// testNamespace is where the fixtures live. Secrets resolve here because the
+// resources referring to them are here — there is no operator namespace any
+// more.
+const testNamespace = "forge"
 
-func init() {
-	// The controllers read the namespace from the Downward API env var.
-	_ = os.Setenv("OPERATOR_NAMESPACE", testOperatorNamespace)
+// testForgejoKey is the instance every fixture binds to, and the key the mock
+// client is registered under.
+var testForgejoKey = types.NamespacedName{Namespace: testNamespace, Name: "default"}
+
+// testForgejoRef is the ref that resolves to testForgejoKey from a fixture in
+// testNamespace.
+func testForgejoRef() forgev1alpha1.ForgejoRef {
+	return forgev1alpha1.ForgejoRef{Name: "default"}
 }
 
 // newOperatorFakeClient builds an API client that knows the operator's CRDs and
@@ -30,11 +36,11 @@ func newOperatorFakeClient(objs ...client.Object) client.Client {
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).WithStatusSubresource(objs...).Build()
 }
 
-// testSecret builds a Kubernetes Secret in the operator namespace, the shape
+// testSecret builds a Kubernetes Secret in testNamespace, the shape
 // every valueFrom.secretRef in these tests resolves against.
 func testSecret(name, key, value string) *corev1.Secret {
 	return &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testOperatorNamespace},
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
 		Data:       map[string][]byte{key: []byte(value)},
 	}
 }

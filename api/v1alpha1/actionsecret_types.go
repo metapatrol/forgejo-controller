@@ -11,6 +11,9 @@ import (
 // operator tracks a hash per entry to detect changes and re-writes on a slow
 // cadence to repair out-of-band deletions.
 type ActionSecretSpec struct {
+	// ForgejoRef names the instance this resource belongs to.
+	ForgejoRef ForgejoRef `json:"forgejoRef"`
+
 	// Scopes selects where in Forgejo the secrets are created. The same set of
 	// secrets is written to every listed scope.
 	//
@@ -140,7 +143,6 @@ type SyncedActionSecret struct {
 }
 
 // +kubebuilder:object:root=true
-// +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Scopes",type=string,JSONPath=`.status.scopeSummary`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`

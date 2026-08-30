@@ -12,7 +12,7 @@ spec:
     listKind: WebhookList
     plural: webhooks
     singular: webhook
-  scope: Cluster
+  scope: Namespaced
   versions:
   - additionalPrinterColumns:
     - jsonPath: .spec.url
@@ -70,6 +70,21 @@ spec:
                 items:
                   type: string
                 type: array
+              forgejoRef:
+                description: ForgejoRef names the instance this resource belongs to.
+                properties:
+                  name:
+                    description: Name of the Forgejo resource.
+                    minLength: 1
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace the Forgejo lives in. Defaults to the referring resource's own
+                      namespace.
+                    type: string
+                required:
+                - name
+                type: object
               ownerRef:
                 description: |-
                   OwnerRef identifies the org that owns this webhook (for org-level webhooks).
@@ -122,6 +137,7 @@ spec:
                 description: URL is the webhook target URL.
                 type: string
             required:
+            - forgejoRef
             - url
             type: object
           status:

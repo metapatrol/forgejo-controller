@@ -12,7 +12,7 @@ spec:
     listKind: MembershipList
     plural: memberships
     singular: membership
-  scope: Cluster
+  scope: Namespaced
   versions:
   - additionalPrinterColumns:
     - jsonPath: .spec.userRef
@@ -64,6 +64,21 @@ spec:
                 - Retain
                 - Delete
                 type: string
+              forgejoRef:
+                description: ForgejoRef names the instance this resource belongs to.
+                properties:
+                  name:
+                    description: Name of the Forgejo resource.
+                    minLength: 1
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace the Forgejo lives in. Defaults to the referring resource's own
+                      namespace.
+                    type: string
+                required:
+                - name
+                type: object
               organizationRef:
                 description: |-
                   Organization is the Forgejo organization this user should be a member of.
@@ -80,6 +95,7 @@ spec:
                 description: UserRef references a User resource by metadata.name.
                 type: string
             required:
+            - forgejoRef
             - organizationRef
             - team
             - userRef

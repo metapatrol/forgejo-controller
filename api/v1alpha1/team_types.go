@@ -6,6 +6,9 @@ import (
 
 // TeamSpec defines the desired state of a Forgejo organization team.
 type TeamSpec struct {
+	// ForgejoRef names the instance this resource belongs to.
+	ForgejoRef ForgejoRef `json:"forgejoRef"`
+
 	// Name is the Forgejo team name. If omitted, defaults to metadata.name.
 	// Use this when the Forgejo team name contains uppercase or special characters
 	// that are not valid in Kubernetes resource names (which must be lowercase RFC 1123).
@@ -63,7 +66,6 @@ type TeamStatus struct {
 }
 
 // +kubebuilder:object:root=true
-// +kubebuilder:resource:scope=Cluster
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organizationRef`
 // +kubebuilder:printcolumn:name="Permission",type=string,JSONPath=`.spec.permission`

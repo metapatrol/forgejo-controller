@@ -9,7 +9,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
 )
 
 // resolveValue returns the effective value for a secret entry: either the inline
@@ -18,7 +17,7 @@ import (
 //
 // Shared by every controller that syncs secret entries to an external system
 // (CIGlobalSecret, ActionSecret).
-func resolveValue(ctx context.Context, c client.Client, entryName, value string, from *forgev1alpha1.ValueSource) (string, error) {
+func resolveValue(ctx context.Context, c client.Client, ns, entryName, value string, from *forgev1alpha1.ValueSource) (string, error) {
 	if value != "" {
 		if from != nil {
 			return "", fmt.Errorf("entry %q has both value and valueFrom", entryName)
@@ -30,9 +29,8 @@ func resolveValue(ctx context.Context, c client.Client, entryName, value string,
 		return "", fmt.Errorf("entry %q has neither value nor valueFrom", entryName)
 	}
 
-	// From a Kubernetes Secret in the operator namespace.
+	// From a Kubernetes Secret in the referring resource's own namespace.
 	if from.SecretRef != nil {
-		ns := clients.OperatorNamespace()
 		var secret corev1.Secret
 		if err := c.Get(ctx, types.NamespacedName{Namespace: ns, Name: from.SecretRef.Name}, &secret); err != nil {
 			return "", fmt.Errorf("getting secret %s/%s: %w", ns, from.SecretRef.Name, err)
@@ -47,7 +45,7 @@ func resolveValue(ctx context.Context, c client.Client, entryName, value string,
 	// From a field of a User CR.
 	if from.UserRef != nil {
 		var pu forgev1alpha1.User
-		if err := c.Get(ctx, types.NamespacedName{Name: from.UserRef.Name}, &pu); err != nil {
+		if err := c.Get(ctx, types.NamespacedName{Namespace: ns, Name: from.UserRef.Name}, &pu); err != nil {
 			return "", fmt.Errorf("getting User %q: %w", from.UserRef.Name, err)
 		}
 		switch from.UserRef.Field {
@@ -65,7 +63,7 @@ func resolveValue(ctx context.Context, c client.Client, entryName, value string,
 // mirrors resolveValue but reads from ConfigMaps instead of Secrets: a Forgejo
 // Actions variable is plaintext by definition, so sourcing it from a Secret
 // would only disguise the exposure.
-func resolveVariableValue(ctx context.Context, c client.Client, entryName, value string, from *forgev1alpha1.VariableValueSource) (string, error) {
+func resolveVariableValue(ctx context.Context, c client.Client, ns, entryName, value string, from *forgev1alpha1.VariableValueSource) (string, error) {
 	if value != "" {
 		if from != nil {
 			return "", fmt.Errorf("entry %q has both value and valueFrom", entryName)
@@ -77,9 +75,8 @@ func resolveVariableValue(ctx context.Context, c client.Client, entryName, value
 		return "", fmt.Errorf("entry %q has neither value nor valueFrom", entryName)
 	}
 
-	// From a ConfigMap in the operator namespace.
+	// From a ConfigMap in the referring resource's own namespace.
 	if from.ConfigMapRef != nil {
-		ns := clients.OperatorNamespace()
 		var cm corev1.ConfigMap
 		if err := c.Get(ctx, types.NamespacedName{Namespace: ns, Name: from.ConfigMapRef.Name}, &cm); err != nil {
 			return "", fmt.Errorf("getting configmap %s/%s: %w", ns, from.ConfigMapRef.Name, err)
@@ -94,7 +91,7 @@ func resolveVariableValue(ctx context.Context, c client.Client, entryName, value
 	// From a field of a User CR.
 	if from.UserRef != nil {
 		var pu forgev1alpha1.User
-		if err := c.Get(ctx, types.NamespacedName{Name: from.UserRef.Name}, &pu); err != nil {
+		if err := c.Get(ctx, types.NamespacedName{Namespace: ns, Name: from.UserRef.Name}, &pu); err != nil {
 			return "", fmt.Errorf("getting User %q: %w", from.UserRef.Name, err)
 		}
 		switch from.UserRef.Field {

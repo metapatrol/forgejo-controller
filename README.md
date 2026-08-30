@@ -91,7 +91,7 @@ stringData:
   password: <your-forgejo-admin-password>
 ```
 
-### 3. Create the Forgejo singleton
+### 3. Create a Forgejo
 
 ```yaml
 apiVersion: forge.metapatrol.com/v1alpha1

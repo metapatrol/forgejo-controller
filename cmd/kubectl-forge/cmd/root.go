@@ -16,7 +16,6 @@ import (
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/spf13/cobra"
-	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -28,9 +27,10 @@ import (
 // options holds the kubeconfig selection shared by every subcommand. It mirrors
 // the flags kubectl itself accepts, so muscle memory carries over.
 type options struct {
-	kubeconfig string
-	context    string
-	namespace  string
+	kubeconfig    string
+	context       string
+	namespace     string
+	allNamespaces bool
 
 	// clientFn builds the API client. Tests replace it with a fake.
 	clientFn func() (client.Client, error)
@@ -39,17 +39,9 @@ type options struct {
 	// render the CRDs' printer columns itself. Tests replace it.
 	fetchFn resourceFetcher
 
-	// resolvedNS caches the discovered operator namespace for the invocation.
+	// resolvedNS caches the kubeconfig's namespace for the invocation.
 	resolvedNS string
 }
-
-// defaultOperatorNamespace is the chart's default install namespace, used when
-// the operator's Deployment cannot be found.
-const defaultOperatorNamespace = "forge-system"
-
-// operatorNamespaceLabel selects the operator's own Deployment. The chart is
-// named forge-operator, so its workload carries this regardless of release name.
-const operatorNamespaceLabel = "forge-operator"
 
 // Execute builds the command tree and runs it.
 func Execute() error {
@@ -88,7 +80,9 @@ covers a single kind:
 	root.PersistentFlags().StringVar(&o.context, "context", "",
 		"Name of the kubeconfig context to use")
 	root.PersistentFlags().StringVarP(&o.namespace, "namespace", "n", "",
-		"Namespace to resolve Secrets in when a resource does not name one")
+		"Namespace to work in (default: the kubeconfig's current namespace)")
+	root.PersistentFlags().BoolVarP(&o.allNamespaces, "all-namespaces", "A", false,
+		"Work across every namespace the caller may read")
 
 	if viaKubectl {
 		// cobra builds a subcommand's path from the root's name, so naming the
@@ -145,7 +139,7 @@ func newScheme() *runtime.Scheme {
 // restConfig resolves the kubeconfig the same way kubectl does: the --kubeconfig
 // flag, then KUBECONFIG, then ~/.kube/config, then the in-cluster service
 // account when the plugin runs inside a Pod.
-func (o *options) restConfig() (*rest.Config, error) {
+func (o *options) clientConfig() clientcmd.ClientConfig {
 	rules := clientcmd.NewDefaultClientConfigLoadingRules()
 	if o.kubeconfig != "" {
 		rules.ExplicitPath = o.kubeconfig
@@ -154,7 +148,11 @@ func (o *options) restConfig() (*rest.Config, error) {
 	if o.context != "" {
 		overrides.CurrentContext = o.context
 	}
-	cfg, err := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(rules, overrides).ClientConfig()
+	return clientcmd.NewNonInteractiveDeferredLoadingClientConfig(rules, overrides)
+}
+
+func (o *options) restConfig() (*rest.Config, error) {
+	cfg, err := o.clientConfig().ClientConfig()
 	if err != nil {
 		return nil, fmt.Errorf("loading kubeconfig: %w", err)
 	}
@@ -178,28 +176,30 @@ func (o *options) newClient() (client.Client, error) {
 	return c, nil
 }
 
-// operatorNamespace is where the operator writes the Secrets that carry no
-// namespace of their own. It is deliberately not the kubeconfig's current
-// namespace: every CRD here is cluster-scoped, so the namespace a user happens
-// to be pointed at says nothing about where the operator runs. --namespace
-// wins; otherwise the operator's own Deployment is located, and failing that
-// the chart's default install namespace stands in.
-func (o *options) operatorNamespace(ctx context.Context, c client.Client) string {
+// namespaceOrDefault is the namespace commands operate in: --namespace when
+// given, otherwise the kubeconfig's current one — the same rule kubectl follows.
+// --all-namespaces overrides both, and is what the cross-cutting views default
+// to since resources for one instance need not share a namespace.
+func (o *options) namespaceOrDefault() string {
+	if o.allNamespaces {
+		return ""
+	}
 	if o.namespace != "" {
 		return o.namespace
 	}
-	if o.resolvedNS != "" {
-		return o.resolvedNS
-	}
-
-	o.resolvedNS = defaultOperatorNamespace
-	var deployments appsv1.DeploymentList
-	if err := c.List(ctx, &deployments, client.MatchingLabels{"app.kubernetes.io/name": operatorNamespaceLabel}); err == nil {
-		if len(deployments.Items) > 0 {
-			o.resolvedNS = deployments.Items[0].Namespace
+	if o.resolvedNS == "" {
+		o.resolvedNS = "default"
+		if ns, _, err := o.clientConfig().Namespace(); err == nil && ns != "" {
+			o.resolvedNS = ns
 		}
 	}
 	return o.resolvedNS
+}
+
+// inNamespace turns that into a list option. An empty namespace lists across all
+// of them, which is what client.InNamespace("") already means.
+func (o *options) inNamespace() client.ListOption {
+	return client.InNamespace(o.namespaceOrDefault())
 }
 
 // withClient runs fn with a ready API client.

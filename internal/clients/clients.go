@@ -4,59 +4,73 @@ package clients
 import (
 	"context"
 	"fmt"
-	"os"
 	"sync"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 )
 
-// Store holds the shared adapter clients built from the Forgejo singleton.
+// Store holds one adapter client per Forgejo resource, keyed by its namespace
+// and name. There is no singleton: a cluster may run several instances, and a
+// resource says which one it belongs to through its forgejoRef.
+//
 // It is safe for concurrent use.
 type Store struct {
 	mu      sync.RWMutex
-	forgejo forgejo.Client
-	ready   bool
+	clients map[types.NamespacedName]forgejo.Client
 }
 
 // NewStore creates an empty Store. Call Refresh to populate it.
 func NewStore() *Store {
-	return &Store{}
+	return &Store{clients: map[types.NamespacedName]forgejo.Client{}}
 }
 
-// Ready reports whether the store has been populated from a valid Forgejo.
-func (s *Store) Ready() bool {
+// Ready reports whether the named Forgejo has a client.
+func (s *Store) Ready(key types.NamespacedName) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.ready
+	_, ok := s.clients[key]
+	return ok
 }
 
-// Forgejo returns the Forgejo adapter client.
-// Returns an error if the store is not ready.
-func (s *Store) Forgejo() (forgejo.Client, error) {
+// Forgejo returns the adapter client for one Forgejo.
+// It errors while that Forgejo has not reconciled yet.
+func (s *Store) Forgejo(key types.NamespacedName) (forgejo.Client, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	if !s.ready {
-		return nil, fmt.Errorf("no Forgejo has reconciled yet: clients not initialized")
+	c, ok := s.clients[key]
+	if !ok {
+		return nil, fmt.Errorf("no client for Forgejo %s: it has not reconciled yet", key)
 	}
-	return s.forgejo, nil
+	return c, nil
+}
+
+// Forget drops the client for a Forgejo that is going away.
+func (s *Store) Forget(key types.NamespacedName) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.clients, key)
 }
 
 // SetForTest injects a mock client directly (for use in unit tests only).
-func (s *Store) SetForTest(fg forgejo.Client) {
+func (s *Store) SetForTest(key types.NamespacedName, fg forgejo.Client) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.forgejo = fg
-	s.ready = true
+	s.clients[key] = fg
 }
 
 // Refresh rebuilds all adapter clients from the current Forgejo spec.
-// It resolves token secrets from the operator's own namespace (OPERATOR_NAMESPACE env var).
+//
+// Credentials resolve in the Forgejo's own namespace. That is the whole point of
+// the CR living beside the instance it describes: the reference carries a name
+// and no namespace, so creating a Forgejo grants no read on Secrets anywhere
+// else.
 func (s *Store) Refresh(ctx context.Context, k8s client.Client, instance *forgev1alpha1.Forgejo) error {
-	ns := OperatorNamespace()
+	ns := instance.Namespace
 
 	// Build Forgejo config — either token or basic auth.
 	forgejoCfg := forgejo.Config{
@@ -88,18 +102,8 @@ func (s *Store) Refresh(ctx context.Context, k8s client.Client, instance *forgev
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.forgejo = forgejoClient
-	s.ready = true
+	s.clients[types.NamespacedName{Namespace: instance.Namespace, Name: instance.Name}] = forgejoClient
 	return nil
-}
-
-// OperatorNamespace returns the namespace the operator is running in,
-// read from the OPERATOR_NAMESPACE environment variable (injected via Downward API).
-func OperatorNamespace() string {
-	if ns := os.Getenv("OPERATOR_NAMESPACE"); ns != "" {
-		return ns
-	}
-	return "default" // fallback for local development without Downward API
 }
 
 type credentials struct {
