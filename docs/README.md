@@ -6,4 +6,5 @@
 - **[Vision](./VISION.md)** — where this is going
 - **[Sequence diagrams](./sequences/)** — per-controller lifecycles
 - **[Design: namespaced resource model](./design/namespaced-resource-model.md)** — the shape the next major version takes
+- **[Cluster tests](../tests/cluster/edge-cases.sh)** — binding, ownership and admission, against a real API server
 - **[Design: hard fork](./design/hard-fork.md)** — naming, what carries over, migrating a live cluster
