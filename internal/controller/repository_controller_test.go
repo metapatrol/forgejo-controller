@@ -536,3 +536,50 @@ func TestDeployKeyNeedsExactlyOneSource(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "exactly one of publicKey or generate")
 }
+
+// Through Reconcile, not by calling the sync helpers directly. The unit tests
+// for push mirrors and deploy keys called those helpers, so they passed while
+// the reconciler never reached them: both blocks had landed inside
+// `if len(spec.collaborators) > 0`, and a repository with no collaborators got
+// neither. A live cluster found that; this test would have.
+func TestReconcileReachesMirrorsAndKeysWithoutCollaborators(t *testing.T) {
+	ctx := context.Background()
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: testNamespace, Name: "lonely", Finalizers: []string{forgeFinalizerName},
+		},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef: testForgejoRef(),
+			OwnerRef:   forgev1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
+			// No collaborators at all.
+			PushMirrors: []forgev1alpha1.PushMirror{{RemoteAddress: "https://elsewhere.invalid/x.git"}},
+			DeployKeys: []forgev1alpha1.DeployKey{{
+				Title:    "flux",
+				Generate: &forgev1alpha1.DeployKeyGenerate{SecretName: "lonely-deploy-key"},
+			}},
+		},
+	}
+	org := &forgev1alpha1.Organization{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
+		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
+	}
+	c := newOperatorFakeClient(repo, org)
+	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
+		EnsureRepoResult: forgejoAdapter.RepoResult{ID: 1, Exists: true},
+	}}
+	store := clients.NewStore()
+	store.SetForTest(testForgejoKey, fg)
+	r := &RepositoryReconciler{Client: c, Scheme: c.Scheme(), Clients: store}
+
+	_, err := r.Reconcile(ctx, ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "lonely"}})
+	require.NoError(t, err)
+
+	assert.Len(t, fg.Called.PushMirrorsCreated, 1, "the mirror is created")
+	assert.Len(t, fg.Called.DeployKeysCreated, 1, "and so is the key")
+
+	var got forgev1alpha1.Repository
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "lonely"}, &got))
+	assert.Len(t, got.Status.PushMirrors, 1, "and both are recorded in status")
+	assert.Len(t, got.Status.DeployKeys, 1)
+}
