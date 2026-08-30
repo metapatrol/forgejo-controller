@@ -178,6 +178,19 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 
 	// Sync collaborators
 	if len(repo.Spec.Collaborators) > 0 {
+		// Push mirrors, before collaborators so a failing remote is reported rather
+		// than hidden behind an unrelated success.
+		mirrors, err := syncPushMirrors(ctx, r.Client, forgeClient, &repo, ownerName)
+		if err != nil {
+			repo.Status.RetryCount++
+			repo.Status.LastError = err.Error()
+			if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("push mirrors: %v", err), result.ID, result.HTMLURL); statusErr != nil {
+				logger.Error(statusErr, "failed to update Repository status")
+			}
+			return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
+		}
+		repo.Status.PushMirrors = mirrors
+
 		if err := r.syncCollaborators(ctx, &repo, forgeClient); err != nil {
 			logger.Error(err, "failed to sync collaborators", "repo", repo.Name)
 			repo.Status.RetryCount++

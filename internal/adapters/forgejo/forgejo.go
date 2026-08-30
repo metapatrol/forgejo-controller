@@ -122,6 +122,12 @@ type Client interface {
 	// ArchiveRepo archives a Forgejo repository (soft delete on removal).
 	ArchiveRepo(ctx context.Context, owner, name string) error
 
+	// Push mirrors. There is no update endpoint, so changing one is a delete
+	// and a create — see push_mirror.go for why.
+	ListPushMirrors(ctx context.Context, owner, repo string) ([]PushMirrorState, error)
+	CreatePushMirror(ctx context.Context, owner, repo string, spec PushMirrorSpec) (PushMirrorState, error)
+	DeletePushMirror(ctx context.Context, owner, repo, remoteName string) error
+
 	// --- Collaborator management ---
 
 	// EnsureCollaborator adds or updates a collaborator on a repository.

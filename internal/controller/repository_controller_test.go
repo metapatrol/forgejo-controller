@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -402,4 +403,78 @@ func TestRepositoryLeavesUndeclaredUnitsAlone(t *testing.T) {
 	assert.Equal(t, "squash", got.DefaultMergeStyle)
 	assert.Nil(t, got.AllowMerge, "an undeclared merge style is not turned off")
 	assert.Nil(t, got.Archived)
+}
+
+// The push mirror API has no update, so a changed one is deleted and recreated —
+// and the credential cannot be read back, so a rotated Secret is noticed only by
+// the hash the status keeps.
+func TestPushMirrorsReplaceRatherThanEdit(t *testing.T) {
+	ctx := context.Background()
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirror-token"},
+		Data:       map[string][]byte{"token": []byte("first")},
+	}
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef: testForgejoRef(),
+			PushMirrors: []forgev1alpha1.PushMirror{{
+				RemoteAddress: "https://example.invalid/x.git",
+				Interval:      "8h0m0s",
+				Username:      "git",
+				PasswordSecretRef: &corev1.SecretKeySelector{
+					LocalObjectReference: corev1.LocalObjectReference{Name: "mirror-token"}, Key: "token",
+				},
+			}},
+		},
+	}
+	c := newOperatorFakeClient(repo, secret)
+	fg := &mocks.ForgejoMock{}
+
+	// Nothing there yet: it is created, and the hash is recorded.
+	got, err := syncPushMirrors(ctx, c, fg, repo, "org")
+	require.NoError(t, err)
+	require.Len(t, fg.Called.PushMirrorsCreated, 1)
+	require.Len(t, got, 1)
+	assert.NotEmpty(t, got[0].CredentialHash)
+	assert.Equal(t, "mirror-https://example.invalid/x.git", got[0].RemoteName)
+
+	// Unchanged: Forgejo already has it, nothing happens.
+	repo.Status.PushMirrors = got
+	fg.Called.PushMirrors = []forgejoAdapter.PushMirrorState{{
+		RemoteAddress: "https://example.invalid/x.git", RemoteName: "m1", Interval: "8h0m0s",
+	}}
+	fg.Called.PushMirrorsCreated = nil
+	_, err = syncPushMirrors(ctx, c, fg, repo, "org")
+	require.NoError(t, err)
+	assert.Empty(t, fg.Called.PushMirrorsCreated, "an unchanged mirror is left alone")
+	assert.Empty(t, fg.Called.PushMirrorsDeleted)
+
+	// The credential rotates. Forgejo cannot be asked, so the hash is the only
+	// signal — and the mirror has to go and come back.
+	secret.Data["token"] = []byte("second")
+	require.NoError(t, c.Update(ctx, secret))
+	_, err = syncPushMirrors(ctx, c, fg, repo, "org")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"m1"}, fg.Called.PushMirrorsDeleted)
+	require.Len(t, fg.Called.PushMirrorsCreated, 1, "and is created again with the new credential")
+	assert.Equal(t, "second", fg.Called.PushMirrorsCreated[0].Password)
+}
+
+// A mirror Forgejo has that the manifest does not name is removed. The manifest
+// is the list, not a starting set.
+func TestPushMirrorsRemoveWhatIsNotDeclared(t *testing.T) {
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
+		Spec:       forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef()},
+	}
+	c := newOperatorFakeClient(repo)
+	fg := &mocks.ForgejoMock{}
+	fg.Called.PushMirrors = []forgejoAdapter.PushMirrorState{
+		{RemoteAddress: "https://stale.invalid/x.git", RemoteName: "stale"},
+	}
+	got, err := syncPushMirrors(context.Background(), c, fg, repo, "org")
+	require.NoError(t, err)
+	assert.Empty(t, got)
+	assert.Equal(t, []string{"stale"}, fg.Called.PushMirrorsDeleted)
 }

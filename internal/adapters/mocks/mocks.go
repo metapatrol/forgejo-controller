@@ -13,6 +13,9 @@ type ForgejoCalled struct {
 	EnsureOrgSpec              forgejo.OrgSpec
 	EnsureTeamCalled           bool
 	EnsureTeamName             string
+	PushMirrors                []forgejo.PushMirrorState
+	PushMirrorsCreated         []forgejo.PushMirrorSpec
+	PushMirrorsDeleted         []string
 	SetUserPolicyCalled        bool
 	SetUserPolicyArgs          forgejo.UserPolicy
 	MembershipVisibility       []MembershipVisibilityCall
@@ -432,5 +435,24 @@ type MembershipVisibilityCall struct {
 func (m *ForgejoMock) SetUserPolicy(_ context.Context, user forgejo.UserAccount, policy forgejo.UserPolicy) error {
 	m.Called.SetUserPolicyCalled = true
 	m.Called.SetUserPolicyArgs = policy
+	return m.Called.Error
+}
+
+func (m *ForgejoMock) ListPushMirrors(_ context.Context, _, _ string) ([]forgejo.PushMirrorState, error) {
+	return m.Called.PushMirrors, m.Called.Error
+}
+
+func (m *ForgejoMock) CreatePushMirror(_ context.Context, _, _ string, spec forgejo.PushMirrorSpec) (forgejo.PushMirrorState, error) {
+	m.Called.PushMirrorsCreated = append(m.Called.PushMirrorsCreated, spec)
+	return forgejo.PushMirrorState{
+		RemoteAddress: spec.RemoteAddress,
+		RemoteName:    "mirror-" + spec.RemoteAddress,
+		Interval:      spec.Interval,
+		SyncOnCommit:  spec.SyncOnCommit,
+	}, m.Called.Error
+}
+
+func (m *ForgejoMock) DeletePushMirror(_ context.Context, _, _, remoteName string) error {
+	m.Called.PushMirrorsDeleted = append(m.Called.PushMirrorsDeleted, remoteName)
 	return m.Called.Error
 }

@@ -184,6 +184,67 @@ spec:
               private:
                 description: Private controls whether the repository is private.
                 type: boolean
+              pushMirrors:
+                description: PushMirrors are the remotes Forgejo pushes this repository
+                  to.
+                items:
+                  description: PushMirror is one remote Forgejo pushes this repository
+                    to.
+                  properties:
+                    interval:
+                      description: |-
+                        Interval between pushes, as Go parses it — "8h0m0s", "30m". Empty leaves
+                        Forgejo's default.
+                      type: string
+                    passwordSecretRef:
+                      description: |-
+                        PasswordSecretRef resolves the remote's password or token from a Secret in
+                        this resource's own namespace.
+
+                        Forgejo never returns it, so the operator cannot tell whether the
+                        credential it holds still matches. It records a hash instead and replaces
+                        the mirror when that changes — which is a delete and a create, because the
+                        API has no update.
+                      properties:
+                        key:
+                          description: The key of the secret to select from.  Must
+                            be a valid secret key.
+                          type: string
+                        name:
+                          default: ""
+                          description: |-
+                            Name of the referent.
+                            This field is effectively required, but due to backwards compatibility is
+                            allowed to be empty. Instances of this type with an empty value here are
+                            almost certainly wrong.
+                            More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                          type: string
+                        optional:
+                          description: Specify whether the Secret or its key must
+                            be defined
+                          type: boolean
+                      required:
+                      - key
+                      type: object
+                      x-kubernetes-map-type: atomic
+                    remoteAddress:
+                      description: |-
+                        RemoteAddress is the URL pushed to, and the field a mirror is matched on.
+                        Forgejo names mirrors itself and offers no way to name one, so the address
+                        is what identifies it in a manifest.
+                      minLength: 1
+                      type: string
+                    syncOnCommit:
+                      description: SyncOnCommit pushes on every commit rather than
+                        only on the interval.
+                      type: boolean
+                    username:
+                      description: Username for the remote.
+                      type: string
+                  required:
+                  - remoteAddress
+                  type: object
+                type: array
               topics:
                 description: Topics are labels/tags for the repository.
                 items:
@@ -330,6 +391,35 @@ spec:
               phase:
                 description: Phase is the current lifecycle phase of the resource.
                 type: string
+              pushMirrors:
+                description: PushMirrors is the observed state of each mirror.
+                items:
+                  description: PushMirrorStatus is one mirror as Forgejo reports it.
+                  properties:
+                    credentialHash:
+                      description: |-
+                        CredentialHash identifies the credential last written, so a rotated Secret
+                        is noticed even though the password cannot be read back.
+                      type: string
+                    lastError:
+                      description: |-
+                        LastError is what went wrong on that push. A mirror that has been failing
+                        for days is otherwise invisible.
+                      type: string
+                    lastUpdate:
+                      description: LastUpdate is when Forgejo last pushed.
+                      type: string
+                    remoteAddress:
+                      description: RemoteAddress the mirror pushes to.
+                      type: string
+                    remoteName:
+                      description: RemoteName is the name Forgejo gave it, and the
+                        only way to delete it.
+                      type: string
+                  required:
+                  - remoteAddress
+                  type: object
+                type: array
               retryCount:
                 description: RetryCount tracks consecutive failed reconciliation attempts.
                 type: integer

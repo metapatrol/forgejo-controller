@@ -1,6 +1,7 @@
 package v1alpha1
 
 import (
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -59,6 +60,10 @@ type RepositorySpec struct {
 	// Each entry references a User by name and grants a permission level.
 	// +optional
 	Collaborators []RepositoryCollaborator `json:"collaborators,omitempty"`
+
+	// PushMirrors are the remotes Forgejo pushes this repository to.
+	// +optional
+	PushMirrors []PushMirror `json:"pushMirrors,omitempty"`
 
 	// DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
 	// Defaults to Retain.
@@ -169,6 +174,10 @@ type RepositoryMerge struct {
 
 // RepositoryStatus defines the observed state of Repository.
 type RepositoryStatus struct {
+	// PushMirrors is the observed state of each mirror.
+	// +optional
+	PushMirrors []PushMirrorStatus `json:"pushMirrors,omitempty"`
+
 	// ForgejoRef is the instance this resource is bound to, resolved once and
 	// then authoritative. It is not re-derived: a default that changes later
 	// must not silently move a bound resource to another instance.
@@ -238,4 +247,59 @@ type RepositoryList struct {
 
 func init() {
 	SchemeBuilder.Register(&Repository{}, &RepositoryList{})
+}
+
+// PushMirror is one remote Forgejo pushes this repository to.
+type PushMirror struct {
+	// RemoteAddress is the URL pushed to, and the field a mirror is matched on.
+	// Forgejo names mirrors itself and offers no way to name one, so the address
+	// is what identifies it in a manifest.
+	// +kubebuilder:validation:MinLength=1
+	RemoteAddress string `json:"remoteAddress"`
+
+	// Interval between pushes, as Go parses it — "8h0m0s", "30m". Empty leaves
+	// Forgejo's default.
+	// +optional
+	Interval string `json:"interval,omitempty"`
+
+	// SyncOnCommit pushes on every commit rather than only on the interval.
+	// +optional
+	SyncOnCommit bool `json:"syncOnCommit,omitempty"`
+
+	// Username for the remote.
+	// +optional
+	Username string `json:"username,omitempty"`
+
+	// PasswordSecretRef resolves the remote's password or token from a Secret in
+	// this resource's own namespace.
+	//
+	// Forgejo never returns it, so the operator cannot tell whether the
+	// credential it holds still matches. It records a hash instead and replaces
+	// the mirror when that changes — which is a delete and a create, because the
+	// API has no update.
+	// +optional
+	PasswordSecretRef *corev1.SecretKeySelector `json:"passwordSecretRef,omitempty"`
+}
+
+// PushMirrorStatus is one mirror as Forgejo reports it.
+type PushMirrorStatus struct {
+	// RemoteAddress the mirror pushes to.
+	RemoteAddress string `json:"remoteAddress"`
+
+	// RemoteName is the name Forgejo gave it, and the only way to delete it.
+	RemoteName string `json:"remoteName,omitempty"`
+
+	// CredentialHash identifies the credential last written, so a rotated Secret
+	// is noticed even though the password cannot be read back.
+	// +optional
+	CredentialHash string `json:"credentialHash,omitempty"`
+
+	// LastUpdate is when Forgejo last pushed.
+	// +optional
+	LastUpdate string `json:"lastUpdate,omitempty"`
+
+	// LastError is what went wrong on that push. A mirror that has been failing
+	// for days is otherwise invisible.
+	// +optional
+	LastError string `json:"lastError,omitempty"`
 }
