@@ -94,6 +94,25 @@ func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		return r.failActionVariable(ctx, &fav, err.Error())
 	}
 
+	// Ownership here is per (scope, entry name), not per resource: a resource
+	// fans a set of entries across a set of scopes, and two resources may
+	// overlap in part. It writes the pairs it holds and reports the rest rather
+	// than standing aside entirely or overwriting.
+	selfPairs := map[actionPair]bool{}
+	for scope := range targets {
+		for _, v := range values {
+			selfPairs[actionPair{Scope: scope, Name: v.name}] = true
+		}
+	}
+	contenders, err := actionVariableClaimants(ctx, r.Client, *fav.Status.ForgejoRef)
+	if err != nil {
+		return r.failActionVariable(ctx, &fav, err.Error())
+	}
+	lostPairs := pairOwners(actionClaimant{
+		Namespace: fav.Namespace, Name: fav.Name,
+		Created: fav.CreationTimestamp.Unix(), Pairs: selfPairs,
+	}, contenders)
+
 	// Clean up scopes that were dropped from the spec. Best effort: a scope that
 	// no longer exists must not block the remaining work.
 	desiredScopes := make(map[string]bool, len(targets))
@@ -127,6 +146,9 @@ func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 
 		names := make([]string, 0, len(values))
 		for _, v := range values {
+			if _, lost := lostPairs[actionPair{Scope: scope, Name: v.name}]; lost {
+				continue
+			}
 			changed, err := forgeClient.EnsureActionVariable(ctx, target, v.name, v.value)
 			if err != nil {
 				return r.failActionVariable(ctx, &fav, fmt.Sprintf("EnsureActionVariable %q in %s failed: %v", v.name, scope, err))
@@ -160,8 +182,14 @@ func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	fav.Status.LastError = ""
 	fav.Status.SyncedScopes = synced
 	fav.Status.ScopeSummary = summarizeScopes(sortedKeys(targets))
-	if err := r.setActionVariableStatus(ctx, &fav, phaseReady,
-		fmt.Sprintf("%d variable(s) synced to %d scope(s)", len(values), len(synced))); err != nil {
+	msg := fmt.Sprintf("%d variable(s) synced to %d scope(s)", len(values), len(synced))
+	phase := phaseReady
+	if len(lostPairs) > 0 {
+		phase = phaseError
+		msg = msg + "; " + actionConflictMessage(lostPairs)
+		fav.Status.LastError = actionConflictMessage(lostPairs)
+	}
+	if err := r.setActionVariableStatus(ctx, &fav, phase, msg); err != nil {
 		return ctrl.Result{}, err
 	}
 

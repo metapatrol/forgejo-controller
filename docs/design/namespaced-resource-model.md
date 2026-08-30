@@ -178,12 +178,16 @@ names are instance-global, and nothing stops `games/Organization/games` and
 
 ### Claim key
 
-Implemented for the seven kinds that manage one Forgejo object each.
-`ActionSecret` and `ActionVariable` are not: they fan out across scopes and carry
-several entries, so a resource holds one claim per (scope, entry name) pair
-rather than one claim outright. Partial ownership — writing the pairs it won and
-reporting the rest as conflicts — is a different shape and belongs in its own
-change.
+Implemented for all nine kinds, in two shapes.
+
+Seven of them manage one Forgejo object each, and claim it outright.
+
+`ActionSecret` and `ActionVariable` fan a set of entries across a set of scopes,
+so they hold one claim per (scope, entry name) pair. Two of them may overlap in
+part — the same secret name in one shared organisation while differing everywhere
+else — and each writes the pairs it holds rather than standing aside entirely.
+A resource that skipped anything reports `Error` and names each pair and its
+owner, because `Ready` would claim it wrote what it did not.
 
 Identity is the natural key from the [Kinds](#kinds) table, prefixed with the
 bound instance. `Webhook` is the loose one: Forgejo permits several hooks with

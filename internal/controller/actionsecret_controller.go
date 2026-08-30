@@ -96,6 +96,25 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return r.failActionSecret(ctx, &fas, err.Error())
 	}
 
+	// Ownership here is per (scope, entry name), not per resource: a resource
+	// fans a set of entries across a set of scopes, and two resources may
+	// overlap in part. It writes the pairs it holds and reports the rest rather
+	// than standing aside entirely or overwriting.
+	selfPairs := map[actionPair]bool{}
+	for scope := range targets {
+		for _, v := range values {
+			selfPairs[actionPair{Scope: scope, Name: v.name}] = true
+		}
+	}
+	contenders, err := actionSecretClaimants(ctx, r.Client, *fas.Status.ForgejoRef)
+	if err != nil {
+		return r.failActionSecret(ctx, &fas, err.Error())
+	}
+	lostPairs := pairOwners(actionClaimant{
+		Namespace: fas.Namespace, Name: fas.Name,
+		Created: fas.CreationTimestamp.Unix(), Pairs: selfPairs,
+	}, contenders)
+
 	// A scope dropped from the spec keeps its secrets until we remove them here.
 	// Best effort: a scope that has since been deleted in Forgejo must not block
 	// the remaining work.
@@ -142,6 +161,9 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 
 		scopeSecrets := make([]forgev1alpha1.SyncedActionSecret, 0, len(values))
 		for _, v := range values {
+			if _, lost := lostPairs[actionPair{Scope: scope, Name: v.name}]; lost {
+				continue
+			}
 			if prevHash, ok := previous[v.name]; !ok || prevHash != v.hash || stale {
 				if err := forgeClient.EnsureActionSecret(ctx, target, v.name, v.value); err != nil {
 					return r.failActionSecret(ctx, &fas, fmt.Sprintf("EnsureActionSecret %q in %s failed: %v", v.name, scope, err))
@@ -174,8 +196,16 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	fas.Status.LastError = ""
 	fas.Status.SyncedScopes = synced
 	fas.Status.ScopeSummary = summarizeScopes(sortedKeys(targets))
-	if err := r.setActionSecretStatus(ctx, &fas, phaseReady,
-		fmt.Sprintf("%d secret(s) synced to %d scope(s)", len(values), len(synced))); err != nil {
+	msg := fmt.Sprintf("%d secret(s) synced to %d scope(s)", len(values), len(synced))
+	phase := phaseReady
+	if len(lostPairs) > 0 {
+		// Ready would be a lie: some of what the spec asks for is not written.
+		// The message names each pair and its owner so the fix is obvious.
+		phase = phaseError
+		msg = msg + "; " + actionConflictMessage(lostPairs)
+		fas.Status.LastError = actionConflictMessage(lostPairs)
+	}
+	if err := r.setActionSecretStatus(ctx, &fas, phase, msg); err != nil {
 		return ctrl.Result{}, err
 	}
 
