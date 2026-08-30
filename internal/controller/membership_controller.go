@@ -21,7 +21,7 @@ import (
 	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
-const teamMemberFinalizerName = "metapatrol.local/membership-cleanup"
+const teamMemberFinalizerName = "forge.metapatrol.com/membership-cleanup"
 
 // MembershipReconciler reconciles a Membership object.
 type MembershipReconciler struct {
@@ -30,9 +30,9 @@ type MembershipReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=metapatrol.local,resources=memberships,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=metapatrol.local,resources=memberships/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=metapatrol.local,resources=memberships/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=memberships,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=memberships/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=memberships/finalizers,verbs=update
 
 func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)

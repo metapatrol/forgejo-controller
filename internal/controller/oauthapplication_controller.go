@@ -29,7 +29,7 @@ import (
 )
 
 const (
-	forgeOAuthApplicationFinalizer = "oauthapplication.metapatrol.local/finalizer"
+	forgeOAuthApplicationFinalizer = "oauthapplication.forge.metapatrol.com/finalizer"
 
 	// oauthAppResyncInterval bounds how long an out-of-band edit of the
 	// application survives. Correcting drift regenerates the client secret and
@@ -59,9 +59,9 @@ type OAuthApplicationReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=metapatrol.local,resources=oauthapplications,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=metapatrol.local,resources=oauthapplications/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=metapatrol.local,resources=oauthapplications/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=oauthapplications,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=oauthapplications/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=oauthapplications/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch;delete
 
 func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -489,9 +489,9 @@ func (r *OAuthApplicationReconciler) ensureCredentialsSecret(
 	}
 	labels := map[string]string{
 		"app.kubernetes.io/managed-by":   "forge-operator",
-		"metapatrol.local/oauth-app":     app.Name,
-		"metapatrol.local/oauth-client":  observed.ClientID,
-		"metapatrol.local/secret-origin": "oauthapplication",
+		"forge.metapatrol.com/oauth-app":     app.Name,
+		"forge.metapatrol.com/oauth-client":  observed.ClientID,
+		"forge.metapatrol.com/secret-origin": "oauthapplication",
 	}
 
 	existing := &corev1.Secret{}

@@ -4,19 +4,25 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.20.1
-  name: organizations.metapatrol.local
+  name: memberships.forge.metapatrol.com
 spec:
-  group: metapatrol.local
+  group: forge.metapatrol.com
   names:
-    kind: Organization
-    listKind: OrganizationList
-    plural: organizations
-    singular: organization
+    kind: Membership
+    listKind: MembershipList
+    plural: memberships
+    singular: membership
   scope: Cluster
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.visibility
-      name: Visibility
+    - jsonPath: .spec.userRef
+      name: UserRef
+      type: string
+    - jsonPath: .spec.organizationRef
+      name: Organization
+      type: string
+    - jsonPath: .spec.team
+      name: Team
       type: string
     - jsonPath: .status.phase
       name: Phase
@@ -27,7 +33,7 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: Organization is the Schema for the organizations API.
+        description: Membership is the Schema for the memberships API.
         properties:
           apiVersion:
             description: |-
@@ -47,30 +53,39 @@ spec:
           metadata:
             type: object
           spec:
-            description: OrganizationSpec defines the desired state of a Forgejo organization.
+            description: MembershipSpec defines the desired state of a forgejo team
+              member (junction table).
             properties:
               deletionPolicy:
                 description: |-
-                  DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
+                  DeletionPolicy controls whether the team membership is removed when the CR is deleted.
                   Defaults to Retain.
                 enum:
                 - Retain
                 - Delete
                 type: string
-              displayName:
-                description: DisplayName is the human-readable name of the organization.
+              organizationRef:
+                description: |-
+                  Organization is the Forgejo organization this user should be a member of.
+                  Must match the name of a Organization resource.
                 type: string
-              visibility:
-                default: public
-                description: Visibility controls who can see the organization.
-                enum:
-                - public
-                - limited
-                - private
+              team:
+                description: |-
+                  Team is the Forgejo team name within the organization to add the user to.
+                  This must match the actual Forgejo team name — i.e. spec.name if set on the
+                  Team CR, otherwise the Team's metadata.name. The built-in "Owners"
+                  team can be referenced directly to grant org-admin permissions.
                 type: string
+              userRef:
+                description: UserRef references a User resource by metadata.name.
+                type: string
+            required:
+            - organizationRef
+            - team
+            - userRef
             type: object
           status:
-            description: OrganizationStatus defines the observed state of Organization.
+            description: MembershipStatus defines the observed state of Membership.
             properties:
               conditions:
                 description: Conditions represent the latest available observations

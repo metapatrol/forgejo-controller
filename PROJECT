@@ -1,4 +1,4 @@
-domain: metapatrol.local
+domain: forge.metapatrol.com
 layout:
 - go.kubebuilder.io/v4
 projectName: forge-operator

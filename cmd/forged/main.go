@@ -84,7 +84,7 @@ func main() {
 		Metrics:                metricsserver.Options{BindAddress: metricsAddr},
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
-		LeaderElectionID:       "forge-operator.metapatrol.local",
+		LeaderElectionID:       "forge-operator.metapatrol.com",
 	})
 	if err != nil {
 		setupLog.Error(err, "unable to start manager")

@@ -1,6 +1,6 @@
 # CRD Reference — forge-operator
 
-All CRDs belong to the API group `metapatrol.local/v1alpha1`. All are cluster-scoped.
+All CRDs belong to the API group `forge.metapatrol.com/v1alpha1`. All are cluster-scoped.
 
 ---
 
@@ -20,7 +20,7 @@ Singleton root configuration (name: `default`). Holds connection details for all
 ### Example
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Forgejo
 metadata:
   name: default
@@ -111,7 +111,7 @@ the orphaned PAT in Forgejo (using the stored password) and issues a fresh one.
 ### Example — full service account with operator-managed PAT
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: User
 metadata:
   name: bot-ci
@@ -139,7 +139,7 @@ namespace, all labelled `app.kubernetes.io/managed-by=forge-operator`:
 ### Example — narrow PAT scopes + custom Secret target
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: User
 metadata:
   name: monitor
@@ -174,7 +174,7 @@ Creates and manages a Forgejo organization.
 ### Example
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Organization
 metadata:
   name: my-org
@@ -202,7 +202,7 @@ units, repository access) and never touches the member list.
 ### Example
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Team
 metadata:
   name: my-org-developers
@@ -239,7 +239,7 @@ Creates a Forgejo repository under an organization or a user.
 ### Example
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Repository
 metadata:
   name: my-org-my-service
@@ -294,7 +294,7 @@ Creates a Forgejo webhook on a repository or organization.
 ### Example
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Webhook
 metadata:
   name: my-org-ci-webhook
@@ -331,7 +331,7 @@ built-in `Owners` team.
 ### Example — regular team member
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Membership
 metadata:
   name: alice-my-org-developers
@@ -344,7 +344,7 @@ spec:
 ### Example — grant org-admin
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Membership
 metadata:
   name: alice-my-org-owners
@@ -405,7 +405,7 @@ listing every organization; the operator writes the same set to each.
 ### Example
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: ActionSecret
 metadata:
   name: shared-bot-token
@@ -464,7 +464,7 @@ Forgejo 15.0.6):
 ### Example
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: ActionVariable
 metadata:
   name: forge-build-config
@@ -645,7 +645,7 @@ reconcile, with a new client ID.
 ### Example
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: OAuthApplication
 metadata:
   name: grafana
@@ -682,7 +682,7 @@ env:
 Consumed by an Envoy Gateway `SecurityPolicy`, which reads fixed key names:
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: OAuthApplication
 metadata:
   name: envoy-gateway
@@ -714,7 +714,7 @@ spec:
 A public client — no usable secret, PKCE instead:
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: OAuthApplication
 metadata:
   name: forge-cli

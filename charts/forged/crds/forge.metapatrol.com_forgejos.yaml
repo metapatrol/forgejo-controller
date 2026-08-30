@@ -4,23 +4,17 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.20.1
-  name: teams.metapatrol.local
+  name: forgejos.forge.metapatrol.com
 spec:
-  group: metapatrol.local
+  group: forge.metapatrol.com
   names:
-    kind: Team
-    listKind: TeamList
-    plural: teams
-    singular: team
+    kind: Forgejo
+    listKind: ForgejoList
+    plural: forgejos
+    singular: forgejo
   scope: Cluster
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.organizationRef
-      name: Organization
-      type: string
-    - jsonPath: .spec.permission
-      name: Permission
-      type: string
     - jsonPath: .status.phase
       name: Phase
       type: string
@@ -30,7 +24,9 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: Team is the Schema for the teams API.
+        description: |-
+          Forgejo is the Schema for the forgejos API.
+          It is a cluster-scoped singleton (use name "default").
         properties:
           apiVersion:
             description: |-
@@ -50,66 +46,87 @@ spec:
           metadata:
             type: object
           spec:
-            description: TeamSpec defines the desired state of a Forgejo organization
-              team.
+            description: |-
+              ForgejoSpec defines the desired state of Forgejo.
+              Forgejo is a cluster-scoped singleton (name: "default") that holds
+              the connection details for Forgejo.
             properties:
-              deletionPolicy:
-                description: |-
-                  DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
-                  Defaults to Retain.
-                enum:
-                - Retain
-                - Delete
-                type: string
-              includesAllRepositories:
-                default: true
-                description: |-
-                  IncludesAllRepositories grants the team access to all repositories in the
-                  organization, including repositories created in the future.
-                type: boolean
-              name:
-                description: |-
-                  Name is the Forgejo team name. If omitted, defaults to metadata.name.
-                  Use this when the Forgejo team name contains uppercase or special characters
-                  that are not valid in Kubernetes resource names (which must be lowercase RFC 1123).
-                type: string
-              organizationRef:
-                description: |-
-                  Organization is the Forgejo organization this team belongs to.
-                  Must match the name of a Organization resource.
-                type: string
-              permission:
-                default: read
-                description: Permission is the access level granted to team members.
-                enum:
-                - read
-                - write
-                - admin
-                - owner
-                type: string
-              units:
-                default:
-                - code
-                - issues
-                - pulls
-                - releases
-                - wiki
-                description: |-
-                  Units defines which repository unit types the team has access to.
-                  Valid values: code, issues, pulls, releases, wiki, projects, packages.
-                items:
-                  type: string
-                type: array
+              forgejo:
+                description: Forgejo holds connection details for the Forgejo git
+                  hosting instance.
+                properties:
+                  credentialsSecretRef:
+                    description: |-
+                      CredentialsSecretRef references a Kubernetes Secret containing username and password
+                      for basic authentication. The secret must have "username" and "password" keys.
+                    properties:
+                      key:
+                        description: The key of the secret to select from.  Must be
+                          a valid secret key.
+                        type: string
+                      name:
+                        default: ""
+                        description: |-
+                          Name of the referent.
+                          This field is effectively required, but due to backwards compatibility is
+                          allowed to be empty. Instances of this type with an empty value here are
+                          almost certainly wrong.
+                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                        type: string
+                      optional:
+                        description: Specify whether the Secret or its key must be
+                          defined
+                        type: boolean
+                    required:
+                    - key
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  insecure:
+                    description: Insecure skips TLS verification. Only for internal
+                      CAs.
+                    type: boolean
+                  tokenSecretRef:
+                    description: TokenSecretRef references a Kubernetes Secret containing
+                      the admin API token.
+                    properties:
+                      key:
+                        description: The key of the secret to select from.  Must be
+                          a valid secret key.
+                        type: string
+                      name:
+                        default: ""
+                        description: |-
+                          Name of the referent.
+                          This field is effectively required, but due to backwards compatibility is
+                          allowed to be empty. Instances of this type with an empty value here are
+                          almost certainly wrong.
+                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                        type: string
+                      optional:
+                        description: Specify whether the Secret or its key must be
+                          defined
+                        type: boolean
+                    required:
+                    - key
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  url:
+                    description: URL is the base URL of the Forgejo instance (e.g.
+                      https://forgejo.example.com).
+                    format: uri
+                    type: string
+                required:
+                - url
+                type: object
             required:
-            - organizationRef
-            - permission
+            - forgejo
             type: object
           status:
-            description: TeamStatus defines the observed state of Team.
+            description: ForgejoStatus defines the observed state of Forgejo.
             properties:
               conditions:
                 description: Conditions represent the latest available observations
-                  of the resource's state.
+                  of the Forgejo's state.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.

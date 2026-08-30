@@ -28,7 +28,7 @@ func (s *stubFetcher) fetch(_ context.Context, plural, name, accept, selector st
 	}
 	body, ok := source[plural]
 	if !ok {
-		return nil, fmt.Errorf("%s.metapatrol.local is forbidden", plural)
+		return nil, fmt.Errorf("%s.forge.metapatrol.com is forbidden", plural)
 	}
 	return []byte(body), nil
 }
@@ -51,11 +51,11 @@ func orgTable() string {
 
 func orgList() string {
 	return `{
-	  "apiVersion": "metapatrol.local/v1alpha1", "kind": "OrganizationList",
+	  "apiVersion": "forge.metapatrol.com/v1alpha1", "kind": "OrganizationList",
 	  "items": [
-	    {"apiVersion": "metapatrol.local/v1alpha1", "kind": "Organization",
+	    {"apiVersion": "forge.metapatrol.com/v1alpha1", "kind": "Organization",
 	     "metadata": {"name": "bots"}, "spec": {"visibility": "public"}},
-	    {"apiVersion": "metapatrol.local/v1alpha1", "kind": "Organization",
+	    {"apiVersion": "forge.metapatrol.com/v1alpha1", "kind": "Organization",
 	     "metadata": {"name": "virt"}, "spec": {"visibility": "private"}}
 	  ]
 	}`
@@ -181,7 +181,7 @@ func TestGetSurfacesTheErrorForASingleKind(t *testing.T) {
 	o, _ := newGetTest(t)
 
 	_, _, err := run(t, newGetCommand(o), "repos")
-	assert.ErrorContains(t, err, "repositories.metapatrol.local is forbidden")
+	assert.ErrorContains(t, err, "repositories.forge.metapatrol.com is forbidden")
 }
 
 func TestGetSaysSoWhenNothingMatches(t *testing.T) {
@@ -201,7 +201,7 @@ func TestGetNameOutputMatchesKubectlsForm(t *testing.T) {
 	out, _, err := run(t, newGetCommand(o), "orgs", "-o", "name")
 	require.NoError(t, err)
 	assert.Equal(t,
-		"organizations.metapatrol.local/bots\norganizations.metapatrol.local/virt\n", out)
+		"organizations.forge.metapatrol.com/bots\norganizations.forge.metapatrol.com/virt\n", out)
 }
 
 // kubectl wraps several objects in a v1 List and returns a single object bare.
@@ -218,7 +218,7 @@ func TestGetJSONWrapsListsAndPassesSingleObjectsThrough(t *testing.T) {
 	o2, _ := newGetTest(t)
 	o2.fetchFn = func(_ context.Context, _, name, _, _ string) ([]byte, error) {
 		require.Equal(t, "bots", name)
-		return []byte(`{"apiVersion":"metapatrol.local/v1alpha1","kind":"Organization","metadata":{"name":"bots"}}`), nil
+		return []byte(`{"apiVersion":"forge.metapatrol.com/v1alpha1","kind":"Organization","metadata":{"name":"bots"}}`), nil
 	}
 	out, _, err = run(t, newGetCommand(o2), "orgs/bots", "-o", "json")
 	require.NoError(t, err)

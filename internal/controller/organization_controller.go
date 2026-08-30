@@ -21,7 +21,7 @@ import (
 	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
-const forgeFinalizerName = "metapatrol.local/forge-cleanup"
+const forgeFinalizerName = "forge.metapatrol.com/forge-cleanup"
 
 // OrganizationReconciler reconciles a Organization object.
 type OrganizationReconciler struct {
@@ -30,9 +30,9 @@ type OrganizationReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=metapatrol.local,resources=organizations,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=metapatrol.local,resources=organizations/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=metapatrol.local,resources=organizations/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=organizations,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=organizations/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=organizations/finalizers,verbs=update
 
 func (r *OrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)

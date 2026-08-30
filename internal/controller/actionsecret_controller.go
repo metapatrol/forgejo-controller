@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	forgeActionSecretFinalizer = "actionsecret.metapatrol.local/finalizer"
+	forgeActionSecretFinalizer = "actionsecret.forge.metapatrol.com/finalizer"
 
 	// actionSecretResyncInterval forces a re-write even when nothing in the spec
 	// changed. Forgejo never returns secret values, so a secret deleted in the web
@@ -43,9 +43,9 @@ type ActionSecretReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=metapatrol.local,resources=actionsecrets,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=metapatrol.local,resources=actionsecrets/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=metapatrol.local,resources=actionsecrets/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=actionsecrets,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=actionsecrets/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=actionsecrets/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 
 func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {

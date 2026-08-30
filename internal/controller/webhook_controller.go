@@ -22,7 +22,7 @@ import (
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
 )
 
-const forgeWebhookFinalizer = "metapatrol.local/webhook"
+const forgeWebhookFinalizer = "forge.metapatrol.com/webhook"
 
 // WebhookReconciler reconciles a Webhook object.
 type WebhookReconciler struct {

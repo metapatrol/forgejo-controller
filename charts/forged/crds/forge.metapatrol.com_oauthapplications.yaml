@@ -4,9 +4,9 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.20.1
-  name: oauthapplications.metapatrol.local
+  name: oauthapplications.forge.metapatrol.com
 spec:
-  group: metapatrol.local
+  group: forge.metapatrol.com
   names:
     kind: OAuthApplication
     listKind: OAuthApplicationList

@@ -2,7 +2,7 @@
 
 **Status:** design, not implemented. Targets a hard fork with a new name, a new
 API group and new binaries — see [Open questions](#open-questions). Backwards
-compatibility with the `metapatrol.local/v1alpha1` CRDs is explicitly not a goal.
+compatibility with the `forge.metapatrol.com/v1alpha1` CRDs is explicitly not a goal.
 
 ## What changes, and why
 
@@ -314,9 +314,9 @@ handed out, not on the shape of the API.
 
 ## Open questions
 
-- **The domain the API group hangs off.** The project is `forge-operator` and the
-  group is `forge.<domain>` — see [Hard fork](./hard-fork.md#the-name). The domain
-  itself is still to be chosen; it must be a real one, not `metapatrol.local`.
+- ~~The domain the API group hangs off.~~ Settled: the group is
+  `forge.metapatrol.com`. `metapatrol.local` stays wherever it names a host —
+  see [Hard fork](./hard-fork.md#settled).
 - **Per-organization restriction in `allowedFrom`.** Letting a `Forgejo` say
   which orgs a namespace may claim would turn claim conflicts from the routine
   mechanism into a backstop for overlapping selectors and same-namespace

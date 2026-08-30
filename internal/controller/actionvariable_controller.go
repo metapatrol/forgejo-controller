@@ -27,7 +27,7 @@ import (
 )
 
 const (
-	forgeActionVariableFinalizer = "actionvariable.metapatrol.local/finalizer"
+	forgeActionVariableFinalizer = "actionvariable.forge.metapatrol.com/finalizer"
 
 	// actionVariableResyncInterval bounds how long an out-of-band edit in the web
 	// UI survives. Unlike secrets this is a cheap exact check, not a blind
@@ -42,9 +42,9 @@ type ActionVariableReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=metapatrol.local,resources=actionvariables,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=metapatrol.local,resources=actionvariables/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=metapatrol.local,resources=actionvariables/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=actionvariables,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=actionvariables/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=actionvariables/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;watch
 
 func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {

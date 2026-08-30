@@ -34,9 +34,9 @@ type ForgejoReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=metapatrol.local,resources=forgejos,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=metapatrol.local,resources=forgejos/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=metapatrol.local,resources=forgejos/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=forgejos,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=forgejos/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=forgejos/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 
 func (r *ForgejoReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {

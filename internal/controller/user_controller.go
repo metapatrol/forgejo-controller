@@ -25,7 +25,7 @@ import (
 	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
-const userFinalizerName = "metapatrol.local/user-cleanup"
+const userFinalizerName = "forge.metapatrol.com/user-cleanup"
 
 // UserReconciler reconciles a User object.
 type UserReconciler struct {
@@ -34,9 +34,9 @@ type UserReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=metapatrol.local,resources=users,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=metapatrol.local,resources=users/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=metapatrol.local,resources=users/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=users,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=users/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=users/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch;delete
 
 func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -274,7 +274,7 @@ func (r *UserReconciler) deleteManagedSecret(ctx context.Context, name, kind str
 		return
 	}
 	if secret.Labels["app.kubernetes.io/managed-by"] != "forge-operator" &&
-		secret.Labels["metapatrol.local/managed-by"] != "forge-operator" {
+		secret.Labels["forge.metapatrol.com/managed-by"] != "forge-operator" {
 		logger.Info("skipping deletion of unmanaged secret", "kind", kind, "secret", name)
 		return
 	}
@@ -336,7 +336,7 @@ func (r *UserReconciler) ensureSSHKeypair(ctx context.Context, user *forgev1alph
 			Namespace: clients.OperatorNamespace(),
 			Labels: map[string]string{
 				"app.kubernetes.io/managed-by": "forge-operator",
-				"metapatrol.local/user":        user.Spec.Username,
+				"forge.metapatrol.com/user":        user.Spec.Username,
 			},
 		},
 		Data: map[string][]byte{
@@ -391,7 +391,7 @@ func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgev1alpha
 			Namespace: ns,
 			Labels: map[string]string{
 				"app.kubernetes.io/managed-by": "forge-operator",
-				"metapatrol.local/user":        user.Spec.Username,
+				"forge.metapatrol.com/user":        user.Spec.Username,
 			},
 		},
 		Data: map[string][]byte{
@@ -510,7 +510,7 @@ func (r *UserReconciler) ensureForgejoPAT(
 			Namespace: ns,
 			Labels: map[string]string{
 				"app.kubernetes.io/managed-by": "forge-operator",
-				"metapatrol.local/user":        user.Spec.Username,
+				"forge.metapatrol.com/user":        user.Spec.Username,
 			},
 		},
 		Data: map[string][]byte{secretKey: []byte(pat)},

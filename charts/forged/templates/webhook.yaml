@@ -21,7 +21,7 @@ webhooks:
   serve, or matches no resource at all — silently, because a rule that matches
   nothing never fires and failurePolicy never applies.
 */}}
-{{- $group := "metapatrol.local" }}
+{{- $group := "forge.metapatrol.com" }}
 {{- $version := "v1alpha1" }}
 {{- $kinds := dict "forgejo" "forgejos" "user" "users" "repository" "repositories" "membership" "memberships" }}
 {{- range $kind, $resource := $kinds }}

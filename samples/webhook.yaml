@@ -1,4 +1,4 @@
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Webhook
 metadata:
   name: acme-ci-webhook
@@ -6,7 +6,7 @@ spec:
   ownerRef:
     name: acme
     kind: Organization
-  url: https://ci.metapatrol.local/hook
+  url: https://ci.example.com/hook
   contentType: json
   events:
     - push

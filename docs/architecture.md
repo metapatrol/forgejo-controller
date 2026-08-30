@@ -14,7 +14,7 @@ graph TB
             forgectl["forgectl\n(CLI / self-update)"]
         end
 
-        subgraph "CRDs — metapatrol.local/v1alpha1"
+        subgraph "CRDs — forge.metapatrol.com/v1alpha1"
             Forgejo["Forgejo\n(root config)"]
 
             subgraph "Identity CRDs"

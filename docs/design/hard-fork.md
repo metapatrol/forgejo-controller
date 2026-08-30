@@ -85,11 +85,15 @@ Listed with reasons so they are not revisited.
   brand defence and category positioning, neither of which applies to something
   that is not being sold.
 
-### Still open
+### Settled
 
-The domain the API group hangs off. `forge.<domain>` is the shape; the domain
-itself must be a real one, not `metapatrol.local`. The kind names are settled —
-see the table in the resource-model document.
+The API group is `forge.metapatrol.com`, and the kind names are in the
+resource-model document's table.
+
+`metapatrol.local` stays everywhere it names a host — Forgejo, zot, Grafana, and
+the Go module path `forgejo.metapatrol.local/platform/forge-operator`. A group
+and a hostname are not the same thing even when they share a suffix, and any
+substitution across this tree has to tell them apart.
 
 ## Versioning
 

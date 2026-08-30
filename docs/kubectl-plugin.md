@@ -262,7 +262,7 @@ Read-only for everything except `rotate`, which deletes one Secret:
 
 ```yaml
 rules:
-  - apiGroups: ["metapatrol.local"]
+  - apiGroups: ["forge.metapatrol.com"]
     resources: ["*"]
     verbs: ["get", "list"]
   - apiGroups: [""]

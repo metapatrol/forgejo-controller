@@ -131,7 +131,7 @@ External resources (Forgejo orgs, users, repos) are **retained** when a CR is de
 |---|---|
 | Language | Go 1.23+ |
 | Controller framework | controller-runtime (Kubebuilder) |
-| CRD API group | `metapatrol.local/v1alpha1` |
+| CRD API group | `forge.metapatrol.com/v1alpha1` |
 | Forgejo client | `code.gitea.io/sdk/gitea` |
 | Packaging | Helm chart |
 | CI | Forgejo Actions |

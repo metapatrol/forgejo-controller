@@ -29,9 +29,9 @@ type RepositoryReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=metapatrol.local,resources=repositories,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=metapatrol.local,resources=repositories/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=metapatrol.local,resources=repositories/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=repositories,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=repositories/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=repositories/finalizers,verbs=update
 
 func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)

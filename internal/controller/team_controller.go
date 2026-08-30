@@ -31,9 +31,9 @@ type TeamReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=metapatrol.local,resources=teams,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=metapatrol.local,resources=teams/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=metapatrol.local,resources=teams/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=teams,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=teams/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=teams/finalizers,verbs=update
 
 func (r *TeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)

@@ -4,26 +4,26 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.20.1
-  name: memberships.metapatrol.local
+  name: repositories.forge.metapatrol.com
 spec:
-  group: metapatrol.local
+  group: forge.metapatrol.com
   names:
-    kind: Membership
-    listKind: MembershipList
-    plural: memberships
-    singular: membership
+    kind: Repository
+    listKind: RepositoryList
+    plural: repositories
+    singular: repository
   scope: Cluster
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.userRef
-      name: UserRef
-      type: string
-    - jsonPath: .spec.organizationRef
+    - jsonPath: .spec.ownerRef.name
       name: Organization
       type: string
-    - jsonPath: .spec.team
-      name: Team
-      type: string
+    - jsonPath: .spec.private
+      name: Private
+      type: boolean
+    - jsonPath: .status.actionsEnabled
+      name: Actions
+      type: boolean
     - jsonPath: .status.phase
       name: Phase
       type: string
@@ -33,7 +33,7 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: Membership is the Schema for the memberships API.
+        description: Repository is the Schema for the repositories API.
         properties:
           apiVersion:
             description: |-
@@ -53,40 +53,108 @@ spec:
           metadata:
             type: object
           spec:
-            description: MembershipSpec defines the desired state of a forgejo team
-              member (junction table).
+            description: RepositorySpec defines the desired state of a Forgejo repository.
             properties:
+              actions:
+                description: |-
+                  Actions controls the repository's Forgejo Actions unit. Omitting the field
+                  leaves the unit untouched, so repositories switched on by hand keep working;
+                  setting it makes the operator enforce the value.
+
+                  Forgejo answers 404 on a repository's Actions endpoints while the unit is
+                  disabled, so a ActionSecret or ActionVariable scoped to this
+                  repository needs this enabled first.
+                properties:
+                  enabled:
+                    default: true
+                    description: |-
+                      Enabled turns the Actions unit on or off. Setting it to false disables
+                      Actions for the repository — it does not merely stop managing the unit;
+                      omit spec.actions entirely for that.
+                    type: boolean
+                required:
+                - enabled
+                type: object
+              autoInit:
+                description: AutoInit initializes the repository with a README on
+                  creation.
+                type: boolean
+              collaborators:
+                description: |-
+                  Collaborators defines users with direct access to this repository.
+                  Each entry references a User by name and grants a permission level.
+                items:
+                  description: RepositoryCollaborator grants a User access to this
+                    repository.
+                  properties:
+                    permission:
+                      description: Permission is the access level granted to the user.
+                      enum:
+                      - read
+                      - write
+                      - admin
+                      type: string
+                    userRef:
+                      description: UserRef references a User resource by name.
+                      type: string
+                  required:
+                  - permission
+                  - userRef
+                  type: object
+                type: array
+              defaultBranch:
+                default: main
+                description: DefaultBranch is the default branch name for the repository.
+                type: string
               deletionPolicy:
                 description: |-
-                  DeletionPolicy controls whether the team membership is removed when the CR is deleted.
+                  DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
                   Defaults to Retain.
                 enum:
                 - Retain
                 - Delete
                 type: string
-              organizationRef:
+              description:
+                description: Description is an optional short description of the repository.
+                type: string
+              ownerRef:
                 description: |-
-                  Organization is the Forgejo organization this user should be a member of.
-                  Must match the name of a Organization resource.
-                type: string
-              team:
-                description: |-
-                  Team is the Forgejo team name within the organization to add the user to.
-                  This must match the actual Forgejo team name — i.e. spec.name if set on the
-                  Team CR, otherwise the Team's metadata.name. The built-in "Owners"
-                  team can be referenced directly to grant org-admin permissions.
-                type: string
-              userRef:
-                description: UserRef references a User resource by metadata.name.
-                type: string
+                  OwnerRef identifies the owner of this repository — either a Organization or User.
+                  If Kind is omitted, the controller looks up Organization first, then User.
+                properties:
+                  kind:
+                    description: |-
+                      Kind is optional. If set, must be Organization or User.
+                      If omitted, the controller looks up Organization first, then User.
+                    enum:
+                    - Organization
+                    - User
+                    type: string
+                  name:
+                    description: Name of the Organization or User resource.
+                    type: string
+                required:
+                - name
+                type: object
+              private:
+                description: Private controls whether the repository is private.
+                type: boolean
+              topics:
+                description: Topics are labels/tags for the repository.
+                items:
+                  type: string
+                type: array
             required:
-            - organizationRef
-            - team
-            - userRef
+            - ownerRef
             type: object
           status:
-            description: MembershipStatus defines the observed state of Membership.
+            description: RepositoryStatus defines the observed state of Repository.
             properties:
+              actionsEnabled:
+                description: |-
+                  ActionsEnabled reflects the state of the repository's Forgejo Actions unit
+                  as last observed in Forgejo.
+                type: boolean
               conditions:
                 description: Conditions represent the latest available observations
                   of the resource's state.
@@ -145,6 +213,13 @@ spec:
                   - type
                   type: object
                 type: array
+              forgeRepoID:
+                description: ForgeRepoID is the numeric Forgejo repository ID.
+                format: int64
+                type: integer
+              htmlURL:
+                description: HTMLURL is the web URL of the Forgejo repository.
+                type: string
               lastError:
                 description: LastError holds the most recent error message from a
                   failed reconciliation.

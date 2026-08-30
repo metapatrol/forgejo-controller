@@ -94,7 +94,7 @@ stringData:
 ### 3. Create the Forgejo singleton
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Forgejo
 metadata:
   name: default
@@ -112,7 +112,7 @@ A typical service-account setup — Forgejo user, SSH key, auto-managed Forgejo 
 and a repository:
 
 ```yaml
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Organization
 metadata:
   name: my-org
@@ -120,7 +120,7 @@ spec:
   displayName: My Organization
   visibility: public
 ---
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: User
 metadata:
   name: ci-bot
@@ -141,7 +141,7 @@ spec:
     privateKeySecretRef:
       name: ci-bot-ssh-key
 ---
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Team
 metadata:
   name: my-org-admins
@@ -149,7 +149,7 @@ spec:
   organizationRef: my-org
   permission: admin
 ---
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Membership
 metadata:
   name: ci-bot-in-admins
@@ -158,7 +158,7 @@ spec:
   organizationRef: my-org
   team: my-org-admins      # use "Owners" for the built-in admin team
 ---
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Repository
 metadata:
   name: my-org-my-service

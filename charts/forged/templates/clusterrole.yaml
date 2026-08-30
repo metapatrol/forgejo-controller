@@ -7,7 +7,7 @@ metadata:
     {{- include "forge-operator.labels" . | nindent 4 }}
 rules:
   # Core CRDs
-  - apiGroups: ["metapatrol.local"]
+  - apiGroups: ["forge.metapatrol.com"]
     resources:
       - forgejos
       - users
@@ -20,7 +20,7 @@ rules:
       - actionvariables
       - oauthapplications
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-  - apiGroups: ["metapatrol.local"]
+  - apiGroups: ["forge.metapatrol.com"]
     resources:
       - forgejos/status
       - users/status
@@ -33,7 +33,7 @@ rules:
       - actionvariables/status
       - oauthapplications/status
     verbs: ["get", "update", "patch"]
-  - apiGroups: ["metapatrol.local"]
+  - apiGroups: ["forge.metapatrol.com"]
     resources:
       - forgejos/finalizers
       - users/finalizers

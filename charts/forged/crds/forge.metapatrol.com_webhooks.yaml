@@ -4,25 +4,22 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.20.1
-  name: repositories.metapatrol.local
+  name: webhooks.forge.metapatrol.com
 spec:
-  group: metapatrol.local
+  group: forge.metapatrol.com
   names:
-    kind: Repository
-    listKind: RepositoryList
-    plural: repositories
-    singular: repository
+    kind: Webhook
+    listKind: WebhookList
+    plural: webhooks
+    singular: webhook
   scope: Cluster
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.ownerRef.name
-      name: Organization
+    - jsonPath: .spec.url
+      name: URL
       type: string
-    - jsonPath: .spec.private
-      name: Private
-      type: boolean
-    - jsonPath: .status.actionsEnabled
-      name: Actions
+    - jsonPath: .spec.active
+      name: Active
       type: boolean
     - jsonPath: .status.phase
       name: Phase
@@ -33,7 +30,7 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: Repository is the Schema for the repositories API.
+        description: Webhook is the Schema for the webhooks API.
         properties:
           apiVersion:
             description: |-
@@ -53,74 +50,30 @@ spec:
           metadata:
             type: object
           spec:
-            description: RepositorySpec defines the desired state of a Forgejo repository.
+            description: WebhookSpec defines the desired state of a Forgejo webhook.
             properties:
-              actions:
-                description: |-
-                  Actions controls the repository's Forgejo Actions unit. Omitting the field
-                  leaves the unit untouched, so repositories switched on by hand keep working;
-                  setting it makes the operator enforce the value.
-
-                  Forgejo answers 404 on a repository's Actions endpoints while the unit is
-                  disabled, so a ActionSecret or ActionVariable scoped to this
-                  repository needs this enabled first.
-                properties:
-                  enabled:
-                    default: true
-                    description: |-
-                      Enabled turns the Actions unit on or off. Setting it to false disables
-                      Actions for the repository — it does not merely stop managing the unit;
-                      omit spec.actions entirely for that.
-                    type: boolean
-                required:
-                - enabled
-                type: object
-              autoInit:
-                description: AutoInit initializes the repository with a README on
-                  creation.
+              active:
+                default: true
+                description: Active controls whether the webhook is enabled.
                 type: boolean
-              collaborators:
-                description: |-
-                  Collaborators defines users with direct access to this repository.
-                  Each entry references a User by name and grants a permission level.
-                items:
-                  description: RepositoryCollaborator grants a User access to this
-                    repository.
-                  properties:
-                    permission:
-                      description: Permission is the access level granted to the user.
-                      enum:
-                      - read
-                      - write
-                      - admin
-                      type: string
-                    userRef:
-                      description: UserRef references a User resource by name.
-                      type: string
-                  required:
-                  - permission
-                  - userRef
-                  type: object
-                type: array
-              defaultBranch:
-                default: main
-                description: DefaultBranch is the default branch name for the repository.
-                type: string
-              deletionPolicy:
-                description: |-
-                  DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
-                  Defaults to Retain.
+              contentType:
+                default: json
+                description: 'ContentType is the payload format: json or form.'
                 enum:
-                - Retain
-                - Delete
+                - json
+                - form
                 type: string
-              description:
-                description: Description is an optional short description of the repository.
-                type: string
+              events:
+                description: |-
+                  Events is the list of Forgejo events that trigger this webhook.
+                  If empty, defaults to push.
+                items:
+                  type: string
+                type: array
               ownerRef:
                 description: |-
-                  OwnerRef identifies the owner of this repository — either a Organization or User.
-                  If Kind is omitted, the controller looks up Organization first, then User.
+                  OwnerRef identifies the org that owns this webhook (for org-level webhooks).
+                  Mutually exclusive with RepositoryRef.
                 properties:
                   kind:
                     description: |-
@@ -136,28 +89,46 @@ spec:
                 required:
                 - name
                 type: object
-              private:
-                description: Private controls whether the repository is private.
-                type: boolean
-              topics:
-                description: Topics are labels/tags for the repository.
-                items:
-                  type: string
-                type: array
+              repositoryRef:
+                description: |-
+                  RepositoryRef is the full name (owner/repo) for repo-level webhooks.
+                  Mutually exclusive with OwnerRef.
+                type: string
+              secretRef:
+                description: SecretRef references a K8s Secret containing the webhook
+                  secret token.
+                properties:
+                  key:
+                    description: The key of the secret to select from.  Must be a
+                      valid secret key.
+                    type: string
+                  name:
+                    default: ""
+                    description: |-
+                      Name of the referent.
+                      This field is effectively required, but due to backwards compatibility is
+                      allowed to be empty. Instances of this type with an empty value here are
+                      almost certainly wrong.
+                      More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                    type: string
+                  optional:
+                    description: Specify whether the Secret or its key must be defined
+                    type: boolean
+                required:
+                - key
+                type: object
+                x-kubernetes-map-type: atomic
+              url:
+                description: URL is the webhook target URL.
+                type: string
             required:
-            - ownerRef
+            - url
             type: object
           status:
-            description: RepositoryStatus defines the observed state of Repository.
+            description: WebhookStatus defines the observed state of Webhook.
             properties:
-              actionsEnabled:
-                description: |-
-                  ActionsEnabled reflects the state of the repository's Forgejo Actions unit
-                  as last observed in Forgejo.
-                type: boolean
               conditions:
-                description: Conditions represent the latest available observations
-                  of the resource's state.
+                description: Conditions represent the latest available observations.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -213,16 +184,12 @@ spec:
                   - type
                   type: object
                 type: array
-              forgeRepoID:
-                description: ForgeRepoID is the numeric Forgejo repository ID.
+              hookID:
+                description: HookID is the Forgejo webhook ID.
                 format: int64
                 type: integer
-              htmlURL:
-                description: HTMLURL is the web URL of the Forgejo repository.
-                type: string
               lastError:
-                description: LastError holds the most recent error message from a
-                  failed reconciliation.
+                description: LastError holds the most recent error message.
                 type: string
               lastSyncedAt:
                 description: LastSyncedAt is the timestamp of the last successful
@@ -230,7 +197,7 @@ spec:
                 format: date-time
                 type: string
               phase:
-                description: Phase is the current lifecycle phase of the resource.
+                description: Phase is the current lifecycle phase.
                 type: string
               retryCount:
                 description: RetryCount tracks consecutive failed reconciliation attempts.

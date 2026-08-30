@@ -4,23 +4,20 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.20.1
-  name: webhooks.metapatrol.local
+  name: organizations.forge.metapatrol.com
 spec:
-  group: metapatrol.local
+  group: forge.metapatrol.com
   names:
-    kind: Webhook
-    listKind: WebhookList
-    plural: webhooks
-    singular: webhook
+    kind: Organization
+    listKind: OrganizationList
+    plural: organizations
+    singular: organization
   scope: Cluster
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.url
-      name: URL
+    - jsonPath: .spec.visibility
+      name: Visibility
       type: string
-    - jsonPath: .spec.active
-      name: Active
-      type: boolean
     - jsonPath: .status.phase
       name: Phase
       type: string
@@ -30,7 +27,7 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: Webhook is the Schema for the webhooks API.
+        description: Organization is the Schema for the organizations API.
         properties:
           apiVersion:
             description: |-
@@ -50,85 +47,34 @@ spec:
           metadata:
             type: object
           spec:
-            description: WebhookSpec defines the desired state of a Forgejo webhook.
+            description: OrganizationSpec defines the desired state of a Forgejo organization.
             properties:
-              active:
-                default: true
-                description: Active controls whether the webhook is enabled.
-                type: boolean
-              contentType:
-                default: json
-                description: 'ContentType is the payload format: json or form.'
+              deletionPolicy:
+                description: |-
+                  DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
+                  Defaults to Retain.
                 enum:
-                - json
-                - form
+                - Retain
+                - Delete
                 type: string
-              events:
-                description: |-
-                  Events is the list of Forgejo events that trigger this webhook.
-                  If empty, defaults to push.
-                items:
-                  type: string
-                type: array
-              ownerRef:
-                description: |-
-                  OwnerRef identifies the org that owns this webhook (for org-level webhooks).
-                  Mutually exclusive with RepositoryRef.
-                properties:
-                  kind:
-                    description: |-
-                      Kind is optional. If set, must be Organization or User.
-                      If omitted, the controller looks up Organization first, then User.
-                    enum:
-                    - Organization
-                    - User
-                    type: string
-                  name:
-                    description: Name of the Organization or User resource.
-                    type: string
-                required:
-                - name
-                type: object
-              repositoryRef:
-                description: |-
-                  RepositoryRef is the full name (owner/repo) for repo-level webhooks.
-                  Mutually exclusive with OwnerRef.
+              displayName:
+                description: DisplayName is the human-readable name of the organization.
                 type: string
-              secretRef:
-                description: SecretRef references a K8s Secret containing the webhook
-                  secret token.
-                properties:
-                  key:
-                    description: The key of the secret to select from.  Must be a
-                      valid secret key.
-                    type: string
-                  name:
-                    default: ""
-                    description: |-
-                      Name of the referent.
-                      This field is effectively required, but due to backwards compatibility is
-                      allowed to be empty. Instances of this type with an empty value here are
-                      almost certainly wrong.
-                      More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
-                    type: string
-                  optional:
-                    description: Specify whether the Secret or its key must be defined
-                    type: boolean
-                required:
-                - key
-                type: object
-                x-kubernetes-map-type: atomic
-              url:
-                description: URL is the webhook target URL.
+              visibility:
+                default: public
+                description: Visibility controls who can see the organization.
+                enum:
+                - public
+                - limited
+                - private
                 type: string
-            required:
-            - url
             type: object
           status:
-            description: WebhookStatus defines the observed state of Webhook.
+            description: OrganizationStatus defines the observed state of Organization.
             properties:
               conditions:
-                description: Conditions represent the latest available observations.
+                description: Conditions represent the latest available observations
+                  of the resource's state.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -184,12 +130,9 @@ spec:
                   - type
                   type: object
                 type: array
-              hookID:
-                description: HookID is the Forgejo webhook ID.
-                format: int64
-                type: integer
               lastError:
-                description: LastError holds the most recent error message.
+                description: LastError holds the most recent error message from a
+                  failed reconciliation.
                 type: string
               lastSyncedAt:
                 description: LastSyncedAt is the timestamp of the last successful
@@ -197,7 +140,7 @@ spec:
                 format: date-time
                 type: string
               phase:
-                description: Phase is the current lifecycle phase.
+                description: Phase is the current lifecycle phase of the resource.
                 type: string
               retryCount:
                 description: RetryCount tracks consecutive failed reconciliation attempts.

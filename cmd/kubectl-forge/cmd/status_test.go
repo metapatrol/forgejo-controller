@@ -65,7 +65,7 @@ func TestPrintStatusTableSaysSoWhenNothingIsWrong(t *testing.T) {
 
 func TestPrintStatusTableWarnsAboutUnreadableKinds(t *testing.T) {
 	snap := testSnapshot()
-	snap.Warnings = []string{`ActionSecret: actionsecrets.metapatrol.local is forbidden`}
+	snap.Warnings = []string{`ActionSecret: actionsecrets.forge.metapatrol.com is forbidden`}
 
 	cmd := newStatusCommand(&options{})
 	var out, errOut bytes.Buffer

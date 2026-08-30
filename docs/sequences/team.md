@@ -36,7 +36,7 @@ sequenceDiagram
     K8s-->>Reconciler: team (no DeletionTimestamp)
 
     Note over Reconciler: finalizer not present
-    Reconciler->>K8s: AddFinalizer("metapatrol.local/forge-cleanup")
+    Reconciler->>K8s: AddFinalizer("forge.metapatrol.com/forge-cleanup")
     K8s-->>Reconciler: ok
     Reconciler-->>K8s: Result{} (requeue triggered by update)
 
@@ -106,7 +106,7 @@ sequenceDiagram
     Note over Reconciler: handleTeamDeletion()
     Note over Reconciler: DeletionPolicy=Retain → skip Forgejo API call
 
-    Reconciler->>K8s: RemoveFinalizer("metapatrol.local/forge-cleanup")
+    Reconciler->>K8s: RemoveFinalizer("forge.metapatrol.com/forge-cleanup")
     K8s-->>Reconciler: ok
     Reconciler-->>K8s: Result{}
 
@@ -141,7 +141,7 @@ sequenceDiagram
     Reconciler->>ForgejoClient: DeleteTeam(ctx, org, team.Name)
     ForgejoClient-->>Reconciler: nil (or error — finalizer removed regardless)
 
-    Reconciler->>K8s: RemoveFinalizer("metapatrol.local/forge-cleanup")
+    Reconciler->>K8s: RemoveFinalizer("forge.metapatrol.com/forge-cleanup")
     K8s-->>Reconciler: ok
     Reconciler-->>K8s: Result{}
 

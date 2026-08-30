@@ -1,4 +1,4 @@
-apiVersion: metapatrol.local/v1alpha1
+apiVersion: forge.metapatrol.com/v1alpha1
 kind: Forgejo
 metadata:
   name: default
