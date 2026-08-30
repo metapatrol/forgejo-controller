@@ -26,7 +26,7 @@ func buildTestFS(t *testing.T) fs.FS {
 	}
 
 	return fstest.MapFS{
-		"embedded/manifest.json":           {Data: manifestData},
+		"embedded/manifest.json":        {Data: manifestData},
 		"embedded/forgectl-linux-amd64": {Data: []byte("amd64bin")},
 		"embedded/forgectl-linux-arm64": {Data: []byte("arm64bin")},
 	}

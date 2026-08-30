@@ -37,21 +37,21 @@ func runStatusWithServer(t *testing.T, handler http.HandlerFunc) (string, error)
 	return buf.String(), err
 }
 
-func TestRunStatus_NoPlatforms(t *testing.T) {
+func TestRunStatus_NoForgejos(t *testing.T) {
 	out, err := runStatusWithServer(t, func(w http.ResponseWriter, r *http.Request) {
-		require.NoError(t, json.NewEncoder(w).Encode(api.PlatformList{Items: []api.Platform{}}))
+		require.NoError(t, json.NewEncoder(w).Encode(api.ForgejoList{Items: []api.Forgejo{}}))
 	})
 
 	require.NoError(t, err)
-	assert.Contains(t, out, "No Platform resource found")
+	assert.Contains(t, out, "No Forgejo resource found")
 }
 
-func TestRunStatus_SinglePlatform(t *testing.T) {
+func TestRunStatus_SingleForgejo(t *testing.T) {
 	phase := api.ResourceStatusPhaseReady
-	platform := api.Platform{
-		Name: "my-platform",
-		Spec: api.PlatformSpec{
-			Forgejo: api.ServiceConfig{Url: "https://forgejo.example.com"},
+	instance := api.Forgejo{
+		Name: "my-instance",
+		Spec: api.ForgejoSpec{
+			Forgejo: api.ServiceConfig{Url: "https://instance.example.com"},
 		},
 		Status: &api.ResourceStatus{
 			Phase: &phase,
@@ -59,13 +59,13 @@ func TestRunStatus_SinglePlatform(t *testing.T) {
 	}
 
 	out, err := runStatusWithServer(t, func(w http.ResponseWriter, r *http.Request) {
-		require.NoError(t, json.NewEncoder(w).Encode(api.PlatformList{
-			Items: []api.Platform{platform},
+		require.NoError(t, json.NewEncoder(w).Encode(api.ForgejoList{
+			Items: []api.Forgejo{instance},
 		}))
 	})
 
 	require.NoError(t, err)
-	assert.Contains(t, out, "my-platform")
+	assert.Contains(t, out, "my-instance")
 	assert.Contains(t, out, "Ready")
 	assert.Contains(t, out, "Forgejo")
 	assert.Contains(t, out, "✓ configured")
@@ -73,9 +73,9 @@ func TestRunStatus_SinglePlatform(t *testing.T) {
 
 func TestRunStatus_NotConfiguredAdapters(t *testing.T) {
 	phase := api.ResourceStatusPhasePending
-	platform := api.Platform{
-		Name: "bare-platform",
-		Spec: api.PlatformSpec{
+	instance := api.Forgejo{
+		Name: "bare-instance",
+		Spec: api.ForgejoSpec{
 			// All URLs left empty — adapters not configured.
 		},
 		Status: &api.ResourceStatus{
@@ -84,30 +84,30 @@ func TestRunStatus_NotConfiguredAdapters(t *testing.T) {
 	}
 
 	out, err := runStatusWithServer(t, func(w http.ResponseWriter, r *http.Request) {
-		require.NoError(t, json.NewEncoder(w).Encode(api.PlatformList{
-			Items: []api.Platform{platform},
+		require.NoError(t, json.NewEncoder(w).Encode(api.ForgejoList{
+			Items: []api.Forgejo{instance},
 		}))
 	})
 
 	require.NoError(t, err)
-	assert.Contains(t, out, "bare-platform")
+	assert.Contains(t, out, "bare-instance")
 	assert.Contains(t, out, "Pending")
 	assert.Equal(t, 1, strings.Count(out, "not configured"), "expected 1 not-configured adapter")
 }
 
-func TestPrintPlatformStatus_NoStatus(t *testing.T) {
-	p := &api.Platform{
-		Name: "no-status-platform",
-		Spec: api.PlatformSpec{
-			Forgejo: api.ServiceConfig{Url: "https://forgejo.example.com"},
+func TestPrintForgejoStatus_NoStatus(t *testing.T) {
+	p := &api.Forgejo{
+		Name: "no-status-instance",
+		Spec: api.ForgejoSpec{
+			Forgejo: api.ServiceConfig{Url: "https://instance.example.com"},
 		},
 	}
 
 	var buf bytes.Buffer
-	printPlatformStatus(&buf, p)
+	printForgejoStatus(&buf, p)
 
 	out := buf.String()
-	assert.Contains(t, out, "no-status-platform")
+	assert.Contains(t, out, "no-status-instance")
 	assert.Contains(t, out, "<unknown>")
 	assert.Contains(t, out, "Forgejo")
 	assert.Contains(t, out, "✓ configured")

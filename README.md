@@ -14,29 +14,29 @@ reconcile them into reality.
 
 ```mermaid
 graph TD
-    Platform["🔧 Platform CR\n(root config)"]
+    Forgejo["🔧 Forgejo CR\n(root config)"]
 
     subgraph Identity
-        PU["PlatformUser"]
-        TM["TeamMember"]
+        PU["User"]
+        TM["Membership"]
     end
 
     subgraph Forge
-        FO["ForgeOrganization"]
-        FT["ForgeTeam"]
-        FR["ForgeRepository"]
-        FW["ForgeWebhook"]
-        FAS["ForgeActionSecret"]
-        FAV["ForgeActionVariable"]
-        FOA["ForgeOAuthApplication"]
+        FO["Organization"]
+        FT["Team"]
+        FR["Repository"]
+        FW["Webhook"]
+        FAS["ActionSecret"]
+        FAV["ActionVariable"]
+        FOA["OAuthApplication"]
     end
 
     subgraph "External Systems"
         Forgejo["Forgejo"]
     end
 
-    Platform --> PU
-    Platform --> FO
+    Forgejo --> PU
+    Forgejo --> FO
 
     PU -->|"user + SSH key + PAT"| Forgejo
     TM -->|"team membership"| FT
@@ -53,16 +53,16 @@ graph TD
 
 | CRD | Scope | Description |
 |---|---|---|
-| **Platform** | Cluster | Singleton root config — Forgejo connection details |
-| **PlatformUser** | Cluster | User identity (Forgejo account, SSH keys, optional auto-provisioned Forgejo PAT) |
-| **TeamMember** | Cluster | Authoritative association: adds a PlatformUser to a named Forgejo team (which grants org membership) |
-| **ForgeOrganization** | Cluster | Forgejo organization |
-| **ForgeTeam** | Cluster | Team declaration in a Forgejo organization (permission, units, repo access). Membership is owned by TeamMember CRs. |
-| **ForgeRepository** | Cluster | Forgejo repository (org or personal, with the Forgejo Actions unit and collaborators) |
-| **ForgeWebhook** | Cluster | Forgejo webhook on a repository or organization |
-| **ForgeActionSecret** | Cluster | Forgejo Actions secrets (`${{ secrets.NAME }}`) at user, organization or repository scope |
-| **ForgeActionVariable** | Cluster | Forgejo Actions variables (`${{ vars.NAME }}`) — the non-secret, readable counterpart |
-| **ForgeOAuthApplication** | Cluster | Forgejo OAuth2 application (Forgejo as an OIDC provider); publishes client ID, client secret and the OIDC endpoints as a K8s Secret |
+| **Forgejo** | Cluster | Singleton root config — Forgejo connection details |
+| **User** | Cluster | User identity (Forgejo account, SSH keys, optional auto-provisioned Forgejo PAT) |
+| **Membership** | Cluster | Authoritative association: adds a User to a named Forgejo team (which grants org membership) |
+| **Organization** | Cluster | Forgejo organization |
+| **Team** | Cluster | Team declaration in a Forgejo organization (permission, units, repo access). Membership is owned by Membership CRs. |
+| **Repository** | Cluster | Forgejo repository (org or personal, with the Forgejo Actions unit and collaborators) |
+| **Webhook** | Cluster | Forgejo webhook on a repository or organization |
+| **ActionSecret** | Cluster | Forgejo Actions secrets (`${{ secrets.NAME }}`) at user, organization or repository scope |
+| **ActionVariable** | Cluster | Forgejo Actions variables (`${{ vars.NAME }}`) — the non-secret, readable counterpart |
+| **OAuthApplication** | Cluster | Forgejo OAuth2 application (Forgejo as an OIDC provider); publishes client ID, client secret and the OIDC endpoints as a K8s Secret |
 
 → Full field reference: **[CRD Reference](./docs/crd-reference.md)**
 
@@ -72,7 +72,7 @@ graph TD
 
 ```bash
 helm install forged oci://zot.metapatrol.local/charts/platform/forged \
-  --namespace platform-system --create-namespace
+  --namespace forge-system --create-namespace
 # Pin to a specific tag with --version <chart-version>; the chart bakes the
 # matching image tag. The latest released version is shown on the project
 # repository.
@@ -85,17 +85,17 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: forgejo-admin-credentials
-  namespace: platform-system
+  namespace: forge-system
 stringData:
   username: admin
   password: <your-forgejo-admin-password>
 ```
 
-### 3. Create the Platform singleton
+### 3. Create the Forgejo singleton
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: Platform
+kind: Forgejo
 metadata:
   name: default
 spec:
@@ -113,7 +113,7 @@ and a repository:
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: ForgeOrganization
+kind: Organization
 metadata:
   name: my-org
 spec:
@@ -121,7 +121,7 @@ spec:
   visibility: public
 ---
 apiVersion: metapatrol.local/v1alpha1
-kind: PlatformUser
+kind: User
 metadata:
   name: ci-bot
 spec:
@@ -142,7 +142,7 @@ spec:
       name: ci-bot-ssh-key
 ---
 apiVersion: metapatrol.local/v1alpha1
-kind: ForgeTeam
+kind: Team
 metadata:
   name: my-org-admins
 spec:
@@ -150,7 +150,7 @@ spec:
   permission: admin
 ---
 apiVersion: metapatrol.local/v1alpha1
-kind: TeamMember
+kind: Membership
 metadata:
   name: ci-bot-in-admins
 spec:
@@ -159,7 +159,7 @@ spec:
   team: my-org-admins      # use "Owners" for the built-in admin team
 ---
 apiVersion: metapatrol.local/v1alpha1
-kind: ForgeRepository
+kind: Repository
 metadata:
   name: my-org-my-service
 spec:
@@ -183,11 +183,11 @@ After reconcile the operator creates these Secrets in the operator namespace:
 ## Auth Modes
 
 **Operator → Forgejo (admin):**
-- `Platform.spec.forgejo.tokenSecretRef` — admin API token (classic). Managing
-  `ForgeOAuthApplication` additionally requires the **`write:user`** scope on that token.
-- `Platform.spec.forgejo.credentialsSecretRef` — admin username/password (Basic Auth, for SOPS secrets)
+- `Forgejo.spec.forgejo.tokenSecretRef` — admin API token (classic). Managing
+  `OAuthApplication` additionally requires the **`write:user`** scope on that token.
+- `Forgejo.spec.forgejo.credentialsSecretRef` — admin username/password (Basic Auth, for SOPS secrets)
 
-**PlatformUser → Forgejo (per-user PAT):** see [Service Account Tokens](docs/crd-reference.md#forgejo-personal-access-token-specforgejotoken). Requires `spec.credentials.secretRef` (Forgejo's per-user token endpoint accepts no admin sudo).
+**User → Forgejo (per-user PAT):** see [Service Account Tokens](docs/crd-reference.md#forgejo-personal-access-token-specforgejotoken). Requires `spec.credentials.secretRef` (Forgejo's per-user token endpoint accepts no admin sudo).
 
 ## Components
 
@@ -207,8 +207,8 @@ subcommand. It answers the questions that span resources, which is what plain
 kubectl forge get orgs                     # kubectl's columns, plus short names
 kubectl forge get all                      # all 10 kinds — kubectl's "all" has none of them
 kubectl forge status                       # health of all 10 kinds in one flat table
-kubectl forge tree                         # the reference graph, Platform down to leaves
-kubectl forge describe platformuser/automation
+kubectl forge tree                         # the reference graph, Forgejo down to leaves
+kubectl forge describe user/automation
 kubectl forge oidc envoy-gateway -o securitypolicy
 kubectl forge rotate oauth envoy-gateway
 ```

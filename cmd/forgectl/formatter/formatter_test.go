@@ -13,8 +13,8 @@ func TestPrintTable_Basic(t *testing.T) {
 	var buf bytes.Buffer
 	headers := []string{"NAME", "PHASE", "AGE"}
 	rows := [][]string{
-		{"platform-1", "Ready", "N/A"},
-		{"platform-2", "Pending", "N/A"},
+		{"forgejo-1", "Ready", "N/A"},
+		{"forgejo-2", "Pending", "N/A"},
 	}
 
 	formatter.PrintTable(&buf, headers, rows)
@@ -23,9 +23,9 @@ func TestPrintTable_Basic(t *testing.T) {
 	assert.Contains(t, out, "NAME")
 	assert.Contains(t, out, "PHASE")
 	assert.Contains(t, out, "AGE")
-	assert.Contains(t, out, "platform-1")
+	assert.Contains(t, out, "forgejo-1")
 	assert.Contains(t, out, "Ready")
-	assert.Contains(t, out, "platform-2")
+	assert.Contains(t, out, "forgejo-2")
 	assert.Contains(t, out, "Pending")
 }
 

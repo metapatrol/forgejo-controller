@@ -50,71 +50,71 @@ func TestDescribe_UnknownResource(t *testing.T) {
 	assert.Contains(t, err.Error(), "doesnotexist")
 }
 
-// TestDescribe_Platform_YAML verifies YAML output for a Platform resource.
-func TestDescribe_Platform_YAML(t *testing.T) {
+// TestDescribe_Forgejo_YAML verifies YAML output for a Forgejo resource.
+func TestDescribe_Forgejo_YAML(t *testing.T) {
 	phase := api.ResourceStatusPhaseReady
-	plat := api.Platform{
-		Name: "my-platform",
-		Spec: api.PlatformSpec{
+	plat := api.Forgejo{
+		Name: "my-forgejo",
+		Spec: api.ForgejoSpec{
 			Forgejo: api.ServiceConfig{Url: "https://forgejo.example.com"},
 		},
 		Status: &api.ResourceStatus{Phase: &phase},
 	}
 
 	handler := func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/api/v1/platforms/my-platform", r.URL.Path)
+		assert.Equal(t, "/api/v1/forgejos/my-forgejo", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		require.NoError(t, json.NewEncoder(w).Encode(plat))
 	}
 
-	out, err := runDescribeWithServer(t, handler, []string{"platform", "my-platform"}, "yaml")
+	out, err := runDescribeWithServer(t, handler, []string{"platform", "my-forgejo"}, "yaml")
 	require.NoError(t, err)
-	assert.Contains(t, out, "my-platform")
+	assert.Contains(t, out, "my-forgejo")
 	assert.Contains(t, out, "Ready")
 	assert.Contains(t, out, "forgejo.example.com")
 }
 
-// TestDescribe_ForgeOrganization_JSON verifies JSON output for a ForgeOrganization.
-func TestDescribe_ForgeOrganization_JSON(t *testing.T) {
+// TestDescribe_Organization_JSON verifies JSON output for a Organization.
+func TestDescribe_Organization_JSON(t *testing.T) {
 	vis := api.Private
-	org := api.ForgeOrganization{
+	org := api.Organization{
 		Name: "my-org",
-		Spec: api.ForgeOrganizationSpec{
+		Spec: api.OrganizationSpec{
 			Visibility: &vis,
 		},
 	}
 
 	handler := func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/api/v1/forgeorganizations/my-org", r.URL.Path)
+		assert.Equal(t, "/api/v1/organizations/my-org", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		require.NoError(t, json.NewEncoder(w).Encode(org))
 	}
 
-	out, err := runDescribeWithServer(t, handler, []string{"forgeorganization", "my-org"}, "json")
+	out, err := runDescribeWithServer(t, handler, []string{"organization", "my-org"}, "json")
 	require.NoError(t, err)
 	assert.Contains(t, out, "my-org")
 	assert.Contains(t, out, "private")
 }
 
-// TestDescribe_TeamMember_YAML verifies YAML output for a TeamMember.
-func TestDescribe_TeamMember_YAML(t *testing.T) {
-	phase := api.TeamMemberStatusPhaseReady
-	tm := api.TeamMember{
+// TestDescribe_Membership_YAML verifies YAML output for a Membership.
+func TestDescribe_Membership_YAML(t *testing.T) {
+	phase := api.MembershipStatusPhaseReady
+	tm := api.Membership{
 		Name: "alice",
-		Spec: api.TeamMemberSpec{
+		Spec: api.MembershipSpec{
 			UserRef:      "alice",
 			Organization: "my-org",
 		},
-		Status: &api.TeamMemberStatus{Phase: &phase},
+		Status: &api.MembershipStatus{Phase: &phase},
 	}
 
 	handler := func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/api/v1/teammembers/alice", r.URL.Path)
+		assert.Equal(t, "/api/v1/memberships/alice", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		require.NoError(t, json.NewEncoder(w).Encode(tm))
 	}
 
-	out, err := runDescribeWithServer(t, handler, []string{"teammember", "alice"}, "yaml")
+	out, err := runDescribeWithServer(t, handler, []string{"membership", "alice"}, "yaml")
 	require.NoError(t, err)
 	assert.Contains(t, out, "alice")
 	assert.Contains(t, out, "Ready")
@@ -123,8 +123,8 @@ func TestDescribe_TeamMember_YAML(t *testing.T) {
 // TestDescribe_InvalidOutputFormat verifies that an unknown -o flag returns an error.
 func TestDescribe_InvalidOutputFormat(t *testing.T) {
 	phase := api.ResourceStatusPhaseReady
-	plat := api.Platform{
-		Name:   "my-platform",
+	plat := api.Forgejo{
+		Name:   "my-forgejo",
 		Status: &api.ResourceStatus{Phase: &phase},
 	}
 
@@ -133,7 +133,7 @@ func TestDescribe_InvalidOutputFormat(t *testing.T) {
 		require.NoError(t, json.NewEncoder(w).Encode(plat))
 	}
 
-	_, err := runDescribeWithServer(t, handler, []string{"platform", "my-platform"}, "table")
+	_, err := runDescribeWithServer(t, handler, []string{"platform", "my-forgejo"}, "table")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unknown output format")
 }

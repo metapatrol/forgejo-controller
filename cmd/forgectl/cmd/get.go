@@ -14,12 +14,12 @@ import (
 
 // validResources is the list of accepted resource type names.
 var validResources = []string{
-	"platforms",
-	"forgeorganizations",
-	"forgeteams",
-	"forgerepositories",
-	"platformusers",
-	"teammembers",
+	"forgejos",
+	"organizations",
+	"teams",
+	"repositories",
+	"users",
+	"memberships",
 }
 
 var outputFormat string
@@ -34,11 +34,11 @@ Supported resource types:
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		resource := strings.ToLower(args[0])
-		c := newPlatformClient()
+		c := newForgejoClient()
 
 		switch resource {
-		case "platforms":
-			items, err := c.ListPlatforms(cmd.Context())
+		case "forgejos":
+			items, err := c.ListForgejos(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -50,8 +50,8 @@ Supported resource types:
 				return rows
 			})
 
-		case "forgeorganizations":
-			items, err := c.ListForgeOrganizations(cmd.Context())
+		case "organizations":
+			items, err := c.ListOrganizations(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -63,8 +63,8 @@ Supported resource types:
 				return rows
 			})
 
-		case "forgeteams":
-			items, err := c.ListForgeTeams(cmd.Context())
+		case "teams":
+			items, err := c.ListTeams(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -76,7 +76,7 @@ Supported resource types:
 				return rows
 			})
 
-		case "forgerepositories":
+		case "repositories":
 			items, err := c.ListForgeRepositories(cmd.Context())
 			if err != nil {
 				return err
@@ -89,28 +89,28 @@ Supported resource types:
 				return rows
 			})
 
-		case "platformusers":
-			items, err := c.ListPlatformUsers(cmd.Context())
+		case "users":
+			items, err := c.ListUsers(cmd.Context())
 			if err != nil {
 				return err
 			}
 			return printOutput(outputFormat, items, func() [][]string {
 				rows := make([][]string, len(items))
 				for i, item := range items {
-					rows[i] = []string{item.Name, phaseFromPlatformUserStatus(item.Status), "N/A"}
+					rows[i] = []string{item.Name, phaseFromUserStatus(item.Status), "N/A"}
 				}
 				return rows
 			})
 
-		case "teammembers":
-			items, err := c.ListTeamMembers(cmd.Context())
+		case "memberships":
+			items, err := c.ListMemberships(cmd.Context())
 			if err != nil {
 				return err
 			}
 			return printOutput(outputFormat, items, func() [][]string {
 				rows := make([][]string, len(items))
 				for i, item := range items {
-					rows[i] = []string{item.Name, phaseFromTeamMemberStatus(item.Status), "N/A"}
+					rows[i] = []string{item.Name, phaseFromMembershipStatus(item.Status), "N/A"}
 				}
 				return rows
 			})
@@ -157,21 +157,21 @@ func phaseFromResourceStatus(s *api.ResourceStatus) string {
 	return string(*s.Phase)
 }
 
-func phaseFromForgeRepoStatus(s *api.ForgeRepositoryStatus) string {
+func phaseFromForgeRepoStatus(s *api.RepositoryStatus) string {
 	if s == nil || s.Phase == nil {
 		return ""
 	}
 	return string(*s.Phase)
 }
 
-func phaseFromPlatformUserStatus(s *api.PlatformUserStatus) string {
+func phaseFromUserStatus(s *api.UserStatus) string {
 	if s == nil || s.Phase == nil {
 		return ""
 	}
 	return string(*s.Phase)
 }
 
-func phaseFromTeamMemberStatus(s *api.TeamMemberStatus) string {
+func phaseFromMembershipStatus(s *api.MembershipStatus) string {
 	if s == nil || s.Phase == nil {
 		return ""
 	}

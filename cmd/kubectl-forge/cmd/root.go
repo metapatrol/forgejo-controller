@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/spf13/cobra"
 	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -45,7 +45,7 @@ type options struct {
 
 // defaultOperatorNamespace is the chart's default install namespace, used when
 // the operator's Deployment cannot be found.
-const defaultOperatorNamespace = "platform-system"
+const defaultOperatorNamespace = "forge-system"
 
 // operatorNamespaceLabel selects the operator's own Deployment. The chart is
 // named forged, so its workload carries this regardless of release name.
@@ -73,11 +73,11 @@ holds no credentials of its own and can never read more than its caller may.
 The commands answer questions that span resources — plain "kubectl get" already
 covers a single kind:
 
-  get        list platform resources, with short names and an "all"
-  status     health of every platform resource in one table
-  tree       the reference graph, from the Platform down to its leaves
+  get        list forge resources, with short names and an "all"
+  status     health of every forge resource in one table
+  tree       the reference graph, from the Forgejo down to its leaves
   describe   one resource with its conditions, relatives and referenced Secrets
-  oidc       a ForgeOAuthApplication's client configuration, ready to paste
+  oidc       a OAuthApplication's client configuration, ready to paste
   rotate     force a credential rotation the way the operator supports it`,
 		SilenceUsage:  true,
 		SilenceErrors: false,
@@ -138,7 +138,7 @@ func prefixUsage(root *cobra.Command, prefix string) {
 func newScheme() *runtime.Scheme {
 	s := runtime.NewScheme()
 	utilruntime.Must(clientgoscheme.AddToScheme(s))
-	utilruntime.Must(platformv1alpha1.AddToScheme(s))
+	utilruntime.Must(forgev1alpha1.AddToScheme(s))
 	return s
 }
 
@@ -161,7 +161,7 @@ func (o *options) restConfig() (*rest.Config, error) {
 
 	// Note: the client-go rate limiter is deliberately left at its default.
 	// controller-runtime builds one REST client per GroupVersionKind, so the
-	// fourteen concurrent list calls draw on fourteen separate token buckets
+	// ten concurrent list calls draw on ten separate token buckets
 	// and the limiter never binds — measured: QPS=1, Burst=1 changes nothing.
 	return cfg, nil
 }

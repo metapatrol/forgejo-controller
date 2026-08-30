@@ -12,9 +12,9 @@ of the friction:
 
 - Anyone who wants to declare an Actions secret needs write access to the
   operator's namespace, which is effectively cluster-admin.
-- The `Platform` CR sits nowhere near the Forgejo instance it describes.
+- The `Forgejo` CR sits nowhere near the Forgejo instance it describes.
 - The shared `clients.Store` holds exactly one client with a `ready` flag. Nothing
-  enforces the singleton it assumes — two `Platform` CRs both reconcile, both
+  enforces the singleton it assumes — two `Forgejo` CRs both reconcile, both
   report `Ready`, and every other controller talks to whichever refreshed last.
 
 The new model makes every kind namespaced and replaces that rule with one that is
@@ -55,19 +55,19 @@ from the codebase entirely.
 
 | Kind | Was | Natural key in Forgejo |
 | --- | --- | --- |
-| `Forgejo` | `Platform` | — (the instance itself) |
-| `User` | `PlatformUser` | username |
-| `Organization` | `ForgeOrganization` | org name |
-| `Team` | `ForgeTeam` | org + team |
-| `Membership` | `TeamMember` | org + team + user |
-| `Repository` | `ForgeRepository` | owner + name |
-| `Webhook` | `ForgeWebhook` | target + URL |
-| `ActionSecret` | `ForgeActionSecret` | scope + name |
-| `ActionVariable` | `ForgeActionVariable` | scope + name |
-| `OAuthApplication` | `ForgeOAuthApplication` | app name |
+| `Forgejo` | `Forgejo` | — (the instance itself) |
+| `User` | `User` | username |
+| `Organization` | `Organization` | org name |
+| `Team` | `Team` | org + team |
+| `Membership` | `Membership` | org + team + user |
+| `Repository` | `Repository` | owner + name |
+| `Webhook` | `Webhook` | target + URL |
+| `ActionSecret` | `ActionSecret` | scope + name |
+| `ActionVariable` | `ActionVariable` | scope + name |
+| `OAuthApplication` | `OAuthApplication` | app name |
 
 The `Forge` prefix goes because the API group carries the domain now —
-`organizations.forge.<domain>`, not `ForgeOrganization`. This follows
+`organizations.forge.<domain>`, not `Organization`. This follows
 cert-manager (`certificates.cert-manager.io`, not `CertManagerCertificate`)
 rather than the operator-prefix convention.
 

@@ -1,0 +1,10 @@
+apiVersion: metapatrol.local/v1alpha1
+kind: Team
+metadata:
+  name: platform-developers
+spec:
+  organizationRef: platform
+  permission: write
+  members:
+    - alice
+    - bob

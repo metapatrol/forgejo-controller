@@ -10,7 +10,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 )
 
 // testOperatorNamespace is the namespace the controllers resolve Secrets in.
@@ -25,7 +25,7 @@ func init() {
 // serves their status subresource, as the real one does.
 func newOperatorFakeClient(objs ...client.Object) client.Client {
 	scheme := runtime.NewScheme()
-	_ = platformv1alpha1.AddToScheme(scheme)
+	_ = forgev1alpha1.AddToScheme(scheme)
 	_ = clientgoscheme.AddToScheme(scheme)
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).WithStatusSubresource(objs...).Build()
 }

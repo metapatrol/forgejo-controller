@@ -130,7 +130,7 @@ func TestJWTAuthenticator_ValidToken(t *testing.T) {
 		"iss":   cfg.Issuer,
 		"aud":   cfg.Audience,
 		"sub":   "agent-magnus",
-		"scope": "platform:private:read platform:private:write platform:shared:read platform:shared:write platform:global:read",
+		"scope": "forge:private:read forge:private:write forge:shared:read forge:shared:write forge:global:read",
 		"exp":   now.Add(1 * time.Hour).Unix(),
 		"iat":   now.Unix(),
 	}
@@ -198,7 +198,7 @@ func TestJWTAuthenticator_ExpiredToken(t *testing.T) {
 		"iss":   cfg.Issuer,
 		"aud":   cfg.Audience,
 		"sub":   "agent-magnus",
-		"scope": "platform:private:read",
+		"scope": "forge:private:read",
 		"exp":   time.Now().Add(-1 * time.Hour).Unix(),
 		"iat":   time.Now().Add(-2 * time.Hour).Unix(),
 	}
@@ -230,7 +230,7 @@ func TestJWTAuthenticator_WrongIssuer(t *testing.T) {
 		"iss":   "http://wrong-issuer", // Wrong issuer
 		"aud":   cfg.Audience,
 		"sub":   "agent-magnus",
-		"scope": "platform:private:read",
+		"scope": "forge:private:read",
 		"exp":   time.Now().Add(1 * time.Hour).Unix(),
 		"iat":   time.Now().Unix(),
 	}
@@ -262,7 +262,7 @@ func TestJWTAuthenticator_WrongAudience(t *testing.T) {
 		"iss":   cfg.Issuer,
 		"aud":   "http://wrong-audience", // Wrong audience
 		"sub":   "agent-magnus",
-		"scope": "platform:private:read",
+		"scope": "forge:private:read",
 		"exp":   time.Now().Add(1 * time.Hour).Unix(),
 		"iat":   time.Now().Unix(),
 	}
@@ -293,7 +293,7 @@ func TestJWTAuthenticator_MissingAgentClaim(t *testing.T) {
 	claims := map[string]interface{}{
 		"iss":   cfg.Issuer,
 		"aud":   cfg.Audience,
-		"scope": "platform:private:read",
+		"scope": "forge:private:read",
 		// Missing "sub" (agent_id)
 		"exp": time.Now().Add(1 * time.Hour).Unix(),
 		"iat": time.Now().Unix(),
@@ -309,7 +309,7 @@ func TestJWTAuthenticator_MissingAgentClaim(t *testing.T) {
 	}
 }
 
-// TestJWTAuthenticator_AdminViaScope ensures platform:admin scope sets Admin=true.
+// TestJWTAuthenticator_AdminViaScope ensures forge:admin scope sets Admin=true.
 func TestJWTAuthenticator_AdminViaScope(t *testing.T) {
 	privKey, pubKey := generateTestKeyPair(t)
 	jwksURL := startLocalJWKSServer(t, pubKey)
@@ -326,7 +326,7 @@ func TestJWTAuthenticator_AdminViaScope(t *testing.T) {
 		"iss":   cfg.Issuer,
 		"aud":   cfg.Audience,
 		"sub":   "agent-ada",
-		"scope": "platform:admin platform:private:read",
+		"scope": "forge:admin forge:private:read",
 		"exp":   time.Now().Add(1 * time.Hour).Unix(),
 		"iat":   time.Now().Unix(),
 	}
@@ -362,7 +362,7 @@ func TestJWTAuthenticator_ScopesExtracted(t *testing.T) {
 		"iss":   cfg.Issuer,
 		"aud":   cfg.Audience,
 		"sub":   "agent-magnus",
-		"scope": "platform:shared:read platform:global:write",
+		"scope": "forge:shared:read forge:global:write",
 		"exp":   time.Now().Add(1 * time.Hour).Unix(),
 		"iat":   time.Now().Unix(),
 	}
@@ -408,7 +408,7 @@ func TestJWTAuthenticator_CustomClaimNames(t *testing.T) {
 		"iss":             cfg.Issuer,
 		"aud":             cfg.Audience,
 		"custom_agent_id": "agent-custom",
-		"custom_scopes":   "platform:shared:write platform:admin",
+		"custom_scopes":   "forge:shared:write forge:admin",
 		"exp":             time.Now().Add(1 * time.Hour).Unix(),
 		"iat":             time.Now().Unix(),
 	}
@@ -426,7 +426,7 @@ func TestJWTAuthenticator_CustomClaimNames(t *testing.T) {
 		t.Errorf("Expected custom AgentID, got %q", identity.AgentID)
 	}
 	if identity.Admin != true {
-		t.Errorf("Expected admin flag=true from platform:admin scope, got %v", identity.Admin)
+		t.Errorf("Expected admin flag=true from forge:admin scope, got %v", identity.Admin)
 	}
 	if identity.Scopes["shared"] != PermReadWrite {
 		t.Errorf("Expected shared=read-write, got %v", identity.Scopes)
@@ -451,7 +451,7 @@ func TestJWTAuthenticator_AudienceAsArray(t *testing.T) {
 		"iss":   cfg.Issuer,
 		"aud":   []interface{}{"other-service", cfg.Audience, "another-service"},
 		"sub":   "agent-magnus",
-		"scope": "platform:private:read",
+		"scope": "forge:private:read",
 		"exp":   time.Now().Add(1 * time.Hour).Unix(),
 		"iat":   time.Now().Unix(),
 	}
@@ -489,7 +489,7 @@ func TestJWTAuthenticator_InvalidSignature(t *testing.T) {
 		"iss":   cfg.Issuer,
 		"aud":   cfg.Audience,
 		"sub":   "agent-magnus",
-		"scope": "platform:private:read",
+		"scope": "forge:private:read",
 		"exp":   time.Now().Add(1 * time.Hour).Unix(),
 		"iat":   time.Now().Unix(),
 	}
@@ -559,7 +559,7 @@ func TestJWTAuthenticator_OnDemandJWKSRefresh(t *testing.T) {
 		"iss":   cfg.Issuer,
 		"aud":   cfg.Audience,
 		"sub":   "agent-rotated",
-		"scope": "platform:private:read",
+		"scope": "forge:private:read",
 		"exp":   now.Add(time.Hour).Unix(),
 		"iat":   now.Unix(),
 	})

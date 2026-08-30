@@ -7,9 +7,9 @@ server.
 
 ---
 
-## 1. Platform CREATE — Valid
+## 1. Forgejo CREATE — Valid
 
-A `Platform` resource with both `spec.forgejo.url` and
+A `Forgejo` resource with both `spec.forgejo.url` and
 `spec.forgejo.tokenSecretRef.name` set passes validation and is
 persisted by the API server.
 
@@ -18,20 +18,20 @@ sequenceDiagram
     actor User as kubectl
     participant API as K8s API Server
     participant WH as Webhook Server
-    participant Val as PlatformValidator
+    participant Val as ForgejoValidator
 
-    User->>API: kubectl apply -f platform.yaml (CREATE)
-    API->>WH: AdmissionReview (operation=CREATE, kind=Platform)
+    User->>API: kubectl apply -f forgejo.yaml (CREATE)
+    API->>WH: AdmissionReview (operation=CREATE, kind=Forgejo)
     WH->>Val: ValidateCreate(ctx, obj)
     Val->>Val: validate(p)<br/>spec.forgejo.url ✓<br/>spec.forgejo.tokenSecretRef.name ✓
     Val-->>WH: (nil warnings, nil error)
     WH-->>API: AdmissionResponse{allowed: true}
-    API-->>User: platform.platform.metapatrol.local/my-platform created
+    API-->>User: forgejo.metapatrol.local/my-forgejo created
 ```
 
 ---
 
-## 2. Platform CREATE — Invalid (missing `spec.forgejo.url`)
+## 2. Forgejo CREATE — Invalid (missing `spec.forgejo.url`)
 
 When `spec.forgejo.url` is empty the validator rejects the request and
 the resource is never stored.
@@ -41,10 +41,10 @@ sequenceDiagram
     actor User as kubectl
     participant API as K8s API Server
     participant WH as Webhook Server
-    participant Val as PlatformValidator
+    participant Val as ForgejoValidator
 
-    User->>API: kubectl apply -f platform-bad.yaml (CREATE)
-    API->>WH: AdmissionReview (operation=CREATE, kind=Platform)
+    User->>API: kubectl apply -f forgejo-bad.yaml (CREATE)
+    API->>WH: AdmissionReview (operation=CREATE, kind=Forgejo)
     WH->>Val: ValidateCreate(ctx, obj)
     Val->>Val: validate(p)<br/>spec.forgejo.url == "" ✗
     Val-->>WH: (nil, error("spec.forgejo.url must not be empty"))
@@ -54,9 +54,9 @@ sequenceDiagram
 
 ---
 
-## 3. TeamMember CREATE — Invalid (missing `spec.userRef`)
+## 3. Membership CREATE — Invalid (missing `spec.userRef`)
 
-When `spec.userRef` is empty the `TeamMemberValidator` rejects the
+When `spec.userRef` is empty the `MembershipValidator` rejects the
 request before it reaches the reconciler.
 
 ```mermaid
@@ -64,10 +64,10 @@ sequenceDiagram
     actor User as kubectl
     participant API as K8s API Server
     participant WH as Webhook Server
-    participant Val as TeamMemberValidator
+    participant Val as MembershipValidator
 
-    User->>API: kubectl apply -f teammember-bad.yaml (CREATE)
-    API->>WH: AdmissionReview (operation=CREATE, kind=TeamMember)
+    User->>API: kubectl apply -f membership-bad.yaml (CREATE)
+    API->>WH: AdmissionReview (operation=CREATE, kind=Membership)
     WH->>Val: ValidateCreate(ctx, obj)
     Val->>Val: validate(m)<br/>spec.userRef == "" ✗
     Val-->>WH: (nil, error("spec.userRef must not be empty"))
@@ -81,15 +81,15 @@ sequenceDiagram
 
 This diagram shows the complete error propagation path from a failed
 validator through the controller-runtime webhook server back to the
-caller. The pattern is identical for `PlatformValidator`,
-`ForgeRepositoryValidator`, and `TeamMemberValidator`.
+caller. The pattern is identical for `ForgejoValidator`,
+`RepositoryValidator`, and `MembershipValidator`.
 
 ```mermaid
 sequenceDiagram
     actor User as kubectl
     participant API as K8s API Server
     participant WH as Webhook Server
-    participant Val as Validator<br/>(Platform / ForgeRepository / TeamMember)
+    participant Val as Validator<br/>(Forgejo / Repository / Membership)
 
     User->>API: kubectl apply (CREATE or UPDATE)
     API->>+WH: HTTPS POST /validate-*<br/>AdmissionReview{request}
@@ -122,6 +122,6 @@ sequenceDiagram
 
 | Validator | Resource | Key checks |
 |---|---|---|
-| `PlatformValidator` | `Platform` | `spec.forgejo.url`, `spec.forgejo.tokenSecretRef.name` |
-| `ForgeRepositoryValidator` | `ForgeRepository` | `spec.organization`, `metadata.name` |
-| `TeamMemberValidator` | `TeamMember` | `spec.userRef`, `spec.organization` |
+| `ForgejoValidator` | `Forgejo` | `spec.forgejo.url`, `spec.forgejo.tokenSecretRef.name` |
+| `RepositoryValidator` | `Repository` | `spec.organization`, `metadata.name` |
+| `MembershipValidator` | `Membership` | `spec.userRef`, `spec.organization` |

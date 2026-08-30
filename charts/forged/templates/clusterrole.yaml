@@ -9,42 +9,42 @@ rules:
   # Core CRDs
   - apiGroups: ["metapatrol.local"]
     resources:
-      - platforms
-      - platformusers
-      - forgeorganizations
-      - forgerepositories
-      - forgeteams
-      - teammembers
-      - forgewebhooks
-      - forgeactionsecrets
-      - forgeactionvariables
-      - forgeoauthapplications
+      - forgejos
+      - users
+      - organizations
+      - repositories
+      - teams
+      - memberships
+      - webhooks
+      - actionsecrets
+      - actionvariables
+      - oauthapplications
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["metapatrol.local"]
     resources:
-      - platforms/status
-      - platformusers/status
-      - forgeorganizations/status
-      - forgerepositories/status
-      - forgeteams/status
-      - teammembers/status
-      - forgewebhooks/status
-      - forgeactionsecrets/status
-      - forgeactionvariables/status
-      - forgeoauthapplications/status
+      - forgejos/status
+      - users/status
+      - organizations/status
+      - repositories/status
+      - teams/status
+      - memberships/status
+      - webhooks/status
+      - actionsecrets/status
+      - actionvariables/status
+      - oauthapplications/status
     verbs: ["get", "update", "patch"]
   - apiGroups: ["metapatrol.local"]
     resources:
-      - platforms/finalizers
-      - platformusers/finalizers
-      - forgeorganizations/finalizers
-      - forgerepositories/finalizers
-      - forgeteams/finalizers
-      - teammembers/finalizers
-      - forgewebhooks/finalizers
-      - forgeactionsecrets/finalizers
-      - forgeactionvariables/finalizers
-      - forgeoauthapplications/finalizers
+      - forgejos/finalizers
+      - users/finalizers
+      - organizations/finalizers
+      - repositories/finalizers
+      - teams/finalizers
+      - memberships/finalizers
+      - webhooks/finalizers
+      - actionsecrets/finalizers
+      - actionvariables/finalizers
+      - oauthapplications/finalizers
     verbs: ["update"]
   # Secrets (for token resolution + CI secret sync)
   - apiGroups: [""]

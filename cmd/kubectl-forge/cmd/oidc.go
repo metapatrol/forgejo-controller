@@ -7,7 +7,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/spf13/cobra"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -17,7 +17,7 @@ import (
 
 // Envoy Gateway reads a SecurityPolicy's client credentials from bare
 // SecretObjectReferences with no key field, so it only ever finds them under
-// these two names. A ForgeOAuthApplication that maps its keys elsewhere works
+// these two names. A OAuthApplication that maps its keys elsewhere works
 // fine for other consumers but not for Envoy — worth saying out loud.
 const (
 	envoyClientIDKey     = "client-id"
@@ -57,8 +57,8 @@ func newOIDCCommand(o *options) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "oidc <name>",
-		Short: "A ForgeOAuthApplication's client configuration, ready to paste",
-		Long: `Print the OIDC client configuration for a ForgeOAuthApplication.
+		Short: "A OAuthApplication's client configuration, ready to paste",
+		Long: `Print the OIDC client configuration for a OAuthApplication.
 
 The pieces live in two objects: the client ID and the Forgejo endpoints in the
 generated Secret, the application's identity in the CR's status — and the Secret
@@ -95,10 +95,10 @@ Formats:
 }
 
 func (o *options) loadOIDCConfig(ctx context.Context, c client.Client, name string, withSecret bool) (*oidcConfig, error) {
-	var app platformv1alpha1.ForgeOAuthApplication
+	var app forgev1alpha1.OAuthApplication
 	if err := c.Get(ctx, types.NamespacedName{Name: name}, &app); err != nil {
 		if apierrors.IsNotFound(err) {
-			return nil, fmt.Errorf("ForgeOAuthApplication %q not found", name)
+			return nil, fmt.Errorf("OAuthApplication %q not found", name)
 		}
 		return nil, err
 	}
@@ -145,7 +145,7 @@ func (o *options) loadOIDCConfig(ctx context.Context, c client.Client, name stri
 // then the keys the operator recorded in status, then the built-in names. The
 // status entries matter because a key rename is applied on the next reconcile —
 // until then the Secret still carries the old names.
-func resolveSecretTarget(app *platformv1alpha1.ForgeOAuthApplication, operatorNS string) (string, string, map[string]string) {
+func resolveSecretTarget(app *forgev1alpha1.OAuthApplication, operatorNS string) (string, string, map[string]string) {
 	ns := operatorNS
 	name := app.Name + "-oauth"
 	keys := map[string]string{

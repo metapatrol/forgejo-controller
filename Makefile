@@ -63,7 +63,8 @@ build-all:
 # Generate deepcopy + CRD manifests + API types
 generate:
 	controller-gen object paths="./..."
-	@echo "NOTE: run 'cd api && oapi-codegen -config oapi-codegen.yaml openapi.yaml > gen.go' to regenerate API types"
+	@echo "NOTE: run 'cd api && oapi-codegen -config oapi-codegen.yaml openapi.yaml' to regenerate API types"
+	@echo "      (the config sets output: gen.go — the tool writes the file, do not redirect stdout into it)"
 
 # Install pinned tool versions
 install-tools:

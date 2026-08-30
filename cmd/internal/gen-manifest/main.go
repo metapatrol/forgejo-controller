@@ -29,8 +29,8 @@ type BinaryEntry struct {
 	Size   int64  `json:"size"`
 }
 
-// knownPlatforms maps filename suffixes to platform keys.
-var knownPlatforms = map[string]string{
+// knownForgejos maps filename suffixes to platform keys.
+var knownForgejos = map[string]string{
 	"forgectl-linux-amd64":       "linux-amd64",
 	"forgectl-linux-arm64":       "linux-arm64",
 	"forgectl-darwin-amd64":      "darwin-amd64",
@@ -76,7 +76,7 @@ func generate(binariesDir, version string) error {
 		Binaries: make(map[string]BinaryEntry),
 	}
 
-	for filename, platform := range knownPlatforms {
+	for filename, platform := range knownForgejos {
 		path := filepath.Join(binariesDir, filename)
 		entry, err := hashFile(path)
 		if err != nil {

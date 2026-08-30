@@ -8,7 +8,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
 )
 
@@ -17,8 +17,8 @@ import (
 // entryName only appears in error messages, to say which entry failed.
 //
 // Shared by every controller that syncs secret entries to an external system
-// (CIGlobalSecret, ForgeActionSecret).
-func resolveValue(ctx context.Context, c client.Client, entryName, value string, from *platformv1alpha1.ValueSource) (string, error) {
+// (CIGlobalSecret, ActionSecret).
+func resolveValue(ctx context.Context, c client.Client, entryName, value string, from *forgev1alpha1.ValueSource) (string, error) {
 	if value != "" {
 		if from != nil {
 			return "", fmt.Errorf("entry %q has both value and valueFrom", entryName)
@@ -44,28 +44,28 @@ func resolveValue(ctx context.Context, c client.Client, entryName, value string,
 		return string(val), nil
 	}
 
-	// From a field of a PlatformUser CR.
-	if from.PlatformUserRef != nil {
-		var pu platformv1alpha1.PlatformUser
-		if err := c.Get(ctx, types.NamespacedName{Name: from.PlatformUserRef.Name}, &pu); err != nil {
-			return "", fmt.Errorf("getting PlatformUser %q: %w", from.PlatformUserRef.Name, err)
+	// From a field of a User CR.
+	if from.UserRef != nil {
+		var pu forgev1alpha1.User
+		if err := c.Get(ctx, types.NamespacedName{Name: from.UserRef.Name}, &pu); err != nil {
+			return "", fmt.Errorf("getting User %q: %w", from.UserRef.Name, err)
 		}
-		switch from.PlatformUserRef.Field {
+		switch from.UserRef.Field {
 		case "username":
 			return pu.Spec.Username, nil
 		default:
-			return "", fmt.Errorf("unknown PlatformUser field %q (supported: username)", from.PlatformUserRef.Field)
+			return "", fmt.Errorf("unknown User field %q (supported: username)", from.UserRef.Field)
 		}
 	}
 
-	return "", fmt.Errorf("entry %q: valueFrom has neither secretRef nor platformUserRef", entryName)
+	return "", fmt.Errorf("entry %q: valueFrom has neither secretRef nor userRef", entryName)
 }
 
 // resolveVariableValue returns the effective value for a variable entry. It
 // mirrors resolveValue but reads from ConfigMaps instead of Secrets: a Forgejo
 // Actions variable is plaintext by definition, so sourcing it from a Secret
 // would only disguise the exposure.
-func resolveVariableValue(ctx context.Context, c client.Client, entryName, value string, from *platformv1alpha1.VariableValueSource) (string, error) {
+func resolveVariableValue(ctx context.Context, c client.Client, entryName, value string, from *forgev1alpha1.VariableValueSource) (string, error) {
 	if value != "" {
 		if from != nil {
 			return "", fmt.Errorf("entry %q has both value and valueFrom", entryName)
@@ -91,19 +91,19 @@ func resolveVariableValue(ctx context.Context, c client.Client, entryName, value
 		return val, nil
 	}
 
-	// From a field of a PlatformUser CR.
-	if from.PlatformUserRef != nil {
-		var pu platformv1alpha1.PlatformUser
-		if err := c.Get(ctx, types.NamespacedName{Name: from.PlatformUserRef.Name}, &pu); err != nil {
-			return "", fmt.Errorf("getting PlatformUser %q: %w", from.PlatformUserRef.Name, err)
+	// From a field of a User CR.
+	if from.UserRef != nil {
+		var pu forgev1alpha1.User
+		if err := c.Get(ctx, types.NamespacedName{Name: from.UserRef.Name}, &pu); err != nil {
+			return "", fmt.Errorf("getting User %q: %w", from.UserRef.Name, err)
 		}
-		switch from.PlatformUserRef.Field {
+		switch from.UserRef.Field {
 		case "username":
 			return pu.Spec.Username, nil
 		default:
-			return "", fmt.Errorf("unknown PlatformUser field %q (supported: username)", from.PlatformUserRef.Field)
+			return "", fmt.Errorf("unknown User field %q (supported: username)", from.UserRef.Field)
 		}
 	}
 
-	return "", fmt.Errorf("entry %q: valueFrom has neither configMapRef nor platformUserRef", entryName)
+	return "", fmt.Errorf("entry %q: valueFrom has neither configMapRef nor userRef", entryName)
 }

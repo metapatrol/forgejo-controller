@@ -5,7 +5,7 @@
 //
 //	FORGEJO_URL      — base URL of the Forgejo instance (e.g. https://forgejo.example.com)
 //	FORGEJO_TOKEN    — Forgejo admin API token, or FORGEJO_USERNAME + FORGEJO_PASSWORD
-//	                   for Basic Auth (the mode a SOPS-managed Platform uses). A token
+//	                   for Basic Auth (the mode a SOPS-managed Forgejo uses). A token
 //	                   additionally needs the write:user scope for the OAuth2
 //	                   application endpoints.
 //

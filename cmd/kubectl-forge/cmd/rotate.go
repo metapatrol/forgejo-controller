@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/spf13/cobra"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -48,8 +48,8 @@ func newRotateOAuthCommand(o *options) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "oauth <name>",
-		Short: "Regenerate a ForgeOAuthApplication's client secret",
-		Long: `Delete a ForgeOAuthApplication's credentials Secret so the operator issues a
+		Short: "Regenerate a OAuthApplication's client secret",
+		Long: `Delete a OAuthApplication's credentials Secret so the operator issues a
 new client secret.
 
 Forgejo regenerates the client secret on every update to the application and
@@ -59,10 +59,10 @@ to authenticate until it reloads.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
-				var app platformv1alpha1.ForgeOAuthApplication
+				var app forgev1alpha1.OAuthApplication
 				if err := c.Get(ctx, types.NamespacedName{Name: args[0]}, &app); err != nil {
 					if apierrors.IsNotFound(err) {
-						return fmt.Errorf("ForgeOAuthApplication %q not found", args[0])
+						return fmt.Errorf("OAuthApplication %q not found", args[0])
 					}
 					return err
 				}
@@ -70,7 +70,7 @@ to authenticate until it reloads.`,
 
 				consequence := fmt.Sprintf(
 					"This deletes Secret %s/%s. The operator will issue a new client secret for\n"+
-						"ForgeOAuthApplication %q; the current one stops working immediately and every\n"+
+						"OAuthApplication %q; the current one stops working immediately and every\n"+
 						"consumer of it must be reloaded.", ns, name, app.Name)
 				return rotateSecret(ctx, c, cmd, ns, name, consequence, assumeYes)
 			})
@@ -84,9 +84,9 @@ func newRotateForgejoTokenCommand(o *options) *cobra.Command {
 	var assumeYes bool
 
 	cmd := &cobra.Command{
-		Use:   "forgejo-token <platformuser>",
-		Short: "Reissue a PlatformUser's Forgejo personal access token",
-		Long: `Delete a PlatformUser's Forgejo PAT Secret so the operator issues a new token.
+		Use:   "forgejo-token <user>",
+		Short: "Reissue a User's Forgejo personal access token",
+		Long: `Delete a User's Forgejo PAT Secret so the operator issues a new token.
 
 Only service accounts with spec.forgejoToken set have one. The operator revokes
 the old token in Forgejo as part of issuing the replacement, so anything using
@@ -95,15 +95,15 @@ value.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
-				var user platformv1alpha1.PlatformUser
+				var user forgev1alpha1.User
 				if err := c.Get(ctx, types.NamespacedName{Name: args[0]}, &user); err != nil {
 					if apierrors.IsNotFound(err) {
-						return fmt.Errorf("PlatformUser %q not found", args[0])
+						return fmt.Errorf("no User %q", args[0])
 					}
 					return err
 				}
 				if user.Spec.ForgejoToken == nil {
-					return fmt.Errorf("PlatformUser %q does not request a Forgejo token (spec.forgejoToken is unset)", user.Name)
+					return fmt.Errorf("no Forgejo token requested by User %q (spec.forgejoToken is unset)", user.Name)
 				}
 
 				name := fmt.Sprintf("%s-forgejo-token", user.Spec.Username)

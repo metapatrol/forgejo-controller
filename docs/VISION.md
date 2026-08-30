@@ -9,12 +9,12 @@
 
 ## Core Idea
 
-Modern developer platforms consist of many interconnected services: a code forge, a CI system,
+Modern developer forgejos consist of many interconnected services: a code forge, a CI system,
 team structures, user identities, and secrets. Managing these manually is
 error-prone, hard to audit, and impossible to reproduce reliably.
 
 The forge-operator solves this by providing a **declarative, Kubernetes-native API** for
-the entire platform layer. You describe the desired state of your platform in YAML; the operator
+the entire forge. You describe the desired state of your platform in YAML; the operator
 continuously reconciles that state across all integrated systems.
 
 ```
@@ -31,37 +31,37 @@ The forge-operator manages resources across two external systems:
 
 ### Forge — Forgejo
 
-- **Organizations** (`ForgeOrganization`) — create and configure Forgejo organizations
-- **Teams** (`ForgeTeam`) — declare teams within organizations (permission, units, repo access)
-- **Repositories** (`ForgeRepository`) — create repositories with CI activation
-- **Users** (`PlatformUser`) — provision Forgejo accounts, register SSH keys, optionally
+- **Organizations** (`Organization`) — create and configure Forgejo organizations
+- **Teams** (`Team`) — declare teams within organizations (permission, units, repo access)
+- **Repositories** (`Repository`) — create repositories with CI activation
+- **Users** (`User`) — provision Forgejo accounts, register SSH keys, optionally
   auto-issue and lifecycle-manage per-user Personal Access Tokens
-- **Memberships** (`TeamMember`) — authoritative association of a user with a named
+- **Memberships** (`Membership`) — authoritative association of a user with a named
   Forgejo team (team membership transitively grants org membership)
-- **Actions secrets** (`ForgeActionSecret`) — sync K8s Secrets to Forgejo Actions
+- **Actions secrets** (`ActionSecret`) — sync K8s Secrets to Forgejo Actions
   secrets at user, organization or repository scope. Forgejo has no instance-wide
   Actions secret, so one CR can fan the same set out across several scopes.
-- **Actions variables** (`ForgeActionVariable`) — the non-secret counterpart
+- **Actions variables** (`ActionVariable`) — the non-secret counterpart
   (`${{ vars.NAME }}`), sourced inline or from a ConfigMap. Values are readable,
   so the operator compares before writing instead of overwriting blindly.
-- **OAuth2 applications** (`ForgeOAuthApplication`) — client registrations that turn
+- **OAuth2 applications** (`OAuthApplication`) — client registrations that turn
   Forgejo into the OIDC provider for the rest of the platform. Client ID, client
   secret and the OIDC endpoints land in a K8s Secret. Forgejo hands the secret out
   exactly once and regenerates it on every update, so the operator writes only on
   real drift — a steady-state reconcile never rotates.
 
-### Platform Root Config
+### Forgejo Root Config
 
-- **Platform** (`Platform`) — the singleton root config CR. Holds connection details (URLs,
+- **Forgejo** (`Forgejo`) — the singleton root config CR. Holds connection details (URLs,
   admin credentials) for Forgejo. All other CRDs depend on it.
 
 ### Identity & Membership
 
-- **PlatformUser** — represents a user identity across integrated services. One CR
+- **User** — represents a user identity across integrated services. One CR
   maps to one user in Forgejo (with optional SSH keypair and operator-managed
   Personal Access Token).
-- **TeamMember** — authoritative association between a `PlatformUser` and a named
-  Forgejo team. One TeamMember CR = one team membership. Reference the built-in
+- **Membership** — authoritative association between a `User` and a named
+  Forgejo team. One Membership CR = one team membership. Reference the built-in
   `Owners` team to grant org-admin permissions.
 
 ---
@@ -90,7 +90,7 @@ reduces operational complexity and makes deployment straightforward (one Helm ch
 
 ### Cluster-Scoped CRDs
 
-Most platform resources are cluster-scoped. Platform users, organizations, teams, and
+Most forge resources are cluster-scoped. Forgejo users, organizations, teams, and
 repositories are not namespace-specific — they represent global platform constructs.
 CI secret CRDs are namespace-scoped to support multi-tenant secret management.
 
@@ -109,7 +109,7 @@ If an external service is temporarily unavailable, the operator:
 2. Increments `status.retryCount`
 3. Requeues with exponential backoff (base: 10s, factor: 2×, max: 10min)
 
-Other controllers are not affected. The Platform CR becoming temporarily unreachable does not
+Other controllers are not affected. The Forgejo CR becoming temporarily unreachable does not
 crash the operator — it simply retries.
 
 ### Self-Update via forgectl
@@ -142,6 +142,6 @@ External resources (Forgejo orgs, users, repos) are **retained** when a CR is de
 
 - Webhook-based instant reconcile (vs. polling)
 - Cross-operator secret rotation coordination
-- `PlatformUser` OIDC/SSO attribute sync
-- `ForgeRepository` topic / branch protection rules
+- `User` OIDC/SSO attribute sync
+- `Repository` topic / branch protection rules
 - Audit log CRD for tracking external changes

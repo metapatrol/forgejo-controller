@@ -26,16 +26,16 @@ type crdManifest struct {
 func TestCRDScopes(t *testing.T) {
 	// Expected scope for each CRD (keyed by CRD filename prefix).
 	expected := map[string]string{
-		"metapatrol.local_platforms":              "Cluster",
-		"metapatrol.local_platformusers":          "Cluster",
-		"metapatrol.local_teammembers":            "Cluster",
-		"metapatrol.local_forgeorganizations":     "Cluster",
-		"metapatrol.local_forgeteams":             "Cluster",
-		"metapatrol.local_forgerepositories":      "Cluster",
-		"metapatrol.local_forgewebhooks":          "Cluster",
-		"metapatrol.local_forgeactionsecrets":     "Cluster",
-		"metapatrol.local_forgeactionvariables":   "Cluster",
-		"metapatrol.local_forgeoauthapplications": "Cluster",
+		"metapatrol.local_forgejos":          "Cluster",
+		"metapatrol.local_users":             "Cluster",
+		"metapatrol.local_memberships":       "Cluster",
+		"metapatrol.local_organizations":     "Cluster",
+		"metapatrol.local_teams":             "Cluster",
+		"metapatrol.local_repositories":      "Cluster",
+		"metapatrol.local_webhooks":          "Cluster",
+		"metapatrol.local_actionsecrets":     "Cluster",
+		"metapatrol.local_actionvariables":   "Cluster",
+		"metapatrol.local_oauthapplications": "Cluster",
 	}
 
 	crdDir := filepath.Join("..", "..", "charts", "forged", "crds")

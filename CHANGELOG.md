@@ -15,10 +15,10 @@ Removed CRDs:
 
 Removed fields:
 
-  Platform.spec.woodpecker          — was required; the Platform now configures
+  Forgejo.spec.woodpecker          — was required; the Forgejo now configures
                                       Forgejo alone
-  ForgeRepository.spec.ci           — Woodpecker repository activation
-  PlatformUser.status.woodpeckerTokenSecretName
+  Repository.spec.ci           — Woodpecker repository activation
+  User.status.woodpeckerTokenSecretName
 
 Also gone with it: the shared-admin-token workaround. Every service account used
 to receive a copy of the Woodpecker admin token in <username>-woodpecker-token,
@@ -29,7 +29,7 @@ needed.
 The REST API loses /api/v1/ciorganizationsecrets and /api/v1/cirepositorysecrets
 and their schemas; forgectl loses ciorgsecrets/cireposecrets from get and
 describe; kubectl-forge loses the four kinds from its registry, tree and
-status. Regenerating the OpenAPI types also renames the TeamMemberStatusPhase
+status. Regenerating the OpenAPI types also renames the MembershipStatusPhase
 constants from bare Ready/Error to the prefixed form the other four enums
 already used — oapi-codegen only left them unprefixed while a colliding enum
 existed.
@@ -42,15 +42,15 @@ go.mod drops go.woodpecker-ci.org/woodpecker/v3.
 
 Migration, for a cluster that already runs this operator:
 
-  1. Remove spec.woodpecker from the Platform CR and spec.ci from any
-     ForgeRepository. Both are pruned on write, so a stale manifest is silently
+  1. Remove spec.woodpecker from the Forgejo CR and spec.ci from any
+     Repository. Both are pruned on write, so a stale manifest is silently
      ignored rather than rejected — but it will confuse the next reader.
   2. Delete any CIGlobalSecret, CIOrganizationSecret, CIRepositorySecret and
      CICronJob resources, then the four CRDs. Helm never deletes CRDs, so
      upgrading the chart leaves both the definitions and the objects in place,
      unreconciled.
   3. Delete the orphaned <username>-woodpecker-token Secrets. The operator no
-     longer creates them and no longer removes them when a PlatformUser goes.
+     longer creates them and no longer removes them when a User goes.
 
 # [4.9.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v4.8.3...v4.9.0) (2026-08-28)
 
@@ -90,35 +90,35 @@ Migration, for a cluster that already runs this operator:
 
 ### Features
 
-* own ForgeOAuthApplication through a PlatformUser via spec.ownerRef ([973b066](https://forgejo.metapatrol.local/platform/forge-operator/commit/973b066b582a6f6389a2b1cf7c893a68d44f109c)), closes [gitea#22779](https://forgejo.metapatrol.local/gitea/issues/22779) [gitea#38093](https://forgejo.metapatrol.local/gitea/issues/38093)
+* own OAuthApplication through a User via spec.ownerRef ([973b066](https://forgejo.metapatrol.local/platform/forge-operator/commit/973b066b582a6f6389a2b1cf7c893a68d44f109c)), closes [gitea#22779](https://forgejo.metapatrol.local/gitea/issues/22779) [gitea#38093](https://forgejo.metapatrol.local/gitea/issues/38093)
 
 # [4.7.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v4.6.0...v4.7.0) (2026-08-25)
 
 
 ### Features
 
-* remap and retarget the ForgeOAuthApplication credentials Secret ([eff387b](https://forgejo.metapatrol.local/platform/forge-operator/commit/eff387be5b85e48491acbf513fbf7d6aeabc9dab))
+* remap and retarget the OAuthApplication credentials Secret ([eff387b](https://forgejo.metapatrol.local/platform/forge-operator/commit/eff387be5b85e48491acbf513fbf7d6aeabc9dab))
 
 # [4.6.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v4.5.0...v4.6.0) (2026-08-25)
 
 
 ### Features
 
-* manage Forgejo OAuth2 applications as ForgeOAuthApplication ([0d20652](https://forgejo.metapatrol.local/platform/forge-operator/commit/0d20652c4d94af943f2b95010344914789272b14))
+* manage Forgejo OAuth2 applications as OAuthApplication ([0d20652](https://forgejo.metapatrol.local/platform/forge-operator/commit/0d20652c4d94af943f2b95010344914789272b14))
 
 # [4.5.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v4.4.0...v4.5.0) (2026-08-18)
 
 
 ### Features
 
-* manage the Forgejo administrator flag from PlatformUser ([83cc8ad](https://forgejo.metapatrol.local/platform/forge-operator/commit/83cc8ad2d956f305760d796baa7a7031188d372f))
+* manage the Forgejo administrator flag from User ([83cc8ad](https://forgejo.metapatrol.local/platform/forge-operator/commit/83cc8ad2d956f305760d796baa7a7031188d372f))
 
 # [4.4.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v4.3.0...v4.4.0) (2026-08-17)
 
 
 ### Features
 
-* manage the Forgejo Actions unit from ForgeRepository ([863319c](https://forgejo.metapatrol.local/platform/forge-operator/commit/863319c24c0ba90e01d262b6949168d434843ac0))
+* manage the Forgejo Actions unit from Repository ([863319c](https://forgejo.metapatrol.local/platform/forge-operator/commit/863319c24c0ba90e01d262b6949168d434843ac0))
 
 # [4.3.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v4.2.1...v4.3.0) (2026-08-17)
 
@@ -140,7 +140,7 @@ Migration, for a cluster that already runs this operator:
 
 ### Features
 
-* provision Forgejo PAT per PlatformUser via spec.forgejoToken ([a9cb0d6](https://forgejo.metapatrol.local/platform/forge-operator/commit/a9cb0d616a18fdaab2b4e67750b3285d12d1054a))
+* provision Forgejo PAT per User via spec.forgejoToken ([a9cb0d6](https://forgejo.metapatrol.local/platform/forge-operator/commit/a9cb0d616a18fdaab2b4e67750b3285d12d1054a))
 
 ## [4.1.3](https://forgejo.metapatrol.local/platform/forge-operator/compare/v4.1.2...v4.1.3) (2026-05-17)
 
@@ -154,14 +154,14 @@ Migration, for a cluster that already runs this operator:
 
 ### Bug Fixes
 
-* conflict-free status updates + ForgeTeam watches ForgeOrganization ([b5399ce](https://forgejo.metapatrol.local/platform/forge-operator/commit/b5399ce055239a608dcf70db1959c692de8b8362))
+* conflict-free status updates + Team watches Organization ([b5399ce](https://forgejo.metapatrol.local/platform/forge-operator/commit/b5399ce055239a608dcf70db1959c692de8b8362))
 
 ## [4.1.1](https://forgejo.metapatrol.local/platform/forge-operator/compare/v4.1.0...v4.1.1) (2026-05-17)
 
 
 ### Bug Fixes
 
-* faster TeamMember reconvergence + clearer Forgejo errors ([0ffcabf](https://forgejo.metapatrol.local/platform/forge-operator/commit/0ffcabfa14129f5b5cc1a23a5cc6bc438ea26ea3))
+* faster Membership reconvergence + clearer Forgejo errors ([0ffcabf](https://forgejo.metapatrol.local/platform/forge-operator/commit/0ffcabfa14129f5b5cc1a23a5cc6bc438ea26ea3))
 
 # [4.1.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v4.0.0...v4.1.0) (2026-05-17)
 
@@ -173,13 +173,13 @@ Migration, for a cluster that already runs this operator:
 # [4.0.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v3.0.0...v4.0.0) (2026-05-17)
 
 
-* fix!: TeamMember is the authoritative source for team membership ([5343f8c](https://forgejo.metapatrol.local/platform/forge-operator/commit/5343f8cf63feb8b0f3530fd64a5df89bac874943))
+* fix!: Membership is the authoritative source for team membership ([5343f8c](https://forgejo.metapatrol.local/platform/forge-operator/commit/5343f8cf63feb8b0f3530fd64a5df89bac874943))
 
 
 ### BREAKING CHANGES
 
-* ForgeTeam.spec.members and TeamMember.spec.role are removed.
-TeamMember.spec.team is now required. Existing TeamMember CRs that omitted
+* Team.spec.members and Membership.spec.role are removed.
+Membership.spec.team is now required. Existing Membership CRs that omitted
 spec.team must be updated before upgrading.
 
 Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
@@ -192,10 +192,10 @@ Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
 
 ### BREAKING CHANGES
 
-* removes Platform.spec.registry, PlatformUser.status.registryKeyID
-and PlatformUser.status.registrySecretName, the zot adapter package, and the
-CIGlobalSecret PlatformUserField enum values "registryToken" and
-"registrySecretName". Only "username" remains for spec.secrets[].valueFrom.platformUserRef.field.
+* removes Forgejo.spec.registry, User.status.registryKeyID
+and User.status.registrySecretName, the zot adapter package, and the
+CIGlobalSecret UserField enum values "registryToken" and
+"registrySecretName". Only "username" remains for spec.secrets[].valueFrom.userRef.field.
 
 Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
 
@@ -216,14 +216,14 @@ Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
 
 ### Features
 
-* provision Woodpecker user for PlatformUser with serviceAccount=true ([e5d6af3](https://forgejo.metapatrol.local/platform/forge-operator/commit/e5d6af310268844d96c924aeb19c6ccd34dcd426)), closes [#164](https://forgejo.metapatrol.local/platform/forge-operator/issues/164)
+* provision Woodpecker user for User with serviceAccount=true ([e5d6af3](https://forgejo.metapatrol.local/platform/forge-operator/commit/e5d6af310268844d96c924aeb19c6ccd34dcd426)), closes [#164](https://forgejo.metapatrol.local/platform/forge-operator/issues/164)
 
 # [2.3.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v2.2.4...v2.3.0) (2026-03-27)
 
 
 ### Features
 
-* add spec.name to ForgeTeam for case-sensitive Forgejo team names ([d8a282e](https://forgejo.metapatrol.local/platform/forge-operator/commit/d8a282e5c49ee61a2ca31c0508aab37834c17aba)), closes [#162](https://forgejo.metapatrol.local/platform/forge-operator/issues/162)
+* add spec.name to Team for case-sensitive Forgejo team names ([d8a282e](https://forgejo.metapatrol.local/platform/forge-operator/commit/d8a282e5c49ee61a2ca31c0508aab37834c17aba)), closes [#162](https://forgejo.metapatrol.local/platform/forge-operator/issues/162)
 
 ## [2.2.4](https://forgejo.metapatrol.local/platform/forge-operator/compare/v2.2.3...v2.2.4) (2026-03-27)
 
@@ -244,14 +244,14 @@ Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
 
 ### Bug Fixes
 
-* support personal repos with ownerRef kind PlatformUser ([c7b93ca](https://forgejo.metapatrol.local/platform/forge-operator/commit/c7b93ca1d17eef79d4e967bff9baea36148a1f04))
+* support personal repos with ownerRef kind User ([c7b93ca](https://forgejo.metapatrol.local/platform/forge-operator/commit/c7b93ca1d17eef79d4e967bff9baea36148a1f04))
 
 ## [2.2.1](https://forgejo.metapatrol.local/platform/forge-operator/compare/v2.2.0...v2.2.1) (2026-03-27)
 
 
 ### Bug Fixes
 
-* add RBAC permissions for CICronJob + ForgeWebhook CRDs ([9325b52](https://forgejo.metapatrol.local/platform/forge-operator/commit/9325b52aaf29b508efa4adb923bd1e22d3dc347c)), closes [#119](https://forgejo.metapatrol.local/platform/forge-operator/issues/119)
+* add RBAC permissions for CICronJob + Webhook CRDs ([9325b52](https://forgejo.metapatrol.local/platform/forge-operator/commit/9325b52aaf29b508efa4adb923bd1e22d3dc347c)), closes [#119](https://forgejo.metapatrol.local/platform/forge-operator/issues/119)
 
 # [2.2.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v2.1.0...v2.2.0) (2026-03-26)
 
@@ -263,12 +263,12 @@ Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
 
 ### Features
 
-* add defaultBranch, autoInit, and topics to ForgeRepository ([#139](https://forgejo.metapatrol.local/platform/forge-operator/issues/139)) ([7ec3d6f](https://forgejo.metapatrol.local/platform/forge-operator/commit/7ec3d6f6dcab505bbfb51f2102465e8386cd6095))
+* add defaultBranch, autoInit, and topics to Repository ([#139](https://forgejo.metapatrol.local/platform/forge-operator/issues/139)) ([7ec3d6f](https://forgejo.metapatrol.local/platform/forge-operator/commit/7ec3d6f6dcab505bbfb51f2102465e8386cd6095))
 * CICronJob CRD for Woodpecker cron pipelines ([#144](https://forgejo.metapatrol.local/platform/forge-operator/issues/144)) ([10967e1](https://forgejo.metapatrol.local/platform/forge-operator/commit/10967e129d38f7335db6c8e452692fdac623a751))
-* configurable units and includesAllRepositories on ForgeTeam ([#142](https://forgejo.metapatrol.local/platform/forge-operator/issues/142)) ([20da3c4](https://forgejo.metapatrol.local/platform/forge-operator/commit/20da3c469311190d6587a3b6a9d7c5c9f30b639c))
-* ForgeWebhook CRD for repository/org webhooks ([#145](https://forgejo.metapatrol.local/platform/forge-operator/issues/145)) ([c6be4cb](https://forgejo.metapatrol.local/platform/forge-operator/commit/c6be4cb4be5d545f7be320f03c6cf0207f425ecc))
-* implement PlatformUser deletion in Forgejo ([#140](https://forgejo.metapatrol.local/platform/forge-operator/issues/140)) ([7c3488d](https://forgejo.metapatrol.local/platform/forge-operator/commit/7c3488db7d3a824fc8cbd00d9a831373922c7a53))
-* store generated PlatformUser password in K8s Secret ([#141](https://forgejo.metapatrol.local/platform/forge-operator/issues/141)) ([73a31ae](https://forgejo.metapatrol.local/platform/forge-operator/commit/73a31aec720fe9264178a4d6a66596681faa3dac))
+* configurable units and includesAllRepositories on Team ([#142](https://forgejo.metapatrol.local/platform/forge-operator/issues/142)) ([20da3c4](https://forgejo.metapatrol.local/platform/forge-operator/commit/20da3c469311190d6587a3b6a9d7c5c9f30b639c))
+* Webhook CRD for repository/org webhooks ([#145](https://forgejo.metapatrol.local/platform/forge-operator/issues/145)) ([c6be4cb](https://forgejo.metapatrol.local/platform/forge-operator/commit/c6be4cb4be5d545f7be320f03c6cf0207f425ecc))
+* implement User deletion in Forgejo ([#140](https://forgejo.metapatrol.local/platform/forge-operator/issues/140)) ([7c3488d](https://forgejo.metapatrol.local/platform/forge-operator/commit/7c3488db7d3a824fc8cbd00d9a831373922c7a53))
+* store generated User password in K8s Secret ([#141](https://forgejo.metapatrol.local/platform/forge-operator/issues/141)) ([73a31ae](https://forgejo.metapatrol.local/platform/forge-operator/commit/73a31aec720fe9264178a4d6a66596681faa3dac))
 * support personal repos via ownerRef (User or Org) ([#138](https://forgejo.metapatrol.local/platform/forge-operator/issues/138)) ([43d5234](https://forgejo.metapatrol.local/platform/forge-operator/commit/43d5234036dc18c049be24186a4c69acc23027fc))
 
 # [2.1.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v2.0.3...v2.1.0) (2026-03-26)
@@ -276,7 +276,7 @@ Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
 
 ### Features
 
-* auto-generate SSH keypair for service account PlatformUsers ([#136](https://forgejo.metapatrol.local/platform/forge-operator/issues/136)) ([4cd5726](https://forgejo.metapatrol.local/platform/forge-operator/commit/4cd5726847fabb92207bd9d3583f4002ae44fbbb))
+* auto-generate SSH keypair for service account Users ([#136](https://forgejo.metapatrol.local/platform/forge-operator/issues/136)) ([4cd5726](https://forgejo.metapatrol.local/platform/forge-operator/commit/4cd5726847fabb92207bd9d3583f4002ae44fbbb))
 
 ## [2.0.3](https://forgejo.metapatrol.local/platform/forge-operator/compare/v2.0.2...v2.0.3) (2026-03-26)
 
@@ -290,7 +290,7 @@ Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
 
 ### Bug Fixes
 
-* CIGlobalSecret events + ForgeTeam missing units ([93f40d4](https://forgejo.metapatrol.local/platform/forge-operator/commit/93f40d4ed8beef367f7ff226104056f7cec670a0))
+* CIGlobalSecret events + Team missing units ([93f40d4](https://forgejo.metapatrol.local/platform/forge-operator/commit/93f40d4ed8beef367f7ff226104056f7cec670a0))
 * use RepoLookup in RepoIDByName instead of RepoList ([ce84bf3](https://forgejo.metapatrol.local/platform/forge-operator/commit/ce84bf3504cbe24aaa58ada882b8f81ac805b22c))
 
 ## [2.0.1](https://forgejo.metapatrol.local/platform/forge-operator/compare/v2.0.0...v2.0.1) (2026-03-26)
@@ -315,7 +315,7 @@ Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
 
 ### Features
 
-* repo-level collaborators on ForgeRepository ([#124](https://forgejo.metapatrol.local/platform/forge-operator/issues/124)) ([e8d9b1b](https://forgejo.metapatrol.local/platform/forge-operator/commit/e8d9b1bf3cc1e16e11b1c001f82826ee2f218560))
+* repo-level collaborators on Repository ([#124](https://forgejo.metapatrol.local/platform/forge-operator/issues/124)) ([e8d9b1b](https://forgejo.metapatrol.local/platform/forge-operator/commit/e8d9b1bf3cc1e16e11b1c001f82826ee2f218560))
 
 
 ### BREAKING CHANGES
@@ -357,7 +357,7 @@ CRDs regenerated.
 
 ### Bug Fixes
 
-* add platformusers and ciglobalsecrets to RBAC ClusterRole ([d0316d5](https://forgejo.metapatrol.local/platform/forge-operator/commit/d0316d53b5161b086be655a0fbcc9eed149df0db))
+* add users and ciglobalsecrets to RBAC ClusterRole ([d0316d5](https://forgejo.metapatrol.local/platform/forge-operator/commit/d0316d53b5161b086be655a0fbcc9eed149df0db))
 
 ## [1.1.3](https://forgejo.metapatrol.local/platform/forge-operator/compare/v1.1.2...v1.1.3) (2026-03-26)
 
@@ -402,7 +402,7 @@ CRDs regenerated.
 * configurable log format flag --log-format (text/json) ([#70](https://forgejo.metapatrol.local/platform/forge-operator/issues/70)) ([aa8f467](https://forgejo.metapatrol.local/platform/forge-operator/commit/aa8f467f8fb97d376aab58dcf36e73bae433d40d))
 * exponential backoff + lastError/retryCount status fields ([#43](https://forgejo.metapatrol.local/platform/forge-operator/issues/43)) ([1a756a2](https://forgejo.metapatrol.local/platform/forge-operator/commit/1a756a2a62376745b2a1ca54de2c9729db063152))
 * finalizers + deletionPolicy for Forge resource cleanup ([#41](https://forgejo.metapatrol.local/platform/forge-operator/issues/41)) ([eed73ec](https://forgejo.metapatrol.local/platform/forge-operator/commit/eed73ec48e0bd431851da5e11ec59a4974e59f41))
-* finalizers + deletionPolicy for TeamMember cleanup ([#42](https://forgejo.metapatrol.local/platform/forge-operator/issues/42)) ([84c05c5](https://forgejo.metapatrol.local/platform/forge-operator/commit/84c05c5adb6f11ea1dcc3866d843051a9f6769de))
+* finalizers + deletionPolicy for Membership cleanup ([#42](https://forgejo.metapatrol.local/platform/forge-operator/issues/42)) ([84c05c5](https://forgejo.metapatrol.local/platform/forge-operator/commit/84c05c5adb6f11ea1dcc3866d843051a9f6769de))
 * Grafana dashboard with controller-runtime metrics panels ([#44](https://forgejo.metapatrol.local/platform/forge-operator/issues/44)) ([c01a36a](https://forgejo.metapatrol.local/platform/forge-operator/commit/c01a36a6e82a5eea5113d6ffe5b6b6516482766c))
 * HTTP API logging + Prometheus metrics middleware ([#45](https://forgejo.metapatrol.local/platform/forge-operator/issues/45)) ([b71a300](https://forgejo.metapatrol.local/platform/forge-operator/commit/b71a3004901f30c86083634c9431958ddf542244))
 * internal/auth package with apikey + JWT + chain + hot-reload ([#78](https://forgejo.metapatrol.local/platform/forge-operator/issues/78)) ([9a5a3ba](https://forgejo.metapatrol.local/platform/forge-operator/commit/9a5a3ba510f7a7bbaeafc0fa27f9e0b49942fe90))
@@ -413,9 +413,9 @@ CRDs regenerated.
 * forgectl update — self-update from forged server ([#82](https://forgejo.metapatrol.local/platform/forge-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/forge-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
 * Prometheus metrics — build info, managed objects, auth errors ([#87](https://forgejo.metapatrol.local/platform/forge-operator/issues/87)) ([614cf03](https://forgejo.metapatrol.local/platform/forge-operator/commit/614cf03be43b9be6619febb9b43882294ff087ea))
 * self-update server — /update/manifest + /update/{platform} endpoints ([#81](https://forgejo.metapatrol.local/platform/forge-operator/issues/81)) ([d8618fe](https://forgejo.metapatrol.local/platform/forge-operator/commit/d8618fe1e654395f54bed7a950fa79602e6355cf))
-* validating admission webhooks for Platform, ForgeRepository, TeamMember ([#47](https://forgejo.metapatrol.local/platform/forge-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/forge-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
-* watch referenced Secrets in PlatformReconciler ([#59](https://forgejo.metapatrol.local/platform/forge-operator/issues/59)) ([28bd35f](https://forgejo.metapatrol.local/platform/forge-operator/commit/28bd35f7bc2b6f2cce0ff2ade7233e41df8de49d))
-* Zot registry adapter + PlatformUser registry provisioning ([#94](https://forgejo.metapatrol.local/platform/forge-operator/issues/94)) ([4ba8eac](https://forgejo.metapatrol.local/platform/forge-operator/commit/4ba8eac55b94ca0de32c3bee50b9e411f1168170))
+* validating admission webhooks for Forgejo, Repository, Membership ([#47](https://forgejo.metapatrol.local/platform/forge-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/forge-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
+* watch referenced Secrets in ForgejoReconciler ([#59](https://forgejo.metapatrol.local/platform/forge-operator/issues/59)) ([28bd35f](https://forgejo.metapatrol.local/platform/forge-operator/commit/28bd35f7bc2b6f2cce0ff2ade7233e41df8de49d))
+* Zot registry adapter + User registry provisioning ([#94](https://forgejo.metapatrol.local/platform/forge-operator/issues/94)) ([4ba8eac](https://forgejo.metapatrol.local/platform/forge-operator/commit/4ba8eac55b94ca0de32c3bee50b9e411f1168170))
 
 # [1.1.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v1.0.0...v1.1.0) (2026-03-26)
 
@@ -437,7 +437,7 @@ CRDs regenerated.
 * configurable log format flag --log-format (text/json) ([#70](https://forgejo.metapatrol.local/platform/forge-operator/issues/70)) ([aa8f467](https://forgejo.metapatrol.local/platform/forge-operator/commit/aa8f467f8fb97d376aab58dcf36e73bae433d40d))
 * exponential backoff + lastError/retryCount status fields ([#43](https://forgejo.metapatrol.local/platform/forge-operator/issues/43)) ([1a756a2](https://forgejo.metapatrol.local/platform/forge-operator/commit/1a756a2a62376745b2a1ca54de2c9729db063152))
 * finalizers + deletionPolicy for Forge resource cleanup ([#41](https://forgejo.metapatrol.local/platform/forge-operator/issues/41)) ([eed73ec](https://forgejo.metapatrol.local/platform/forge-operator/commit/eed73ec48e0bd431851da5e11ec59a4974e59f41))
-* finalizers + deletionPolicy for TeamMember cleanup ([#42](https://forgejo.metapatrol.local/platform/forge-operator/issues/42)) ([84c05c5](https://forgejo.metapatrol.local/platform/forge-operator/commit/84c05c5adb6f11ea1dcc3866d843051a9f6769de))
+* finalizers + deletionPolicy for Membership cleanup ([#42](https://forgejo.metapatrol.local/platform/forge-operator/issues/42)) ([84c05c5](https://forgejo.metapatrol.local/platform/forge-operator/commit/84c05c5adb6f11ea1dcc3866d843051a9f6769de))
 * Grafana dashboard with controller-runtime metrics panels ([#44](https://forgejo.metapatrol.local/platform/forge-operator/issues/44)) ([c01a36a](https://forgejo.metapatrol.local/platform/forge-operator/commit/c01a36a6e82a5eea5113d6ffe5b6b6516482766c))
 * HTTP API logging + Prometheus metrics middleware ([#45](https://forgejo.metapatrol.local/platform/forge-operator/issues/45)) ([b71a300](https://forgejo.metapatrol.local/platform/forge-operator/commit/b71a3004901f30c86083634c9431958ddf542244))
 * internal/auth package with apikey + JWT + chain + hot-reload ([#78](https://forgejo.metapatrol.local/platform/forge-operator/issues/78)) ([9a5a3ba](https://forgejo.metapatrol.local/platform/forge-operator/commit/9a5a3ba510f7a7bbaeafc0fa27f9e0b49942fe90))
@@ -448,9 +448,9 @@ CRDs regenerated.
 * forgectl update — self-update from forged server ([#82](https://forgejo.metapatrol.local/platform/forge-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/forge-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
 * Prometheus metrics — build info, managed objects, auth errors ([#87](https://forgejo.metapatrol.local/platform/forge-operator/issues/87)) ([614cf03](https://forgejo.metapatrol.local/platform/forge-operator/commit/614cf03be43b9be6619febb9b43882294ff087ea))
 * self-update server — /update/manifest + /update/{platform} endpoints ([#81](https://forgejo.metapatrol.local/platform/forge-operator/issues/81)) ([d8618fe](https://forgejo.metapatrol.local/platform/forge-operator/commit/d8618fe1e654395f54bed7a950fa79602e6355cf))
-* validating admission webhooks for Platform, ForgeRepository, TeamMember ([#47](https://forgejo.metapatrol.local/platform/forge-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/forge-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
-* watch referenced Secrets in PlatformReconciler ([#59](https://forgejo.metapatrol.local/platform/forge-operator/issues/59)) ([28bd35f](https://forgejo.metapatrol.local/platform/forge-operator/commit/28bd35f7bc2b6f2cce0ff2ade7233e41df8de49d))
-* Zot registry adapter + PlatformUser registry provisioning ([#94](https://forgejo.metapatrol.local/platform/forge-operator/issues/94)) ([4ba8eac](https://forgejo.metapatrol.local/platform/forge-operator/commit/4ba8eac55b94ca0de32c3bee50b9e411f1168170))
+* validating admission webhooks for Forgejo, Repository, Membership ([#47](https://forgejo.metapatrol.local/platform/forge-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/forge-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
+* watch referenced Secrets in ForgejoReconciler ([#59](https://forgejo.metapatrol.local/platform/forge-operator/issues/59)) ([28bd35f](https://forgejo.metapatrol.local/platform/forge-operator/commit/28bd35f7bc2b6f2cce0ff2ade7233e41df8de49d))
+* Zot registry adapter + User registry provisioning ([#94](https://forgejo.metapatrol.local/platform/forge-operator/issues/94)) ([4ba8eac](https://forgejo.metapatrol.local/platform/forge-operator/commit/4ba8eac55b94ca0de32c3bee50b9e411f1168170))
 
 # [1.1.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v1.0.0...v1.1.0) (2026-03-19)
 
@@ -471,7 +471,7 @@ CRDs regenerated.
 * configurable log format flag --log-format (text/json) ([#70](https://forgejo.metapatrol.local/platform/forge-operator/issues/70)) ([aa8f467](https://forgejo.metapatrol.local/platform/forge-operator/commit/aa8f467f8fb97d376aab58dcf36e73bae433d40d))
 * exponential backoff + lastError/retryCount status fields ([#43](https://forgejo.metapatrol.local/platform/forge-operator/issues/43)) ([1a756a2](https://forgejo.metapatrol.local/platform/forge-operator/commit/1a756a2a62376745b2a1ca54de2c9729db063152))
 * finalizers + deletionPolicy for Forge resource cleanup ([#41](https://forgejo.metapatrol.local/platform/forge-operator/issues/41)) ([eed73ec](https://forgejo.metapatrol.local/platform/forge-operator/commit/eed73ec48e0bd431851da5e11ec59a4974e59f41))
-* finalizers + deletionPolicy for TeamMember cleanup ([#42](https://forgejo.metapatrol.local/platform/forge-operator/issues/42)) ([84c05c5](https://forgejo.metapatrol.local/platform/forge-operator/commit/84c05c5adb6f11ea1dcc3866d843051a9f6769de))
+* finalizers + deletionPolicy for Membership cleanup ([#42](https://forgejo.metapatrol.local/platform/forge-operator/issues/42)) ([84c05c5](https://forgejo.metapatrol.local/platform/forge-operator/commit/84c05c5adb6f11ea1dcc3866d843051a9f6769de))
 * Grafana dashboard with controller-runtime metrics panels ([#44](https://forgejo.metapatrol.local/platform/forge-operator/issues/44)) ([c01a36a](https://forgejo.metapatrol.local/platform/forge-operator/commit/c01a36a6e82a5eea5113d6ffe5b6b6516482766c))
 * HTTP API logging + Prometheus metrics middleware ([#45](https://forgejo.metapatrol.local/platform/forge-operator/issues/45)) ([b71a300](https://forgejo.metapatrol.local/platform/forge-operator/commit/b71a3004901f30c86083634c9431958ddf542244))
 * internal/auth package with apikey + JWT + chain + hot-reload ([#78](https://forgejo.metapatrol.local/platform/forge-operator/issues/78)) ([9a5a3ba](https://forgejo.metapatrol.local/platform/forge-operator/commit/9a5a3ba510f7a7bbaeafc0fa27f9e0b49942fe90))
@@ -482,9 +482,9 @@ CRDs regenerated.
 * forgectl update — self-update from forged server ([#82](https://forgejo.metapatrol.local/platform/forge-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/forge-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
 * Prometheus metrics — build info, managed objects, auth errors ([#87](https://forgejo.metapatrol.local/platform/forge-operator/issues/87)) ([614cf03](https://forgejo.metapatrol.local/platform/forge-operator/commit/614cf03be43b9be6619febb9b43882294ff087ea))
 * self-update server — /update/manifest + /update/{platform} endpoints ([#81](https://forgejo.metapatrol.local/platform/forge-operator/issues/81)) ([d8618fe](https://forgejo.metapatrol.local/platform/forge-operator/commit/d8618fe1e654395f54bed7a950fa79602e6355cf))
-* validating admission webhooks for Platform, ForgeRepository, TeamMember ([#47](https://forgejo.metapatrol.local/platform/forge-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/forge-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
-* watch referenced Secrets in PlatformReconciler ([#59](https://forgejo.metapatrol.local/platform/forge-operator/issues/59)) ([28bd35f](https://forgejo.metapatrol.local/platform/forge-operator/commit/28bd35f7bc2b6f2cce0ff2ade7233e41df8de49d))
-* Zot registry adapter + PlatformUser registry provisioning ([#94](https://forgejo.metapatrol.local/platform/forge-operator/issues/94)) ([4ba8eac](https://forgejo.metapatrol.local/platform/forge-operator/commit/4ba8eac55b94ca0de32c3bee50b9e411f1168170))
+* validating admission webhooks for Forgejo, Repository, Membership ([#47](https://forgejo.metapatrol.local/platform/forge-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/forge-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
+* watch referenced Secrets in ForgejoReconciler ([#59](https://forgejo.metapatrol.local/platform/forge-operator/issues/59)) ([28bd35f](https://forgejo.metapatrol.local/platform/forge-operator/commit/28bd35f7bc2b6f2cce0ff2ade7233e41df8de49d))
+* Zot registry adapter + User registry provisioning ([#94](https://forgejo.metapatrol.local/platform/forge-operator/issues/94)) ([4ba8eac](https://forgejo.metapatrol.local/platform/forge-operator/commit/4ba8eac55b94ca0de32c3bee50b9e411f1168170))
 
 # [1.1.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v1.0.0...v1.1.0) (2026-03-15)
 
@@ -505,7 +505,7 @@ CRDs regenerated.
 * configurable log format flag --log-format (text/json) ([#70](https://forgejo.metapatrol.local/platform/forge-operator/issues/70)) ([aa8f467](https://forgejo.metapatrol.local/platform/forge-operator/commit/aa8f467f8fb97d376aab58dcf36e73bae433d40d))
 * exponential backoff + lastError/retryCount status fields ([#43](https://forgejo.metapatrol.local/platform/forge-operator/issues/43)) ([1a756a2](https://forgejo.metapatrol.local/platform/forge-operator/commit/1a756a2a62376745b2a1ca54de2c9729db063152))
 * finalizers + deletionPolicy for Forge resource cleanup ([#41](https://forgejo.metapatrol.local/platform/forge-operator/issues/41)) ([eed73ec](https://forgejo.metapatrol.local/platform/forge-operator/commit/eed73ec48e0bd431851da5e11ec59a4974e59f41))
-* finalizers + deletionPolicy for TeamMember cleanup ([#42](https://forgejo.metapatrol.local/platform/forge-operator/issues/42)) ([84c05c5](https://forgejo.metapatrol.local/platform/forge-operator/commit/84c05c5adb6f11ea1dcc3866d843051a9f6769de))
+* finalizers + deletionPolicy for Membership cleanup ([#42](https://forgejo.metapatrol.local/platform/forge-operator/issues/42)) ([84c05c5](https://forgejo.metapatrol.local/platform/forge-operator/commit/84c05c5adb6f11ea1dcc3866d843051a9f6769de))
 * Grafana dashboard with controller-runtime metrics panels ([#44](https://forgejo.metapatrol.local/platform/forge-operator/issues/44)) ([c01a36a](https://forgejo.metapatrol.local/platform/forge-operator/commit/c01a36a6e82a5eea5113d6ffe5b6b6516482766c))
 * HTTP API logging + Prometheus metrics middleware ([#45](https://forgejo.metapatrol.local/platform/forge-operator/issues/45)) ([b71a300](https://forgejo.metapatrol.local/platform/forge-operator/commit/b71a3004901f30c86083634c9431958ddf542244))
 * internal/auth package with apikey + JWT + chain + hot-reload ([#78](https://forgejo.metapatrol.local/platform/forge-operator/issues/78)) ([9a5a3ba](https://forgejo.metapatrol.local/platform/forge-operator/commit/9a5a3ba510f7a7bbaeafc0fa27f9e0b49942fe90))
@@ -516,9 +516,9 @@ CRDs regenerated.
 * forgectl update — self-update from forged server ([#82](https://forgejo.metapatrol.local/platform/forge-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/forge-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
 * Prometheus metrics — build info, managed objects, auth errors ([#87](https://forgejo.metapatrol.local/platform/forge-operator/issues/87)) ([614cf03](https://forgejo.metapatrol.local/platform/forge-operator/commit/614cf03be43b9be6619febb9b43882294ff087ea))
 * self-update server — /update/manifest + /update/{platform} endpoints ([#81](https://forgejo.metapatrol.local/platform/forge-operator/issues/81)) ([d8618fe](https://forgejo.metapatrol.local/platform/forge-operator/commit/d8618fe1e654395f54bed7a950fa79602e6355cf))
-* validating admission webhooks for Platform, ForgeRepository, TeamMember ([#47](https://forgejo.metapatrol.local/platform/forge-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/forge-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
-* watch referenced Secrets in PlatformReconciler ([#59](https://forgejo.metapatrol.local/platform/forge-operator/issues/59)) ([28bd35f](https://forgejo.metapatrol.local/platform/forge-operator/commit/28bd35f7bc2b6f2cce0ff2ade7233e41df8de49d))
-* Zot registry adapter + PlatformUser registry provisioning ([#94](https://forgejo.metapatrol.local/platform/forge-operator/issues/94)) ([4ba8eac](https://forgejo.metapatrol.local/platform/forge-operator/commit/4ba8eac55b94ca0de32c3bee50b9e411f1168170))
+* validating admission webhooks for Forgejo, Repository, Membership ([#47](https://forgejo.metapatrol.local/platform/forge-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/forge-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
+* watch referenced Secrets in ForgejoReconciler ([#59](https://forgejo.metapatrol.local/platform/forge-operator/issues/59)) ([28bd35f](https://forgejo.metapatrol.local/platform/forge-operator/commit/28bd35f7bc2b6f2cce0ff2ade7233e41df8de49d))
+* Zot registry adapter + User registry provisioning ([#94](https://forgejo.metapatrol.local/platform/forge-operator/issues/94)) ([4ba8eac](https://forgejo.metapatrol.local/platform/forge-operator/commit/4ba8eac55b94ca0de32c3bee50b9e411f1168170))
 
 # 1.0.0 (2026-03-13)
 
@@ -538,14 +538,14 @@ CRDs regenerated.
 
 * add Cobra CLI to forgectl with version, status, completion commands ([#3](https://forgejo.metapatrol.local/platform/forge-operator/issues/3)) ([903a4e9](https://forgejo.metapatrol.local/platform/forge-operator/commit/903a4e9d34a16a96676ed9486f8d8bf1260d0868))
 * add controller stubs for all 7 CRD types ([f99bf75](https://forgejo.metapatrol.local/platform/forge-operator/commit/f99bf75fabe9feadcf5b57d08468b63ecce1375b))
-* add CRD types and OpenAPI spec for all platform resources ([d33171a](https://forgejo.metapatrol.local/platform/forge-operator/commit/d33171ae4b107d95a8cd3869c03c93a9f7cb43dd))
+* add CRD types and OpenAPI spec for all forge resources ([d33171a](https://forgejo.metapatrol.local/platform/forge-operator/commit/d33171ae4b107d95a8cd3869c03c93a9f7cb43dd))
 * implement CIOrganizationSecret and CIRepositorySecret controllers ([c4bf1ff](https://forgejo.metapatrol.local/platform/forge-operator/commit/c4bf1ffd45447441a96659bf6801ad3227d58cca)), closes [#23](https://forgejo.metapatrol.local/platform/forge-operator/issues/23)
-* implement ForgeOrganization and ForgeTeam controllers ([8d57eeb](https://forgejo.metapatrol.local/platform/forge-operator/commit/8d57eeb0de77d04b77679bc96fc9d58b660d1096)), closes [#20](https://forgejo.metapatrol.local/platform/forge-operator/issues/20)
-* implement ForgeRepository controller ([d104e32](https://forgejo.metapatrol.local/platform/forge-operator/commit/d104e329b7ad9a7d0a53d33ddabfd4389e424d94)), closes [#21](https://forgejo.metapatrol.local/platform/forge-operator/issues/21)
-* implement ForgeRepository controller ([9df725c](https://forgejo.metapatrol.local/platform/forge-operator/commit/9df725c25b84863aa3e39b29fe24e57ae38ae43c)), closes [#21](https://forgejo.metapatrol.local/platform/forge-operator/issues/21)
+* implement Organization and Team controllers ([8d57eeb](https://forgejo.metapatrol.local/platform/forge-operator/commit/8d57eeb0de77d04b77679bc96fc9d58b660d1096)), closes [#20](https://forgejo.metapatrol.local/platform/forge-operator/issues/20)
+* implement Repository controller ([d104e32](https://forgejo.metapatrol.local/platform/forge-operator/commit/d104e329b7ad9a7d0a53d33ddabfd4389e424d94)), closes [#21](https://forgejo.metapatrol.local/platform/forge-operator/issues/21)
+* implement Repository controller ([9df725c](https://forgejo.metapatrol.local/platform/forge-operator/commit/9df725c25b84863aa3e39b29fe24e57ae38ae43c)), closes [#21](https://forgejo.metapatrol.local/platform/forge-operator/issues/21)
 * implement list/get API handlers for all resources ([e2b725f](https://forgejo.metapatrol.local/platform/forge-operator/commit/e2b725f7db3eb025b24f614fc99c254f76cc69d0)), closes [#18](https://forgejo.metapatrol.local/platform/forge-operator/issues/18)
-* implement Platform controller with shared client store ([d5d0b60](https://forgejo.metapatrol.local/platform/forge-operator/commit/d5d0b60cad5a7ff5f953eb25026cbd895736ec63)), closes [#19](https://forgejo.metapatrol.local/platform/forge-operator/issues/19)
-* implement TeamMember controller with tests ([fb5c9d5](https://forgejo.metapatrol.local/platform/forge-operator/commit/fb5c9d5539feba4350798dbab54b7382e86afd47)), closes [#22](https://forgejo.metapatrol.local/platform/forge-operator/issues/22)
+* implement Forgejo controller with shared client store ([d5d0b60](https://forgejo.metapatrol.local/platform/forge-operator/commit/d5d0b60cad5a7ff5f953eb25026cbd895736ec63)), closes [#19](https://forgejo.metapatrol.local/platform/forge-operator/issues/19)
+* implement Membership controller with tests ([fb5c9d5](https://forgejo.metapatrol.local/platform/forge-operator/commit/fb5c9d5539feba4350798dbab54b7382e86afd47)), closes [#22](https://forgejo.metapatrol.local/platform/forge-operator/issues/22)
 * initial forge-operator scaffold ([f84315f](https://forgejo.metapatrol.local/platform/forge-operator/commit/f84315f70e99251b11ce8cef48f784f5a8de8978))
 * migrate from Kaniko to Buildah for OCI image builds ([0626a6d](https://forgejo.metapatrol.local/platform/forge-operator/commit/0626a6daaa09004bddacca988bfe0644a75d9d32))
 * recycle adapters from forge-operator and team-operator ([0842cfc](https://forgejo.metapatrol.local/platform/forge-operator/commit/0842cfce3cbe4aed4d963fda6595bf07d11e8745))

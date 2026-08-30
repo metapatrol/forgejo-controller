@@ -3,7 +3,7 @@ package cmd
 import (
 	"testing"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -12,27 +12,27 @@ import (
 
 // envoyApp is the shape the Envoy Gateway integration needs: credentials in the
 // consumer's namespace, under the key names Envoy insists on.
-func envoyApp() *platformv1alpha1.ForgeOAuthApplication {
-	return &platformv1alpha1.ForgeOAuthApplication{
+func envoyApp() *forgev1alpha1.OAuthApplication {
+	return &forgev1alpha1.OAuthApplication{
 		ObjectMeta: metav1.ObjectMeta{Name: "envoy-gateway"},
-		Spec: platformv1alpha1.ForgeOAuthApplicationSpec{
+		Spec: forgev1alpha1.OAuthApplicationSpec{
 			RedirectURIs: []string{"https://id.example.com/oauth2/callback"},
-			SecretRef: &platformv1alpha1.OAuthApplicationSecretRef{
+			SecretRef: &forgev1alpha1.OAuthApplicationSecretRef{
 				Name:      "envoy-gateway-oidc",
 				Namespace: "envoy-gateway-system",
-				Keys: &platformv1alpha1.OAuthApplicationSecretKeys{
+				Keys: &forgev1alpha1.OAuthApplicationSecretKeys{
 					ClientID:     "client-id",
 					ClientSecret: "client-secret",
 				},
 			},
 		},
-		Status: platformv1alpha1.ForgeOAuthApplicationStatus{
+		Status: forgev1alpha1.OAuthApplicationStatus{
 			Phase:           "Ready",
 			Owner:           "automation",
 			ClientID:        "8f0c-client",
 			SecretName:      "envoy-gateway-oidc",
 			SecretNamespace: "envoy-gateway-system",
-			SecretKeys: &platformv1alpha1.ObservedOAuthSecretKeys{
+			SecretKeys: &forgev1alpha1.ObservedOAuthSecretKeys{
 				ClientID:     "client-id",
 				ClientSecret: "client-secret",
 			},
@@ -58,7 +58,7 @@ func envoySecret() *corev1.Secret {
 }
 
 func TestResolveSecretTargetAppliesTheControllersDefaults(t *testing.T) {
-	bare := &platformv1alpha1.ForgeOAuthApplication{ObjectMeta: metav1.ObjectMeta{Name: "grafana"}}
+	bare := &forgev1alpha1.OAuthApplication{ObjectMeta: metav1.ObjectMeta{Name: "grafana"}}
 	ns, name, keys := resolveSecretTarget(bare, testNamespace)
 	assert.Equal(t, testNamespace, ns)
 	assert.Equal(t, "grafana-oauth", name)
@@ -133,7 +133,7 @@ func TestOIDCSecurityPolicyReferencesTheSecretAndKeepsQuiet(t *testing.T) {
 func TestOIDCSecurityPolicyWarnsWhenKeysDoNotMatchEnvoy(t *testing.T) {
 	app := envoyApp()
 	app.Spec.SecretRef.Keys = nil
-	app.Status.SecretKeys = &platformv1alpha1.ObservedOAuthSecretKeys{
+	app.Status.SecretKeys = &forgev1alpha1.ObservedOAuthSecretKeys{
 		ClientID: "clientID", ClientSecret: "clientSecret",
 	}
 	secret := envoySecret()
@@ -161,7 +161,7 @@ func TestOIDCReportsAnUnknownApplication(t *testing.T) {
 	o, _ := newTestOptions()
 
 	_, _, err := run(t, newOIDCCommand(o), "nope")
-	assert.ErrorContains(t, err, `ForgeOAuthApplication "nope" not found`)
+	assert.ErrorContains(t, err, `OAuthApplication "nope" not found`)
 }
 
 func TestOIDCJSONOmitsTheSecretUnlessAsked(t *testing.T) {

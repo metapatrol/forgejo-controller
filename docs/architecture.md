@@ -9,25 +9,25 @@ This document describes the high-level component architecture of the forge-opera
 ```mermaid
 graph TB
     subgraph "Kubernetes Cluster"
-        subgraph "platform-system namespace"
+        subgraph "forge-system namespace"
             forged["forged\n(controller-manager)"]
             forgectl["forgectl\n(CLI / self-update)"]
         end
 
         subgraph "CRDs — metapatrol.local/v1alpha1"
-            Platform["Platform\n(root config)"]
+            Forgejo["Forgejo\n(root config)"]
 
             subgraph "Identity CRDs"
-                PlatformUser["PlatformUser"]
-                TeamMember["TeamMember"]
+                User["User"]
+                Membership["Membership"]
             end
 
             subgraph "Forge CRDs"
-                ForgeOrg["ForgeOrganization"]
-                ForgeTeam["ForgeTeam"]
-                ForgeRepo["ForgeRepository"]
-                ForgeWebhook["ForgeWebhook"]
-                ForgeOAuthApp["ForgeOAuthApplication"]
+                ForgeOrg["Organization"]
+                Team["Team"]
+                ForgeRepo["Repository"]
+                Webhook["Webhook"]
+                ForgeOAuthApp["OAuthApplication"]
             end
         end
     end
@@ -37,17 +37,17 @@ graph TB
     end
 
     %% Controller-CRD relationships
-    forged -->|reconciles| Platform
-    forged -->|reconciles| PlatformUser
-    forged -->|reconciles| TeamMember
+    forged -->|reconciles| Forgejo
+    forged -->|reconciles| User
+    forged -->|reconciles| Membership
     forged -->|reconciles| ForgeOrg
-    forged -->|reconciles| ForgeTeam
+    forged -->|reconciles| Team
     forged -->|reconciles| ForgeRepo
-    forged -->|reconciles| ForgeWebhook
+    forged -->|reconciles| Webhook
     forged -->|reconciles| ForgeOAuthApp
 
-    %% Platform is root config
-    Platform -.->|provides clients to| forged
+    %% Forgejo is root config
+    Forgejo -.->|provides clients to| forged
 
     %% External system calls
     forged -->|"users, SSH keys"| Forgejo
@@ -62,40 +62,40 @@ graph TB
 ## Controllers
 
 The operator runs one reconciler per CRD kind. All reconcilers share a single
-`clients.Store` that is initialised (and refreshed) by the `PlatformReconciler`.
+`clients.Store` that is initialised (and refreshed) by the `ForgejoReconciler`.
 
 | Controller | CRD | External System | Key Operation |
 |---|---|---|---|
-| `PlatformReconciler` | `Platform` | — | Initialises `clients.Store` with the Forgejo client |
-| `PlatformUserReconciler` | `PlatformUser` | Forgejo | `EnsureUser`, `EnsureSSHKey`, **operator-managed Forgejo PAT** (opt-in via `spec.forgejoToken`) |
-| `TeamMemberReconciler` | `TeamMember` | Forgejo | `EnsureTeamMembership` (authoritative grant of org+team membership) |
-| `ForgeOrganizationReconciler` | `ForgeOrganization` | Forgejo | `EnsureOrg` |
-| `ForgeTeamReconciler` | `ForgeTeam` | Forgejo | `EnsureTeam` (team declaration only — no member sync) |
-| `ForgeRepositoryReconciler` | `ForgeRepository` | Forgejo | `EnsureRepo`, Actions unit, collaborators |
-| `ForgeOAuthApplicationReconciler` | `ForgeOAuthApplication` | Forgejo | `FindOAuthApp`/`CreateOAuthApp`/`UpdateOAuthApp` — drift-gated, because every update regenerates the client secret |
+| `ForgejoReconciler` | `Forgejo` | — | Initialises `clients.Store` with the Forgejo client |
+| `UserReconciler` | `User` | Forgejo | `EnsureUser`, `EnsureSSHKey`, **operator-managed Forgejo PAT** (opt-in via `spec.forgejoToken`) |
+| `MembershipReconciler` | `Membership` | Forgejo | `EnsureMembershipship` (authoritative grant of org+team membership) |
+| `OrganizationReconciler` | `Organization` | Forgejo | `EnsureOrg` |
+| `TeamReconciler` | `Team` | Forgejo | `EnsureTeam` (team declaration only — no member sync) |
+| `RepositoryReconciler` | `Repository` | Forgejo | `EnsureRepo`, Actions unit, collaborators |
+| `OAuthApplicationReconciler` | `OAuthApplication` | Forgejo | `FindOAuthApp`/`CreateOAuthApp`/`UpdateOAuthApp` — drift-gated, because every update regenerates the client secret |
 
 ---
 
 ## Client Initialisation Flow
 
-The `PlatformReconciler` is the gatekeeper for external service access. When the `Platform`
+The `ForgejoReconciler` is the gatekeeper for external service access. When the `Forgejo`
 CR is created or updated, it refreshes the shared `clients.Store`:
 
 ```mermaid
 sequenceDiagram
-    participant PlatformReconciler
+    participant ForgejoReconciler
     participant Store as clients.Store
     participant K8s as Kubernetes Secrets
     participant Forgejo
 
-    PlatformReconciler->>Store: Refresh(ctx, k8sClient, platform)
+    ForgejoReconciler->>Store: Refresh(ctx, k8sClient, instance)
     Store->>K8s: Get forgejo token or credentials secret
     Store->>Forgejo: Initialise forgejo.Client
-    Store-->>PlatformReconciler: client ready
+    Store-->>ForgejoReconciler: client ready
 ```
 
 All other reconcilers call `clients.Store.Forgejo()`.
-If the store is not yet initialised (Platform not yet synced),
+If the store is not yet initialised (Forgejo not yet synced),
 they requeue with a fixed `requeueNotReady = 10s` delay — **without** incrementing the
 retry counter.
 
@@ -108,11 +108,11 @@ which is sufficient for org/team/repo operations. The per-user token endpoint
 (`POST /api/v1/users/{user}/tokens`) however only accepts Basic Auth as the **target
 user** — there is no admin sudo for it.
 
-To support `spec.forgejoToken` on `PlatformUser`, the adapter builds a one-shot HTTP
+To support `spec.forgejoToken` on `User`, the adapter builds a one-shot HTTP
 client (mirroring the configured base URL and TLS posture) authenticating as the
 user, using the password read from the `spec.credentials.secretRef` Secret. This
 path lives in `internal/adapters/forgejo/user_pat.go`; the main SDK-backed client
-state is untouched. Validation in the `PlatformUserValidator` webhook rejects
+state is untouched. Validation in the `UserValidator` webhook rejects
 `forgejoToken` configurations without an accompanying `credentials.secretRef`.
 
 ---
@@ -161,8 +161,8 @@ The operator ships three validating admission webhooks:
 
 | Webhook | Resource | Validates |
 |---|---|---|
-| `PlatformValidator` | `Platform` | `spec.forgejo.url`, `spec.forgejo.tokenSecretRef.name` |
-| `ForgeRepositoryValidator` | `ForgeRepository` | `spec.organization`, `metadata.name` |
-| `TeamMemberValidator` | `TeamMember` | `spec.userRef`, `spec.organization` |
+| `ForgejoValidator` | `Forgejo` | `spec.forgejo.url`, `spec.forgejo.tokenSecretRef.name` |
+| `RepositoryValidator` | `Repository` | `spec.organization`, `metadata.name` |
+| `MembershipValidator` | `Membership` | `spec.userRef`, `spec.organization` |
 
 See [docs/sequences/webhooks.md](./sequences/webhooks.md) for validation flow diagrams.

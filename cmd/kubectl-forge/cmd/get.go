@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/spf13/cobra"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
@@ -38,24 +38,24 @@ func newGetCommand(o *options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "get (<resource> [name] | <resource>/<name> | all)",
 		Aliases: []string{"list"},
-		Short:   "Display platform resources",
-		Long: `Display one or more platform resources, the way kubectl does.
+		Short:   "Display forge resources",
+		Long: `Display one or more forge resources, the way kubectl does.
 
 The columns come from the API server: it renders the CRDs' printer columns into
 a Table, which is the same request kubectl makes, so the output matches
 ` + "`kubectl get`" + ` exactly.
 
 What this adds over plain kubectl is the resource names. The CRDs declare no
-shortNames, so kubectl needs "forgeoauthapplications" spelled out; here "oauthapp"
+shortNames, so kubectl needs "oauthapplications" spelled out; here "oauthapp"
 or "orgs" works, several kinds can be asked for at once, and "all" means all
-fourteen platform kinds — which kubectl's own "all" never includes.
+ten forge kinds — which kubectl's own "all" never includes.
 
   kubectl forge get orgs
   kubectl forge get oauthapp envoy-gateway
-  kubectl forge get forgerepository/forge-operator -o yaml
+  kubectl forge get repository/forge-operator -o yaml
   kubectl forge get orgs,repos,teams
   kubectl forge get all
-  kubectl forge get users -l app.kubernetes.io/part-of=platform`,
+  kubectl forge get users -l app.kubernetes.io/part-of=forgejo`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			targets, name, err := parseGetArgs(args)
@@ -318,7 +318,7 @@ func writeObjectDoc(w io.Writer, format string, doc any) error {
 // printResourceNames emits "<resource>.<group>/<name>", the form kubectl's
 // -o name produces and the form its other commands accept back.
 func printResourceNames(w io.Writer, targets []kindInfo, name string, single json.RawMessage, items []json.RawMessage) error {
-	group := platformv1alpha1.GroupVersion.Group
+	group := forgev1alpha1.GroupVersion.Group
 
 	if single != nil {
 		return writeName(w, targets[0].Plural, group, name)
@@ -361,7 +361,7 @@ func (o *options) fetcher() (resourceFetcher, error) {
 		return nil, err
 	}
 	cfg = rest.CopyConfig(cfg)
-	gv := platformv1alpha1.GroupVersion
+	gv := forgev1alpha1.GroupVersion
 	cfg.GroupVersion = &gv
 	cfg.APIPath = "/apis"
 	cfg.NegotiatedSerializer = serializer.NewCodecFactory(newScheme()).WithoutConversion()

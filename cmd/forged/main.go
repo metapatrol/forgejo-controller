@@ -20,7 +20,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	openapi "forgejo.metapatrol.local/platform/forge-operator/api"
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	internalapi "forgejo.metapatrol.local/platform/forge-operator/internal/api"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/auth"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
@@ -40,7 +40,7 @@ var (
 
 func init() {
 	_ = clientgoscheme.AddToScheme(scheme)
-	_ = platformv1alpha1.AddToScheme(scheme)
+	_ = forgev1alpha1.AddToScheme(scheme)
 }
 
 func main() {
@@ -91,23 +91,23 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Shared adapter client store — populated by PlatformReconciler on first reconcile.
+	// Shared adapter client store — populated by ForgejoReconciler on first reconcile.
 	clientStore := clients.NewStore()
 
 	// Register controllers.
 	controllers := []interface {
 		SetupWithManager(ctrl.Manager) error
 	}{
-		&controller.PlatformReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
-		&controller.ForgeOrganizationReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
-		&controller.ForgeRepositoryReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
-		&controller.ForgeTeamReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
-		&controller.PlatformUserReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
-		&controller.TeamMemberReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
-		&controller.ForgeActionSecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
-		&controller.ForgeActionVariableReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
-		&controller.ForgeWebhookReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
-		&controller.ForgeOAuthApplicationReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.ForgejoReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.OrganizationReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.RepositoryReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.TeamReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.UserReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.MembershipReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.ActionSecretReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.ActionVariableReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.WebhookReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
+		&controller.OAuthApplicationReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Clients: clientStore},
 	}
 	for _, c := range controllers {
 		if err := c.SetupWithManager(mgr); err != nil {
@@ -122,10 +122,10 @@ func main() {
 		webhooks := []interface {
 			SetupWebhookWithManager(ctrl.Manager) error
 		}{
-			&webhook.PlatformValidator{},
-			&webhook.ForgeRepositoryValidator{},
-			&webhook.PlatformUserValidator{},
-			&webhook.TeamMemberValidator{},
+			&webhook.ForgejoValidator{},
+			&webhook.RepositoryValidator{},
+			&webhook.UserValidator{},
+			&webhook.MembershipValidator{},
 		}
 		for _, w := range webhooks {
 			if err := w.SetupWebhookWithManager(mgr); err != nil {

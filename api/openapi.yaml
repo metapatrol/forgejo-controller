@@ -1,10 +1,10 @@
 openapi: "3.0.3"
 
 info:
-  title: Platform Operator API
+  title: Forgejo Operator API
   description: |
     Management API for the forge-operator daemon.
-    Provides read access to all platform resources and operator health endpoints.
+    Provides read access to all forge resources and operator health endpoints.
   version: "0.1.0"
   contact:
     name: platform
@@ -43,13 +43,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/VersionInfo"
 
-  # ─── Platform ─────────────────────────────────────────────────────────────────
+  # ─── Forgejo ─────────────────────────────────────────────────────────────────
 
-  /api/v1/platforms:
+  /api/v1/forgejos:
     get:
-      summary: List Platform resources
-      operationId: listPlatforms
-      tags: [platforms]
+      summary: List Forgejo resources
+      operationId: listForgejos
+      tags: [forgejos]
       parameters:
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
@@ -59,13 +59,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PlatformList"
+                $ref: "#/components/schemas/ForgejoList"
 
-  /api/v1/platforms/{name}:
+  /api/v1/forgejos/{name}:
     get:
-      summary: Get a Platform resource by name
-      operationId: getPlatform
-      tags: [platforms]
+      summary: Get a Forgejo resource by name
+      operationId: getForgejo
+      tags: [forgejos]
       parameters:
         - $ref: "#/components/parameters/name"
       responses:
@@ -74,17 +74,17 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Platform"
+                $ref: "#/components/schemas/Forgejo"
         "404":
           $ref: "#/components/responses/NotFound"
 
-  # ─── ForgeOrganization ────────────────────────────────────────────────────────
+  # ─── Organization ────────────────────────────────────────────────────────
 
-  /api/v1/forgeorganizations:
+  /api/v1/organizations:
     get:
-      summary: List ForgeOrganization resources
-      operationId: listForgeOrganizations
-      tags: [forgeorganizations]
+      summary: List Organization resources
+      operationId: listOrganizations
+      tags: [organizations]
       parameters:
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
@@ -94,13 +94,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ForgeOrganizationList"
+                $ref: "#/components/schemas/OrganizationList"
 
-  /api/v1/forgeorganizations/{name}:
+  /api/v1/organizations/{name}:
     get:
-      summary: Get a ForgeOrganization resource by name
-      operationId: getForgeOrganization
-      tags: [forgeorganizations]
+      summary: Get a Organization resource by name
+      operationId: getOrganization
+      tags: [organizations]
       parameters:
         - $ref: "#/components/parameters/name"
       responses:
@@ -109,17 +109,17 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ForgeOrganization"
+                $ref: "#/components/schemas/Organization"
         "404":
           $ref: "#/components/responses/NotFound"
 
-  # ─── ForgeRepository ──────────────────────────────────────────────────────────
+  # ─── Repository ──────────────────────────────────────────────────────────
 
-  /api/v1/forgerepositories:
+  /api/v1/repositories:
     get:
-      summary: List ForgeRepository resources
+      summary: List Repository resources
       operationId: listForgeRepositories
-      tags: [forgerepositories]
+      tags: [repositories]
       parameters:
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
@@ -129,13 +129,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ForgeRepositoryList"
+                $ref: "#/components/schemas/RepositoryList"
 
-  /api/v1/forgerepositories/{name}:
+  /api/v1/repositories/{name}:
     get:
-      summary: Get a ForgeRepository resource by name
-      operationId: getForgeRepository
-      tags: [forgerepositories]
+      summary: Get a Repository resource by name
+      operationId: getRepository
+      tags: [repositories]
       parameters:
         - $ref: "#/components/parameters/name"
       responses:
@@ -144,17 +144,17 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ForgeRepository"
+                $ref: "#/components/schemas/Repository"
         "404":
           $ref: "#/components/responses/NotFound"
 
-  # ─── ForgeTeam ────────────────────────────────────────────────────────────────
+  # ─── Team ────────────────────────────────────────────────────────────────
 
-  /api/v1/forgeteams:
+  /api/v1/teams:
     get:
-      summary: List ForgeTeam resources
-      operationId: listForgeTeams
-      tags: [forgeteams]
+      summary: List Team resources
+      operationId: listTeams
+      tags: [teams]
       parameters:
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
@@ -164,13 +164,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ForgeTeamList"
+                $ref: "#/components/schemas/TeamList"
 
-  /api/v1/forgeteams/{name}:
+  /api/v1/teams/{name}:
     get:
-      summary: Get a ForgeTeam resource by name
-      operationId: getForgeTeam
-      tags: [forgeteams]
+      summary: Get a Team resource by name
+      operationId: getTeam
+      tags: [teams]
       parameters:
         - $ref: "#/components/parameters/name"
       responses:
@@ -179,17 +179,17 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ForgeTeam"
+                $ref: "#/components/schemas/Team"
         "404":
           $ref: "#/components/responses/NotFound"
 
-  # ─── PlatformUser ────────────────────────────────────────────────────────────
+  # ─── User ────────────────────────────────────────────────────────────
 
-  /api/v1/platformusers:
+  /api/v1/users:
     get:
-      summary: List PlatformUser resources
-      operationId: listPlatformUsers
-      tags: [platformusers]
+      summary: List User resources
+      operationId: listUsers
+      tags: [users]
       parameters:
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
@@ -199,13 +199,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PlatformUserList"
+                $ref: "#/components/schemas/UserList"
 
-  /api/v1/platformusers/{name}:
+  /api/v1/users/{name}:
     get:
-      summary: Get a PlatformUser resource by name
-      operationId: getPlatformUser
-      tags: [platformusers]
+      summary: Get a User resource by name
+      operationId: getUser
+      tags: [users]
       parameters:
         - $ref: "#/components/parameters/name"
       responses:
@@ -214,17 +214,17 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PlatformUser"
+                $ref: "#/components/schemas/User"
         "404":
           $ref: "#/components/responses/NotFound"
 
-  # ─── TeamMember ───────────────────────────────────────────────────────────────
+  # ─── Membership ───────────────────────────────────────────────────────────────
 
-  /api/v1/teammembers:
+  /api/v1/memberships:
     get:
-      summary: List TeamMember resources
-      operationId: listTeamMembers
-      tags: [teammembers]
+      summary: List Membership resources
+      operationId: listMemberships
+      tags: [memberships]
       parameters:
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
@@ -234,13 +234,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TeamMemberList"
+                $ref: "#/components/schemas/MembershipList"
 
-  /api/v1/teammembers/{name}:
+  /api/v1/memberships/{name}:
     get:
-      summary: Get a TeamMember resource by name
-      operationId: getTeamMember
-      tags: [teammembers]
+      summary: Get a Membership resource by name
+      operationId: getMembership
+      tags: [memberships]
       parameters:
         - $ref: "#/components/parameters/name"
       responses:
@@ -249,7 +249,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TeamMember"
+                $ref: "#/components/schemas/Membership"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -346,20 +346,20 @@ components:
           format: date-time
           nullable: true
 
-    # ─── Platform ─────────────────────────────────────────────────────────────
+    # ─── Forgejo ─────────────────────────────────────────────────────────────
 
-    Platform:
+    Forgejo:
       type: object
       required: [name, spec]
       properties:
         name:
           type: string
         spec:
-          $ref: "#/components/schemas/PlatformSpec"
+          $ref: "#/components/schemas/ForgejoSpec"
         status:
           $ref: "#/components/schemas/ResourceStatus"
 
-    PlatformSpec:
+    ForgejoSpec:
       type: object
       required: [forgejo]
       properties:
@@ -376,7 +376,7 @@ components:
         insecure:
           type: boolean
 
-    PlatformList:
+    ForgejoList:
       type: object
       required: [items, meta]
       properties:
@@ -385,22 +385,22 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Platform"
+            $ref: "#/components/schemas/Forgejo"
 
-    # ─── ForgeOrganization ────────────────────────────────────────────────────
+    # ─── Organization ────────────────────────────────────────────────────
 
-    ForgeOrganization:
+    Organization:
       type: object
       required: [name, spec]
       properties:
         name:
           type: string
         spec:
-          $ref: "#/components/schemas/ForgeOrganizationSpec"
+          $ref: "#/components/schemas/OrganizationSpec"
         status:
           $ref: "#/components/schemas/ResourceStatus"
 
-    ForgeOrganizationSpec:
+    OrganizationSpec:
       type: object
       properties:
         displayName:
@@ -409,7 +409,7 @@ components:
           type: string
           enum: [public, limited, private]
 
-    ForgeOrganizationList:
+    OrganizationList:
       type: object
       required: [items, meta]
       properties:
@@ -418,22 +418,22 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/ForgeOrganization"
+            $ref: "#/components/schemas/Organization"
 
-    # ─── ForgeRepository ──────────────────────────────────────────────────────
+    # ─── Repository ──────────────────────────────────────────────────────
 
-    ForgeRepository:
+    Repository:
       type: object
       required: [name, spec]
       properties:
         name:
           type: string
         spec:
-          $ref: "#/components/schemas/ForgeRepositorySpec"
+          $ref: "#/components/schemas/RepositorySpec"
         status:
-          $ref: "#/components/schemas/ForgeRepositoryStatus"
+          $ref: "#/components/schemas/RepositoryStatus"
 
-    ForgeRepositorySpec:
+    RepositorySpec:
       type: object
       required: [organization]
       properties:
@@ -444,7 +444,7 @@ components:
         private:
           type: boolean
 
-    ForgeRepositoryStatus:
+    RepositoryStatus:
       allOf:
         - $ref: "#/components/schemas/ResourceStatus"
         - type: object
@@ -453,7 +453,7 @@ components:
               type: string
               format: uri
 
-    ForgeRepositoryList:
+    RepositoryList:
       type: object
       required: [items, meta]
       properties:
@@ -462,22 +462,22 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/ForgeRepository"
+            $ref: "#/components/schemas/Repository"
 
-    # ─── ForgeTeam ────────────────────────────────────────────────────────────
+    # ─── Team ────────────────────────────────────────────────────────────
 
-    ForgeTeam:
+    Team:
       type: object
       required: [name, spec]
       properties:
         name:
           type: string
         spec:
-          $ref: "#/components/schemas/ForgeTeamSpec"
+          $ref: "#/components/schemas/TeamSpec"
         status:
           $ref: "#/components/schemas/ResourceStatus"
 
-    ForgeTeamSpec:
+    TeamSpec:
       type: object
       required: [organization, permission]
       properties:
@@ -491,7 +491,7 @@ components:
           items:
             type: string
 
-    ForgeTeamList:
+    TeamList:
       type: object
       required: [items, meta]
       properties:
@@ -500,22 +500,22 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/ForgeTeam"
+            $ref: "#/components/schemas/Team"
 
-    # ─── PlatformUser ─────────────────────────────────────────────────────────────
+    # ─── User ─────────────────────────────────────────────────────────────
 
-    PlatformUser:
+    User:
       type: object
       required: [name, spec]
       properties:
         name:
           type: string
         spec:
-          $ref: "#/components/schemas/PlatformUserSpec"
+          $ref: "#/components/schemas/UserSpec"
         status:
-          $ref: "#/components/schemas/PlatformUserStatus"
+          $ref: "#/components/schemas/UserStatus"
 
-    PlatformUserSpec:
+    UserSpec:
       type: object
       required: [username, email]
       properties:
@@ -531,7 +531,7 @@ components:
         serviceAccount:
           type: boolean
 
-    PlatformUserStatus:
+    UserStatus:
       allOf:
         - $ref: "#/components/schemas/ResourceStatus"
         - type: object
@@ -539,7 +539,7 @@ components:
             forgeUserCreated:
               type: boolean
 
-    PlatformUserList:
+    UserList:
       type: object
       required: [items, meta]
       properties:
@@ -548,22 +548,22 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/PlatformUser"
+            $ref: "#/components/schemas/User"
 
-    # ─── TeamMember ───────────────────────────────────────────────────────────
+    # ─── Membership ───────────────────────────────────────────────────────────
 
-    TeamMember:
+    Membership:
       type: object
       required: [name, spec]
       properties:
         name:
           type: string
         spec:
-          $ref: "#/components/schemas/TeamMemberSpec"
+          $ref: "#/components/schemas/MembershipSpec"
         status:
-          $ref: "#/components/schemas/TeamMemberStatus"
+          $ref: "#/components/schemas/MembershipStatus"
 
-    TeamMemberSpec:
+    MembershipSpec:
       type: object
       required: [userRef, organization]
       properties:
@@ -578,13 +578,13 @@ components:
           enum: [member, admin]
           default: member
 
-    TeamMemberStatus:
+    MembershipStatus:
       allOf:
         - $ref: "#/components/schemas/ResourceStatus"
         - type: object
           properties: {}
 
-    TeamMemberList:
+    MembershipList:
       type: object
       required: [items, meta]
       properties:
@@ -593,4 +593,4 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/TeamMember"
+            $ref: "#/components/schemas/Membership"

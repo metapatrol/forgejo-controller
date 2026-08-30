@@ -1,6 +1,6 @@
 # forged
 
-Kubernetes operator for managing Forgejo platform resources.
+Kubernetes operator for managing Forgejo forge resources.
 
 ## Chart Info
 

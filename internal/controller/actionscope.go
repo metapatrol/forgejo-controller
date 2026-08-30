@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 )
 
@@ -31,7 +31,7 @@ type resolvedEntry struct {
 func resolveActionScopes(
 	ctx context.Context,
 	c client.Client,
-	scopes []platformv1alpha1.ForgeActionScope,
+	scopes []forgev1alpha1.ActionScope,
 ) (map[string]fjAdapter.ActionScope, error) {
 	resolved := make(map[string]fjAdapter.ActionScope, len(scopes))
 	for _, scope := range scopes {
@@ -55,11 +55,11 @@ func resolveActionScopes(
 func resolveActionScope(
 	ctx context.Context,
 	c client.Client,
-	scope platformv1alpha1.ForgeActionScope,
+	scope forgev1alpha1.ActionScope,
 ) (fjAdapter.ActionScope, error) {
 	switch {
 	case scope.OrganizationRef != "":
-		// A ForgeOrganization's metadata.name is the Forgejo org name, so the
+		// A Organization's metadata.name is the Forgejo org name, so the
 		// reference is usable as-is and also works for unmanaged organizations.
 		return fjAdapter.OrgScope(scope.OrganizationRef), nil
 
@@ -71,7 +71,7 @@ func resolveActionScope(
 		return fjAdapter.RepoScope(owner, repo), nil
 
 	case scope.UserRef != "":
-		var pu platformv1alpha1.PlatformUser
+		var pu forgev1alpha1.User
 		err := c.Get(ctx, types.NamespacedName{Name: scope.UserRef}, &pu)
 		switch {
 		case err == nil:
@@ -80,7 +80,7 @@ func resolveActionScope(
 			// Not every user is operator-managed; fall back to the literal name.
 			return fjAdapter.UserScope(scope.UserRef), nil
 		default:
-			return fjAdapter.ActionScope{}, fmt.Errorf("getting PlatformUser %q: %w", scope.UserRef, err)
+			return fjAdapter.ActionScope{}, fmt.Errorf("getting User %q: %w", scope.UserRef, err)
 		}
 
 	default:

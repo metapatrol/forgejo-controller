@@ -44,7 +44,7 @@
   "annotations": {
     "list": []
   },
-  "description": "Platform Operator controller-runtime metrics dashboard",
+  "description": "Forgejo Operator controller-runtime metrics dashboard",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -1105,7 +1105,7 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "Platform Operator",
+  "title": "Forgejo Operator",
   "uid": "forge-operator",
   "version": 1
 }

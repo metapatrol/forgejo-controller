@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -18,9 +18,9 @@ func TestBuildStatusReportCountsEveryKind(t *testing.T) {
 	assert.Equal(t, 0, report.Summary.NotYet)
 	assert.Equal(t, 7, report.Summary.Kinds, "only kinds with resources are counted")
 
-	// kindOrder decides the listing, so the Platform always comes first.
+	// kindOrder decides the listing, so the Forgejo always comes first.
 	require.NotEmpty(t, report.Resources)
-	assert.Equal(t, "Platform", report.Resources[0].Kind)
+	assert.Equal(t, "Forgejo", report.Resources[0].Kind)
 }
 
 func TestBuildStatusReportProblemsOnlyKeepsTheFullCount(t *testing.T) {
@@ -31,7 +31,7 @@ func TestBuildStatusReportProblemsOnlyKeepsTheFullCount(t *testing.T) {
 	report := buildStatusReport(snap, true)
 
 	require.Len(t, report.Resources, 1, "only the broken resource is listed")
-	assert.Equal(t, "ForgeRepository", report.Resources[0].Kind)
+	assert.Equal(t, "Repository", report.Resources[0].Kind)
 	assert.Equal(t, "EnsureRepo failed: 404 Not Found", report.Resources[0].Message)
 
 	assert.Equal(t, 8, report.Summary.Total, "the summary still counts everything")
@@ -40,16 +40,16 @@ func TestBuildStatusReportProblemsOnlyKeepsTheFullCount(t *testing.T) {
 
 func TestStateOfReportsTerminatingWhileDeleting(t *testing.T) {
 	now := metav1.Now()
-	org := &platformv1alpha1.ForgeOrganization{
+	org := &forgev1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              "going",
 			DeletionTimestamp: &now,
-			Finalizers:        []string{"platform.metapatrol.local/finalizer"},
+			Finalizers:        []string{"forgejo.metapatrol.local/finalizer"},
 		},
-		Status: platformv1alpha1.ForgeOrganizationStatus{Phase: "Ready"},
+		Status: forgev1alpha1.OrganizationStatus{Phase: "Ready"},
 	}
 
-	st := stateOf("ForgeOrganization", org)
+	st := stateOf("Organization", org)
 	assert.Equal(t, "Terminating", st.Phase)
 	assert.False(t, st.ready())
 }
@@ -65,7 +65,7 @@ func TestPrintStatusTableSaysSoWhenNothingIsWrong(t *testing.T) {
 
 func TestPrintStatusTableWarnsAboutUnreadableKinds(t *testing.T) {
 	snap := testSnapshot()
-	snap.Warnings = []string{`ForgeActionSecret: forgeactionsecrets.metapatrol.local is forbidden`}
+	snap.Warnings = []string{`ActionSecret: actionsecrets.metapatrol.local is forbidden`}
 
 	cmd := newStatusCommand(&options{})
 	var out, errOut bytes.Buffer
@@ -74,7 +74,7 @@ func TestPrintStatusTableWarnsAboutUnreadableKinds(t *testing.T) {
 
 	printStatusTable(cmd, buildStatusReport(snap, false), false)
 	assert.Contains(t, out.String(), "8 resources across 7 kinds — 8 Ready, 0 not Ready.")
-	assert.Contains(t, errOut.String(), "warning: could not list ForgeActionSecret")
+	assert.Contains(t, errOut.String(), "warning: could not list ActionSecret")
 }
 
 func TestStatusCommandReadsTheClusterAndCanSignalFailure(t *testing.T) {
@@ -86,7 +86,7 @@ func TestStatusCommandReadsTheClusterAndCanSignalFailure(t *testing.T) {
 
 	out, _, err := run(t, newStatusCommand(o), "--problems")
 	require.NoError(t, err)
-	assert.Contains(t, out, "ForgeOAuthApplication")
+	assert.Contains(t, out, "OAuthApplication")
 	assert.Contains(t, out, "returned 422")
 
 	_, _, err = run(t, newStatusCommand(o), "--problems", "--exit-code")
@@ -98,5 +98,5 @@ func TestStatusCommandIsQuietOnAnEmptyCluster(t *testing.T) {
 
 	out, _, err := run(t, newStatusCommand(o), "--exit-code")
 	require.NoError(t, err)
-	assert.Contains(t, out, "No platform resources found.")
+	assert.Contains(t, out, "No forge resources found.")
 }

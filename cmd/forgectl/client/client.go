@@ -97,13 +97,13 @@ func listPath(base, cursor string) string {
 	return base + "?cursor=" + url.QueryEscape(cursor)
 }
 
-// ListPlatforms returns all Platform resources, following pagination.
-func (c *Client) ListPlatforms(ctx context.Context) ([]api.Platform, error) {
-	var all []api.Platform
+// ListForgejos returns all Forgejo resources, following pagination.
+func (c *Client) ListForgejos(ctx context.Context) ([]api.Forgejo, error) {
+	var all []api.Forgejo
 	cursor := ""
 	for {
-		var page api.PlatformList
-		if err := c.doGet(ctx, listPath("/api/v1/platforms", cursor), &page); err != nil {
+		var page api.ForgejoList
+		if err := c.doGet(ctx, listPath("/api/v1/forgejos", cursor), &page); err != nil {
 			return nil, err
 		}
 		all = append(all, page.Items...)
@@ -115,13 +115,13 @@ func (c *Client) ListPlatforms(ctx context.Context) ([]api.Platform, error) {
 	return all, nil
 }
 
-// ListForgeOrganizations returns all ForgeOrganization resources, following pagination.
-func (c *Client) ListForgeOrganizations(ctx context.Context) ([]api.ForgeOrganization, error) {
-	var all []api.ForgeOrganization
+// ListOrganizations returns all Organization resources, following pagination.
+func (c *Client) ListOrganizations(ctx context.Context) ([]api.Organization, error) {
+	var all []api.Organization
 	cursor := ""
 	for {
-		var page api.ForgeOrganizationList
-		if err := c.doGet(ctx, listPath("/api/v1/forgeorganizations", cursor), &page); err != nil {
+		var page api.OrganizationList
+		if err := c.doGet(ctx, listPath("/api/v1/organizations", cursor), &page); err != nil {
 			return nil, err
 		}
 		all = append(all, page.Items...)
@@ -133,13 +133,13 @@ func (c *Client) ListForgeOrganizations(ctx context.Context) ([]api.ForgeOrganiz
 	return all, nil
 }
 
-// ListForgeTeams returns all ForgeTeam resources, following pagination.
-func (c *Client) ListForgeTeams(ctx context.Context) ([]api.ForgeTeam, error) {
-	var all []api.ForgeTeam
+// ListTeams returns all Team resources, following pagination.
+func (c *Client) ListTeams(ctx context.Context) ([]api.Team, error) {
+	var all []api.Team
 	cursor := ""
 	for {
-		var page api.ForgeTeamList
-		if err := c.doGet(ctx, listPath("/api/v1/forgeteams", cursor), &page); err != nil {
+		var page api.TeamList
+		if err := c.doGet(ctx, listPath("/api/v1/teams", cursor), &page); err != nil {
 			return nil, err
 		}
 		all = append(all, page.Items...)
@@ -151,13 +151,13 @@ func (c *Client) ListForgeTeams(ctx context.Context) ([]api.ForgeTeam, error) {
 	return all, nil
 }
 
-// ListForgeRepositories returns all ForgeRepository resources, following pagination.
-func (c *Client) ListForgeRepositories(ctx context.Context) ([]api.ForgeRepository, error) {
-	var all []api.ForgeRepository
+// ListForgeRepositories returns all Repository resources, following pagination.
+func (c *Client) ListForgeRepositories(ctx context.Context) ([]api.Repository, error) {
+	var all []api.Repository
 	cursor := ""
 	for {
-		var page api.ForgeRepositoryList
-		if err := c.doGet(ctx, listPath("/api/v1/forgerepositories", cursor), &page); err != nil {
+		var page api.RepositoryList
+		if err := c.doGet(ctx, listPath("/api/v1/repositories", cursor), &page); err != nil {
 			return nil, err
 		}
 		all = append(all, page.Items...)
@@ -169,13 +169,13 @@ func (c *Client) ListForgeRepositories(ctx context.Context) ([]api.ForgeReposito
 	return all, nil
 }
 
-// ListPlatformUsers returns all PlatformUser resources, following pagination.
-func (c *Client) ListPlatformUsers(ctx context.Context) ([]api.PlatformUser, error) {
-	var all []api.PlatformUser
+// ListUsers returns all User resources, following pagination.
+func (c *Client) ListUsers(ctx context.Context) ([]api.User, error) {
+	var all []api.User
 	cursor := ""
 	for {
-		var page api.PlatformUserList
-		if err := c.doGet(ctx, listPath("/api/v1/platformusers", cursor), &page); err != nil {
+		var page api.UserList
+		if err := c.doGet(ctx, listPath("/api/v1/users", cursor), &page); err != nil {
 			return nil, err
 		}
 		all = append(all, page.Items...)
@@ -187,22 +187,22 @@ func (c *Client) ListPlatformUsers(ctx context.Context) ([]api.PlatformUser, err
 	return all, nil
 }
 
-// GetPlatformUser returns a single PlatformUser resource by name.
-func (c *Client) GetPlatformUser(ctx context.Context, name string) (*api.PlatformUser, error) {
-	var r api.PlatformUser
-	if err := c.doGet(ctx, "/api/v1/platformusers/"+url.PathEscape(name), &r); err != nil {
+// GetUser returns a single User resource by name.
+func (c *Client) GetUser(ctx context.Context, name string) (*api.User, error) {
+	var r api.User
+	if err := c.doGet(ctx, "/api/v1/users/"+url.PathEscape(name), &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
 }
 
-// ListTeamMembers returns all TeamMember resources, following pagination.
-func (c *Client) ListTeamMembers(ctx context.Context) ([]api.TeamMember, error) {
-	var all []api.TeamMember
+// ListMemberships returns all Membership resources, following pagination.
+func (c *Client) ListMemberships(ctx context.Context) ([]api.Membership, error) {
+	var all []api.Membership
 	cursor := ""
 	for {
-		var page api.TeamMemberList
-		if err := c.doGet(ctx, listPath("/api/v1/teammembers", cursor), &page); err != nil {
+		var page api.MembershipList
+		if err := c.doGet(ctx, listPath("/api/v1/memberships", cursor), &page); err != nil {
 			return nil, err
 		}
 		all = append(all, page.Items...)
@@ -214,46 +214,46 @@ func (c *Client) ListTeamMembers(ctx context.Context) ([]api.TeamMember, error) 
 	return all, nil
 }
 
-// GetPlatform returns a single Platform resource by name.
-func (c *Client) GetPlatform(ctx context.Context, name string) (*api.Platform, error) {
-	var p api.Platform
-	if err := c.doGet(ctx, "/api/v1/platforms/"+url.PathEscape(name), &p); err != nil {
+// GetForgejo returns a single Forgejo resource by name.
+func (c *Client) GetForgejo(ctx context.Context, name string) (*api.Forgejo, error) {
+	var p api.Forgejo
+	if err := c.doGet(ctx, "/api/v1/forgejos/"+url.PathEscape(name), &p); err != nil {
 		return nil, err
 	}
 	return &p, nil
 }
 
-// GetForgeOrganization returns a single ForgeOrganization resource by name.
-func (c *Client) GetForgeOrganization(ctx context.Context, name string) (*api.ForgeOrganization, error) {
-	var r api.ForgeOrganization
-	if err := c.doGet(ctx, "/api/v1/forgeorganizations/"+url.PathEscape(name), &r); err != nil {
+// GetOrganization returns a single Organization resource by name.
+func (c *Client) GetOrganization(ctx context.Context, name string) (*api.Organization, error) {
+	var r api.Organization
+	if err := c.doGet(ctx, "/api/v1/organizations/"+url.PathEscape(name), &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
 }
 
-// GetForgeTeam returns a single ForgeTeam resource by name.
-func (c *Client) GetForgeTeam(ctx context.Context, name string) (*api.ForgeTeam, error) {
-	var r api.ForgeTeam
-	if err := c.doGet(ctx, "/api/v1/forgeteams/"+url.PathEscape(name), &r); err != nil {
+// GetTeam returns a single Team resource by name.
+func (c *Client) GetTeam(ctx context.Context, name string) (*api.Team, error) {
+	var r api.Team
+	if err := c.doGet(ctx, "/api/v1/teams/"+url.PathEscape(name), &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
 }
 
-// GetForgeRepository returns a single ForgeRepository resource by name.
-func (c *Client) GetForgeRepository(ctx context.Context, name string) (*api.ForgeRepository, error) {
-	var r api.ForgeRepository
-	if err := c.doGet(ctx, "/api/v1/forgerepositories/"+url.PathEscape(name), &r); err != nil {
+// GetRepository returns a single Repository resource by name.
+func (c *Client) GetRepository(ctx context.Context, name string) (*api.Repository, error) {
+	var r api.Repository
+	if err := c.doGet(ctx, "/api/v1/repositories/"+url.PathEscape(name), &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
 }
 
-// GetTeamMember returns a single TeamMember resource by name.
-func (c *Client) GetTeamMember(ctx context.Context, name string) (*api.TeamMember, error) {
-	var r api.TeamMember
-	if err := c.doGet(ctx, "/api/v1/teammembers/"+url.PathEscape(name), &r); err != nil {
+// GetMembership returns a single Membership resource by name.
+func (c *Client) GetMembership(ctx context.Context, name string) (*api.Membership, error) {
+	var r api.Membership
+	if err := c.doGet(ctx, "/api/v1/memberships/"+url.PathEscape(name), &r); err != nil {
 		return nil, err
 	}
 	return &r, nil

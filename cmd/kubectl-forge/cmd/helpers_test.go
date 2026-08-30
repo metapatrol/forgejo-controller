@@ -9,7 +9,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-const testNamespace = "platform-system"
+const testNamespace = "forge-system"
 
 // newTestOptions wires the commands to an in-memory API server. The namespace
 // is set explicitly so no test ever reaches for a real kubeconfig.

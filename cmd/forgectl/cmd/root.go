@@ -13,12 +13,12 @@ import (
 var apiURL string
 
 // currentAuthToken holds the resolved Bearer token for the current session.
-// It is set by PersistentPreRunE and used by newPlatformClient.
+// It is set by PersistentPreRunE and used by newForgejoClient.
 // Static API key takes priority over OAuth client credentials.
 var currentAuthToken string
 
 // globalOAuthCfg is set when OAuth Client Credentials are configured.
-// It is used by newPlatformClient to wire a token-refresh callback into the HTTP client.
+// It is used by newForgejoClient to wire a token-refresh callback into the HTTP client.
 var globalOAuthCfg *oauthConfig
 
 var rootCmd = &cobra.Command{
@@ -101,9 +101,9 @@ func init() {
 	rootCmd.AddCommand(updateCmd())
 }
 
-// newPlatformClient creates a Client pre-configured with the current auth token.
+// newForgejoClient creates a Client pre-configured with the current auth token.
 // When OAuth is configured, OnUnauthorized is wired to refresh the token on 401.
-func newPlatformClient() *client.Client {
+func newForgejoClient() *client.Client {
 	c := client.NewClient(apiURL)
 	c.SetAuthToken(currentAuthToken)
 

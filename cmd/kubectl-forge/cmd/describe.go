@@ -23,15 +23,15 @@ func newDescribeCommand(o *options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "describe <kind>/<name>",
 		Short: "One resource with its conditions, relatives and referenced Secrets",
-		Long: `Describe a single platform resource.
+		Long: `Describe a single forge resource.
 
 Beyond what "kubectl describe" shows, this resolves the resource's place in the
 reference graph and looks up every Kubernetes Secret its spec or status names —
 reporting whether the Secret exists and which keys it holds. Values are never
 read or printed.
 
-  kubectl forge describe forgeoauthapplication/envoy-gateway
-  kubectl forge describe platformuser automation`,
+  kubectl forge describe oauthapplication/envoy-gateway
+  kubectl forge describe user automation`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			kind, name, err := parseResourceArg(args)

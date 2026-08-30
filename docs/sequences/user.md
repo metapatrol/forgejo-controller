@@ -1,0 +1,211 @@
+# User Controller — Sequence Diagrams
+
+This document contains Mermaid sequence diagrams for all lifecycle scenarios of the
+`UserReconciler`.
+
+The `User` controller provisions a user identity in the integrated services:
+- **Forgejo** — creates the user account, registers SSH keys, and optionally issues an
+  operator-managed Personal Access Token (PAT) when `spec.forgejoToken` is set
+
+`Membership` resources reference a `User` via `spec.userRef`. See
+[membership.md](membership.md) for the junction-table pattern.
+
+Participants used throughout:
+
+| Participant | Description |
+|---|---|
+| `K8s` | Kubernetes API Server |
+| `R` | `UserReconciler` |
+| `CS` | `clients.Store` (client factory) |
+| `FC` | `forgejo.Client` (Forgejo API wrapper) |
+
+---
+
+## 1. Create — Forgejo user + SSH key
+
+A new `User` CR is applied. On the **first pass** the reconciler adds the finalizer.
+On the **second pass** it ensures the Forgejo user exists and registers the SSH key (if set).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant K8s as Kubernetes API
+    participant R as UserReconciler
+    participant CS as clients.Store
+    participant FC as forgejo.Client
+
+    User->>K8s: apply User CR
+    K8s->>R: Reconcile(req) [CREATE — first pass]
+    R->>K8s: Get User
+    K8s-->>R: User (no finalizer, no DeletionTimestamp)
+    R->>K8s: Update — add finalizer "metapatrol.local/user-cleanup"
+    K8s-->>R: ok
+    R-->>K8s: Result{} (requeue)
+
+    K8s->>R: Reconcile(req) [CREATE — second pass]
+    R->>K8s: Get User
+    K8s-->>R: User (finalizer present)
+    R->>CS: Forgejo()
+    CS-->>R: forgejo.Client
+
+    R->>FC: EnsureUser(username, email, fullName, password)
+    FC-->>R: created=true/false
+    R->>K8s: Status().Update — forgeUserCreated=true/false
+
+    opt spec.sshPublicKey != ""
+        R->>FC: EnsureSSHKey(username, title, publicKey)
+        FC-->>R: nil
+    end
+
+    opt spec.forgejoToken != nil
+        Note over R,FC: Validated by webhook: requires spec.credentials.secretRef.<br/>Operator reads the user's password from that Secret<br/>and authenticates as the user via Basic Auth.
+        R->>K8s: Read password from credentials Secret
+        R->>FC: CreateUserPAT(username, password, "operator-managed:<username>", scopes)
+        FC-->>R: token, id
+        R->>K8s: Create/Update Secret "<username>-forgejo-token"<br/>{token: <PAT>, labels: app.kubernetes.io/managed-by=forge-operator}
+        R->>K8s: Status().Update — forgejoTokenID=<id>, forgejoTokenSecretName=<name>
+    end
+
+    R->>K8s: Status().Update — phase=Ready, condition Synced=True, lastSyncedAt=now
+    K8s-->>R: ok
+    R-->>K8s: Result{}
+```
+
+---
+
+## 2. Update — Spec Changed
+
+A spec field changes (e.g. email, fullName, or SSH key). The reconciler re-runs all `Ensure*`
+operations idempotently — only the delta is applied in the external systems.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant K8s as Kubernetes API
+    participant R as UserReconciler
+    participant CS as clients.Store
+    participant FC as forgejo.Client
+
+    K8s->>R: Reconcile(req) [UPDATE — spec changed]
+    R->>K8s: Get User
+    K8s-->>R: User (finalizer present, phase=Ready)
+    R->>CS: Forgejo()
+    CS-->>R: forgejo.Client
+
+    R->>FC: EnsureUser(username, email, fullName, password)
+    Note over FC: Idempotent — updates user fields if changed
+    FC-->>R: created=false
+
+    opt spec.sshPublicKey != ""
+        R->>FC: EnsureSSHKey(username, title, publicKey)
+        Note over FC: Idempotent — adds key if not present
+        FC-->>R: nil
+    end
+
+    R->>K8s: Status().Update — phase=Ready, condition Synced=True, retryCount=0
+    K8s-->>R: ok
+    R-->>K8s: Result{}
+```
+
+---
+
+## 3. Delete — DeletionPolicy=Retain
+
+The CR is deleted with `deletionPolicy: Retain` (the default). No external resources are
+removed — the finalizer is simply cleared.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant K8s as Kubernetes API
+    participant R as UserReconciler
+
+    K8s->>R: Reconcile(req) [DELETE event]
+    R->>K8s: Get User
+    K8s-->>R: User (DeletionTimestamp set, DeletionPolicy=Retain)
+
+    Note over R: DeletionPolicy=Retain — skip external cleanup
+    R->>K8s: Update — remove finalizer "metapatrol.local/user-cleanup"
+    K8s-->>R: ok
+    R-->>K8s: Result{}
+
+    Note over K8s: Kubernetes removes the CR.<br/>Forgejo user remains intact.
+```
+
+---
+
+## 4. Delete — DeletionPolicy=Delete
+
+The CR is deleted with `deletionPolicy: Delete`. The reconciler removes the Forgejo user.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant K8s as Kubernetes API
+    participant R as UserReconciler
+    participant CS as clients.Store
+    participant FC as forgejo.Client
+
+    K8s->>R: Reconcile(req) [DELETE event]
+    R->>K8s: Get User
+    K8s-->>R: User (DeletionTimestamp set, DeletionPolicy=Delete)
+
+    R->>CS: Forgejo()
+    CS-->>R: forgejo.Client
+    R->>FC: DeleteUser(username)
+    Note over FC: Errors are logged but do not block finalizer removal
+    FC-->>R: nil (or error, logged)
+
+    opt status.forgejoTokenSecretName != ""
+        R->>K8s: Delete Secret <forgejoTokenSecretName>
+    end
+    opt spec.credentials.secretRef != ""
+        R->>K8s: Delete credentials Secret (managed-by check)
+    end
+
+    R->>K8s: Update — remove finalizer "metapatrol.local/user-cleanup"
+    K8s-->>R: ok
+    R-->>K8s: Result{}
+
+    Note over K8s: Kubernetes removes the CR.<br/>The Forgejo user, with all its PATs, has been deleted.
+```
+
+---
+
+## 5. Forgejo PAT Rotation
+
+Rotation is triggered by **deleting the K8s Secret** that holds the PAT. The
+operator's idempotency check detects the missing Secret on the next reconcile,
+revokes the orphaned PAT via Forgejo, and issues a fresh one. The user's
+password is read from `spec.credentials.secretRef` for both API calls.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin
+    participant K8s as Kubernetes API
+    participant R as UserReconciler
+    participant FC as forgejo.Client
+
+    Admin->>K8s: kubectl delete secret <username>-forgejo-token
+
+    Note over R: Next reconcile pass<br/>(e.g. after pod restart or any spec change)
+    K8s->>R: Reconcile(req)
+    R->>K8s: Get User
+    K8s-->>R: User (status.forgejoTokenID=X, secret name set)
+
+    R->>K8s: Get target Secret
+    K8s-->>R: NotFound
+
+    Note over R: Idempotency check fails → enter rotation path
+    R->>K8s: Read password from credentials Secret
+    R->>FC: RevokeUserPAT(username, password, X)
+    FC-->>R: nil (logged but non-fatal)
+
+    R->>FC: CreateUserPAT(username, password, "operator-managed:<username>", scopes)
+    FC-->>R: token, newID
+
+    R->>K8s: Create Secret <username>-forgejo-token (managed-by label)
+    R->>K8s: Status().Update — forgejoTokenID=newID
+```

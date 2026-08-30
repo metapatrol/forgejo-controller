@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -83,9 +83,9 @@ func TestRotateExplainsAnAlreadyMissingSecret(t *testing.T) {
 }
 
 func TestRotateForgejoTokenNeedsATokenToRotate(t *testing.T) {
-	user := &platformv1alpha1.PlatformUser{
+	user := &forgev1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Name: "denis"},
-		Spec:       platformv1alpha1.PlatformUserSpec{Username: "denis"},
+		Spec:       forgev1alpha1.UserSpec{Username: "denis"},
 	}
 
 	o, _ := newTestOptions(user)
@@ -94,12 +94,12 @@ func TestRotateForgejoTokenNeedsATokenToRotate(t *testing.T) {
 }
 
 func TestRotateForgejoTokenUsesTheOperatorsNamingConvention(t *testing.T) {
-	user := &platformv1alpha1.PlatformUser{
+	user := &forgev1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Name: "automation"},
-		Spec: platformv1alpha1.PlatformUserSpec{
+		Spec: forgev1alpha1.UserSpec{
 			Username:       "automation",
 			ServiceAccount: true,
-			ForgejoToken:   &platformv1alpha1.ForgejoTokenSpec{},
+			ForgejoToken:   &forgev1alpha1.ForgejoTokenSpec{},
 		},
 	}
 	secret := &corev1.Secret{
@@ -115,6 +115,6 @@ func TestRotateForgejoTokenUsesTheOperatorsNamingConvention(t *testing.T) {
 	out, _, err := run(t, newRotateCommand(o), "forgejo-token", "automation", "--yes")
 	require.NoError(t, err)
 
-	assert.Contains(t, out, "Deleted Secret platform-system/automation-forgejo-token")
+	assert.Contains(t, out, "Deleted Secret forge-system/automation-forgejo-token")
 	assert.False(t, secretExists(t, o, testNamespace, "automation-forgejo-token"))
 }

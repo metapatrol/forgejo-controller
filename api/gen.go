@@ -20,15 +20,57 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// Defines values for ForgeOrganizationSpecVisibility.
+// Defines values for MembershipSpecRole.
 const (
-	Limited ForgeOrganizationSpecVisibility = "limited"
-	Private ForgeOrganizationSpecVisibility = "private"
-	Public  ForgeOrganizationSpecVisibility = "public"
+	MembershipSpecRoleAdmin  MembershipSpecRole = "admin"
+	MembershipSpecRoleMember MembershipSpecRole = "member"
 )
 
-// Valid indicates whether the value is a known member of the ForgeOrganizationSpecVisibility enum.
-func (e ForgeOrganizationSpecVisibility) Valid() bool {
+// Valid indicates whether the value is a known member of the MembershipSpecRole enum.
+func (e MembershipSpecRole) Valid() bool {
+	switch e {
+	case MembershipSpecRoleAdmin:
+		return true
+	case MembershipSpecRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MembershipStatusPhase.
+const (
+	MembershipStatusPhaseError   MembershipStatusPhase = "Error"
+	MembershipStatusPhasePending MembershipStatusPhase = "Pending"
+	MembershipStatusPhaseReady   MembershipStatusPhase = "Ready"
+	MembershipStatusPhaseSyncing MembershipStatusPhase = "Syncing"
+)
+
+// Valid indicates whether the value is a known member of the MembershipStatusPhase enum.
+func (e MembershipStatusPhase) Valid() bool {
+	switch e {
+	case MembershipStatusPhaseError:
+		return true
+	case MembershipStatusPhasePending:
+		return true
+	case MembershipStatusPhaseReady:
+		return true
+	case MembershipStatusPhaseSyncing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrganizationSpecVisibility.
+const (
+	Limited OrganizationSpecVisibility = "limited"
+	Private OrganizationSpecVisibility = "private"
+	Public  OrganizationSpecVisibility = "public"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationSpecVisibility enum.
+func (e OrganizationSpecVisibility) Valid() bool {
 	switch e {
 	case Limited:
 		return true
@@ -41,72 +83,24 @@ func (e ForgeOrganizationSpecVisibility) Valid() bool {
 	}
 }
 
-// Defines values for ForgeRepositoryStatusPhase.
+// Defines values for RepositoryStatusPhase.
 const (
-	ForgeRepositoryStatusPhaseError   ForgeRepositoryStatusPhase = "Error"
-	ForgeRepositoryStatusPhasePending ForgeRepositoryStatusPhase = "Pending"
-	ForgeRepositoryStatusPhaseReady   ForgeRepositoryStatusPhase = "Ready"
-	ForgeRepositoryStatusPhaseSyncing ForgeRepositoryStatusPhase = "Syncing"
+	RepositoryStatusPhaseError   RepositoryStatusPhase = "Error"
+	RepositoryStatusPhasePending RepositoryStatusPhase = "Pending"
+	RepositoryStatusPhaseReady   RepositoryStatusPhase = "Ready"
+	RepositoryStatusPhaseSyncing RepositoryStatusPhase = "Syncing"
 )
 
-// Valid indicates whether the value is a known member of the ForgeRepositoryStatusPhase enum.
-func (e ForgeRepositoryStatusPhase) Valid() bool {
+// Valid indicates whether the value is a known member of the RepositoryStatusPhase enum.
+func (e RepositoryStatusPhase) Valid() bool {
 	switch e {
-	case ForgeRepositoryStatusPhaseError:
+	case RepositoryStatusPhaseError:
 		return true
-	case ForgeRepositoryStatusPhasePending:
+	case RepositoryStatusPhasePending:
 		return true
-	case ForgeRepositoryStatusPhaseReady:
+	case RepositoryStatusPhaseReady:
 		return true
-	case ForgeRepositoryStatusPhaseSyncing:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ForgeTeamSpecPermission.
-const (
-	ForgeTeamSpecPermissionAdmin ForgeTeamSpecPermission = "admin"
-	ForgeTeamSpecPermissionOwner ForgeTeamSpecPermission = "owner"
-	ForgeTeamSpecPermissionRead  ForgeTeamSpecPermission = "read"
-	ForgeTeamSpecPermissionWrite ForgeTeamSpecPermission = "write"
-)
-
-// Valid indicates whether the value is a known member of the ForgeTeamSpecPermission enum.
-func (e ForgeTeamSpecPermission) Valid() bool {
-	switch e {
-	case ForgeTeamSpecPermissionAdmin:
-		return true
-	case ForgeTeamSpecPermissionOwner:
-		return true
-	case ForgeTeamSpecPermissionRead:
-		return true
-	case ForgeTeamSpecPermissionWrite:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PlatformUserStatusPhase.
-const (
-	PlatformUserStatusPhaseError   PlatformUserStatusPhase = "Error"
-	PlatformUserStatusPhasePending PlatformUserStatusPhase = "Pending"
-	PlatformUserStatusPhaseReady   PlatformUserStatusPhase = "Ready"
-	PlatformUserStatusPhaseSyncing PlatformUserStatusPhase = "Syncing"
-)
-
-// Valid indicates whether the value is a known member of the PlatformUserStatusPhase enum.
-func (e PlatformUserStatusPhase) Valid() bool {
-	switch e {
-	case PlatformUserStatusPhaseError:
-		return true
-	case PlatformUserStatusPhasePending:
-		return true
-	case PlatformUserStatusPhaseReady:
-		return true
-	case PlatformUserStatusPhaseSyncing:
+	case RepositoryStatusPhaseSyncing:
 		return true
 	default:
 		return false
@@ -137,42 +131,48 @@ func (e ResourceStatusPhase) Valid() bool {
 	}
 }
 
-// Defines values for TeamMemberSpecRole.
+// Defines values for TeamSpecPermission.
 const (
-	TeamMemberSpecRoleAdmin  TeamMemberSpecRole = "admin"
-	TeamMemberSpecRoleMember TeamMemberSpecRole = "member"
+	TeamSpecPermissionAdmin TeamSpecPermission = "admin"
+	TeamSpecPermissionOwner TeamSpecPermission = "owner"
+	TeamSpecPermissionRead  TeamSpecPermission = "read"
+	TeamSpecPermissionWrite TeamSpecPermission = "write"
 )
 
-// Valid indicates whether the value is a known member of the TeamMemberSpecRole enum.
-func (e TeamMemberSpecRole) Valid() bool {
+// Valid indicates whether the value is a known member of the TeamSpecPermission enum.
+func (e TeamSpecPermission) Valid() bool {
 	switch e {
-	case TeamMemberSpecRoleAdmin:
+	case TeamSpecPermissionAdmin:
 		return true
-	case TeamMemberSpecRoleMember:
+	case TeamSpecPermissionOwner:
+		return true
+	case TeamSpecPermissionRead:
+		return true
+	case TeamSpecPermissionWrite:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for TeamMemberStatusPhase.
+// Defines values for UserStatusPhase.
 const (
-	TeamMemberStatusPhaseError   TeamMemberStatusPhase = "Error"
-	TeamMemberStatusPhasePending TeamMemberStatusPhase = "Pending"
-	TeamMemberStatusPhaseReady   TeamMemberStatusPhase = "Ready"
-	TeamMemberStatusPhaseSyncing TeamMemberStatusPhase = "Syncing"
+	UserStatusPhaseError   UserStatusPhase = "Error"
+	UserStatusPhasePending UserStatusPhase = "Pending"
+	UserStatusPhaseReady   UserStatusPhase = "Ready"
+	UserStatusPhaseSyncing UserStatusPhase = "Syncing"
 )
 
-// Valid indicates whether the value is a known member of the TeamMemberStatusPhase enum.
-func (e TeamMemberStatusPhase) Valid() bool {
+// Valid indicates whether the value is a known member of the UserStatusPhase enum.
+func (e UserStatusPhase) Valid() bool {
 	switch e {
-	case TeamMemberStatusPhaseError:
+	case UserStatusPhaseError:
 		return true
-	case TeamMemberStatusPhasePending:
+	case UserStatusPhasePending:
 		return true
-	case TeamMemberStatusPhaseReady:
+	case UserStatusPhaseReady:
 		return true
-	case TeamMemberStatusPhaseSyncing:
+	case UserStatusPhaseSyncing:
 		return true
 	default:
 		return false
@@ -184,80 +184,23 @@ type ErrorResponse struct {
 	Message string `json:"message"`
 }
 
-// ForgeOrganization defines model for ForgeOrganization.
-type ForgeOrganization struct {
-	Name   string                `json:"name"`
-	Spec   ForgeOrganizationSpec `json:"spec"`
-	Status *ResourceStatus       `json:"status,omitempty"`
-}
-
-// ForgeOrganizationList defines model for ForgeOrganizationList.
-type ForgeOrganizationList struct {
-	Items []ForgeOrganization `json:"items"`
-	Meta  ListMeta            `json:"meta"`
-}
-
-// ForgeOrganizationSpec defines model for ForgeOrganizationSpec.
-type ForgeOrganizationSpec struct {
-	DisplayName *string                          `json:"displayName,omitempty"`
-	Visibility  *ForgeOrganizationSpecVisibility `json:"visibility,omitempty"`
-}
-
-// ForgeOrganizationSpecVisibility defines model for ForgeOrganizationSpec.Visibility.
-type ForgeOrganizationSpecVisibility string
-
-// ForgeRepository defines model for ForgeRepository.
-type ForgeRepository struct {
-	Name   string                 `json:"name"`
-	Spec   ForgeRepositorySpec    `json:"spec"`
-	Status *ForgeRepositoryStatus `json:"status,omitempty"`
-}
-
-// ForgeRepositoryList defines model for ForgeRepositoryList.
-type ForgeRepositoryList struct {
-	Items []ForgeRepository `json:"items"`
-	Meta  ListMeta          `json:"meta"`
-}
-
-// ForgeRepositorySpec defines model for ForgeRepositorySpec.
-type ForgeRepositorySpec struct {
-	Description  *string `json:"description,omitempty"`
-	Organization string  `json:"organization"`
-	Private      *bool   `json:"private,omitempty"`
-}
-
-// ForgeRepositoryStatus defines model for ForgeRepositoryStatus.
-type ForgeRepositoryStatus struct {
-	HtmlURL      *string                     `json:"htmlURL,omitempty"`
-	LastSyncedAt *time.Time                  `json:"lastSyncedAt,omitempty"`
-	Phase        *ForgeRepositoryStatusPhase `json:"phase,omitempty"`
-}
-
-// ForgeRepositoryStatusPhase defines model for ForgeRepositoryStatus.Phase.
-type ForgeRepositoryStatusPhase string
-
-// ForgeTeam defines model for ForgeTeam.
-type ForgeTeam struct {
+// Forgejo defines model for Forgejo.
+type Forgejo struct {
 	Name   string          `json:"name"`
-	Spec   ForgeTeamSpec   `json:"spec"`
+	Spec   ForgejoSpec     `json:"spec"`
 	Status *ResourceStatus `json:"status,omitempty"`
 }
 
-// ForgeTeamList defines model for ForgeTeamList.
-type ForgeTeamList struct {
-	Items []ForgeTeam `json:"items"`
-	Meta  ListMeta    `json:"meta"`
+// ForgejoList defines model for ForgejoList.
+type ForgejoList struct {
+	Items []Forgejo `json:"items"`
+	Meta  ListMeta  `json:"meta"`
 }
 
-// ForgeTeamSpec defines model for ForgeTeamSpec.
-type ForgeTeamSpec struct {
-	Members      *[]string               `json:"members,omitempty"`
-	Organization string                  `json:"organization"`
-	Permission   ForgeTeamSpecPermission `json:"permission"`
+// ForgejoSpec defines model for ForgejoSpec.
+type ForgejoSpec struct {
+	Forgejo ServiceConfig `json:"forgejo"`
 }
-
-// ForgeTeamSpecPermission defines model for ForgeTeamSpec.Permission.
-type ForgeTeamSpecPermission string
 
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
@@ -273,55 +216,90 @@ type ListMeta struct {
 	TotalCount *int `json:"totalCount,omitempty"`
 }
 
-// Platform defines model for Platform.
-type Platform struct {
-	Name   string          `json:"name"`
-	Spec   PlatformSpec    `json:"spec"`
-	Status *ResourceStatus `json:"status,omitempty"`
+// Membership defines model for Membership.
+type Membership struct {
+	Name   string            `json:"name"`
+	Spec   MembershipSpec    `json:"spec"`
+	Status *MembershipStatus `json:"status,omitempty"`
 }
 
-// PlatformList defines model for PlatformList.
-type PlatformList struct {
-	Items []Platform `json:"items"`
-	Meta  ListMeta   `json:"meta"`
+// MembershipList defines model for MembershipList.
+type MembershipList struct {
+	Items []Membership `json:"items"`
+	Meta  ListMeta     `json:"meta"`
 }
 
-// PlatformSpec defines model for PlatformSpec.
-type PlatformSpec struct {
-	Forgejo ServiceConfig `json:"forgejo"`
+// MembershipSpec defines model for MembershipSpec.
+type MembershipSpec struct {
+	Organization string              `json:"organization"`
+	Role         *MembershipSpecRole `json:"role,omitempty"`
+	Team         *string             `json:"team,omitempty"`
+	UserRef      string              `json:"userRef"`
 }
 
-// PlatformUser defines model for PlatformUser.
-type PlatformUser struct {
-	Name   string              `json:"name"`
-	Spec   PlatformUserSpec    `json:"spec"`
-	Status *PlatformUserStatus `json:"status,omitempty"`
+// MembershipSpecRole defines model for MembershipSpec.Role.
+type MembershipSpecRole string
+
+// MembershipStatus defines model for MembershipStatus.
+type MembershipStatus struct {
+	LastSyncedAt *time.Time             `json:"lastSyncedAt,omitempty"`
+	Phase        *MembershipStatusPhase `json:"phase,omitempty"`
 }
 
-// PlatformUserList defines model for PlatformUserList.
-type PlatformUserList struct {
-	Items []PlatformUser `json:"items"`
+// MembershipStatusPhase defines model for MembershipStatus.Phase.
+type MembershipStatusPhase string
+
+// Organization defines model for Organization.
+type Organization struct {
+	Name   string           `json:"name"`
+	Spec   OrganizationSpec `json:"spec"`
+	Status *ResourceStatus  `json:"status,omitempty"`
+}
+
+// OrganizationList defines model for OrganizationList.
+type OrganizationList struct {
+	Items []Organization `json:"items"`
 	Meta  ListMeta       `json:"meta"`
 }
 
-// PlatformUserSpec defines model for PlatformUserSpec.
-type PlatformUserSpec struct {
-	Email          openapi_types.Email `json:"email"`
-	FullName       *string             `json:"fullName,omitempty"`
-	ServiceAccount *bool               `json:"serviceAccount,omitempty"`
-	SshPublicKey   *string             `json:"sshPublicKey,omitempty"`
-	Username       string              `json:"username"`
+// OrganizationSpec defines model for OrganizationSpec.
+type OrganizationSpec struct {
+	DisplayName *string                     `json:"displayName,omitempty"`
+	Visibility  *OrganizationSpecVisibility `json:"visibility,omitempty"`
 }
 
-// PlatformUserStatus defines model for PlatformUserStatus.
-type PlatformUserStatus struct {
-	ForgeUserCreated *bool                    `json:"forgeUserCreated,omitempty"`
-	LastSyncedAt     *time.Time               `json:"lastSyncedAt,omitempty"`
-	Phase            *PlatformUserStatusPhase `json:"phase,omitempty"`
+// OrganizationSpecVisibility defines model for OrganizationSpec.Visibility.
+type OrganizationSpecVisibility string
+
+// Repository defines model for Repository.
+type Repository struct {
+	Name   string            `json:"name"`
+	Spec   RepositorySpec    `json:"spec"`
+	Status *RepositoryStatus `json:"status,omitempty"`
 }
 
-// PlatformUserStatusPhase defines model for PlatformUserStatus.Phase.
-type PlatformUserStatusPhase string
+// RepositoryList defines model for RepositoryList.
+type RepositoryList struct {
+	Items []Repository `json:"items"`
+	Meta  ListMeta     `json:"meta"`
+}
+
+// RepositorySpec defines model for RepositorySpec.
+type RepositorySpec struct {
+	Description  *string `json:"description,omitempty"`
+	Organization string  `json:"organization"`
+	Private      *bool   `json:"private,omitempty"`
+}
+
+// RepositoryStatus defines model for RepositoryStatus.
+type RepositoryStatus struct {
+	HtmlURL      *string                `json:"htmlURL,omitempty"`
+	LastSyncedAt *time.Time             `json:"lastSyncedAt,omitempty"`
+	Phase        *RepositoryStatusPhase `json:"phase,omitempty"`
+}
+
+// RepositoryStatusPhase defines model for RepositoryStatus.Phase.
+type RepositoryStatusPhase string
 
 // ResourceStatus defines model for ResourceStatus.
 type ResourceStatus struct {
@@ -338,38 +316,60 @@ type ServiceConfig struct {
 	Url      string `json:"url"`
 }
 
-// TeamMember defines model for TeamMember.
-type TeamMember struct {
-	Name   string            `json:"name"`
-	Spec   TeamMemberSpec    `json:"spec"`
-	Status *TeamMemberStatus `json:"status,omitempty"`
+// Team defines model for Team.
+type Team struct {
+	Name   string          `json:"name"`
+	Spec   TeamSpec        `json:"spec"`
+	Status *ResourceStatus `json:"status,omitempty"`
 }
 
-// TeamMemberList defines model for TeamMemberList.
-type TeamMemberList struct {
-	Items []TeamMember `json:"items"`
-	Meta  ListMeta     `json:"meta"`
+// TeamList defines model for TeamList.
+type TeamList struct {
+	Items []Team   `json:"items"`
+	Meta  ListMeta `json:"meta"`
 }
 
-// TeamMemberSpec defines model for TeamMemberSpec.
-type TeamMemberSpec struct {
-	Organization string              `json:"organization"`
-	Role         *TeamMemberSpecRole `json:"role,omitempty"`
-	Team         *string             `json:"team,omitempty"`
-	UserRef      string              `json:"userRef"`
+// TeamSpec defines model for TeamSpec.
+type TeamSpec struct {
+	Members      *[]string          `json:"members,omitempty"`
+	Organization string             `json:"organization"`
+	Permission   TeamSpecPermission `json:"permission"`
 }
 
-// TeamMemberSpecRole defines model for TeamMemberSpec.Role.
-type TeamMemberSpecRole string
+// TeamSpecPermission defines model for TeamSpec.Permission.
+type TeamSpecPermission string
 
-// TeamMemberStatus defines model for TeamMemberStatus.
-type TeamMemberStatus struct {
-	LastSyncedAt *time.Time             `json:"lastSyncedAt,omitempty"`
-	Phase        *TeamMemberStatusPhase `json:"phase,omitempty"`
+// User defines model for User.
+type User struct {
+	Name   string      `json:"name"`
+	Spec   UserSpec    `json:"spec"`
+	Status *UserStatus `json:"status,omitempty"`
 }
 
-// TeamMemberStatusPhase defines model for TeamMemberStatus.Phase.
-type TeamMemberStatusPhase string
+// UserList defines model for UserList.
+type UserList struct {
+	Items []User   `json:"items"`
+	Meta  ListMeta `json:"meta"`
+}
+
+// UserSpec defines model for UserSpec.
+type UserSpec struct {
+	Email          openapi_types.Email `json:"email"`
+	FullName       *string             `json:"fullName,omitempty"`
+	ServiceAccount *bool               `json:"serviceAccount,omitempty"`
+	SshPublicKey   *string             `json:"sshPublicKey,omitempty"`
+	Username       string              `json:"username"`
+}
+
+// UserStatus defines model for UserStatus.
+type UserStatus struct {
+	ForgeUserCreated *bool            `json:"forgeUserCreated,omitempty"`
+	LastSyncedAt     *time.Time       `json:"lastSyncedAt,omitempty"`
+	Phase            *UserStatusPhase `json:"phase,omitempty"`
+}
+
+// UserStatusPhase defines model for UserStatus.Phase.
+type UserStatusPhase string
 
 // VersionInfo defines model for VersionInfo.
 type VersionInfo struct {
@@ -390,8 +390,28 @@ type Name = string
 // NotFound defines model for NotFound.
 type NotFound = ErrorResponse
 
-// ListForgeOrganizationsParams defines parameters for ListForgeOrganizations.
-type ListForgeOrganizationsParams struct {
+// ListForgejosParams defines parameters for ListForgejos.
+type ListForgejosParams struct {
+	// Cursor Pagination cursor (opaque token). Pass the value of `nextCursor`
+	// from the previous response to retrieve the next page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Maximum number of items to return.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListMembershipsParams defines parameters for ListMemberships.
+type ListMembershipsParams struct {
+	// Cursor Pagination cursor (opaque token). Pass the value of `nextCursor`
+	// from the previous response to retrieve the next page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Maximum number of items to return.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListOrganizationsParams defines parameters for ListOrganizations.
+type ListOrganizationsParams struct {
 	// Cursor Pagination cursor (opaque token). Pass the value of `nextCursor`
 	// from the previous response to retrieve the next page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -410,8 +430,8 @@ type ListForgeRepositoriesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListForgeTeamsParams defines parameters for ListForgeTeams.
-type ListForgeTeamsParams struct {
+// ListTeamsParams defines parameters for ListTeams.
+type ListTeamsParams struct {
 	// Cursor Pagination cursor (opaque token). Pass the value of `nextCursor`
 	// from the previous response to retrieve the next page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -420,28 +440,8 @@ type ListForgeTeamsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListPlatformsParams defines parameters for ListPlatforms.
-type ListPlatformsParams struct {
-	// Cursor Pagination cursor (opaque token). Pass the value of `nextCursor`
-	// from the previous response to retrieve the next page.
-	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
-
-	// Limit Maximum number of items to return.
-	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// ListPlatformUsersParams defines parameters for ListPlatformUsers.
-type ListPlatformUsersParams struct {
-	// Cursor Pagination cursor (opaque token). Pass the value of `nextCursor`
-	// from the previous response to retrieve the next page.
-	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
-
-	// Limit Maximum number of items to return.
-	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// ListTeamMembersParams defines parameters for ListTeamMembers.
-type ListTeamMembersParams struct {
+// ListUsersParams defines parameters for ListUsers.
+type ListUsersParams struct {
 	// Cursor Pagination cursor (opaque token). Pass the value of `nextCursor`
 	// from the previous response to retrieve the next page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -452,42 +452,42 @@ type ListTeamMembersParams struct {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// List ForgeOrganization resources
-	// (GET /api/v1/forgeorganizations)
-	ListForgeOrganizations(w http.ResponseWriter, r *http.Request, params ListForgeOrganizationsParams)
-	// Get a ForgeOrganization resource by name
-	// (GET /api/v1/forgeorganizations/{name})
-	GetForgeOrganization(w http.ResponseWriter, r *http.Request, name Name)
-	// List ForgeRepository resources
-	// (GET /api/v1/forgerepositories)
+	// List Forgejo resources
+	// (GET /api/v1/forgejos)
+	ListForgejos(w http.ResponseWriter, r *http.Request, params ListForgejosParams)
+	// Get a Forgejo resource by name
+	// (GET /api/v1/forgejos/{name})
+	GetForgejo(w http.ResponseWriter, r *http.Request, name Name)
+	// List Membership resources
+	// (GET /api/v1/memberships)
+	ListMemberships(w http.ResponseWriter, r *http.Request, params ListMembershipsParams)
+	// Get a Membership resource by name
+	// (GET /api/v1/memberships/{name})
+	GetMembership(w http.ResponseWriter, r *http.Request, name Name)
+	// List Organization resources
+	// (GET /api/v1/organizations)
+	ListOrganizations(w http.ResponseWriter, r *http.Request, params ListOrganizationsParams)
+	// Get a Organization resource by name
+	// (GET /api/v1/organizations/{name})
+	GetOrganization(w http.ResponseWriter, r *http.Request, name Name)
+	// List Repository resources
+	// (GET /api/v1/repositories)
 	ListForgeRepositories(w http.ResponseWriter, r *http.Request, params ListForgeRepositoriesParams)
-	// Get a ForgeRepository resource by name
-	// (GET /api/v1/forgerepositories/{name})
-	GetForgeRepository(w http.ResponseWriter, r *http.Request, name Name)
-	// List ForgeTeam resources
-	// (GET /api/v1/forgeteams)
-	ListForgeTeams(w http.ResponseWriter, r *http.Request, params ListForgeTeamsParams)
-	// Get a ForgeTeam resource by name
-	// (GET /api/v1/forgeteams/{name})
-	GetForgeTeam(w http.ResponseWriter, r *http.Request, name Name)
-	// List Platform resources
-	// (GET /api/v1/platforms)
-	ListPlatforms(w http.ResponseWriter, r *http.Request, params ListPlatformsParams)
-	// Get a Platform resource by name
-	// (GET /api/v1/platforms/{name})
-	GetPlatform(w http.ResponseWriter, r *http.Request, name Name)
-	// List PlatformUser resources
-	// (GET /api/v1/platformusers)
-	ListPlatformUsers(w http.ResponseWriter, r *http.Request, params ListPlatformUsersParams)
-	// Get a PlatformUser resource by name
-	// (GET /api/v1/platformusers/{name})
-	GetPlatformUser(w http.ResponseWriter, r *http.Request, name Name)
-	// List TeamMember resources
-	// (GET /api/v1/teammembers)
-	ListTeamMembers(w http.ResponseWriter, r *http.Request, params ListTeamMembersParams)
-	// Get a TeamMember resource by name
-	// (GET /api/v1/teammembers/{name})
-	GetTeamMember(w http.ResponseWriter, r *http.Request, name Name)
+	// Get a Repository resource by name
+	// (GET /api/v1/repositories/{name})
+	GetRepository(w http.ResponseWriter, r *http.Request, name Name)
+	// List Team resources
+	// (GET /api/v1/teams)
+	ListTeams(w http.ResponseWriter, r *http.Request, params ListTeamsParams)
+	// Get a Team resource by name
+	// (GET /api/v1/teams/{name})
+	GetTeam(w http.ResponseWriter, r *http.Request, name Name)
+	// List User resources
+	// (GET /api/v1/users)
+	ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams)
+	// Get a User resource by name
+	// (GET /api/v1/users/{name})
+	GetUser(w http.ResponseWriter, r *http.Request, name Name)
 	// Health check
 	// (GET /healthz)
 	Healthz(w http.ResponseWriter, r *http.Request)
@@ -500,75 +500,75 @@ type ServerInterface interface {
 
 type Unimplemented struct{}
 
-// List ForgeOrganization resources
-// (GET /api/v1/forgeorganizations)
-func (_ Unimplemented) ListForgeOrganizations(w http.ResponseWriter, r *http.Request, params ListForgeOrganizationsParams) {
+// List Forgejo resources
+// (GET /api/v1/forgejos)
+func (_ Unimplemented) ListForgejos(w http.ResponseWriter, r *http.Request, params ListForgejosParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// Get a ForgeOrganization resource by name
-// (GET /api/v1/forgeorganizations/{name})
-func (_ Unimplemented) GetForgeOrganization(w http.ResponseWriter, r *http.Request, name Name) {
+// Get a Forgejo resource by name
+// (GET /api/v1/forgejos/{name})
+func (_ Unimplemented) GetForgejo(w http.ResponseWriter, r *http.Request, name Name) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// List ForgeRepository resources
-// (GET /api/v1/forgerepositories)
+// List Membership resources
+// (GET /api/v1/memberships)
+func (_ Unimplemented) ListMemberships(w http.ResponseWriter, r *http.Request, params ListMembershipsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Get a Membership resource by name
+// (GET /api/v1/memberships/{name})
+func (_ Unimplemented) GetMembership(w http.ResponseWriter, r *http.Request, name Name) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// List Organization resources
+// (GET /api/v1/organizations)
+func (_ Unimplemented) ListOrganizations(w http.ResponseWriter, r *http.Request, params ListOrganizationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Get a Organization resource by name
+// (GET /api/v1/organizations/{name})
+func (_ Unimplemented) GetOrganization(w http.ResponseWriter, r *http.Request, name Name) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// List Repository resources
+// (GET /api/v1/repositories)
 func (_ Unimplemented) ListForgeRepositories(w http.ResponseWriter, r *http.Request, params ListForgeRepositoriesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// Get a ForgeRepository resource by name
-// (GET /api/v1/forgerepositories/{name})
-func (_ Unimplemented) GetForgeRepository(w http.ResponseWriter, r *http.Request, name Name) {
+// Get a Repository resource by name
+// (GET /api/v1/repositories/{name})
+func (_ Unimplemented) GetRepository(w http.ResponseWriter, r *http.Request, name Name) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// List ForgeTeam resources
-// (GET /api/v1/forgeteams)
-func (_ Unimplemented) ListForgeTeams(w http.ResponseWriter, r *http.Request, params ListForgeTeamsParams) {
+// List Team resources
+// (GET /api/v1/teams)
+func (_ Unimplemented) ListTeams(w http.ResponseWriter, r *http.Request, params ListTeamsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// Get a ForgeTeam resource by name
-// (GET /api/v1/forgeteams/{name})
-func (_ Unimplemented) GetForgeTeam(w http.ResponseWriter, r *http.Request, name Name) {
+// Get a Team resource by name
+// (GET /api/v1/teams/{name})
+func (_ Unimplemented) GetTeam(w http.ResponseWriter, r *http.Request, name Name) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// List Platform resources
-// (GET /api/v1/platforms)
-func (_ Unimplemented) ListPlatforms(w http.ResponseWriter, r *http.Request, params ListPlatformsParams) {
+// List User resources
+// (GET /api/v1/users)
+func (_ Unimplemented) ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// Get a Platform resource by name
-// (GET /api/v1/platforms/{name})
-func (_ Unimplemented) GetPlatform(w http.ResponseWriter, r *http.Request, name Name) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// List PlatformUser resources
-// (GET /api/v1/platformusers)
-func (_ Unimplemented) ListPlatformUsers(w http.ResponseWriter, r *http.Request, params ListPlatformUsersParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// Get a PlatformUser resource by name
-// (GET /api/v1/platformusers/{name})
-func (_ Unimplemented) GetPlatformUser(w http.ResponseWriter, r *http.Request, name Name) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// List TeamMember resources
-// (GET /api/v1/teammembers)
-func (_ Unimplemented) ListTeamMembers(w http.ResponseWriter, r *http.Request, params ListTeamMembersParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// Get a TeamMember resource by name
-// (GET /api/v1/teammembers/{name})
-func (_ Unimplemented) GetTeamMember(w http.ResponseWriter, r *http.Request, name Name) {
+// Get a User resource by name
+// (GET /api/v1/users/{name})
+func (_ Unimplemented) GetUser(w http.ResponseWriter, r *http.Request, name Name) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -593,13 +593,13 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
-// ListForgeOrganizations operation middleware
-func (siw *ServerInterfaceWrapper) ListForgeOrganizations(w http.ResponseWriter, r *http.Request) {
+// ListForgejos operation middleware
+func (siw *ServerInterfaceWrapper) ListForgejos(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ListForgeOrganizationsParams
+	var params ListForgejosParams
 
 	// ------------- Optional query parameter "cursor" -------------
 
@@ -618,7 +618,7 @@ func (siw *ServerInterfaceWrapper) ListForgeOrganizations(w http.ResponseWriter,
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListForgeOrganizations(w, r, params)
+		siw.Handler.ListForgejos(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -628,8 +628,8 @@ func (siw *ServerInterfaceWrapper) ListForgeOrganizations(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
-// GetForgeOrganization operation middleware
-func (siw *ServerInterfaceWrapper) GetForgeOrganization(w http.ResponseWriter, r *http.Request) {
+// GetForgejo operation middleware
+func (siw *ServerInterfaceWrapper) GetForgejo(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 
@@ -643,7 +643,127 @@ func (siw *ServerInterfaceWrapper) GetForgeOrganization(w http.ResponseWriter, r
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetForgeOrganization(w, r, name)
+		siw.Handler.GetForgejo(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMemberships operation middleware
+func (siw *ServerInterfaceWrapper) ListMemberships(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMembershipsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMemberships(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMembership operation middleware
+func (siw *ServerInterfaceWrapper) GetMembership(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMembership(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOrganizations operation middleware
+func (siw *ServerInterfaceWrapper) ListOrganizations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOrganizationsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOrganizations(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOrganization operation middleware
+func (siw *ServerInterfaceWrapper) GetOrganization(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrganization(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -688,8 +808,8 @@ func (siw *ServerInterfaceWrapper) ListForgeRepositories(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
-// GetForgeRepository operation middleware
-func (siw *ServerInterfaceWrapper) GetForgeRepository(w http.ResponseWriter, r *http.Request) {
+// GetRepository operation middleware
+func (siw *ServerInterfaceWrapper) GetRepository(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 
@@ -703,7 +823,7 @@ func (siw *ServerInterfaceWrapper) GetForgeRepository(w http.ResponseWriter, r *
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetForgeRepository(w, r, name)
+		siw.Handler.GetRepository(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -713,13 +833,13 @@ func (siw *ServerInterfaceWrapper) GetForgeRepository(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
-// ListForgeTeams operation middleware
-func (siw *ServerInterfaceWrapper) ListForgeTeams(w http.ResponseWriter, r *http.Request) {
+// ListTeams operation middleware
+func (siw *ServerInterfaceWrapper) ListTeams(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ListForgeTeamsParams
+	var params ListTeamsParams
 
 	// ------------- Optional query parameter "cursor" -------------
 
@@ -738,7 +858,7 @@ func (siw *ServerInterfaceWrapper) ListForgeTeams(w http.ResponseWriter, r *http
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListForgeTeams(w, r, params)
+		siw.Handler.ListTeams(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -748,8 +868,8 @@ func (siw *ServerInterfaceWrapper) ListForgeTeams(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// GetForgeTeam operation middleware
-func (siw *ServerInterfaceWrapper) GetForgeTeam(w http.ResponseWriter, r *http.Request) {
+// GetTeam operation middleware
+func (siw *ServerInterfaceWrapper) GetTeam(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 
@@ -763,7 +883,7 @@ func (siw *ServerInterfaceWrapper) GetForgeTeam(w http.ResponseWriter, r *http.R
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetForgeTeam(w, r, name)
+		siw.Handler.GetTeam(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -773,13 +893,13 @@ func (siw *ServerInterfaceWrapper) GetForgeTeam(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// ListPlatforms operation middleware
-func (siw *ServerInterfaceWrapper) ListPlatforms(w http.ResponseWriter, r *http.Request) {
+// ListUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ListPlatformsParams
+	var params ListUsersParams
 
 	// ------------- Optional query parameter "cursor" -------------
 
@@ -798,7 +918,7 @@ func (siw *ServerInterfaceWrapper) ListPlatforms(w http.ResponseWriter, r *http.
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPlatforms(w, r, params)
+		siw.Handler.ListUsers(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -808,8 +928,8 @@ func (siw *ServerInterfaceWrapper) ListPlatforms(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// GetPlatform operation middleware
-func (siw *ServerInterfaceWrapper) GetPlatform(w http.ResponseWriter, r *http.Request) {
+// GetUser operation middleware
+func (siw *ServerInterfaceWrapper) GetUser(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 
@@ -823,127 +943,7 @@ func (siw *ServerInterfaceWrapper) GetPlatform(w http.ResponseWriter, r *http.Re
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPlatform(w, r, name)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListPlatformUsers operation middleware
-func (siw *ServerInterfaceWrapper) ListPlatformUsers(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListPlatformUsersParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPlatformUsers(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetPlatformUser operation middleware
-func (siw *ServerInterfaceWrapper) GetPlatformUser(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// ------------- Path parameter "name" -------------
-	var name Name
-
-	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPlatformUser(w, r, name)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListTeamMembers operation middleware
-func (siw *ServerInterfaceWrapper) ListTeamMembers(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListTeamMembersParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListTeamMembers(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetTeamMember operation middleware
-func (siw *ServerInterfaceWrapper) GetTeamMember(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-
-	// ------------- Path parameter "name" -------------
-	var name Name
-
-	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetTeamMember(w, r, name)
+		siw.Handler.GetUser(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1095,40 +1095,40 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/forgeorganizations", wrapper.ListForgeOrganizations)
+		r.Get(options.BaseURL+"/api/v1/forgejos", wrapper.ListForgejos)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/forgeorganizations/{name}", wrapper.GetForgeOrganization)
+		r.Get(options.BaseURL+"/api/v1/forgejos/{name}", wrapper.GetForgejo)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/forgerepositories", wrapper.ListForgeRepositories)
+		r.Get(options.BaseURL+"/api/v1/memberships", wrapper.ListMemberships)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/forgerepositories/{name}", wrapper.GetForgeRepository)
+		r.Get(options.BaseURL+"/api/v1/memberships/{name}", wrapper.GetMembership)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/forgeteams", wrapper.ListForgeTeams)
+		r.Get(options.BaseURL+"/api/v1/organizations", wrapper.ListOrganizations)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/forgeteams/{name}", wrapper.GetForgeTeam)
+		r.Get(options.BaseURL+"/api/v1/organizations/{name}", wrapper.GetOrganization)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/platforms", wrapper.ListPlatforms)
+		r.Get(options.BaseURL+"/api/v1/repositories", wrapper.ListForgeRepositories)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/platforms/{name}", wrapper.GetPlatform)
+		r.Get(options.BaseURL+"/api/v1/repositories/{name}", wrapper.GetRepository)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/platformusers", wrapper.ListPlatformUsers)
+		r.Get(options.BaseURL+"/api/v1/teams", wrapper.ListTeams)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/platformusers/{name}", wrapper.GetPlatformUser)
+		r.Get(options.BaseURL+"/api/v1/teams/{name}", wrapper.GetTeam)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/teammembers", wrapper.ListTeamMembers)
+		r.Get(options.BaseURL+"/api/v1/users", wrapper.ListUsers)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/teammembers/{name}", wrapper.GetTeamMember)
+		r.Get(options.BaseURL+"/api/v1/users/{name}", wrapper.GetUser)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/healthz", wrapper.Healthz)
@@ -1143,36 +1143,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

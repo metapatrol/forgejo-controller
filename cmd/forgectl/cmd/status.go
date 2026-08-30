@@ -23,29 +23,29 @@ func init() {
 
 func runStatus(cmd *cobra.Command, _ []string) error {
 	c := client.NewClient(apiURL)
-	platforms, err := c.ListPlatforms(cmd.Context())
+	forgejos, err := c.ListForgejos(cmd.Context())
 	if err != nil {
-		return fmt.Errorf("listing platforms: %w", err)
+		return fmt.Errorf("listing forgejos: %w", err)
 	}
 
 	out := cmd.OutOrStdout()
 
-	if len(platforms) == 0 {
-		_, _ = fmt.Fprintln(out, "No Platform resource found. Is forge-operator deployed?")
+	if len(forgejos) == 0 {
+		_, _ = fmt.Fprintln(out, "No Forgejo resource found. Is forge-operator deployed?")
 		return nil
 	}
 
-	for i, p := range platforms {
+	for i, p := range forgejos {
 		if i > 0 {
 			_, _ = fmt.Fprintln(out)
 		}
-		printPlatformStatus(out, &p)
+		printForgejoStatus(out, &p)
 	}
 	return nil
 }
 
-// printPlatformStatus writes a human-readable status block for a Platform.
-func printPlatformStatus(w io.Writer, p *api.Platform) {
+// printForgejoStatus writes a human-readable status block for a Forgejo.
+func printForgejoStatus(w io.Writer, p *api.Forgejo) {
 	phase := "<unknown>"
 	lastSynced := ""
 
@@ -58,7 +58,7 @@ func printPlatformStatus(w io.Writer, p *api.Platform) {
 		}
 	}
 
-	_, _ = fmt.Fprintf(w, "Platform:    %s\n", p.Name)
+	_, _ = fmt.Fprintf(w, "Forgejo:    %s\n", p.Name)
 	_, _ = fmt.Fprintf(w, "Phase:       %s\n", phase)
 	if lastSynced != "" {
 		_, _ = fmt.Fprintf(w, "Last Synced: %s\n", lastSynced)
@@ -69,7 +69,7 @@ func printPlatformStatus(w io.Writer, p *api.Platform) {
 }
 
 // printAdapterLine writes a single adapter status line.
-// Since the API exposes only the overall Platform phase (no per-adapter health),
+// Since the API exposes only the overall Forgejo phase (no per-adapter health),
 // we report configured/not configured based on whether a URL is present.
 func printAdapterLine(w io.Writer, name string, cfg api.ServiceConfig) {
 	if cfg.Url == "" {

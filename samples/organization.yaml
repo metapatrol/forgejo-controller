@@ -1,0 +1,7 @@
+apiVersion: metapatrol.local/v1alpha1
+kind: Organization
+metadata:
+  name: platform
+spec:
+  displayName: Forgejo Team
+  visibility: public

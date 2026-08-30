@@ -1,10 +1,10 @@
-Platform Operator has been deployed.
+Forgejo Operator has been deployed.
 
   Release:   {{ .Release.Name }}
   Namespace: {{ .Release.Namespace }}
   Version:   {{ .Chart.AppVersion }}
 
-The operator is now watching for PlatformProject CRDs.
+The operator is now watching for ForgejoProject CRDs.
 
 To check the operator status:
   kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "forge-operator.name" . }}

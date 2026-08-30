@@ -10,12 +10,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	openapi "forgejo.metapatrol.local/platform/forge-operator/api"
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 )
 
 const defaultLimit = 50
 
-// Handler implements openapi.ServerInterface, serving platform resources from Kubernetes.
+// Handler implements openapi.ServerInterface, serving forge resources from Kubernetes.
 type Handler struct {
 	client client.Client
 }
@@ -78,155 +78,155 @@ func (h *Handler) Version(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, openapi.VersionInfo{})
 }
 
-// --- Platform ---------------------------------------------------------------------
+// --- Forgejo ---------------------------------------------------------------------
 
-func (h *Handler) ListPlatforms(w http.ResponseWriter, r *http.Request, params openapi.ListPlatformsParams) {
-	var list platformv1alpha1.PlatformList
+func (h *Handler) ListForgejos(w http.ResponseWriter, r *http.Request, params openapi.ListForgejosParams) {
+	var list forgev1alpha1.ForgejoList
 	if err := h.client.List(context.Background(), &list, listOptions(params.Cursor, params.Limit)...); err != nil {
 		writeInternalError(w, err)
 		return
 	}
-	items := make([]openapi.Platform, 0, len(list.Items))
+	items := make([]openapi.Forgejo, 0, len(list.Items))
 	for i := range list.Items {
-		items = append(items, mapPlatform(&list.Items[i]))
+		items = append(items, mapForgejo(&list.Items[i]))
 	}
-	writeJSON(w, http.StatusOK, openapi.PlatformList{
+	writeJSON(w, http.StatusOK, openapi.ForgejoList{
 		Items: items,
 		Meta:  openapi.ListMeta{NextCursor: nextCursor(list.Continue)},
 	})
 }
 
-func (h *Handler) GetPlatform(w http.ResponseWriter, r *http.Request, name openapi.Name) {
-	var obj platformv1alpha1.Platform
+func (h *Handler) GetForgejo(w http.ResponseWriter, r *http.Request, name openapi.Name) {
+	var obj forgev1alpha1.Forgejo
 	if err := h.client.Get(context.Background(), client.ObjectKey{Name: name}, &obj); err != nil {
 		writeNotFound(w, name)
 		return
 	}
-	writeJSON(w, http.StatusOK, mapPlatform(&obj))
+	writeJSON(w, http.StatusOK, mapForgejo(&obj))
 }
 
-func mapPlatform(o *platformv1alpha1.Platform) openapi.Platform {
-	return openapi.Platform{
+func mapForgejo(o *forgev1alpha1.Forgejo) openapi.Forgejo {
+	return openapi.Forgejo{
 		Name: o.Name,
-		Spec: openapi.PlatformSpec{
+		Spec: openapi.ForgejoSpec{
 			Forgejo: openapi.ServiceConfig{Url: o.Spec.Forgejo.URL, Insecure: &o.Spec.Forgejo.Insecure},
 		},
 		Status: mapResourceStatus(o.Status.Phase, o.Status.LastSyncedAt),
 	}
 }
 
-// --- ForgeOrganization -----------------------------------------------------------
+// --- Organization -----------------------------------------------------------
 
-func (h *Handler) ListForgeOrganizations(w http.ResponseWriter, r *http.Request, params openapi.ListForgeOrganizationsParams) {
-	var list platformv1alpha1.ForgeOrganizationList
+func (h *Handler) ListOrganizations(w http.ResponseWriter, r *http.Request, params openapi.ListOrganizationsParams) {
+	var list forgev1alpha1.OrganizationList
 	if err := h.client.List(context.Background(), &list, listOptions(params.Cursor, params.Limit)...); err != nil {
 		writeInternalError(w, err)
 		return
 	}
-	items := make([]openapi.ForgeOrganization, 0, len(list.Items))
+	items := make([]openapi.Organization, 0, len(list.Items))
 	for i := range list.Items {
-		items = append(items, mapForgeOrganization(&list.Items[i]))
+		items = append(items, mapOrganization(&list.Items[i]))
 	}
-	writeJSON(w, http.StatusOK, openapi.ForgeOrganizationList{
+	writeJSON(w, http.StatusOK, openapi.OrganizationList{
 		Items: items,
 		Meta:  openapi.ListMeta{NextCursor: nextCursor(list.Continue)},
 	})
 }
 
-func (h *Handler) GetForgeOrganization(w http.ResponseWriter, r *http.Request, name openapi.Name) {
-	var obj platformv1alpha1.ForgeOrganization
+func (h *Handler) GetOrganization(w http.ResponseWriter, r *http.Request, name openapi.Name) {
+	var obj forgev1alpha1.Organization
 	if err := h.client.Get(context.Background(), client.ObjectKey{Name: name}, &obj); err != nil {
 		writeNotFound(w, name)
 		return
 	}
-	writeJSON(w, http.StatusOK, mapForgeOrganization(&obj))
+	writeJSON(w, http.StatusOK, mapOrganization(&obj))
 }
 
-func mapForgeOrganization(o *platformv1alpha1.ForgeOrganization) openapi.ForgeOrganization {
-	vis := openapi.ForgeOrganizationSpecVisibility(o.Spec.Visibility)
-	return openapi.ForgeOrganization{
+func mapOrganization(o *forgev1alpha1.Organization) openapi.Organization {
+	vis := openapi.OrganizationSpecVisibility(o.Spec.Visibility)
+	return openapi.Organization{
 		Name:   o.Name,
-		Spec:   openapi.ForgeOrganizationSpec{DisplayName: &o.Spec.DisplayName, Visibility: &vis},
+		Spec:   openapi.OrganizationSpec{DisplayName: &o.Spec.DisplayName, Visibility: &vis},
 		Status: mapResourceStatus(o.Status.Phase, o.Status.LastSyncedAt),
 	}
 }
 
-// --- ForgeRepository -------------------------------------------------------------
+// --- Repository -------------------------------------------------------------
 
 func (h *Handler) ListForgeRepositories(w http.ResponseWriter, r *http.Request, params openapi.ListForgeRepositoriesParams) {
-	var list platformv1alpha1.ForgeRepositoryList
+	var list forgev1alpha1.RepositoryList
 	if err := h.client.List(context.Background(), &list, listOptions(params.Cursor, params.Limit)...); err != nil {
 		writeInternalError(w, err)
 		return
 	}
-	items := make([]openapi.ForgeRepository, 0, len(list.Items))
+	items := make([]openapi.Repository, 0, len(list.Items))
 	for i := range list.Items {
-		items = append(items, mapForgeRepository(&list.Items[i]))
+		items = append(items, mapRepository(&list.Items[i]))
 	}
-	writeJSON(w, http.StatusOK, openapi.ForgeRepositoryList{
+	writeJSON(w, http.StatusOK, openapi.RepositoryList{
 		Items: items,
 		Meta:  openapi.ListMeta{NextCursor: nextCursor(list.Continue)},
 	})
 }
 
-func (h *Handler) GetForgeRepository(w http.ResponseWriter, r *http.Request, name openapi.Name) {
-	var obj platformv1alpha1.ForgeRepository
+func (h *Handler) GetRepository(w http.ResponseWriter, r *http.Request, name openapi.Name) {
+	var obj forgev1alpha1.Repository
 	if err := h.client.Get(context.Background(), client.ObjectKey{Name: name}, &obj); err != nil {
 		writeNotFound(w, name)
 		return
 	}
-	writeJSON(w, http.StatusOK, mapForgeRepository(&obj))
+	writeJSON(w, http.StatusOK, mapRepository(&obj))
 }
 
-func mapForgeRepository(o *platformv1alpha1.ForgeRepository) openapi.ForgeRepository {
+func mapRepository(o *forgev1alpha1.Repository) openapi.Repository {
 	htmlURL := o.Status.HTMLURL
-	phase := openapi.ForgeRepositoryStatusPhase(o.Status.Phase)
-	return openapi.ForgeRepository{
+	phase := openapi.RepositoryStatusPhase(o.Status.Phase)
+	return openapi.Repository{
 		Name: o.Name,
-		Spec: openapi.ForgeRepositorySpec{
+		Spec: openapi.RepositorySpec{
 			Organization: o.Spec.OwnerRef.Name,
 			Description:  &o.Spec.Description,
 			Private:      &o.Spec.Private,
 		},
-		Status: &openapi.ForgeRepositoryStatus{
+		Status: &openapi.RepositoryStatus{
 			Phase:   &phase,
 			HtmlURL: &htmlURL,
 		},
 	}
 }
 
-// --- ForgeTeam -------------------------------------------------------------------
+// --- Team -------------------------------------------------------------------
 
-func (h *Handler) ListForgeTeams(w http.ResponseWriter, r *http.Request, params openapi.ListForgeTeamsParams) {
-	var list platformv1alpha1.ForgeTeamList
+func (h *Handler) ListTeams(w http.ResponseWriter, r *http.Request, params openapi.ListTeamsParams) {
+	var list forgev1alpha1.TeamList
 	if err := h.client.List(context.Background(), &list, listOptions(params.Cursor, params.Limit)...); err != nil {
 		writeInternalError(w, err)
 		return
 	}
-	items := make([]openapi.ForgeTeam, 0, len(list.Items))
+	items := make([]openapi.Team, 0, len(list.Items))
 	for i := range list.Items {
-		items = append(items, mapForgeTeam(&list.Items[i]))
+		items = append(items, mapTeam(&list.Items[i]))
 	}
-	writeJSON(w, http.StatusOK, openapi.ForgeTeamList{
+	writeJSON(w, http.StatusOK, openapi.TeamList{
 		Items: items,
 		Meta:  openapi.ListMeta{NextCursor: nextCursor(list.Continue)},
 	})
 }
 
-func (h *Handler) GetForgeTeam(w http.ResponseWriter, r *http.Request, name openapi.Name) {
-	var obj platformv1alpha1.ForgeTeam
+func (h *Handler) GetTeam(w http.ResponseWriter, r *http.Request, name openapi.Name) {
+	var obj forgev1alpha1.Team
 	if err := h.client.Get(context.Background(), client.ObjectKey{Name: name}, &obj); err != nil {
 		writeNotFound(w, name)
 		return
 	}
-	writeJSON(w, http.StatusOK, mapForgeTeam(&obj))
+	writeJSON(w, http.StatusOK, mapTeam(&obj))
 }
 
-func mapForgeTeam(o *platformv1alpha1.ForgeTeam) openapi.ForgeTeam {
-	perm := openapi.ForgeTeamSpecPermission(o.Spec.Permission)
-	return openapi.ForgeTeam{
+func mapTeam(o *forgev1alpha1.Team) openapi.Team {
+	perm := openapi.TeamSpecPermission(o.Spec.Permission)
+	return openapi.Team{
 		Name: o.Name,
-		Spec: openapi.ForgeTeamSpec{
+		Spec: openapi.TeamSpec{
 			Organization: o.Spec.OrganizationRef,
 			Permission:   perm,
 		},
@@ -234,88 +234,88 @@ func mapForgeTeam(o *platformv1alpha1.ForgeTeam) openapi.ForgeTeam {
 	}
 }
 
-// --- PlatformUser ----------------------------------------------------------------
+// --- User ----------------------------------------------------------------
 
-func (h *Handler) ListPlatformUsers(w http.ResponseWriter, r *http.Request, params openapi.ListPlatformUsersParams) {
-	var list platformv1alpha1.PlatformUserList
+func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request, params openapi.ListUsersParams) {
+	var list forgev1alpha1.UserList
 	if err := h.client.List(context.Background(), &list, listOptions(params.Cursor, params.Limit)...); err != nil {
 		writeInternalError(w, err)
 		return
 	}
-	items := make([]openapi.PlatformUser, 0, len(list.Items))
+	items := make([]openapi.User, 0, len(list.Items))
 	for i := range list.Items {
-		items = append(items, mapPlatformUser(&list.Items[i]))
+		items = append(items, mapUser(&list.Items[i]))
 	}
-	writeJSON(w, http.StatusOK, openapi.PlatformUserList{
+	writeJSON(w, http.StatusOK, openapi.UserList{
 		Items: items,
 		Meta:  openapi.ListMeta{NextCursor: nextCursor(list.Continue)},
 	})
 }
 
-func (h *Handler) GetPlatformUser(w http.ResponseWriter, r *http.Request, name openapi.Name) {
-	var obj platformv1alpha1.PlatformUser
+func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request, name openapi.Name) {
+	var obj forgev1alpha1.User
 	if err := h.client.Get(context.Background(), client.ObjectKey{Name: name}, &obj); err != nil {
 		writeNotFound(w, name)
 		return
 	}
-	writeJSON(w, http.StatusOK, mapPlatformUser(&obj))
+	writeJSON(w, http.StatusOK, mapUser(&obj))
 }
 
-func mapPlatformUser(o *platformv1alpha1.PlatformUser) openapi.PlatformUser {
-	phase := openapi.PlatformUserStatusPhase(o.Status.Phase)
-	return openapi.PlatformUser{
+func mapUser(o *forgev1alpha1.User) openapi.User {
+	phase := openapi.UserStatusPhase(o.Status.Phase)
+	return openapi.User{
 		Name: o.Name,
-		Spec: openapi.PlatformUserSpec{
+		Spec: openapi.UserSpec{
 			Username:       o.Spec.Username,
 			Email:          openapi_types.Email(o.Spec.Email),
 			FullName:       &o.Spec.FullName,
 			SshPublicKey:   &o.Spec.SSHPublicKey,
 			ServiceAccount: &o.Spec.ServiceAccount,
 		},
-		Status: &openapi.PlatformUserStatus{
+		Status: &openapi.UserStatus{
 			Phase:            &phase,
 			ForgeUserCreated: &o.Status.ForgeUserCreated,
 		},
 	}
 }
 
-// --- TeamMember ------------------------------------------------------------------
+// --- Membership ------------------------------------------------------------------
 
-func (h *Handler) ListTeamMembers(w http.ResponseWriter, r *http.Request, params openapi.ListTeamMembersParams) {
-	var list platformv1alpha1.TeamMemberList
+func (h *Handler) ListMemberships(w http.ResponseWriter, r *http.Request, params openapi.ListMembershipsParams) {
+	var list forgev1alpha1.MembershipList
 	if err := h.client.List(context.Background(), &list, listOptions(params.Cursor, params.Limit)...); err != nil {
 		writeInternalError(w, err)
 		return
 	}
-	items := make([]openapi.TeamMember, 0, len(list.Items))
+	items := make([]openapi.Membership, 0, len(list.Items))
 	for i := range list.Items {
-		items = append(items, mapTeamMember(&list.Items[i]))
+		items = append(items, mapMembership(&list.Items[i]))
 	}
-	writeJSON(w, http.StatusOK, openapi.TeamMemberList{
+	writeJSON(w, http.StatusOK, openapi.MembershipList{
 		Items: items,
 		Meta:  openapi.ListMeta{NextCursor: nextCursor(list.Continue)},
 	})
 }
 
-func (h *Handler) GetTeamMember(w http.ResponseWriter, r *http.Request, name openapi.Name) {
-	var obj platformv1alpha1.TeamMember
+func (h *Handler) GetMembership(w http.ResponseWriter, r *http.Request, name openapi.Name) {
+	var obj forgev1alpha1.Membership
 	if err := h.client.Get(context.Background(), client.ObjectKey{Name: name}, &obj); err != nil {
 		writeNotFound(w, name)
 		return
 	}
-	writeJSON(w, http.StatusOK, mapTeamMember(&obj))
+	writeJSON(w, http.StatusOK, mapMembership(&obj))
 }
 
-func mapTeamMember(o *platformv1alpha1.TeamMember) openapi.TeamMember {
-	phase := openapi.TeamMemberStatusPhase(o.Status.Phase)
-	return openapi.TeamMember{
+func mapMembership(o *forgev1alpha1.Membership) openapi.Membership {
+	phase := openapi.MembershipStatusPhase(o.Status.Phase)
+	return openapi.Membership{
 		Name: o.Name,
-		Spec: openapi.TeamMemberSpec{
+		Spec: openapi.MembershipSpec{
 			UserRef:      o.Spec.UserRef,
 			Organization: o.Spec.OrganizationRef,
 			Team:         &o.Spec.Team,
 		},
-		Status: &openapi.TeamMemberStatus{
+		Status: &openapi.MembershipStatus{
 			Phase: &phase,
 		},
 	}

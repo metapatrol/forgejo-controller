@@ -3,7 +3,7 @@ package cmd
 import (
 	"testing"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -22,17 +22,17 @@ func toUnstructured(t *testing.T, obj runtime.Object) map[string]any {
 // and the secretName/secretNamespace pair written into status — so one walk has
 // to recognise all of them or describe would quietly miss references.
 func TestCollectSecretRefsFindsEveryShape(t *testing.T) {
-	user := &platformv1alpha1.PlatformUser{
+	user := &forgev1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Name: "automation"},
-		Spec: platformv1alpha1.PlatformUserSpec{
+		Spec: forgev1alpha1.UserSpec{
 			Username:    "automation",
-			Credentials: &platformv1alpha1.CredentialsSecretSpec{SecretRef: "automation-credentials"},
-			ForgejoToken: &platformv1alpha1.ForgejoTokenSpec{
-				SecretRef: &platformv1alpha1.ForgejoTokenSecretRef{Name: "automation-pat", Key: "token"},
+			Credentials: &forgev1alpha1.CredentialsSecretSpec{SecretRef: "automation-credentials"},
+			ForgejoToken: &forgev1alpha1.ForgejoTokenSpec{
+				SecretRef: &forgev1alpha1.ForgejoTokenSecretRef{Name: "automation-pat", Key: "token"},
 			},
-			SSH: &platformv1alpha1.SSHKeyGenSpec{
+			SSH: &forgev1alpha1.SSHKeyGenSpec{
 				AutoGenerate:        true,
-				PrivateKeySecretRef: platformv1alpha1.SSHPrivateKeySecretRef{Name: "automation-ssh"},
+				PrivateKeySecretRef: forgev1alpha1.SSHPrivateKeySecretRef{Name: "automation-ssh"},
 			},
 		},
 	}
@@ -57,22 +57,22 @@ func TestCollectSecretRefsHonoursAnExplicitNamespace(t *testing.T) {
 
 func TestDescribeShowsConditionsSecretKeysAndRelatives(t *testing.T) {
 	app := envoyApp()
-	app.Spec.OwnerRef = &platformv1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
+	app.Spec.OwnerRef = &forgev1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
 	app.Status.Conditions = []metav1.Condition{{
 		Type: "Synced", Status: metav1.ConditionTrue, Reason: "Synced",
 		Message: "application in sync", LastTransitionTime: metav1.Now(),
 	}}
-	user := &platformv1alpha1.PlatformUser{
+	user := &forgev1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Name: "automation"},
-		Spec:       platformv1alpha1.PlatformUserSpec{Username: "automation", ServiceAccount: true},
-		Status:     platformv1alpha1.PlatformUserStatus{Phase: "Ready"},
+		Spec:       forgev1alpha1.UserSpec{Username: "automation", ServiceAccount: true},
+		Status:     forgev1alpha1.UserStatus{Phase: "Ready"},
 	}
 
 	o, _ := newTestOptions(app, user, envoySecret())
-	out, _, err := run(t, newDescribeCommand(o), "forgeoauthapplication/envoy-gateway")
+	out, _, err := run(t, newDescribeCommand(o), "oauthapplication/envoy-gateway")
 	require.NoError(t, err)
 
-	assert.Contains(t, out, "Kind:     ForgeOAuthApplication")
+	assert.Contains(t, out, "Kind:     OAuthApplication")
 	assert.Contains(t, out, "Phase:    Ready")
 	assert.Contains(t, out, "redirectURIs:")
 	assert.Contains(t, out, "Synced")
@@ -83,7 +83,7 @@ func TestDescribeShowsConditionsSecretKeysAndRelatives(t *testing.T) {
 	assert.NotContains(t, out, "s3cr3t-value")
 
 	assert.Contains(t, out, "belongs to")
-	assert.Contains(t, out, "PlatformUser/automation")
+	assert.Contains(t, out, "User/automation")
 }
 
 func TestDescribeFlagsAMissingSecret(t *testing.T) {
@@ -98,7 +98,7 @@ func TestDescribeReportsAnUnknownResource(t *testing.T) {
 	o, _ := newTestOptions()
 
 	_, _, err := run(t, newDescribeCommand(o), "orgs/nope")
-	assert.ErrorContains(t, err, "ForgeOrganization/nope not found")
+	assert.ErrorContains(t, err, "Organization/nope not found")
 }
 
 func TestDescribeSecretRefsNeverReadsValues(t *testing.T) {
@@ -106,33 +106,33 @@ func TestDescribeSecretRefsNeverReadsValues(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "automation-pat", Namespace: testNamespace},
 		Data:       map[string][]byte{"token": []byte("never-print-me")},
 	}
-	user := &platformv1alpha1.PlatformUser{
+	user := &forgev1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Name: "automation"},
-		Spec: platformv1alpha1.PlatformUserSpec{
+		Spec: forgev1alpha1.UserSpec{
 			Username: "automation",
-			ForgejoToken: &platformv1alpha1.ForgejoTokenSpec{
-				SecretRef: &platformv1alpha1.ForgejoTokenSecretRef{Name: "automation-pat", Key: "token"},
+			ForgejoToken: &forgev1alpha1.ForgejoTokenSpec{
+				SecretRef: &forgev1alpha1.ForgejoTokenSecretRef{Name: "automation-pat", Key: "token"},
 			},
 		},
 	}
 
 	o, _ := newTestOptions(user, secret)
-	out, _, err := run(t, newDescribeCommand(o), "platformuser/automation")
+	out, _, err := run(t, newDescribeCommand(o), "user/automation")
 	require.NoError(t, err)
 
-	assert.Contains(t, out, "platform-system/automation-pat")
+	assert.Contains(t, out, "forge-system/automation-pat")
 	assert.Contains(t, out, "token")
 	assert.NotContains(t, out, "never-print-me")
 	assert.Contains(t, out, "this plugin never prints Secret values")
 }
 
-// PlatformUser records its generated Secret as forgejoTokenSecretName, so the
+// User records its generated Secret as forgejoTokenSecretName, so the
 // walk has to recognise the suffix, not just the exact field name.
 func TestCollectSecretRefsPicksUpGeneratedSecretNames(t *testing.T) {
-	user := &platformv1alpha1.PlatformUser{
+	user := &forgev1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Name: "automation"},
-		Spec:       platformv1alpha1.PlatformUserSpec{Username: "automation"},
-		Status: platformv1alpha1.PlatformUserStatus{
+		Spec:       forgev1alpha1.UserSpec{Username: "automation"},
+		Status: forgev1alpha1.UserStatus{
 			ForgejoTokenSecretName: "automation-forgejo-token",
 		},
 	}

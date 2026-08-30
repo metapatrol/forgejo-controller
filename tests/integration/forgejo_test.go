@@ -203,7 +203,7 @@ func TestForgejoOAuthApplicationMissing(t *testing.T) {
 	assert.Nil(t, found)
 }
 
-// TestForgejoOAuthApplicationSudo pins the behaviour ForgeOAuthApplication's
+// TestForgejoOAuthApplicationSudo pins the behaviour OAuthApplication's
 // spec.ownerRef rests on: the OAuth2 endpoints honour the Sudo header, so admin
 // credentials reach another account's applications without that user's password.
 // Set FORGEJO_SUDO_USER to an existing account to run it.

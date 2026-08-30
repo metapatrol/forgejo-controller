@@ -181,7 +181,7 @@ func TestChainAuthenticator_JWTAndApikey_JWTToken(t *testing.T) {
 		"iss":   jwtCfg.Issuer,
 		"aud":   jwtCfg.Audience,
 		"sub":   "agent-jwt",
-		"scope": "platform:private:read platform:private:write",
+		"scope": "forge:private:read forge:private:write",
 		"exp":   now.Add(1 * time.Hour).Unix(),
 		"iat":   now.Unix(),
 	}
@@ -245,7 +245,7 @@ func TestChainAuthenticator_JWTAndApikey_BadJWTSig(t *testing.T) {
 		"iss":   jwtCfg.Issuer,
 		"aud":   jwtCfg.Audience,
 		"sub":   "agent-jwt",
-		"scope": "platform:private:read",
+		"scope": "forge:private:read",
 		"exp":   now.Add(1 * time.Hour).Unix(),
 		"iat":   now.Unix(),
 	}

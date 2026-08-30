@@ -13,11 +13,11 @@ import (
 // validDescribeResources lists the accepted singular resource type names for describe.
 var validDescribeResources = []string{
 	"platform",
-	"forgeorganization",
-	"forgeteam",
-	"forgerepository",
-	"platformuser",
-	"teammember",
+	"organization",
+	"team",
+	"repository",
+	"user",
+	"membership",
 }
 
 var describeOutputFormat string
@@ -31,10 +31,10 @@ Supported resource types:
   %s
 
 Examples:
-  forgectl describe platform my-platform
-  forgectl describe forgeorganization my-org
-  forgectl describe platformuser alice
-  forgectl describe teammember alice-devops`, strings.Join(validDescribeResources, "\n  ")),
+  forgectl describe forgejo my-forgejo
+  forgectl describe organization my-org
+  forgectl describe user alice
+  forgectl describe membership alice-devops`, strings.Join(validDescribeResources, "\n  ")),
 	Args: cobra.ExactArgs(2),
 	RunE: runDescribe,
 }
@@ -48,48 +48,48 @@ func init() {
 func runDescribe(cmd *cobra.Command, args []string) error {
 	resource := strings.ToLower(args[0])
 	name := args[1]
-	c := newPlatformClient()
+	c := newForgejoClient()
 	ctx := cmd.Context()
 	out := cmd.OutOrStdout()
 
 	switch resource {
 	case "platform":
-		item, err := c.GetPlatform(ctx, name)
+		item, err := c.GetForgejo(ctx, name)
 		if err != nil {
 			return err
 		}
 		return printSingle(out, describeOutputFormat, item)
 
-	case "forgeorganization":
-		item, err := c.GetForgeOrganization(ctx, name)
+	case "organization":
+		item, err := c.GetOrganization(ctx, name)
 		if err != nil {
 			return err
 		}
 		return printSingle(out, describeOutputFormat, item)
 
-	case "forgeteam":
-		item, err := c.GetForgeTeam(ctx, name)
+	case "team":
+		item, err := c.GetTeam(ctx, name)
 		if err != nil {
 			return err
 		}
 		return printSingle(out, describeOutputFormat, item)
 
-	case "forgerepository":
-		item, err := c.GetForgeRepository(ctx, name)
+	case "repository":
+		item, err := c.GetRepository(ctx, name)
 		if err != nil {
 			return err
 		}
 		return printSingle(out, describeOutputFormat, item)
 
-	case "platformuser":
-		item, err := c.GetPlatformUser(ctx, name)
+	case "user":
+		item, err := c.GetUser(ctx, name)
 		if err != nil {
 			return err
 		}
 		return printSingle(out, describeOutputFormat, item)
 
-	case "teammember":
-		item, err := c.GetTeamMember(ctx, name)
+	case "membership":
+		item, err := c.GetMembership(ctx, name)
 		if err != nil {
 			return err
 		}

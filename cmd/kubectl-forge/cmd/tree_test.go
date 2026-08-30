@@ -4,102 +4,102 @@ import (
 	"bytes"
 	"testing"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// testSnapshot is a small but complete platform: one organization with a team,
+// testSnapshot is a small but complete forge: one organization with a team,
 // a member and a repository, plus a service account that owns an OAuth app.
 func testSnapshot() *snapshot {
 	return &snapshot{
-		Platforms: []platformv1alpha1.Platform{{
+		Forgejos: []forgev1alpha1.Forgejo{{
 			ObjectMeta: metav1.ObjectMeta{Name: "default"},
-			Spec: platformv1alpha1.PlatformSpec{
-				Forgejo: platformv1alpha1.ForgejoConfig{URL: "https://forgejo.example.com"},
+			Spec: forgev1alpha1.ForgejoSpec{
+				Forgejo: forgev1alpha1.ForgejoConfig{URL: "https://forgejo.example.com"},
 			},
-			Status: platformv1alpha1.PlatformStatus{Phase: "Ready"},
+			Status: forgev1alpha1.ForgejoStatus{Phase: "Ready"},
 		}},
-		Users: []platformv1alpha1.PlatformUser{
+		Users: []forgev1alpha1.User{
 			{
 				ObjectMeta: metav1.ObjectMeta{Name: "automation"},
-				Spec:       platformv1alpha1.PlatformUserSpec{Username: "automation", ServiceAccount: true},
-				Status:     platformv1alpha1.PlatformUserStatus{Phase: "Ready"},
+				Spec:       forgev1alpha1.UserSpec{Username: "automation", ServiceAccount: true},
+				Status:     forgev1alpha1.UserStatus{Phase: "Ready"},
 			},
 			{
 				ObjectMeta: metav1.ObjectMeta{Name: "denis"},
-				Spec:       platformv1alpha1.PlatformUserSpec{Username: "denis"},
-				Status:     platformv1alpha1.PlatformUserStatus{Phase: "Ready"},
+				Spec:       forgev1alpha1.UserSpec{Username: "denis"},
+				Status:     forgev1alpha1.UserStatus{Phase: "Ready"},
 			},
 		},
-		Orgs: []platformv1alpha1.ForgeOrganization{{
+		Orgs: []forgev1alpha1.Organization{{
 			ObjectMeta: metav1.ObjectMeta{Name: "platform"},
-			Spec:       platformv1alpha1.ForgeOrganizationSpec{Visibility: "private"},
-			Status:     platformv1alpha1.ForgeOrganizationStatus{Phase: "Ready"},
+			Spec:       forgev1alpha1.OrganizationSpec{Visibility: "private"},
+			Status:     forgev1alpha1.OrganizationStatus{Phase: "Ready"},
 		}},
-		Teams: []platformv1alpha1.ForgeTeam{{
+		Teams: []forgev1alpha1.Team{{
 			ObjectMeta: metav1.ObjectMeta{Name: "maintainers"},
-			Spec: platformv1alpha1.ForgeTeamSpec{
+			Spec: forgev1alpha1.TeamSpec{
 				OrganizationRef: "platform",
 				Permission:      "write",
 			},
-			Status: platformv1alpha1.ForgeTeamStatus{Phase: "Ready"},
+			Status: forgev1alpha1.TeamStatus{Phase: "Ready"},
 		}},
-		Members: []platformv1alpha1.TeamMember{{
+		Members: []forgev1alpha1.Membership{{
 			ObjectMeta: metav1.ObjectMeta{Name: "denis-maintainers"},
-			Spec: platformv1alpha1.TeamMemberSpec{
+			Spec: forgev1alpha1.MembershipSpec{
 				UserRef:         "denis",
 				OrganizationRef: "platform",
 				Team:            "maintainers",
 			},
-			Status: platformv1alpha1.TeamMemberStatus{Phase: "Ready"},
+			Status: forgev1alpha1.MembershipStatus{Phase: "Ready"},
 		}},
-		Repos: []platformv1alpha1.ForgeRepository{{
+		Repos: []forgev1alpha1.Repository{{
 			ObjectMeta: metav1.ObjectMeta{Name: "forge-operator"},
-			Spec: platformv1alpha1.ForgeRepositorySpec{
-				OwnerRef: platformv1alpha1.OwnerRef{Name: "platform"},
+			Spec: forgev1alpha1.RepositorySpec{
+				OwnerRef: forgev1alpha1.OwnerRef{Name: "platform"},
 				Private:  true,
 			},
-			Status: platformv1alpha1.ForgeRepositoryStatus{Phase: "Ready"},
+			Status: forgev1alpha1.RepositoryStatus{Phase: "Ready"},
 		}},
-		OAuthApps: []platformv1alpha1.ForgeOAuthApplication{{
+		OAuthApps: []forgev1alpha1.OAuthApplication{{
 			ObjectMeta: metav1.ObjectMeta{Name: "envoy-gateway"},
-			Spec: platformv1alpha1.ForgeOAuthApplicationSpec{
-				OwnerRef:     &platformv1alpha1.OAuthApplicationOwnerRef{Name: "automation"},
+			Spec: forgev1alpha1.OAuthApplicationSpec{
+				OwnerRef:     &forgev1alpha1.OAuthApplicationOwnerRef{Name: "automation"},
 				RedirectURIs: []string{"https://id.example.com/oauth2/callback"},
 			},
-			Status: platformv1alpha1.ForgeOAuthApplicationStatus{Phase: "Ready", ClientID: "abc-123"},
+			Status: forgev1alpha1.OAuthApplicationStatus{Phase: "Ready", ClientID: "abc-123"},
 		}},
 	}
 }
 
 func TestBuildTreeNestsResourcesUnderWhatTheyReference(t *testing.T) {
 	forest := buildTree(testSnapshot())
-	require.Len(t, forest, 1, "one Platform means one root")
+	require.Len(t, forest, 1, "one Forgejo means one root")
 
 	root := forest[0]
-	assert.Equal(t, "Platform/default", root.ref())
+	assert.Equal(t, "Forgejo/default", root.ref())
 
-	org := findNode(forest, "ForgeOrganization", "platform")
+	org := findNode(forest, "Organization", "platform")
 	require.NotNil(t, org)
 
-	team := findNode(forest, "ForgeTeam", "maintainers")
+	team := findNode(forest, "Team", "maintainers")
 	require.NotNil(t, team)
 	assert.Same(t, org, findParent(forest, team), "a team hangs from its organization")
 
-	member := findNode(forest, "TeamMember", "denis-maintainers")
+	member := findNode(forest, "Membership", "denis-maintainers")
 	require.NotNil(t, member)
 	assert.Same(t, team, findParent(forest, member), "a member hangs from its team")
 
-	repo := findNode(forest, "ForgeRepository", "forge-operator")
+	repo := findNode(forest, "Repository", "forge-operator")
 	require.NotNil(t, repo)
 	assert.Same(t, org, findParent(forest, repo))
 
-	app := findNode(forest, "ForgeOAuthApplication", "envoy-gateway")
+	app := findNode(forest, "OAuthApplication", "envoy-gateway")
 	require.NotNil(t, app)
-	assert.Equal(t, "PlatformUser/automation", findParent(forest, app).ref(),
-		"spec.ownerRef binds the application to a PlatformUser")
+	assert.Equal(t, "User/automation", findParent(forest, app).ref(),
+		"spec.ownerRef binds the application to a User")
 }
 
 func TestBuildTreeResolvesUserOwnedRepositoriesByUsername(t *testing.T) {
@@ -107,73 +107,73 @@ func TestBuildTreeResolvesUserOwnedRepositoriesByUsername(t *testing.T) {
 	// A repository owned by a user is addressed by the Forgejo username, which
 	// the CR may spell differently from its resource name.
 	snap.Users[1].Spec.Username = "dneuling"
-	snap.Repos = append(snap.Repos, platformv1alpha1.ForgeRepository{
+	snap.Repos = append(snap.Repos, forgev1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Name: "dotfiles"},
-		Spec: platformv1alpha1.ForgeRepositorySpec{
-			OwnerRef: platformv1alpha1.OwnerRef{Name: "denis", Kind: "PlatformUser"},
+		Spec: forgev1alpha1.RepositorySpec{
+			OwnerRef: forgev1alpha1.OwnerRef{Name: "denis", Kind: "User"},
 		},
 	})
 	forest := buildTree(snap)
-	repo := findNode(forest, "ForgeRepository", "dotfiles")
+	repo := findNode(forest, "Repository", "dotfiles")
 	require.NotNil(t, repo)
-	assert.Equal(t, "PlatformUser/denis", findParent(forest, repo).ref())
+	assert.Equal(t, "User/denis", findParent(forest, repo).ref())
 }
 
 func TestBuildTreeListsUndeclaredReferencesSeparately(t *testing.T) {
 	snap := testSnapshot()
-	// The Owners team is built into Forgejo and needs no ForgeTeam CR, so this
+	// The Owners team is built into Forgejo and needs no Team CR, so this
 	// member falls back to the organization rather than becoming an orphan.
-	snap.Members = append(snap.Members, platformv1alpha1.TeamMember{
+	snap.Members = append(snap.Members, forgev1alpha1.Membership{
 		ObjectMeta: metav1.ObjectMeta{Name: "denis-owners"},
-		Spec: platformv1alpha1.TeamMemberSpec{
+		Spec: forgev1alpha1.MembershipSpec{
 			UserRef: "denis", OrganizationRef: "platform", Team: "Owners",
 		},
 	})
 	// This one names an organization no CR declares.
-	snap.Members = append(snap.Members, platformv1alpha1.TeamMember{
+	snap.Members = append(snap.Members, forgev1alpha1.Membership{
 		ObjectMeta: metav1.ObjectMeta{Name: "denis-elsewhere"},
-		Spec: platformv1alpha1.TeamMemberSpec{
+		Spec: forgev1alpha1.MembershipSpec{
 			UserRef: "denis", OrganizationRef: "not-declared", Team: "devs",
 		},
 	})
 
 	forest := buildTree(snap)
 
-	owners := findNode(forest, "TeamMember", "denis-owners")
+	owners := findNode(forest, "Membership", "denis-owners")
 	require.NotNil(t, owners)
-	assert.Equal(t, "ForgeOrganization/platform", findParent(forest, owners).ref())
+	assert.Equal(t, "Organization/platform", findParent(forest, owners).ref())
 
 	external := forest[len(forest)-1]
 	assert.Equal(t, "(external)", external.Kind)
 	require.Len(t, external.Children, 1)
-	assert.Equal(t, "TeamMember/denis-elsewhere", external.Children[0].ref())
+	assert.Equal(t, "Membership/denis-elsewhere", external.Children[0].ref())
 }
 
 func TestBuildTreePlacesScopedActionSecretsOncePerScope(t *testing.T) {
 	snap := testSnapshot()
-	snap.ActionSecrets = append(snap.ActionSecrets, platformv1alpha1.ForgeActionSecret{
+	snap.ActionSecrets = append(snap.ActionSecrets, forgev1alpha1.ActionSecret{
 		ObjectMeta: metav1.ObjectMeta{Name: "registry"},
-		Spec: platformv1alpha1.ForgeActionSecretSpec{
-			Scopes: []platformv1alpha1.ForgeActionScope{
+		Spec: forgev1alpha1.ActionSecretSpec{
+			Scopes: []forgev1alpha1.ActionScope{
 				{OrganizationRef: "platform"},
 				{RepositoryRef: "platform/forge-operator"},
 			},
-			Secrets: []platformv1alpha1.ForgeActionSecretEntry{{Name: "ZOT_TOKEN", Value: "x"}},
+			Secrets: []forgev1alpha1.ActionSecretEntry{{Name: "ZOT_TOKEN", Value: "x"}},
 		},
 	})
 
 	forest := buildTree(snap)
-	org := findNode(forest, "ForgeOrganization", "platform")
-	repo := findNode(forest, "ForgeRepository", "forge-operator")
+	org := findNode(forest, "Organization", "platform")
+	repo := findNode(forest, "Repository", "forge-operator")
 
 	var underOrg, underRepo int
 	for _, c := range org.Children {
-		if c.ref() == "ForgeActionSecret/registry" {
+		if c.ref() == "ActionSecret/registry" {
 			underOrg++
 		}
 	}
 	for _, c := range repo.Children {
-		if c.ref() == "ForgeActionSecret/registry" {
+		if c.ref() == "ActionSecret/registry" {
 			underRepo++
 		}
 	}
@@ -181,15 +181,15 @@ func TestBuildTreePlacesScopedActionSecretsOncePerScope(t *testing.T) {
 	assert.Equal(t, 1, underRepo, "so does the repository scope — the same CR writes to both")
 }
 
-func TestBuildTreeSurvivesAMissingPlatform(t *testing.T) {
+func TestBuildTreeSurvivesAMissingForgejo(t *testing.T) {
 	snap := testSnapshot()
-	snap.Platforms = nil
+	snap.Forgejos = nil
 
 	forest := buildTree(snap)
 	require.NotEmpty(t, forest)
-	assert.Equal(t, "(no Platform)", forest[0].Kind)
-	assert.NotNil(t, findNode(forest, "ForgeOrganization", "platform"),
-		"resources are still shown when the Platform singleton is unreadable")
+	assert.Equal(t, "(no Forgejo)", forest[0].Kind)
+	assert.NotNil(t, findNode(forest, "Organization", "platform"),
+		"resources are still shown when the Forgejo singleton is unreadable")
 }
 
 func TestPrintTreeDrawsConnectors(t *testing.T) {
@@ -197,12 +197,12 @@ func TestPrintTreeDrawsConnectors(t *testing.T) {
 	printTree(&buf, buildTree(testSnapshot()))
 	out := buf.String()
 
-	assert.Contains(t, out, "Platform/default")
-	assert.Contains(t, out, "├─ PlatformUser/automation")
-	assert.Contains(t, out, "│  └─ ForgeOAuthApplication/envoy-gateway")
-	assert.Contains(t, out, "└─ ForgeOrganization/platform")
-	assert.Contains(t, out, "   ├─ ForgeTeam/maintainers")
-	assert.Contains(t, out, "   │  └─ TeamMember/denis-maintainers")
+	assert.Contains(t, out, "Forgejo/default")
+	assert.Contains(t, out, "├─ User/automation")
+	assert.Contains(t, out, "│  └─ OAuthApplication/envoy-gateway")
+	assert.Contains(t, out, "└─ Organization/platform")
+	assert.Contains(t, out, "   ├─ Team/maintainers")
+	assert.Contains(t, out, "   │  └─ Membership/denis-maintainers")
 }
 
 func TestParseResourceArgAcceptsAliasesAndBothForms(t *testing.T) {
@@ -211,10 +211,10 @@ func TestParseResourceArgAcceptsAliasesAndBothForms(t *testing.T) {
 		kind string
 		name string
 	}{
-		{[]string{"forgeorganization/platform"}, "ForgeOrganization", "platform"},
-		{[]string{"orgs/platform"}, "ForgeOrganization", "platform"},
-		{[]string{"oauthapp", "envoy-gateway"}, "ForgeOAuthApplication", "envoy-gateway"},
-		{[]string{"ForgeOAuthApplication/envoy-gateway"}, "ForgeOAuthApplication", "envoy-gateway"},
+		{[]string{"organization/platform"}, "Organization", "platform"},
+		{[]string{"orgs/platform"}, "Organization", "platform"},
+		{[]string{"oauthapp", "envoy-gateway"}, "OAuthApplication", "envoy-gateway"},
+		{[]string{"OAuthApplication/envoy-gateway"}, "OAuthApplication", "envoy-gateway"},
 	} {
 		kind, name, err := parseResourceArg(tc.args)
 		require.NoError(t, err, tc.args)
@@ -225,6 +225,6 @@ func TestParseResourceArgAcceptsAliasesAndBothForms(t *testing.T) {
 	_, _, err := parseResourceArg([]string{"widgets/foo"})
 	assert.ErrorContains(t, err, "unknown kind")
 
-	_, _, err = parseResourceArg([]string{"platform"})
+	_, _, err = parseResourceArg([]string{"forgejo"})
 	assert.ErrorContains(t, err, "expected kind/name")
 }

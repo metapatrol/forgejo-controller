@@ -51,11 +51,11 @@ func orgTable() string {
 
 func orgList() string {
 	return `{
-	  "apiVersion": "metapatrol.local/v1alpha1", "kind": "ForgeOrganizationList",
+	  "apiVersion": "metapatrol.local/v1alpha1", "kind": "OrganizationList",
 	  "items": [
-	    {"apiVersion": "metapatrol.local/v1alpha1", "kind": "ForgeOrganization",
+	    {"apiVersion": "metapatrol.local/v1alpha1", "kind": "Organization",
 	     "metadata": {"name": "bots"}, "spec": {"visibility": "public"}},
-	    {"apiVersion": "metapatrol.local/v1alpha1", "kind": "ForgeOrganization",
+	    {"apiVersion": "metapatrol.local/v1alpha1", "kind": "Organization",
 	     "metadata": {"name": "virt"}, "spec": {"visibility": "private"}}
 	  ]
 	}`
@@ -64,8 +64,8 @@ func orgList() string {
 func newGetTest(t *testing.T) (*options, *stubFetcher) {
 	t.Helper()
 	stub := &stubFetcher{
-		tables:  map[string]string{"forgeorganizations": orgTable()},
-		objects: map[string]string{"forgeorganizations": orgList()},
+		tables:  map[string]string{"organizations": orgTable()},
+		objects: map[string]string{"organizations": orgList()},
 	}
 	o := &options{namespace: testNamespace}
 	o.fetchFn = stub.fetch
@@ -78,11 +78,11 @@ func TestParseGetArgsAcceptsEveryKubectlShape(t *testing.T) {
 		kinds []string
 		name  string
 	}{
-		{[]string{"orgs"}, []string{"ForgeOrganization"}, ""},
-		{[]string{"forgeorganizations"}, []string{"ForgeOrganization"}, ""},
-		{[]string{"oauthapp", "envoy-gateway"}, []string{"ForgeOAuthApplication"}, "envoy-gateway"},
-		{[]string{"forgerepository/forge-operator"}, []string{"ForgeRepository"}, "forge-operator"},
-		{[]string{"orgs,repos"}, []string{"ForgeOrganization", "ForgeRepository"}, ""},
+		{[]string{"orgs"}, []string{"Organization"}, ""},
+		{[]string{"organizations"}, []string{"Organization"}, ""},
+		{[]string{"oauthapp", "envoy-gateway"}, []string{"OAuthApplication"}, "envoy-gateway"},
+		{[]string{"repository/forge-operator"}, []string{"Repository"}, "forge-operator"},
+		{[]string{"orgs,repos"}, []string{"Organization", "Repository"}, ""},
 	} {
 		targets, name, err := parseGetArgs(tc.args)
 		require.NoError(t, err, tc.args)
@@ -155,10 +155,10 @@ func TestGetNoHeadersOmitsTheHeaderRow(t *testing.T) {
 func TestGetPassesTheLabelSelectorThrough(t *testing.T) {
 	o, stub := newGetTest(t)
 
-	_, _, err := run(t, newGetCommand(o), "orgs", "-l", "team=platform")
+	_, _, err := run(t, newGetCommand(o), "orgs", "-l", "team=forgejo")
 	require.NoError(t, err)
 	require.Len(t, stub.calls, 1)
-	assert.Equal(t, "forgeorganizations/?l=team=platform", stub.calls[0])
+	assert.Equal(t, "organizations/?l=team=forgejo", stub.calls[0])
 }
 
 // "get all" must not fail because one kind is unreadable — a partial answer is
@@ -169,10 +169,10 @@ func TestGetAllWarnsAboutUnreadableKindsAndKeepsGoing(t *testing.T) {
 	out, errOut, err := run(t, newGetCommand(o), "all")
 	require.NoError(t, err)
 
-	assert.Contains(t, out, "ForgeOrganization:")
+	assert.Contains(t, out, "Organization:")
 	assert.Contains(t, out, "bots")
-	assert.Contains(t, errOut, "warning: could not list Platform")
-	assert.Contains(t, errOut, "warning: could not list ForgeWebhook")
+	assert.Contains(t, errOut, "warning: could not list Forgejo")
+	assert.Contains(t, errOut, "warning: could not list Webhook")
 }
 
 // A single kind the caller cannot read is an error, not a warning: there is
@@ -181,7 +181,7 @@ func TestGetSurfacesTheErrorForASingleKind(t *testing.T) {
 	o, _ := newGetTest(t)
 
 	_, _, err := run(t, newGetCommand(o), "repos")
-	assert.ErrorContains(t, err, "forgerepositories.metapatrol.local is forbidden")
+	assert.ErrorContains(t, err, "repositories.metapatrol.local is forbidden")
 }
 
 func TestGetSaysSoWhenNothingMatches(t *testing.T) {
@@ -201,7 +201,7 @@ func TestGetNameOutputMatchesKubectlsForm(t *testing.T) {
 	out, _, err := run(t, newGetCommand(o), "orgs", "-o", "name")
 	require.NoError(t, err)
 	assert.Equal(t,
-		"forgeorganizations.metapatrol.local/bots\nforgeorganizations.metapatrol.local/virt\n", out)
+		"organizations.metapatrol.local/bots\norganizations.metapatrol.local/virt\n", out)
 }
 
 // kubectl wraps several objects in a v1 List and returns a single object bare.
@@ -218,12 +218,12 @@ func TestGetJSONWrapsListsAndPassesSingleObjectsThrough(t *testing.T) {
 	o2, _ := newGetTest(t)
 	o2.fetchFn = func(_ context.Context, _, name, _, _ string) ([]byte, error) {
 		require.Equal(t, "bots", name)
-		return []byte(`{"apiVersion":"metapatrol.local/v1alpha1","kind":"ForgeOrganization","metadata":{"name":"bots"}}`), nil
+		return []byte(`{"apiVersion":"metapatrol.local/v1alpha1","kind":"Organization","metadata":{"name":"bots"}}`), nil
 	}
 	out, _, err = run(t, newGetCommand(o2), "orgs/bots", "-o", "json")
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal([]byte(out), &doc))
-	assert.Equal(t, "ForgeOrganization", doc["kind"])
+	assert.Equal(t, "Organization", doc["kind"])
 }
 
 func TestGetYAMLUsesAPIFieldNames(t *testing.T) {

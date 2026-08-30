@@ -42,7 +42,7 @@ type AgentConfig struct {
 }
 
 // ScopeMappingConfig maps internal permission roles to OAuth scope strings.
-// Empty fields fall back to the default scope names (platform:private:read etc.).
+// Empty fields fall back to the default scope names (forge:private:read etc.).
 type ScopeMappingConfig struct {
 	PrivateRead  string `json:"private_read,omitempty" yaml:"private_read"`
 	PrivateWrite string `json:"private_write,omitempty" yaml:"private_write"`
@@ -56,25 +56,25 @@ type ScopeMappingConfig struct {
 // withDefaults returns a copy with empty fields filled with the default scope names.
 func (s ScopeMappingConfig) withDefaults() ScopeMappingConfig {
 	if s.PrivateRead == "" {
-		s.PrivateRead = "platform:private:read"
+		s.PrivateRead = "forge:private:read"
 	}
 	if s.PrivateWrite == "" {
-		s.PrivateWrite = "platform:private:write"
+		s.PrivateWrite = "forge:private:write"
 	}
 	if s.SharedRead == "" {
-		s.SharedRead = "platform:shared:read"
+		s.SharedRead = "forge:shared:read"
 	}
 	if s.SharedWrite == "" {
-		s.SharedWrite = "platform:shared:write"
+		s.SharedWrite = "forge:shared:write"
 	}
 	if s.GlobalRead == "" {
-		s.GlobalRead = "platform:global:read"
+		s.GlobalRead = "forge:global:read"
 	}
 	if s.GlobalWrite == "" {
-		s.GlobalWrite = "platform:global:write"
+		s.GlobalWrite = "forge:global:write"
 	}
 	if s.Admin == "" {
-		s.Admin = "platform:admin"
+		s.Admin = "forge:admin"
 	}
 	return s
 }
@@ -103,11 +103,11 @@ type JWTConfig struct {
 	// Example values: "scope", "scp", "scopes"
 	ScopeClaim string `json:"scope_claim,omitempty" yaml:"scope_claim,omitempty"`
 
-	// AdminClaim is the JWT claim for admin flag. Default: "platform_admin".
+	// AdminClaim is the JWT claim for admin flag. Default: "forge_admin".
 	AdminClaim string `json:"admin_claim,omitempty" yaml:"admin_claim,omitempty"`
 
 	// ScopeMapping allows customizing the OAuth scope strings used for each permission.
-	// If a field is empty, the default scope name is used (e.g. "platform:private:read").
+	// If a field is empty, the default scope name is used (e.g. "forge:private:read").
 	// This is fully backward-compatible — omitting the section uses the defaults.
 	ScopeMapping ScopeMappingConfig `json:"scope_mapping,omitempty" yaml:"scope_mapping"`
 }
@@ -126,12 +126,12 @@ func (j *JWTConfig) scopeClaimOrDefault() string {
 	return j.ScopeClaim
 }
 
-// adminClaimOrDefault returns AdminClaim with fallback to "platform_admin".
+// adminClaimOrDefault returns AdminClaim with fallback to "forge_admin".
 func (j *JWTConfig) adminClaimOrDefault() string {
 	if j.AdminClaim != "" {
 		return j.AdminClaim
 	}
-	return "platform_admin"
+	return "forge_admin"
 }
 
 // LoadConfig reads an auth config from a JSON or YAML file.

@@ -12,7 +12,7 @@ import (
 
 // errNotHealthy is returned by "status --exit-code" so the process exits 1
 // without cobra printing anything on top of the table.
-var errNotHealthy = errors.New("platform resources are not Ready")
+var errNotHealthy = errors.New("forge resources are not Ready")
 
 // statusEntry is one row of the health table, and the JSON/YAML shape too.
 type statusEntry struct {
@@ -47,10 +47,10 @@ func newStatusCommand(o *options) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "status",
-		Short: "Health of every platform resource in one table",
+		Short: "Health of every forge resource in one table",
 		Long: `Show the reconcile state of every forge-operator resource.
 
-Fourteen CRDs mean fourteen "kubectl get" invocations to answer "is the platform
+Ten CRDs mean ten "kubectl get" invocations to answer "is the forge
 healthy?". This answers it once, in the order the resources depend on each other,
 with the operator's last error inline.
 
@@ -130,7 +130,7 @@ func printStatusTable(cmd *cobra.Command, report statusReport, problemsOnly bool
 		if problemsOnly && report.Summary.Total > 0 {
 			_, _ = fmt.Fprintf(out, "All %d resources are Ready.\n", report.Summary.Total)
 		} else {
-			_, _ = fmt.Fprintln(out, "No platform resources found.")
+			_, _ = fmt.Fprintln(out, "No forge resources found.")
 		}
 	} else {
 		rows := make([][]string, len(report.Resources))

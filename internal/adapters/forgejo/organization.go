@@ -47,7 +47,7 @@ func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) error {
 	return nil
 }
 
-// permissionToAccessMode maps a ForgeTeam permission string to the Gitea AccessMode.
+// permissionToAccessMode maps a Team permission string to the Gitea AccessMode.
 func permissionToAccessMode(perm string) gitea.AccessMode {
 	switch perm {
 	case "write":
@@ -117,7 +117,7 @@ func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permissio
 				}
 			}
 			// Team exists in Forgejo but we couldn't retrieve its ID — treat as success.
-			// The caller (EnsureTeam) discards the ID; SyncNamedTeamMembers does its own lookup.
+			// The caller (EnsureTeam) discards the ID; SyncNamedMemberships does its own lookup.
 			return 0, nil
 		}
 		return 0, fmt.Errorf("creating team %s in org %s: %w", teamName, orgName, err)
@@ -125,9 +125,9 @@ func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permissio
 	return team.ID, nil
 }
 
-// EnsureTeamMembership adds a single user to the named team in the given org (idempotent).
+// EnsureMembershipship adds a single user to the named team in the given org (idempotent).
 // Team membership in Forgejo is the authoritative grant of org membership.
-func (c *GiteaClient) EnsureTeamMembership(_ context.Context, orgName, teamName, username string) error {
+func (c *GiteaClient) EnsureMembershipship(_ context.Context, orgName, teamName, username string) error {
 	teamID, err := c.findTeamID(orgName, teamName)
 	if err != nil {
 		return err
@@ -138,9 +138,9 @@ func (c *GiteaClient) EnsureTeamMembership(_ context.Context, orgName, teamName,
 	return nil
 }
 
-// RemoveTeamMembership removes a user from the named team (idempotent).
+// RemoveMembershipship removes a user from the named team (idempotent).
 // If the team is gone or the user is not a member, returns nil.
-func (c *GiteaClient) RemoveTeamMembership(_ context.Context, orgName, teamName, username string) error {
+func (c *GiteaClient) RemoveMembershipship(_ context.Context, orgName, teamName, username string) error {
 	teamID, err := c.findTeamID(orgName, teamName)
 	if err != nil {
 		// Team gone — nothing to remove.

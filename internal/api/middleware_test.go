@@ -80,7 +80,7 @@ func TestMetricsMiddleware_CounterIncremented(t *testing.T) {
 		counter.WithLabelValues(r.Method, r.URL.Path, "200").Inc()
 	})
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/platforms", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/forgejos", nil)
 	rec := httptest.NewRecorder()
 	wrapped.ServeHTTP(rec, req)
 
@@ -99,7 +99,7 @@ func TestMetricsMiddleware_CounterIncremented(t *testing.T) {
 func TestMetricsMiddleware_PassThrough(t *testing.T) {
 	handler := MetricsMiddleware(echoHandler(http.StatusNotFound))
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/platforms/missing", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/forgejos/missing", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 

@@ -2,7 +2,7 @@ package cmd
 
 import "strings"
 
-// kindInfo describes one platform CRD: the Kind as the API spells it, the
+// kindInfo describes one forge CRD: the Kind as the API spells it, the
 // plural resource name the REST path uses, and the short names a user may type.
 //
 // The CRDs declare no shortNames of their own, so plain kubectl needs the full
@@ -16,16 +16,16 @@ type kindInfo struct {
 // kinds lists the CRDs top-down, roughly the order in which they have to exist.
 // status, tree and get all follow it, so output stays stable between runs.
 var kinds = []kindInfo{
-	{"Platform", "platforms", []string{"platform"}},
-	{"PlatformUser", "platformusers", []string{"platformuser", "user", "users"}},
-	{"ForgeOrganization", "forgeorganizations", []string{"forgeorganization", "org", "orgs"}},
-	{"ForgeTeam", "forgeteams", []string{"forgeteam", "team", "teams"}},
-	{"TeamMember", "teammembers", []string{"teammember", "member", "members"}},
-	{"ForgeRepository", "forgerepositories", []string{"forgerepository", "repo", "repos"}},
-	{"ForgeWebhook", "forgewebhooks", []string{"forgewebhook", "webhook", "webhooks"}},
-	{"ForgeActionSecret", "forgeactionsecrets", []string{"forgeactionsecret", "actionsecret", "actionsecrets"}},
-	{"ForgeActionVariable", "forgeactionvariables", []string{"forgeactionvariable", "actionvar", "actionvars"}},
-	{"ForgeOAuthApplication", "forgeoauthapplications", []string{"forgeoauthapplication", "oauthapp", "oauthapps"}},
+	{"Forgejo", "forgejos", nil},
+	{"User", "users", nil},
+	{"Organization", "organizations", []string{"org", "orgs"}},
+	{"Team", "teams", nil},
+	{"Membership", "memberships", []string{"member", "members"}},
+	{"Repository", "repositories", []string{"repo", "repos"}},
+	{"Webhook", "webhooks", nil},
+	{"ActionSecret", "actionsecrets", nil},
+	{"ActionVariable", "actionvariables", []string{"actionvar", "actionvars"}},
+	{"OAuthApplication", "oauthapplications", []string{"oauthapp", "oauthapps"}},
 }
 
 var (

@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -15,16 +15,16 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
-// The fourteen list calls run concurrently, so the order they finish in is
+// The ten list calls run concurrently, so the order they finish in is
 // arbitrary. Warnings have to come back sorted or the output would differ
 // between two runs against the same cluster.
 func TestFetchSnapshotReturnsWarningsInAStableOrder(t *testing.T) {
 	denied := map[string]bool{
-		"ForgeTeamList": true, "ForgeWebhookList": true, "PlatformUserList": true,
+		"TeamList": true, "WebhookList": true, "UserList": true,
 	}
 	c := fake.NewClientBuilder().
 		WithScheme(newScheme()).
-		WithObjects(&platformv1alpha1.ForgeOrganization{ObjectMeta: metav1.ObjectMeta{Name: "platform"}}).
+		WithObjects(&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Name: "platform"}}).
 		WithInterceptorFuncs(interceptor.Funcs{
 			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
 				kind := list.GetObjectKind().GroupVersionKind().Kind
@@ -44,7 +44,7 @@ func TestFetchSnapshotReturnsWarningsInAStableOrder(t *testing.T) {
 	first, err := fetchSnapshot(context.Background(), c)
 	require.NoError(t, err)
 	require.Len(t, first.Warnings, 3)
-	assert.Equal(t, []string{"ForgeTeam", "ForgeWebhook", "PlatformUser"},
+	assert.Equal(t, []string{"Team", "User", "Webhook"},
 		[]string{kindOf(first.Warnings[0]), kindOf(first.Warnings[1]), kindOf(first.Warnings[2])})
 
 	// A partial read is still a useful read.
@@ -69,7 +69,7 @@ func TestFetchSnapshotFailsWhenNothingIsReadable(t *testing.T) {
 		Build()
 
 	_, err := fetchSnapshot(context.Background(), c)
-	assert.ErrorContains(t, err, "no platform resources are readable")
+	assert.ErrorContains(t, err, "no forge resources are readable")
 }
 
 // kindOf pulls the leading kind name out of a "Kind: message" warning.

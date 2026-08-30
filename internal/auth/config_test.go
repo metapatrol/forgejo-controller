@@ -203,8 +203,8 @@ func TestJWTDefaults(t *testing.T) {
 	if j.scopeClaimOrDefault() != "" {
 		t.Errorf("expected default scope_claim='' (OAuth fallback chain), got %s", j.scopeClaimOrDefault())
 	}
-	if j.adminClaimOrDefault() != "platform_admin" {
-		t.Errorf("expected default admin_claim=platform_admin, got %s", j.adminClaimOrDefault())
+	if j.adminClaimOrDefault() != "forge_admin" {
+		t.Errorf("expected default admin_claim=forge_admin, got %s", j.adminClaimOrDefault())
 	}
 }
 

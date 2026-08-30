@@ -1,0 +1,13 @@
+apiVersion: metapatrol.local/v1alpha1
+kind: Membership
+metadata:
+  name: alice-platform
+spec:
+  # userRef references a User resource by metadata.name
+  userRef: alice
+  # organization references a Organization resource by name
+  organizationRef: platform
+  # team is optional — references a Team within the organization
+  # team: dev-team
+  role: member
+  deletionPolicy: Retain

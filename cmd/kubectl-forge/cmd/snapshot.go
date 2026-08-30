@@ -7,29 +7,29 @@ import (
 	"sync"
 	"time"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// snapshot is one consistent-enough read of every platform CRD in the cluster.
+// snapshot is one consistent-enough read of every forgejo CRD in the cluster.
 //
 // The commands that span resources — status, tree, describe — all work from a
 // snapshot rather than querying per resource, so they issue a fixed 14 list
-// calls no matter how large the platform grows.
+// calls no matter how large the forgejo grows.
 type snapshot struct {
-	Platforms     []platformv1alpha1.Platform
-	Users         []platformv1alpha1.PlatformUser
-	Orgs          []platformv1alpha1.ForgeOrganization
-	Teams         []platformv1alpha1.ForgeTeam
-	Members       []platformv1alpha1.TeamMember
-	Repos         []platformv1alpha1.ForgeRepository
-	Webhooks      []platformv1alpha1.ForgeWebhook
-	ActionSecrets []platformv1alpha1.ForgeActionSecret
-	ActionVars    []platformv1alpha1.ForgeActionVariable
-	OAuthApps     []platformv1alpha1.ForgeOAuthApplication
+	Forgejos      []forgev1alpha1.Forgejo
+	Users         []forgev1alpha1.User
+	Orgs          []forgev1alpha1.Organization
+	Teams         []forgev1alpha1.Team
+	Members       []forgev1alpha1.Membership
+	Repos         []forgev1alpha1.Repository
+	Webhooks      []forgev1alpha1.Webhook
+	ActionSecrets []forgev1alpha1.ActionSecret
+	ActionVars    []forgev1alpha1.ActionVariable
+	OAuthApps     []forgev1alpha1.OAuthApplication
 
 	// Warnings records kinds that could not be listed — an uninstalled CRD, or
 	// RBAC that stops short of it. A partial answer beats no answer, so these
@@ -37,45 +37,45 @@ type snapshot struct {
 	Warnings []string
 }
 
-// fetchSnapshot lists every platform CRD, concurrently. Kinds the caller cannot
+// fetchSnapshot lists every forgejo CRD, concurrently. Kinds the caller cannot
 // read are recorded in Warnings and left empty.
 func fetchSnapshot(ctx context.Context, c client.Client) (*snapshot, error) {
 	s := &snapshot{}
 	f := newFetcher(ctx, c, s)
 
-	var platforms platformv1alpha1.PlatformList
-	f.list("Platform", &platforms, func() { s.Platforms = platforms.Items })
-	var users platformv1alpha1.PlatformUserList
-	f.list("PlatformUser", &users, func() { s.Users = users.Items })
-	var orgs platformv1alpha1.ForgeOrganizationList
-	f.list("ForgeOrganization", &orgs, func() { s.Orgs = orgs.Items })
-	var teams platformv1alpha1.ForgeTeamList
-	f.list("ForgeTeam", &teams, func() { s.Teams = teams.Items })
-	var members platformv1alpha1.TeamMemberList
-	f.list("TeamMember", &members, func() { s.Members = members.Items })
-	var repos platformv1alpha1.ForgeRepositoryList
-	f.list("ForgeRepository", &repos, func() { s.Repos = repos.Items })
-	var webhooks platformv1alpha1.ForgeWebhookList
-	f.list("ForgeWebhook", &webhooks, func() { s.Webhooks = webhooks.Items })
-	var actionSecrets platformv1alpha1.ForgeActionSecretList
-	f.list("ForgeActionSecret", &actionSecrets, func() { s.ActionSecrets = actionSecrets.Items })
-	var actionVars platformv1alpha1.ForgeActionVariableList
-	f.list("ForgeActionVariable", &actionVars, func() { s.ActionVars = actionVars.Items })
-	var oauthApps platformv1alpha1.ForgeOAuthApplicationList
-	f.list("ForgeOAuthApplication", &oauthApps, func() { s.OAuthApps = oauthApps.Items })
+	var forgejos forgev1alpha1.ForgejoList
+	f.list("Forgejo", &forgejos, func() { s.Forgejos = forgejos.Items })
+	var users forgev1alpha1.UserList
+	f.list("User", &users, func() { s.Users = users.Items })
+	var orgs forgev1alpha1.OrganizationList
+	f.list("Organization", &orgs, func() { s.Orgs = orgs.Items })
+	var teams forgev1alpha1.TeamList
+	f.list("Team", &teams, func() { s.Teams = teams.Items })
+	var members forgev1alpha1.MembershipList
+	f.list("Membership", &members, func() { s.Members = members.Items })
+	var repos forgev1alpha1.RepositoryList
+	f.list("Repository", &repos, func() { s.Repos = repos.Items })
+	var webhooks forgev1alpha1.WebhookList
+	f.list("Webhook", &webhooks, func() { s.Webhooks = webhooks.Items })
+	var actionSecrets forgev1alpha1.ActionSecretList
+	f.list("ActionSecret", &actionSecrets, func() { s.ActionSecrets = actionSecrets.Items })
+	var actionVars forgev1alpha1.ActionVariableList
+	f.list("ActionVariable", &actionVars, func() { s.ActionVars = actionVars.Items })
+	var oauthApps forgev1alpha1.OAuthApplicationList
+	f.list("OAuthApplication", &oauthApps, func() { s.OAuthApps = oauthApps.Items })
 
 	f.wait()
 
 	if len(s.Warnings) == len(kindOrder) {
-		return nil, fmt.Errorf("no platform resources are readable: %s", s.Warnings[0])
+		return nil, fmt.Errorf("no forge resources are readable: %s", s.Warnings[0])
 	}
 	return s, nil
 }
 
 // fetcher runs the per-kind list calls concurrently.
 //
-// Sequentially a snapshot costs fourteen round trips: fourteen times the latency
-// against a remote cluster, and fourteen times the connect timeout when the API
+// Sequentially a snapshot costs ten round trips: ten times the latency
+// against a remote cluster, and ten times the connect timeout when the API
 // server is unreachable — which is what a kubeconfig left pointing at the wrong
 // context looks like from the outside. Concurrently it costs one of either.
 type fetcher struct {
@@ -120,25 +120,25 @@ func (f *fetcher) wait() {
 // byKind returns the objects of one kind, in the order the API returned them.
 func (s *snapshot) byKind(kind string) []client.Object {
 	switch kind {
-	case "Platform":
-		return objectsOf(s.Platforms)
-	case "PlatformUser":
+	case "Forgejo":
+		return objectsOf(s.Forgejos)
+	case "User":
 		return objectsOf(s.Users)
-	case "ForgeOrganization":
+	case "Organization":
 		return objectsOf(s.Orgs)
-	case "ForgeTeam":
+	case "Team":
 		return objectsOf(s.Teams)
-	case "TeamMember":
+	case "Membership":
 		return objectsOf(s.Members)
-	case "ForgeRepository":
+	case "Repository":
 		return objectsOf(s.Repos)
-	case "ForgeWebhook":
+	case "Webhook":
 		return objectsOf(s.Webhooks)
-	case "ForgeActionSecret":
+	case "ActionSecret":
 		return objectsOf(s.ActionSecrets)
-	case "ForgeActionVariable":
+	case "ActionVariable":
 		return objectsOf(s.ActionVars)
-	case "ForgeOAuthApplication":
+	case "OAuthApplication":
 		return objectsOf(s.OAuthApps)
 	default:
 		return nil
@@ -160,10 +160,9 @@ func objectsOf[T any, PT interface {
 
 // ─── generic status access ────────────────────────────────────────────────────
 
-// resourceState is the part of a status every platform CRD shares. Reading it
+// resourceState is the part of a status every forge CRD shares. Reading it
 // through the unstructured converter rather than a type switch keeps this file
-// from needing an arm per kind — the field names are conventional across all
-// fourteen, and a kind that omits phase falls back to its Synced condition.
+// from needing an arm per kind — the field names are conventional across all ten.
 type resourceState struct {
 	Kind       string
 	Name       string

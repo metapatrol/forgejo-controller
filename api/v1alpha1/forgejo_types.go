@@ -1,0 +1,89 @@
+package v1alpha1
+
+import (
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+// ForgejoSpec defines the desired state of Forgejo.
+// Forgejo is a cluster-scoped singleton (name: "default") that holds
+// the connection details for Forgejo.
+type ForgejoSpec struct {
+	// Forgejo holds connection details for the Forgejo git hosting instance.
+	Forgejo ForgejoConfig `json:"forgejo"`
+}
+
+// ForgejoConfig holds connection details for a Forgejo instance.
+// Exactly one of tokenSecretRef or credentialsSecretRef must be set.
+type ForgejoConfig struct {
+	// URL is the base URL of the Forgejo instance (e.g. https://forgejo.example.com).
+	// +kubebuilder:validation:Format=uri
+	URL string `json:"url"`
+
+	// TokenSecretRef references a Kubernetes Secret containing the admin API token.
+	// +optional
+	TokenSecretRef *corev1.SecretKeySelector `json:"tokenSecretRef,omitempty"`
+
+	// CredentialsSecretRef references a Kubernetes Secret containing username and password
+	// for basic authentication. The secret must have "username" and "password" keys.
+	// +optional
+	CredentialsSecretRef *corev1.SecretKeySelector `json:"credentialsSecretRef,omitempty"`
+
+	// Insecure skips TLS verification. Only for internal CAs.
+	// +optional
+	Insecure bool `json:"insecure,omitempty"`
+}
+
+// ForgejoStatus defines the observed state of Forgejo.
+type ForgejoStatus struct {
+	// Phase is the current lifecycle phase of the resource.
+	// +optional
+	Phase string `json:"phase,omitempty"`
+
+	// Conditions represent the latest available observations of the Forgejo's state.
+	// +optional
+	Conditions []metav1.Condition `json:"conditions,omitempty"`
+
+	// LastSyncedAt is the timestamp of the last successful sync.
+	// +optional
+	LastSyncedAt *metav1.Time `json:"lastSyncedAt,omitempty"`
+
+	// LastError holds the most recent error message from a failed reconciliation.
+	// +optional
+	LastError string `json:"lastError,omitempty"`
+
+	// RetryCount tracks consecutive failed reconciliation attempts.
+	// +optional
+	RetryCount int `json:"retryCount,omitempty"`
+}
+
+// +kubebuilder:object:root=true
+// The plural has to be spelled out: the default pluraliser turns Forgejo into
+// "forgejoes".
+// +kubebuilder:resource:scope=Cluster,path=forgejos
+// +kubebuilder:subresource:status
+// +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
+// +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
+
+// Forgejo is the Schema for the forgejos API.
+// It is a cluster-scoped singleton (use name "default").
+type Forgejo struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+
+	Spec   ForgejoSpec   `json:"spec,omitempty"`
+	Status ForgejoStatus `json:"status,omitempty"`
+}
+
+// +kubebuilder:object:root=true
+
+// ForgejoList contains a list of Forgejo.
+type ForgejoList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata,omitempty"`
+	Items           []Forgejo `json:"items"`
+}
+
+func init() {
+	SchemeBuilder.Register(&Forgejo{}, &ForgejoList{})
+}

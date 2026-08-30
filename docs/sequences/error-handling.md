@@ -5,7 +5,7 @@ exponential backoff, how it recovers when external services become available aga
 the "client not ready" case is treated differently from genuine errors.
 
 All durations and function names reference the real implementation in
-`internal/controller/backoff.go` and `internal/controller/forgeorganization_controller.go`.
+`internal/controller/backoff.go` and `internal/controller/organization_controller.go`.
 
 ---
 
@@ -16,7 +16,7 @@ All durations and function names reference the real implementation in
 | `backoffBase`   | 10s      | Initial requeue delay after first failure  |
 | `backoffFactor` | 2.0      | Multiplier applied per additional failure  |
 | `backoffMax`    | 10m (600s) | Upper bound on any requeue delay         |
-| `requeueNotReady` | 10s    | Fixed delay when Forgejo client isn't ready (defined in `forgeteam_controller.go`) |
+| `requeueNotReady` | 10s    | Fixed delay when Forgejo client isn't ready (defined in `team_controller.go`) |
 
 ---
 
@@ -33,8 +33,8 @@ sequenceDiagram
     participant R as Reconciler
     participant F as Forgejo API
 
-    K8s->>R: Reconcile(ForgeOrganization)
-    R->>K8s: Get ForgeOrganization
+    K8s->>R: Reconcile(Organization)
+    R->>K8s: Get Organization
     K8s-->>R: org (RetryCount=0, LastError="")
 
     R->>K8s: Clients.Forgejo() – get client
@@ -130,8 +130,8 @@ sequenceDiagram
 
     note over R,F: Previous state: RetryCount=4, LastError set, phase=Error
 
-    K8s->>R: Reconcile(ForgeOrganization)  [triggered after RequeueAfter=160s]
-    R->>K8s: Get ForgeOrganization
+    K8s->>R: Reconcile(Organization)  [triggered after RequeueAfter=160s]
+    R->>K8s: Get Organization
     K8s-->>R: org (RetryCount=4, LastError="...", phase=Error)
 
     R->>K8s: Clients.Forgejo() – get client
@@ -147,14 +147,14 @@ sequenceDiagram
 
     R-->>K8s: Result{} (no requeue — watch-driven from here)
 
-    note over K8s: ForgeOrganization: phase=Ready, RetryCount=0, LastError=""
+    note over K8s: Organization: phase=Ready, RetryCount=0, LastError=""
 ```
 
 ---
 
-## 4. Client Not Ready – Platform Not Yet Synced
+## 4. Client Not Ready – Forgejo Not Yet Synced
 
-If the `Platform` resource has not finished initialising its clients (e.g. Forgejo
+If the `Forgejo` resource has not finished initialising its clients (e.g. Forgejo
 credentials are not yet available), `Clients.Forgejo()` returns an error.  
 This case is handled **before** any API call and uses a **fixed** `requeueNotReady = 10s`
 delay.  Crucially, `RetryCount` is **not** incremented — this is not a reconciliation
@@ -167,8 +167,8 @@ sequenceDiagram
     participant R as Reconciler
     participant CS as clients.Store
 
-    K8s->>R: Reconcile(ForgeOrganization)
-    R->>K8s: Get ForgeOrganization
+    K8s->>R: Reconcile(Organization)
+    R->>K8s: Get Organization
     K8s-->>R: org (RetryCount=0, LastError="")
 
     R->>CS: Clients.Forgejo()
@@ -177,18 +177,18 @@ sequenceDiagram
     note over R: RetryCount stays at 0 — no status update written
     R-->>K8s: Result{RequeueAfter: requeueNotReady} → 10s
 
-    note over K8s,CS: Controller retries every 10s until Platform syncs
+    note over K8s,CS: Controller retries every 10s until Forgejo syncs
 
-    K8s->>R: Reconcile(ForgeOrganization)  [after 10s]
+    K8s->>R: Reconcile(Organization)  [after 10s]
     R->>CS: Clients.Forgejo()
-    CS-->>R: ✅ forgeClient ready (Platform synced in the meantime)
+    CS-->>R: ✅ forgeClient ready (Forgejo synced in the meantime)
 
     note over R: Normal reconcile continues → EnsureOrg(spec) …
 ```
 
 > **Why no backoff here?**  
 > The `requeueNotReady` path is a deliberate short-circuit: the operator is waiting for
-> a dependency (the `Platform` CR) to become ready, not recovering from a failure.
+> a dependency (the `Forgejo` CR) to become ready, not recovering from a failure.
 > Applying exponential backoff would slow down the initial sync unnecessarily.
 > Once the client is available the controller proceeds with its normal reconcile logic,
 > including full backoff if `EnsureOrg` subsequently fails.

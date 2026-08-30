@@ -12,7 +12,7 @@ That choice is the whole design:
 - **Authorization is RBAC.** A command can never show more than its caller may
   read; a kind the caller cannot list is reported as a warning, not a failure.
 - **Coverage is complete.** forged's REST API exposes 8 of the 10 kinds. The
-  Kubernetes API exposes all of them, including `ForgeOAuthApplication`.
+  Kubernetes API exposes all of them, including `OAuthApplication`.
 
 It follows kubectl's own shape: `get` and `describe` mean what they always mean,
 and `get`'s columns are literally kubectl's, because the API server renders them.
@@ -42,7 +42,7 @@ sudo mv kubectl-forge /usr/local/bin/
 # From a checkout
 make build-kubectl-forge && sudo install bin/kubectl-forge /usr/local/bin/
 
-kubectl plugin list | grep platform
+kubectl plugin list | grep forge
 kubectl forge status
 ```
 
@@ -76,10 +76,10 @@ virt    private      Ready   3d1h
 What it adds over plain kubectl:
 
 - **Short names.** The CRDs declare no `shortNames`, so kubectl needs
-  `forgeoauthapplications` spelled out. Here `oauthapp`, `orgs`, `repos`,
+  `oauthapplications` spelled out. Here `oauthapp`, `orgs`, `repos`,
   `teams`, `members`, `users`, `crons` and the rest all resolve.
 - **Several kinds at once** — `kubectl forge get orgs,repos,teams`.
-- **`all` means all ten platform kinds**, which kubectl's own `all` never
+- **`all` means all ten forge kinds**, which kubectl's own `all` never
   includes. A kind the caller cannot read becomes a warning, not a failure.
 
 Every argument shape kubectl accepts works:
@@ -87,7 +87,7 @@ Every argument shape kubectl accepts works:
 ```bash
 kubectl forge get orgs
 kubectl forge get oauthapp envoy-gateway
-kubectl forge get forgerepository/forge-operator -o yaml
+kubectl forge get repository/forge-operator -o yaml
 kubectl forge get all
 kubectl forge get users -l app.kubernetes.io/part-of=platform
 ```
@@ -97,7 +97,7 @@ and `-l/--selector` behave as in kubectl. A column the CRD marks with a non-zero
 priority is hidden until `-o wide`, exactly as kubectl hides it. `list` is
 accepted as an alias for muscle memory, though kubectl itself has no such verb.
 
-### `status` — is the platform healthy?
+### `status` — is the forge healthy?
 
 Where `get all` shows each kind with its own columns, `status` flattens all
 ten into one table with the operator's last error inline — the difference
@@ -107,11 +107,11 @@ between "what is there" and "what is broken".
 $ kubectl forge status
 KIND                    NAME                    PHASE   AGE    MESSAGE
 ----                    ----                    -----   ---    -------
-Platform                default                 Ready   154d
-PlatformUser            automation              Ready   129d
-ForgeOrganization       games                   Ready   129d
-ForgeRepository         apex-frontier           Error   129d   EnsureRepo failed: 404 Not Found
-ForgeOAuthApplication   envoy-gateway           Ready   2d7h
+Forgejo                default                 Ready   154d
+User            automation              Ready   129d
+Organization       games                   Ready   129d
+Repository         apex-frontier           Error   129d   EnsureRepo failed: 404 Not Found
+OAuthApplication   envoy-gateway           Ready   2d7h
 
 11 resources across 8 kinds — 10 Ready, 1 not Ready.
 ```
@@ -128,36 +128,36 @@ Warnings are sorted afterwards, so the output does not shift between runs.
 
 ### `tree` — how do these resources relate?
 
-The CRDs reference each other by plain name strings — a `ForgeTeam` names an
-organization, a `TeamMember` names a team, a `ForgeOAuthApplication` names
-the `PlatformUser` that owns it. No label selector or `ownerReference`
+The CRDs reference each other by plain name strings — a `Team` names an
+organization, a `Membership` names a team, a `OAuthApplication` names
+the `User` that owns it. No label selector or `ownerReference`
 reconstructs that shape. This walks it.
 
 ```console
 $ kubectl forge tree
 RESOURCE                                    DETAIL                                  PHASE
-Platform/default                            https://forgejo.metapatrol.local        Ready
-├─ PlatformUser/automation                  automation (service account)            Ready
-│  └─ ForgeOAuthApplication/envoy-gateway   92833fcf-ae2d-4b78-b8ea-3858da885201    Ready
-├─ ForgeOrganization/games                  public                                  Ready
-│  ├─ ForgeTeam/games-automation            admin                                   Ready
-│  │  └─ TeamMember/games-automation-user   automation                              Ready
-│  └─ ForgeRepository/apex-frontier         public, CI                              Ready
+Forgejo/default                            https://forgejo.metapatrol.local        Ready
+├─ User/automation                  automation (service account)            Ready
+│  └─ OAuthApplication/envoy-gateway   92833fcf-ae2d-4b78-b8ea-3858da885201    Ready
+├─ Organization/games                  public                                  Ready
+│  ├─ Team/games-automation            admin                                   Ready
+│  │  └─ Membership/games-automation-user   automation                              Ready
+│  └─ Repository/apex-frontier         public, CI                              Ready
 (external)/references no CR declares        -                                       -
-├─ ForgeActionSecret/ci-credentials         2 secrets — organization "platform"     Ready
-└─ ForgeActionVariable/ci-config            2 variables — organization "nerva"      Ready
+├─ ActionSecret/ci-credentials         2 secrets — organization "platform"     Ready
+└─ ActionVariable/ci-config            2 variables — organization "nerva"      Ready
 ```
 
 The `(external)` section is the useful part: those references resolve to
 something that exists in Forgejo but that no CR declares. That is legal — the
 CRDs accept the name of an organization created by hand, and Forgejo's built-in
-`Owners` team needs no `ForgeTeam` — but it is worth seeing rather than guessing.
+`Owners` team needs no `Team` — but it is worth seeing rather than guessing.
 
 Pass a resource to render only its subtree:
 
 ```bash
-kubectl forge tree forgeorganization/games
-kubectl forge tree platformuser/automation
+kubectl forge tree organization/games
+kubectl forge tree user/automation
 ```
 
 An Actions secret or variable appears once under **each** scope it writes to,
@@ -170,17 +170,17 @@ reference graph, and every Kubernetes Secret its spec or status names — with
 whether that Secret exists and which keys it holds.
 
 ```console
-$ kubectl forge describe platformuser/automation
+$ kubectl forge describe user/automation
 ...
 Secrets:
   SECRET                                        KEY   STATE   KEYS PRESENT
-  platform-system/automation-credentials        -     found   password, username
-  platform-system/automation-forgejo-token      -     found   token
+  forge-system/automation-credentials        -     found   password, username
+  forge-system/automation-forgejo-token      -     found   token
   (key names only — this plugin never prints Secret values)
 
 Related:
-  belongs to   Platform/default                      Ready
-  owns         ForgeOAuthApplication/envoy-gateway   Ready
+  belongs to   Forgejo/default                      Ready
+  owns         OAuthApplication/envoy-gateway   Ready
 ```
 
 Secret **values are never read into the output**. Only key names, and whether the
@@ -189,7 +189,7 @@ resource stuck?".
 
 ### `oidc` — a client configuration, ready to paste
 
-A `ForgeOAuthApplication`'s configuration lives in two objects: the client ID and
+A `OAuthApplication`'s configuration lives in two objects: the client ID and
 the Forgejo endpoints in the generated Secret, the application's identity in the
 CR's status. The Secret's key names are configurable, so even reading it by hand
 means checking the mapping first.
@@ -250,11 +250,11 @@ every consumer has to be restarted or reloaded afterwards.
 
 ## Namespaces
 
-Every platform CRD is cluster-scoped, so the kubeconfig's current namespace says
+Every forge CRD is cluster-scoped, so the kubeconfig's current namespace says
 nothing about where the operator runs — and is deliberately ignored. Secrets that
 carry no namespace of their own are looked up in the namespace of the operator's
 own Deployment (found by its `app.kubernetes.io/name: forged` label), falling
-back to `platform-system`. `-n` overrides both.
+back to `forge-system`. `-n` overrides both.
 
 ## RBAC
 

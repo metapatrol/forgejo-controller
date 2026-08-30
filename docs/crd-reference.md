@@ -4,7 +4,7 @@ All CRDs belong to the API group `metapatrol.local/v1alpha1`. All are cluster-sc
 
 ---
 
-## Platform
+## Forgejo
 
 Singleton root configuration (name: `default`). Holds connection details for all integrated services.
 
@@ -21,7 +21,7 @@ Singleton root configuration (name: `default`). Holds connection details for all
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: Platform
+kind: Forgejo
 metadata:
   name: default
 spec:
@@ -34,7 +34,7 @@ spec:
 
 ---
 
-## PlatformUser
+## User
 
 Provisions a user identity in Forgejo.
 
@@ -112,7 +112,7 @@ the orphaned PAT in Forgejo (using the stored password) and issues a fresh one.
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: PlatformUser
+kind: User
 metadata:
   name: bot-ci
 spec:
@@ -140,7 +140,7 @@ namespace, all labelled `app.kubernetes.io/managed-by=forge-operator`:
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: PlatformUser
+kind: User
 metadata:
   name: monitor
 spec:
@@ -161,7 +161,7 @@ spec:
 
 ---
 
-## ForgeOrganization
+## Organization
 
 Creates and manages a Forgejo organization.
 
@@ -175,7 +175,7 @@ Creates and manages a Forgejo organization.
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: ForgeOrganization
+kind: Organization
 metadata:
   name: my-org
 spec:
@@ -185,15 +185,15 @@ spec:
 
 ---
 
-## ForgeTeam
+## Team
 
 Declares a team within a Forgejo organization. **Team membership is owned by
-`TeamMember` CRs** — `ForgeTeam` only declares the team itself (permission,
+`Membership` CRs** — `Team` only declares the team itself (permission,
 units, repository access) and never touches the member list.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `spec.organizationRef` | string | ✅ | Name of the ForgeOrganization CR |
+| `spec.organizationRef` | string | ✅ | Name of the Organization CR |
 | `spec.permission` | `read` / `write` / `admin` / `owner` | ✅ | Access level (default: `read`) |
 | `spec.units` | []string | ❌ | Repo units: `code`, `issues`, `pulls`, `releases`, `wiki`, `projects`, `packages` (default: code, issues, pulls, releases, wiki) |
 | `spec.includesAllRepositories` | *bool | ❌ | Access to all repos in the org (default: `true`) |
@@ -203,7 +203,7 @@ units, repository access) and never touches the member list.
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: ForgeTeam
+kind: Team
 metadata:
   name: my-org-developers
 spec:
@@ -218,21 +218,21 @@ spec:
 
 ---
 
-## ForgeRepository
+## Repository
 
 Creates a Forgejo repository under an organization or a user.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `spec.ownerRef.name` | string | ✅ | Name of ForgeOrganization or PlatformUser CR |
-| `spec.ownerRef.kind` | `ForgeOrganization` / `PlatformUser` | ❌ | If omitted, auto-lookup (org first, then user) |
+| `spec.ownerRef.name` | string | ✅ | Name of Organization or User CR |
+| `spec.ownerRef.kind` | `Organization` / `User` | ❌ | If omitted, auto-lookup (org first, then user) |
 | `spec.description` | string | ❌ | Repository description |
 | `spec.private` | bool | ❌ | Private repository |
 | `spec.defaultBranch` | string | ❌ | Default branch (default: `main`) |
 | `spec.autoInit` | bool | ❌ | Initialize with README (default: `false`) |
 | `spec.topics` | []string | ❌ | Repository topics/labels |
 | `spec.actions.enabled` | bool | ❌ | Forgejo Actions unit (`has_actions`). Omit the whole `actions` block to leave the unit untouched |
-| `spec.collaborators[].userRef` | string | ❌ | PlatformUser CR name |
+| `spec.collaborators[].userRef` | string | ❌ | User CR name |
 | `spec.collaborators[].permission` | `read` / `write` / `admin` | ❌ | Access level |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete repo in Forgejo on CR deletion |
 
@@ -240,7 +240,7 @@ Creates a Forgejo repository under an organization or a user.
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: ForgeRepository
+kind: Repository
 metadata:
   name: my-org-my-service
 spec:
@@ -254,8 +254,8 @@ spec:
     - platform
   ci:
     enabled: true
-  # Forgejo Actions unit. Required before a ForgeActionSecret or
-  # ForgeActionVariable can target this repository — Forgejo answers 404 on the
+  # Forgejo Actions unit. Required before a ActionSecret or
+  # ActionVariable can target this repository — Forgejo answers 404 on the
   # repo's Actions endpoints while the unit is off.
   actions:
     enabled: true
@@ -270,7 +270,7 @@ off. `status.actionsEnabled` always reports the observed state, managed or not.
 
 ---
 
-## ForgeWebhook
+## Webhook
 
 Creates a Forgejo webhook on a repository or organization.
 
@@ -295,13 +295,13 @@ Creates a Forgejo webhook on a repository or organization.
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: ForgeWebhook
+kind: Webhook
 metadata:
   name: my-org-ci-webhook
 spec:
   ownerRef:
     name: my-org
-    kind: ForgeOrganization
+    kind: Organization
   url: https://ci.example.com/hook
   events:
     - push
@@ -314,17 +314,17 @@ spec:
 
 ---
 
-## TeamMember
+## Membership
 
-Authoritative association between a `PlatformUser` and a Forgejo team. Adding a
+Authoritative association between a `User` and a Forgejo team. Adding a
 user to a team is what grants them org membership in Forgejo — there is no
 separate "org membership" call. To make a user an org admin, reference the
 built-in `Owners` team.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `spec.userRef` | string | ✅ | PlatformUser CR name |
-| `spec.organizationRef` | string | ✅ | ForgeOrganization CR name |
+| `spec.userRef` | string | ✅ | User CR name |
+| `spec.organizationRef` | string | ✅ | Organization CR name |
 | `spec.team` | string | ✅ | Forgejo team name (use `Owners` for org-admin) |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Remove team membership on CR deletion |
 
@@ -332,7 +332,7 @@ built-in `Owners` team.
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: TeamMember
+kind: Membership
 metadata:
   name: alice-my-org-developers
 spec:
@@ -345,7 +345,7 @@ spec:
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: TeamMember
+kind: Membership
 metadata:
   name: alice-my-org-owners
 spec:
@@ -357,7 +357,7 @@ spec:
 
 ---
 
-## ForgeActionSecret
+## ActionSecret
 
 Manages **Forgejo Actions** secrets (`${{ secrets.NAME }}`).
 
@@ -366,11 +366,11 @@ Manages **Forgejo Actions** secrets (`${{ secrets.NAME }}`).
 | `spec.scopes` | []Scope | ✅ | One or more scopes to write the secrets to (min 1) |
 | `spec.scopes[].organizationRef` | string | ❌ | Forgejo organization name |
 | `spec.scopes[].repositoryRef` | string | ❌ | Full repo name (`owner/name`) |
-| `spec.scopes[].userRef` | string | ❌ | `PlatformUser` name (falls back to a literal Forgejo username) |
+| `spec.scopes[].userRef` | string | ❌ | `User` name (falls back to a literal Forgejo username) |
 | `spec.secrets[].name` | string | ✅ | Secret name; Forgejo stores it upper-cased |
 | `spec.secrets[].value` | string | ❌ | Inline plaintext value |
 | `spec.secrets[].valueFrom.secretRef` | SecretKeySelector | ❌ | K8s Secret in the operator namespace |
-| `spec.secrets[].valueFrom.platformUserRef` | PlatformUserField | ❌ | Field of a `PlatformUser` (`username`) |
+| `spec.secrets[].valueFrom.userRef` | UserField | ❌ | Field of a `User` (`username`) |
 | `spec.deletionPolicy` | Retain \| Delete | ❌ | Default `Delete` — a credential should not outlive its declaration |
 
 Exactly one reference per scope entry, and exactly one of `value` / `valueFrom`
@@ -406,7 +406,7 @@ listing every organization; the operator writes the same set to each.
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: ForgeActionSecret
+kind: ActionSecret
 metadata:
   name: shared-bot-token
 spec:
@@ -422,37 +422,37 @@ spec:
           key: token
     - name: BOT_USERNAME
       valueFrom:
-        platformUserRef:
+        userRef:
           name: automation
           field: username
 ```
 
 ---
 
-## ForgeActionVariable
+## ActionVariable
 
 Manages **Forgejo Actions** variables (`${{ vars.NAME }}`) — the non-secret counterpart to
-`ForgeActionSecret`.
+`ActionSecret`.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `spec.scopes` | []Scope | ✅ | Same scope shape as `ForgeActionSecret` (min 1) |
+| `spec.scopes` | []Scope | ✅ | Same scope shape as `ActionSecret` (min 1) |
 | `spec.variables[].name` | string | ✅ | Variable name; Forgejo stores it upper-cased |
 | `spec.variables[].value` | string | ❌ | Inline value — the common case |
 | `spec.variables[].valueFrom.configMapRef` | ConfigMapKeySelector | ❌ | ConfigMap in the operator namespace |
-| `spec.variables[].valueFrom.platformUserRef` | PlatformUserField | ❌ | Field of a `PlatformUser` (`username`) |
+| `spec.variables[].valueFrom.userRef` | UserField | ❌ | Field of a `User` (`username`) |
 | `spec.deletionPolicy` | Retain \| Delete | ❌ | Default `Delete` |
 
 There is deliberately **no `secretRef`**: a variable's value is readable through the API and
 printed in plain text in job logs. Anything that must not be readable belongs in a
-`ForgeActionSecret`.
+`ActionSecret`.
 
 ### Secrets vs. Variables
 
 The two APIs behave differently, which is why they are separate CRDs (verified against
 Forgejo 15.0.6):
 
-| | `ForgeActionSecret` | `ForgeActionVariable` |
+| | `ActionSecret` | `ActionVariable` |
 |---|---|---|
 | Workflow reference | `${{ secrets.NAME }}` | `${{ vars.NAME }}` |
 | Create | `PUT` → 201 | `POST` → 204, **409** if it exists |
@@ -465,9 +465,9 @@ Forgejo 15.0.6):
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: ForgeActionVariable
+kind: ActionVariable
 metadata:
-  name: platform-build-config
+  name: forge-build-config
 spec:
   scopes:
     - organizationRef: platform
@@ -484,7 +484,7 @@ spec:
 
 ---
 
-## ForgeOAuthApplication
+## OAuthApplication
 
 Manages a **Forgejo OAuth2 application** — the client registration that lets another service
 use Forgejo as its OAuth2/OIDC provider (Grafana, oauth2-proxy, Envoy Gateway, …) —
@@ -493,7 +493,7 @@ and publishes the resulting credentials as a Kubernetes Secret.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `spec.name` | string | ❌ | Application name in Forgejo. Defaults to `metadata.name` |
-| `spec.ownerRef.name` | string | ❌ | `PlatformUser` whose account owns the application. Defaults to the account the operator authenticates as |
+| `spec.ownerRef.name` | string | ❌ | `User` whose account owns the application. Defaults to the account the operator authenticates as |
 | `spec.redirectURIs` | []string | ✅ | Allowed OAuth2 callback URLs (min 1, max 32) |
 | `spec.confidentialClient` | bool | ❌ | Default `true`. `false` for public clients (SPA, CLI, mobile) that use PKCE |
 | `spec.secretRef.name` | string | ❌ | Secret holding the credentials. Defaults to `<metadata.name>-oauth` |
@@ -520,7 +520,7 @@ pick what it needs with a `secretKeyRef` without having to learn the Forgejo URL
 |---|---|
 | `clientID` | OAuth2 client ID |
 | `clientSecret` | OAuth2 client secret |
-| `issuer` | Forgejo base URL from `Platform.spec.forgejo.url` |
+| `issuer` | Forgejo base URL from `Forgejo.spec.forgejo.url` |
 | `authorizationURL` | `<issuer>/login/oauth/authorize` |
 | `tokenURL` | `<issuer>/login/oauth/access_token` |
 | `userinfoURL` | `<issuer>/login/oauth/userinfo` |
@@ -555,7 +555,7 @@ under the old one. Adopting the Envoy spelling on a running application therefor
 nothing.
 
 Writing into another namespace is a convenience, not a requirement: Envoy Gateway reads the
-Secret from `platform-system` just as well given a `ReferenceGrant` for SecurityPolicy → Secret.
+Secret from `forge-system` just as well given a `ReferenceGrant` for SecurityPolicy → Secret.
 Where the Secret goes, its lifecycle follows — `deletionPolicy: Delete` removes it from the
 target namespace, `Retain` leaves it. The operator deliberately does **not** set an
 `ownerReference` on it: garbage collection would delete the Secret with the CR regardless of
@@ -579,7 +579,7 @@ when it has to:
 | `spec` changed (name, redirect URIs, confidential flag) | update | **yes** |
 | Application edited in the Forgejo web UI | update, correcting the drift | **yes** |
 | Credentials Secret deleted | update, to obtain a fresh secret | **yes** |
-| `Platform.spec.forgejo.url` changed | rewrite the endpoint keys only | no |
+| `Forgejo.spec.forgejo.url` changed | rewrite the endpoint keys only | no |
 | `spec.secretRef.name`/`.namespace` changed | write the new Secret, delete the previous one | no |
 | `spec.secretRef.keys` changed | rewrite the same Secret under the new key names | no |
 | `spec.ownerRef` changed | delete under the old owner, create under the new one | **yes** (new registration) |
@@ -600,7 +600,7 @@ without progress ([gitea#22779](https://github.com/go-gitea/gitea/issues/22779),
 [gitea#38093](https://github.com/go-gitea/gitea/issues/38093)), and neither Forgejo 16 nor
 Gitea 1.27 has it.
 
-Without `spec.ownerRef` the owner is whichever account `Platform.spec.forgejo` names — which
+Without `spec.ownerRef` the owner is whichever account `Forgejo.spec.forgejo` names — which
 makes ownership an accident of the operator's credentials. Point them at a different admin and
 the operator stops seeing its own applications and starts creating duplicates. `spec.ownerRef`
 pins it instead:
@@ -608,7 +608,7 @@ pins it instead:
 ```yaml
 spec:
   ownerRef:
-    name: automation      # a PlatformUser; its spec.username owns the application
+    name: automation      # a User; its spec.username owns the application
 ```
 
 The operator reaches that account through the **`Sudo` header** with its own admin credentials,
@@ -621,7 +621,7 @@ accounts, and the old owner's copy would linger invisible to the new one. The op
 deletes the application under its previous owner (recorded in `status.owner`) and creates a
 fresh one — new client ID, new client secret. Plan that like any other rotation.
 
-> **Token scope:** a Platform configured with `spec.forgejo.tokenSecretRef` needs
+> **Token scope:** a Forgejo configured with `spec.forgejo.tokenSecretRef` needs
 > **`write:user`** on that admin token. Without it Forgejo answers
 > `token does not have at least one of required scope(s): [write:user]` on create and update,
 > while reads still succeed — the resource goes to `phase: Error` with that message in
@@ -646,7 +646,7 @@ reconcile, with a new client ID.
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: ForgeOAuthApplication
+kind: OAuthApplication
 metadata:
   name: grafana
 spec:
@@ -683,7 +683,7 @@ Consumed by an Envoy Gateway `SecurityPolicy`, which reads fixed key names:
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: ForgeOAuthApplication
+kind: OAuthApplication
 metadata:
   name: envoy-gateway
 spec:
@@ -715,9 +715,9 @@ A public client — no usable secret, PKCE instead:
 
 ```yaml
 apiVersion: metapatrol.local/v1alpha1
-kind: ForgeOAuthApplication
+kind: OAuthApplication
 metadata:
-  name: platform-cli
+  name: forge-cli
 spec:
   redirectURIs:
     - http://127.0.0.1:8085/callback

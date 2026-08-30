@@ -23,7 +23,7 @@ webhooks:
 */}}
 {{- $group := "metapatrol.local" }}
 {{- $version := "v1alpha1" }}
-{{- $kinds := dict "platform" "platforms" "platformuser" "platformusers" "forgerepository" "forgerepositories" "teammember" "teammembers" }}
+{{- $kinds := dict "forgejo" "forgejos" "user" "users" "repository" "repositories" "membership" "memberships" }}
 {{- range $kind, $resource := $kinds }}
   - name: v{{ $kind }}.kb.io
     admissionReviewVersions: ["v1"]

@@ -9,4 +9,4 @@ grafana:
     # -- Annotation key used to specify the Grafana folder
     folderAnnotation: grafana_folder
     # -- Grafana folder name. Leave empty to use the default folder (no annotation set)
-    folder: "Platform"
+    folder: "Forgejo"

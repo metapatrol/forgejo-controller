@@ -67,7 +67,7 @@ Authentication is required: set --api-key or PLATFORM_API_KEY.`,
 // It is extracted into its own function to make it testable with a custom targetPath.
 func runUpdate(ctx context.Context, opts updateOptions, baseURL, apiKey string) error {
 	// 1. Version check — skip download if already up to date.
-	serverVersion, err := fetchPlatformServerVersion(ctx, baseURL, apiKey)
+	serverVersion, err := fetchForgejoServerVersion(ctx, baseURL, apiKey)
 	if err != nil {
 		return fmt.Errorf("check server version: %w", err)
 	}
@@ -76,13 +76,13 @@ func runUpdate(ctx context.Context, opts updateOptions, baseURL, apiKey string) 
 		return nil
 	}
 
-	// 2. Platform detection.
+	// 2. Forgejo detection.
 	goos := runtime.GOOS
 	goarch := runtime.GOARCH
 	platform := goos + "-" + goarch
 
 	// 3. Fetch manifest (expected checksum).
-	manifest, err := fetchPlatformUpdateManifest(ctx, baseURL, apiKey)
+	manifest, err := fetchForgejoUpdateManifest(ctx, baseURL, apiKey)
 	if err != nil {
 		return fmt.Errorf("fetch manifest: %w", err)
 	}
@@ -92,7 +92,7 @@ func runUpdate(ctx context.Context, opts updateOptions, baseURL, apiKey string) 
 	}
 
 	// 4. Determine target path.
-	targetPath, err := resolvePlatformTargetPath(opts.outputPath)
+	targetPath, err := resolveForgejoTargetPath(opts.outputPath)
 	if err != nil {
 		return err
 	}
@@ -107,7 +107,7 @@ func runUpdate(ctx context.Context, opts updateOptions, baseURL, apiKey string) 
 
 	hash := sha256.New()
 	dlStart := time.Now()
-	written, downloadErr := downloadPlatformBinary(ctx, baseURL, apiKey, platform, io.MultiWriter(tmp, hash))
+	written, downloadErr := downloadForgejoBinary(ctx, baseURL, apiKey, platform, io.MultiWriter(tmp, hash))
 	_ = tmp.Close()
 
 	if downloadErr != nil {
@@ -147,10 +147,10 @@ func runUpdate(ctx context.Context, opts updateOptions, baseURL, apiKey string) 
 	return nil
 }
 
-// resolvePlatformTargetPath returns the absolute target path for the binary.
+// resolveForgejoTargetPath returns the absolute target path for the binary.
 // If outputPath is non-empty, it is used directly.
 // Otherwise, os.Executable() is used (self-replace).
-func resolvePlatformTargetPath(outputPath string) (string, error) {
+func resolveForgejoTargetPath(outputPath string) (string, error) {
 	if outputPath != "" {
 		return outputPath, nil
 	}
@@ -165,8 +165,8 @@ func resolvePlatformTargetPath(outputPath string) (string, error) {
 	return exe, nil
 }
 
-// fetchPlatformServerVersion calls GET /info and returns the server's version string.
-func fetchPlatformServerVersion(ctx context.Context, baseURL, apiKey string) (string, error) {
+// fetchForgejoServerVersion calls GET /info and returns the server's version string.
+func fetchForgejoServerVersion(ctx context.Context, baseURL, apiKey string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/info", nil)
 	if err != nil {
 		return "", err
@@ -195,8 +195,8 @@ func fetchPlatformServerVersion(ctx context.Context, baseURL, apiKey string) (st
 	return info.Version, nil
 }
 
-// fetchPlatformUpdateManifest calls GET /update/manifest and returns the parsed manifest.
-func fetchPlatformUpdateManifest(ctx context.Context, baseURL, apiKey string) (*updateManifest, error) {
+// fetchForgejoUpdateManifest calls GET /update/manifest and returns the parsed manifest.
+func fetchForgejoUpdateManifest(ctx context.Context, baseURL, apiKey string) (*updateManifest, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/update/manifest", nil)
 	if err != nil {
 		return nil, err
@@ -220,8 +220,8 @@ func fetchPlatformUpdateManifest(ctx context.Context, baseURL, apiKey string) (*
 	return &m, nil
 }
 
-// downloadPlatformBinary streams GET /update/{platform} into dst and returns the byte count.
-func downloadPlatformBinary(ctx context.Context, baseURL, apiKey, platform string, dst io.Writer) (int64, error) {
+// downloadForgejoBinary streams GET /update/{platform} into dst and returns the byte count.
+func downloadForgejoBinary(ctx context.Context, baseURL, apiKey, platform string, dst io.Writer) (int64, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/update/"+platform, nil)
 	if err != nil {
 		return 0, err

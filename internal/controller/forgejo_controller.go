@@ -1,0 +1,167 @@
+package controller
+
+import (
+	"context"
+
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
+	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
+)
+
+const (
+	conditionTypeSynced = "Synced"
+	phaseReady          = "Ready"
+	phaseError          = "Error"
+	phaseWaiting        = "Waiting"
+)
+
+// ForgejoReconciler reconciles a Forgejo object.
+type ForgejoReconciler struct {
+	client.Client
+	Scheme  *runtime.Scheme
+	Clients *clients.Store
+}
+
+// +kubebuilder:rbac:groups=metapatrol.local,resources=forgejos,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=metapatrol.local,resources=forgejos/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=metapatrol.local,resources=forgejos/finalizers,verbs=update
+// +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
+
+func (r *ForgejoReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+	logger := log.FromContext(ctx)
+
+	var instance forgev1alpha1.Forgejo
+	if err := r.Get(ctx, req.NamespacedName, &instance); err != nil {
+		if apierrors.IsNotFound(err) {
+			return ctrl.Result{}, nil
+		}
+		return ctrl.Result{}, err
+	}
+
+	// Refresh shared adapter clients from current Forgejo spec.
+	if err := r.Clients.Refresh(ctx, r.Client, &instance); err != nil {
+		logger.Error(err, "failed to build adapter clients from Forgejo")
+		instance.Status.RetryCount++
+		instance.Status.LastError = err.Error()
+		if statusErr := r.setStatus(ctx, &instance, phaseError, err.Error()); statusErr != nil {
+			logger.Error(statusErr, "failed to update Forgejo status")
+		}
+		return ctrl.Result{RequeueAfter: requeueBackoff(instance.Status.RetryCount)}, nil
+	}
+
+	logger.Info("Forgejo clients refreshed", "name", instance.Name)
+
+	instance.Status.RetryCount = 0
+	instance.Status.LastError = ""
+	if err := r.setStatus(ctx, &instance, phaseReady, "Clients initialized successfully"); err != nil {
+		return ctrl.Result{}, err
+	}
+
+	var forgejoList forgev1alpha1.ForgejoList
+	if err := r.List(ctx, &forgejoList); err == nil {
+		operator.SetManagedObjects("Forgejo", len(forgejoList.Items))
+	}
+	return ctrl.Result{}, nil
+}
+
+func (r *ForgejoReconciler) setStatus(ctx context.Context, instance *forgev1alpha1.Forgejo, phase, message string) error {
+	now := metav1.Now()
+	instance.Status.Phase = phase
+	instance.Status.LastSyncedAt = &now
+
+	condition := metav1.Condition{
+		Type:               conditionTypeSynced,
+		ObservedGeneration: instance.Generation,
+		LastTransitionTime: now,
+	}
+	if phase == phaseReady {
+		condition.Status = metav1.ConditionTrue
+		condition.Reason = "ClientsReady"
+		condition.Message = message
+	} else {
+		condition.Status = metav1.ConditionFalse
+		condition.Reason = "ClientError"
+		condition.Message = message
+	}
+	meta.SetStatusCondition(&instance.Status.Conditions, condition)
+
+	var latest forgev1alpha1.Forgejo
+	if err := r.Get(ctx, client.ObjectKeyFromObject(instance), &latest); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	base := latest.DeepCopy()
+	latest.Status = instance.Status
+	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
+}
+
+// findForgejosForSecret maps a Secret to all Forgejo CRs that reference it.
+// It is used as a watch handler so that changes to referenced Secrets trigger
+// an immediate reconcile of the owning Forgejo.
+func (r *ForgejoReconciler) findForgejosForSecret(ctx context.Context, obj client.Object) []reconcile.Request {
+	logger := log.FromContext(ctx)
+
+	// Only react to secrets in the operator's own namespace.
+	if obj.GetNamespace() != clients.OperatorNamespace() {
+		return nil
+	}
+
+	var forgejoList forgev1alpha1.ForgejoList
+	if err := r.List(ctx, &forgejoList); err != nil {
+		logger.Error(err, "failed to list Forgejos for Secret watch")
+		return nil
+	}
+
+	secretName := obj.GetName()
+
+	var requests []reconcile.Request
+	for _, instance := range forgejoList.Items {
+		if referencesSecret(&instance, secretName) {
+			requests = append(requests, reconcile.Request{
+				NamespacedName: types.NamespacedName{Name: instance.Name},
+			})
+		}
+	}
+
+	return requests
+}
+
+// referencesSecret returns true if the Forgejo references the given secret name
+// in any of its secretRef fields.
+func referencesSecret(instance *forgev1alpha1.Forgejo, secretName string) bool {
+	var refs []corev1.SecretKeySelector
+	if instance.Spec.Forgejo.TokenSecretRef != nil {
+		refs = append(refs, *instance.Spec.Forgejo.TokenSecretRef)
+	}
+	if instance.Spec.Forgejo.CredentialsSecretRef != nil {
+		refs = append(refs, *instance.Spec.Forgejo.CredentialsSecretRef)
+	}
+	for _, ref := range refs {
+		if ref.Name == secretName {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *ForgejoReconciler) SetupWithManager(mgr ctrl.Manager) error {
+	return ctrl.NewControllerManagedBy(mgr).
+		For(&forgev1alpha1.Forgejo{}).
+		Watches(
+			&corev1.Secret{},
+			handler.EnqueueRequestsFromMapFunc(r.findForgejosForSecret),
+		).
+		Named("platform").
+		Complete(r)
+}

@@ -1,4 +1,4 @@
-// Package clients provides the shared adapter client built from the Platform CRD.
+// Package clients provides the shared adapter client built from the Forgejo CRD.
 package clients
 
 import (
@@ -10,11 +10,11 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 )
 
-// Store holds the shared adapter clients built from the Platform singleton.
+// Store holds the shared adapter clients built from the Forgejo singleton.
 // It is safe for concurrent use.
 type Store struct {
 	mu      sync.RWMutex
@@ -27,7 +27,7 @@ func NewStore() *Store {
 	return &Store{}
 }
 
-// Ready reports whether the store has been populated from a valid Platform.
+// Ready reports whether the store has been populated from a valid Forgejo.
 func (s *Store) Ready() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -40,7 +40,7 @@ func (s *Store) Forgejo() (forgejo.Client, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if !s.ready {
-		return nil, fmt.Errorf("platform not ready: clients not initialized")
+		return nil, fmt.Errorf("no Forgejo has reconciled yet: clients not initialized")
 	}
 	return s.forgejo, nil
 }
@@ -53,25 +53,25 @@ func (s *Store) SetForTest(fg forgejo.Client) {
 	s.ready = true
 }
 
-// Refresh rebuilds all adapter clients from the current Platform spec.
+// Refresh rebuilds all adapter clients from the current Forgejo spec.
 // It resolves token secrets from the operator's own namespace (OPERATOR_NAMESPACE env var).
-func (s *Store) Refresh(ctx context.Context, k8s client.Client, platform *platformv1alpha1.Platform) error {
+func (s *Store) Refresh(ctx context.Context, k8s client.Client, instance *forgev1alpha1.Forgejo) error {
 	ns := OperatorNamespace()
 
 	// Build Forgejo config — either token or basic auth.
 	forgejoCfg := forgejo.Config{
-		URL:      platform.Spec.Forgejo.URL,
-		Insecure: platform.Spec.Forgejo.Insecure,
+		URL:      instance.Spec.Forgejo.URL,
+		Insecure: instance.Spec.Forgejo.Insecure,
 	}
 	switch {
-	case platform.Spec.Forgejo.TokenSecretRef != nil:
-		token, err := resolveSecret(ctx, k8s, ns, *platform.Spec.Forgejo.TokenSecretRef)
+	case instance.Spec.Forgejo.TokenSecretRef != nil:
+		token, err := resolveSecret(ctx, k8s, ns, *instance.Spec.Forgejo.TokenSecretRef)
 		if err != nil {
 			return fmt.Errorf("resolving forgejo token: %w", err)
 		}
 		forgejoCfg.AdminToken = token
-	case platform.Spec.Forgejo.CredentialsSecretRef != nil:
-		creds, err := resolveCredentials(ctx, k8s, ns, *platform.Spec.Forgejo.CredentialsSecretRef)
+	case instance.Spec.Forgejo.CredentialsSecretRef != nil:
+		creds, err := resolveCredentials(ctx, k8s, ns, *instance.Spec.Forgejo.CredentialsSecretRef)
 		if err != nil {
 			return fmt.Errorf("resolving forgejo credentials: %w", err)
 		}

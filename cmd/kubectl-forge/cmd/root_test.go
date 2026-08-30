@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	platformv1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
@@ -68,13 +68,13 @@ func TestHelpRendersThePluginInvocation(t *testing.T) {
 func TestNewSchemeKnowsTheOperatorsCRDsAndCoreTypes(t *testing.T) {
 	s := newScheme()
 
-	require.True(t, s.Recognizes(schemeGV.WithKind("ForgeOAuthApplication")))
-	require.True(t, s.Recognizes(schemeGV.WithKind("PlatformUser")))
+	require.True(t, s.Recognizes(schemeGV.WithKind("OAuthApplication")))
+	require.True(t, s.Recognizes(schemeGV.WithKind("User")))
 	assert.True(t, s.Recognizes(corev1GV.WithKind("Secret")))
 }
 
 var (
-	schemeGV = platformv1alpha1.GroupVersion
+	schemeGV = forgev1alpha1.GroupVersion
 	corev1GV = corev1.SchemeGroupVersion
 )
 
@@ -83,13 +83,13 @@ var (
 func TestOperatorNamespaceFollowsTheOperatorsDeployment(t *testing.T) {
 	deployment := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
 		Name:      "forge-operator-forged",
-		Namespace: "platform-ops",
+		Namespace: "forgejo-ops",
 		Labels:    map[string]string{"app.kubernetes.io/name": operatorNamespaceLabel},
 	}}
 
 	o, c := newTestOptions(deployment)
 	o.namespace = ""
-	assert.Equal(t, "platform-ops", o.operatorNamespace(context.Background(), c))
+	assert.Equal(t, "forgejo-ops", o.operatorNamespace(context.Background(), c))
 }
 
 func TestOperatorNamespaceFallsBackToTheChartDefault(t *testing.T) {
@@ -101,7 +101,7 @@ func TestOperatorNamespaceFallsBackToTheChartDefault(t *testing.T) {
 func TestOperatorNamespaceHonoursTheFlag(t *testing.T) {
 	deployment := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
 		Name:      "forge-operator-forged",
-		Namespace: "platform-ops",
+		Namespace: "forgejo-ops",
 		Labels:    map[string]string{"app.kubernetes.io/name": operatorNamespaceLabel},
 	}}
 

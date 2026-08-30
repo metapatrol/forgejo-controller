@@ -74,14 +74,14 @@ func TestSetManagedObjects(t *testing.T) {
 	)
 	require.NoError(t, reg.Register(managedObjects))
 
-	managedObjects.WithLabelValues("ForgeOrganization").Set(float64(5))
+	managedObjects.WithLabelValues("Organization").Set(float64(5))
 
 	m := gatherGauge(t, reg, "test_managed_objects")
 	require.NotNil(t, m)
 	assert.Equal(t, float64(5), m.GetGauge().GetValue())
 
 	// Update the count and verify it changes.
-	managedObjects.WithLabelValues("ForgeOrganization").Set(float64(3))
+	managedObjects.WithLabelValues("Organization").Set(float64(3))
 
 	m2 := gatherGauge(t, reg, "test_managed_objects")
 	require.NotNil(t, m2)
@@ -100,7 +100,7 @@ func TestSetBuildInfo_NoError(t *testing.T) {
 // TestSetManagedObjects_NoError exercises the exported SetManagedObjects function.
 func TestSetManagedObjects_NoError(t *testing.T) {
 	assert.NotPanics(t, func() {
-		operator.SetManagedObjects("ForgeOrganization", 42)
-		operator.SetManagedObjects("ForgeOrganization", 0)
+		operator.SetManagedObjects("Organization", 42)
+		operator.SetManagedObjects("Organization", 0)
 	})
 }
