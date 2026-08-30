@@ -516,7 +516,7 @@ func adminUserCR(name string, admin *bool) *forgev1alpha1.User {
 }
 
 // Without spec.admin the operator must not even look at the flag — the field is
-// opt-in, like Repository.spec.actions.
+// opt-in, like Repository.spec.units.
 func TestUser_AdminUnsetIsNotManaged(t *testing.T) {
 	user := adminUserCR("alice", nil)
 	fakeClient := newUserFakeClient(user)

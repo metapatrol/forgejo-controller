@@ -58,26 +58,12 @@ spec:
           spec:
             description: RepositorySpec defines the desired state of a Forgejo repository.
             properties:
-              actions:
+              archived:
                 description: |-
-                  Actions controls the repository's Forgejo Actions unit. Omitting the field
-                  leaves the unit untouched, so repositories switched on by hand keep working;
-                  setting it makes the operator enforce the value.
-
-                  Forgejo answers 404 on a repository's Actions endpoints while the unit is
-                  disabled, so a ActionSecret or ActionVariable scoped to this
-                  repository needs this enabled first.
-                properties:
-                  enabled:
-                    default: true
-                    description: |-
-                      Enabled turns the Actions unit on or off. Setting it to false disables
-                      Actions for the repository — it does not merely stop managing the unit;
-                      omit spec.actions entirely for that.
-                    type: boolean
-                required:
-                - enabled
-                type: object
+                  Archived makes the repository read-only in Forgejo without deleting it —
+                  the step between "in use" and "gone" that deletionPolicy has no room for.
+                  Absent means untouched.
+                type: boolean
               autoInit:
                 description: AutoInit initializes the repository with a README on
                   creation.
@@ -138,6 +124,44 @@ spec:
                 required:
                 - name
                 type: object
+              merge:
+                description: Merge is how pull requests may be merged.
+                properties:
+                  allowFastForwardOnly:
+                    description: AllowFastForwardOnly permits a fast-forward-only
+                      merge.
+                    type: boolean
+                  allowMerge:
+                    description: AllowMerge permits a merge commit.
+                    type: boolean
+                  allowRebase:
+                    description: AllowRebase permits rebasing without a merge commit.
+                    type: boolean
+                  allowRebaseMerge:
+                    description: AllowRebaseMerge permits rebasing with a merge commit.
+                    type: boolean
+                  allowSquash:
+                    description: AllowSquash permits squashing.
+                    type: boolean
+                  defaultStyle:
+                    description: DefaultStyle is the merge style offered first.
+                    enum:
+                    - merge
+                    - rebase
+                    - rebase-merge
+                    - squash
+                    - fast-forward-only
+                    type: string
+                  deleteBranchAfterMerge:
+                    description: |-
+                      DeleteBranchAfterMerge deletes the source branch once a pull request is
+                      merged.
+                    type: boolean
+                  ignoreWhitespaceConflicts:
+                    description: IgnoreWhitespaceConflicts treats whitespace-only
+                      conflicts as resolvable.
+                    type: boolean
+                type: object
               ownerRef:
                 description: |-
                   OwnerRef identifies the owner of this repository — either a Organization or User.
@@ -165,6 +189,41 @@ spec:
                 items:
                   type: string
                 type: array
+              units:
+                description: Units toggles the repository's feature units, Actions
+                  among them.
+                properties:
+                  actions:
+                    description: |-
+                      Actions is the CI unit. Forgejo answers 404 on a repository's Actions
+                      endpoints while it is off, so a repository-scoped ActionSecret or
+                      ActionVariable needs this enabled first.
+                    type: boolean
+                  issues:
+                    description: Issues is the issue tracker.
+                    type: boolean
+                  packages:
+                    description: Packages is the package registry unit.
+                    type: boolean
+                  projects:
+                    description: Projects is the project board unit.
+                    type: boolean
+                  pullRequests:
+                    description: |-
+                      PullRequests is the pull request unit. Turning it off on a repository that
+                      has open pull requests hides them rather than closing them.
+                    type: boolean
+                  releases:
+                    description: Releases is the releases unit.
+                    type: boolean
+                  wiki:
+                    description: Wiki is the repository wiki.
+                    type: boolean
+                type: object
+              website:
+                description: Website is the repository's website link. Absent means
+                  untouched.
+                type: string
             required:
             - ownerRef
             type: object

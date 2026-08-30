@@ -116,14 +116,9 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
 	}
 
-	// spec.actions is opt-in: leaving it unset keeps the unit as it is in Forgejo.
-	var hasActions *bool
-	if repo.Spec.Actions != nil {
-		hasActions = &repo.Spec.Actions.Enabled
-	}
-
-	// Ensure the repository exists in Forgejo.
-	result, err := forgeClient.EnsureRepo(ctx, forgejoAdapter.RepoSpec{
+	// Every unit and merge setting is opt-in: leaving one unset keeps it as it is
+	// in Forgejo, which is what makes adoption non-destructive.
+	spec := forgejoAdapter.RepoSpec{
 		Owner:         ownerName,
 		Name:          repo.Name,
 		Description:   repo.Spec.Description,
@@ -132,8 +127,25 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		AutoInit:      repo.Spec.AutoInit,
 		Topics:        repo.Spec.Topics,
 		IsUserRepo:    isUserRepo,
-		HasActions:    hasActions,
-	})
+		Website:       repo.Spec.Website,
+		Archived:      repo.Spec.Archived,
+	}
+	if u := repo.Spec.Units; u != nil {
+		spec.HasActions, spec.HasIssues, spec.HasWiki = u.Actions, u.Issues, u.Wiki
+		spec.HasPullRequests, spec.HasProjects = u.PullRequests, u.Projects
+		spec.HasReleases, spec.HasPackages = u.Releases, u.Packages
+	}
+	if m := repo.Spec.Merge; m != nil {
+		spec.AllowMerge, spec.AllowRebase = m.AllowMerge, m.AllowRebase
+		spec.AllowRebaseMerge, spec.AllowSquash = m.AllowRebaseMerge, m.AllowSquash
+		spec.AllowFastForwardOnly = m.AllowFastForwardOnly
+		spec.DefaultMergeStyle = m.DefaultStyle
+		spec.DeleteBranchAfterMerge = m.DeleteBranchAfterMerge
+		spec.IgnoreWhitespaceConflicts = m.IgnoreWhitespaceConflicts
+	}
+
+	// Ensure the repository exists in Forgejo.
+	result, err := forgeClient.EnsureRepo(ctx, spec)
 	if err != nil {
 		logger.Error(err, "failed to ensure Repository", "repo", repo.Name, "org", ownerName)
 		repo.Status.RetryCount++

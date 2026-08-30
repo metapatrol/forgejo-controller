@@ -222,9 +222,30 @@ type RepoSpec struct {
 	IsUserRepo bool
 	AutoInit   bool
 	Topics     []string
-	// HasActions enforces the repository's Forgejo Actions unit. Nil leaves the
-	// unit as it is, which keeps repositories enabled by hand working.
-	HasActions *bool
+	// Website is the repository's link. Nil leaves it alone.
+	Website *string
+	// Archived makes the repository read-only. Nil leaves it alone.
+	Archived *bool
+
+	// Units. Nil leaves the unit as Forgejo has it, which is what keeps a
+	// repository enabled by hand working after adoption.
+	HasActions      *bool
+	HasIssues       *bool
+	HasWiki         *bool
+	HasPullRequests *bool
+	HasProjects     *bool
+	HasReleases     *bool
+	HasPackages     *bool
+
+	// Merge behaviour. Same nil rule.
+	AllowMerge                *bool
+	AllowRebase               *bool
+	AllowRebaseMerge          *bool
+	AllowSquash               *bool
+	AllowFastForwardOnly      *bool
+	DefaultMergeStyle         string
+	DeleteBranchAfterMerge    *bool
+	IgnoreWhitespaceConflicts *bool
 }
 
 // RepoResult holds the observed state after reconciliation.
@@ -402,9 +423,57 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 		edit.DefaultBranch = &spec.DefaultBranch
 		needsEdit = true
 	}
-	if spec.HasActions != nil && repo.HasActions != *spec.HasActions {
-		edit.HasActions = spec.HasActions
+	// Each of these is compared rather than sent unconditionally: Forgejo's edit
+	// replaces what it carries, and an unconditional send would fight anyone who
+	// set a unit by hand on a repository the manifest says nothing about.
+	type boolField struct {
+		want *bool
+		have bool
+		set  func(*bool)
+	}
+	for _, f := range []boolField{
+		{spec.HasActions, repo.HasActions, func(v *bool) { edit.HasActions = v }},
+		{spec.HasIssues, repo.HasIssues, func(v *bool) { edit.HasIssues = v }},
+		{spec.HasWiki, repo.HasWiki, func(v *bool) { edit.HasWiki = v }},
+		{spec.HasPullRequests, repo.HasPullRequests, func(v *bool) { edit.HasPullRequests = v }},
+		{spec.HasProjects, repo.HasProjects, func(v *bool) { edit.HasProjects = v }},
+		{spec.HasReleases, repo.HasReleases, func(v *bool) { edit.HasReleases = v }},
+		{spec.HasPackages, repo.HasPackages, func(v *bool) { edit.HasPackages = v }},
+		{spec.AllowMerge, repo.AllowMerge, func(v *bool) { edit.AllowMerge = v }},
+		{spec.AllowRebase, repo.AllowRebase, func(v *bool) { edit.AllowRebase = v }},
+		{spec.AllowRebaseMerge, repo.AllowRebaseMerge, func(v *bool) { edit.AllowRebaseMerge = v }},
+		{spec.AllowSquash, repo.AllowSquash, func(v *bool) { edit.AllowSquash = v }},
+		{spec.AllowFastForwardOnly, repo.AllowFastForwardOnlyMerge, func(v *bool) { edit.AllowFastForwardOnlyMerge = v }},
+		{spec.DeleteBranchAfterMerge, repo.DefaultDeleteBranchAfterMerge, func(v *bool) { edit.DefaultDeleteBranchAfterMerge = v }},
+		{spec.IgnoreWhitespaceConflicts, repo.IgnoreWhitespaceConflicts, func(v *bool) { edit.IgnoreWhitespaceConflicts = v }},
+	} {
+		if f.want != nil && f.have != *f.want {
+			f.set(f.want)
+			needsEdit = true
+		}
+	}
+	if spec.Website != nil && repo.Website != *spec.Website {
+		edit.Website = spec.Website
 		needsEdit = true
+	}
+	if spec.DefaultMergeStyle != "" && string(repo.DefaultMergeStyle) != spec.DefaultMergeStyle {
+		style := gitea.MergeStyle(spec.DefaultMergeStyle)
+		edit.DefaultMergeStyle = &style
+		needsEdit = true
+	}
+	// Archiving last and on its own: Forgejo rejects other edits on an archived
+	// repository, so a combined request would fail for everything else too.
+	if spec.Archived != nil && repo.Archived != *spec.Archived {
+		if _, _, err := g.inner.EditRepo(spec.Owner, spec.Name, gitea.EditRepoOption{Archived: spec.Archived}); err != nil {
+			return RepoResult{}, fmt.Errorf("setting archived=%t on %s/%s: %w", *spec.Archived, spec.Owner, spec.Name, err)
+		}
+		repo.Archived = *spec.Archived
+	}
+	if repo.Archived {
+		// Nothing else can be changed while archived, and saying so beats a 403
+		// from an edit nobody asked for.
+		return RepoResult{ID: repo.ID, HTMLURL: repo.HTMLURL, Exists: true,
+			ActionsEnabled: repo.HasActions, DefaultBranch: repo.DefaultBranch}, nil
 	}
 	if needsEdit {
 		updated, _, err := g.inner.EditRepo(spec.Owner, spec.Name, edit)

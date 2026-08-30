@@ -230,7 +230,11 @@ Creates a Forgejo repository under an organization or a user.
 | `spec.defaultBranch` | string | ❌ | Default branch (default: `main`) |
 | `spec.autoInit` | bool | ❌ | Initialize with README (default: `false`) |
 | `spec.topics` | []string | ❌ | Repository topics/labels |
-| `spec.actions.enabled` | bool | ❌ | Forgejo Actions unit (`has_actions`). Omit the whole `actions` block to leave the unit untouched |
+| `spec.units.actions` | *bool | ❌ | Forgejo Actions unit. Omit to leave it untouched |
+| `spec.units.issues` `.wiki` `.pullRequests` `.projects` `.releases` `.packages` | *bool | ❌ | The other feature units, same rule |
+| `spec.merge.*` | | ❌ | `allowMerge`, `allowRebase`, `allowRebaseMerge`, `allowSquash`, `allowFastForwardOnly`, `defaultStyle`, `deleteBranchAfterMerge`, `ignoreWhitespaceConflicts` |
+| `spec.website` | *string | ❌ | Repository link. Omit to leave untouched |
+| `spec.archived` | *bool | ❌ | Read-only in Forgejo without deleting. Nothing else can be edited while archived |
 | `spec.collaborators[].userRef` | string | ❌ | User CR name |
 | `spec.collaborators[].permission` | `read` / `write` / `admin` | ❌ | Access level |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete repo in Forgejo on CR deletion |
@@ -263,7 +267,7 @@ spec:
       permission: admin
 ```
 
-`spec.actions` is opt-in in both directions: omitting it leaves the unit as it is (so a
+`spec.units` is opt-in per unit: omitting one leaves it as it is (so a
 repository switched on by hand keeps working), while `enabled: false` actively turns Actions
 off. `status.actionsEnabled` always reports the observed state, managed or not.
 

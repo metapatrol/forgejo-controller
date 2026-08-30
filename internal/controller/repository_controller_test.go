@@ -11,6 +11,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
@@ -265,7 +266,7 @@ func TestRepositoryReconciler_ActionsEnabled(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "my-repo"},
 		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
 			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
-			Actions:  &forgev1alpha1.RepositoryActionsSpec{Enabled: true},
+			Units:    &forgev1alpha1.RepositoryUnits{Actions: ptr.To(true)},
 		},
 	}
 	fakeClient := newFakeClient(repo,
@@ -296,7 +297,7 @@ func TestRepositoryReconciler_ActionsDisabled(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "my-repo"},
 		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
 			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
-			Actions:  &forgev1alpha1.RepositoryActionsSpec{Enabled: false},
+			Units:    &forgev1alpha1.RepositoryUnits{Actions: ptr.To(false)},
 		},
 	}
 	fakeClient := newFakeClient(repo,
@@ -359,4 +360,46 @@ func TestRepositoryReportsADefaultBranchThatDidNotTake(t *testing.T) {
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, `spec.defaultBranch is "main"`)
 	assert.Contains(t, got.Status.LastError, `still uses "trunk"`)
+}
+
+// Every unit and merge setting is opt-in. A manifest that says nothing about the
+// wiki must not switch it off — that is what makes adopting a repository safe.
+func TestRepositoryLeavesUndeclaredUnitsAlone(t *testing.T) {
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: testNamespace, Name: "quiet", Finalizers: []string{forgeFinalizerName},
+		},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef: testForgejoRef(),
+			OwnerRef:   forgev1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
+			Units:      &forgev1alpha1.RepositoryUnits{Issues: ptr.To(false)},
+			Merge:      &forgev1alpha1.RepositoryMerge{AllowSquash: ptr.To(true), DefaultStyle: "squash"},
+		},
+	}
+	org := &forgev1alpha1.Organization{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
+		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
+	}
+	c := newOperatorFakeClient(repo, org)
+	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
+		EnsureRepoResult: forgejoAdapter.RepoResult{ID: 1, Exists: true},
+	}}
+	store := clients.NewStore()
+	store.SetForTest(testForgejoKey, fg)
+	r := &RepositoryReconciler{Client: c, Scheme: c.Scheme(), Clients: store}
+
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "quiet"}})
+	require.NoError(t, err)
+
+	got := fg.Called.EnsureRepoSpec
+	require.NotNil(t, got.HasIssues)
+	assert.False(t, *got.HasIssues, "what the manifest declares is passed on")
+	assert.Nil(t, got.HasWiki, "what it does not declare stays nil, and nil means untouched")
+	assert.Nil(t, got.HasActions)
+	require.NotNil(t, got.AllowSquash)
+	assert.True(t, *got.AllowSquash)
+	assert.Equal(t, "squash", got.DefaultMergeStyle)
+	assert.Nil(t, got.AllowMerge, "an undeclared merge style is not turned off")
+	assert.Nil(t, got.Archived)
 }

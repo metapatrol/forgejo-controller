@@ -37,15 +37,23 @@ type RepositorySpec struct {
 	// +optional
 	Topics []string `json:"topics,omitempty"`
 
-	// Actions controls the repository's Forgejo Actions unit. Omitting the field
-	// leaves the unit untouched, so repositories switched on by hand keep working;
-	// setting it makes the operator enforce the value.
-	//
-	// Forgejo answers 404 on a repository's Actions endpoints while the unit is
-	// disabled, so a ActionSecret or ActionVariable scoped to this
-	// repository needs this enabled first.
+	// Units toggles the repository's feature units, Actions among them.
 	// +optional
-	Actions *RepositoryActionsSpec `json:"actions,omitempty"`
+	Units *RepositoryUnits `json:"units,omitempty"`
+
+	// Merge is how pull requests may be merged.
+	// +optional
+	Merge *RepositoryMerge `json:"merge,omitempty"`
+
+	// Website is the repository's website link. Absent means untouched.
+	// +optional
+	Website *string `json:"website,omitempty"`
+
+	// Archived makes the repository read-only in Forgejo without deleting it —
+	// the step between "in use" and "gone" that deletionPolicy has no room for.
+	// Absent means untouched.
+	// +optional
+	Archived *bool `json:"archived,omitempty"`
 
 	// Collaborators defines users with direct access to this repository.
 	// Each entry references a User by name and grants a permission level.
@@ -80,13 +88,83 @@ type OwnerRef struct {
 	Kind string `json:"kind,omitempty"`
 }
 
-// RepositoryActionsSpec configures the repository's Forgejo Actions unit.
-type RepositoryActionsSpec struct {
-	// Enabled turns the Actions unit on or off. Setting it to false disables
-	// Actions for the repository — it does not merely stop managing the unit;
-	// omit spec.actions entirely for that.
-	// +kubebuilder:default=true
-	Enabled bool `json:"enabled"`
+// RepositoryUnits toggles the repository's feature units.
+//
+// Every field follows the same rule: a nil pointer leaves the unit as Forgejo
+// has it, which is what lets a repository be adopted without its wiki or issues
+// being switched off by a manifest that never mentioned them. Setting one makes
+// the operator enforce it.
+type RepositoryUnits struct {
+	// Actions is the CI unit. Forgejo answers 404 on a repository's Actions
+	// endpoints while it is off, so a repository-scoped ActionSecret or
+	// ActionVariable needs this enabled first.
+	// +optional
+	Actions *bool `json:"actions,omitempty"`
+
+	// Issues is the issue tracker.
+	// +optional
+	Issues *bool `json:"issues,omitempty"`
+
+	// Wiki is the repository wiki.
+	// +optional
+	Wiki *bool `json:"wiki,omitempty"`
+
+	// PullRequests is the pull request unit. Turning it off on a repository that
+	// has open pull requests hides them rather than closing them.
+	// +optional
+	PullRequests *bool `json:"pullRequests,omitempty"`
+
+	// Projects is the project board unit.
+	// +optional
+	Projects *bool `json:"projects,omitempty"`
+
+	// Releases is the releases unit.
+	// +optional
+	Releases *bool `json:"releases,omitempty"`
+
+	// Packages is the package registry unit.
+	// +optional
+	Packages *bool `json:"packages,omitempty"`
+}
+
+// RepositoryMerge is how pull requests may be merged.
+//
+// These are the settings a team standardises across every repository and
+// otherwise sets by hand in each one. Same nil rule as the units.
+type RepositoryMerge struct {
+	// AllowMerge permits a merge commit.
+	// +optional
+	AllowMerge *bool `json:"allowMerge,omitempty"`
+
+	// AllowRebase permits rebasing without a merge commit.
+	// +optional
+	AllowRebase *bool `json:"allowRebase,omitempty"`
+
+	// AllowRebaseMerge permits rebasing with a merge commit.
+	// +optional
+	AllowRebaseMerge *bool `json:"allowRebaseMerge,omitempty"`
+
+	// AllowSquash permits squashing.
+	// +optional
+	AllowSquash *bool `json:"allowSquash,omitempty"`
+
+	// AllowFastForwardOnly permits a fast-forward-only merge.
+	// +optional
+	AllowFastForwardOnly *bool `json:"allowFastForwardOnly,omitempty"`
+
+	// DefaultStyle is the merge style offered first.
+	// +optional
+	// +kubebuilder:validation:Enum=merge;rebase;rebase-merge;squash;fast-forward-only
+	DefaultStyle string `json:"defaultStyle,omitempty"`
+
+	// DeleteBranchAfterMerge deletes the source branch once a pull request is
+	// merged.
+	// +optional
+	DeleteBranchAfterMerge *bool `json:"deleteBranchAfterMerge,omitempty"`
+
+	// IgnoreWhitespaceConflicts treats whitespace-only conflicts as resolvable.
+	// +optional
+	IgnoreWhitespaceConflicts *bool `json:"ignoreWhitespaceConflicts,omitempty"`
 }
 
 // RepositoryStatus defines the observed state of Repository.
