@@ -6,8 +6,8 @@ Kubernetes operator for managing Forgejo forge resources.
 
 | Field | Value |
 |---|---|
-| Version | `0.4.1` |
-| App Version | `0.4.1` |
+| Version | `0.4.2` |
+| App Version | `0.4.2` |
 | Type | `application` |
 
 ## Values

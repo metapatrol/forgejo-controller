@@ -6,8 +6,8 @@ Grafana dashboard for the forge-operator (deployed as a ConfigMap for the Grafan
 
 | Field | Value |
 |---|---|
-| Version | `0.4.1` |
-| App Version | `0.4.1` |
+| Version | `0.4.2` |
+| App Version | `0.4.2` |
 | Type | `application` |
 
 ## Usage

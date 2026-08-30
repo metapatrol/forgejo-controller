@@ -1,3 +1,10 @@
+## [0.4.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.4.1...v0.4.2) (2026-08-30)
+
+
+### Bug Fixes
+
+* wake the resources bound to a Forgejo when it changes ([347b393](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/347b3934c9ffadf878e4a99ebedac73a17e16c4f))
+
 ## [0.4.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.4.0...v0.4.1) (2026-08-30)
 
 
