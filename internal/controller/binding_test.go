@@ -10,6 +10,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
@@ -305,4 +306,25 @@ func TestAttachedCountsEveryKindBoundToTheInstance(t *testing.T) {
 	n, err := countAttached(context.Background(), c, types.NamespacedName{Namespace: testNamespace, Name: "default"})
 	require.NoError(t, err)
 	assert.Equal(t, 3, n, "one Organization, one User, one Repository — not the Organization on the other instance")
+}
+
+// The instance has to hear about a resource appearing, or status.attached is a
+// number that was true once.
+func TestANewResourceWakesItsInstance(t *testing.T) {
+	c := newOperatorFakeClient(testForgejo())
+	r := &ForgejoReconciler{Client: c, Scheme: c.Scheme(), Clients: clients.NewStore()}
+
+	bound := orgIn("games", "a", &forgev1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace})
+	reqs := r.forgejoOf(context.Background(), bound)
+	require.Len(t, reqs, 1)
+	assert.Equal(t, testNamespace, reqs[0].Namespace)
+
+	// One that has not bound yet could belong to any instance, so all are woken.
+	reqs = r.forgejoOf(context.Background(), orgIn("games", "b", nil))
+	assert.Len(t, reqs, 1, "there is one instance in this fixture")
+
+	// A status write does not change how many resources are attached.
+	assert.False(t, attachmentChanged().Update(event.UpdateEvent{}), "updates are ignored")
+	assert.True(t, attachmentChanged().Create(event.CreateEvent{}))
+	assert.True(t, attachmentChanged().Delete(event.DeleteEvent{}))
 }

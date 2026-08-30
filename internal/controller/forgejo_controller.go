@@ -15,6 +15,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
@@ -206,6 +207,56 @@ func (r *ForgejoReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			handler.EnqueueRequestsFromMapFunc(r.otherForgejos),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
+		// status.attached has to be right when someone reads it before deleting an
+		// instance, so attachment changes wake the Forgejo. Create and delete
+		// only: a status write on a bound resource does not change how many
+		// there are, and there is one of those per reconcile of every resource
+		// in the cluster.
+		Watches(
+			&forgev1alpha1.User{},
+			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
+			builder.WithPredicates(attachmentChanged()),
+		).
+		Watches(
+			&forgev1alpha1.Organization{},
+			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
+			builder.WithPredicates(attachmentChanged()),
+		).
+		Watches(
+			&forgev1alpha1.Team{},
+			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
+			builder.WithPredicates(attachmentChanged()),
+		).
+		Watches(
+			&forgev1alpha1.Membership{},
+			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
+			builder.WithPredicates(attachmentChanged()),
+		).
+		Watches(
+			&forgev1alpha1.Repository{},
+			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
+			builder.WithPredicates(attachmentChanged()),
+		).
+		Watches(
+			&forgev1alpha1.Webhook{},
+			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
+			builder.WithPredicates(attachmentChanged()),
+		).
+		Watches(
+			&forgev1alpha1.ActionSecret{},
+			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
+			builder.WithPredicates(attachmentChanged()),
+		).
+		Watches(
+			&forgev1alpha1.ActionVariable{},
+			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
+			builder.WithPredicates(attachmentChanged()),
+		).
+		Watches(
+			&forgev1alpha1.OAuthApplication{},
+			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
+			builder.WithPredicates(attachmentChanged()),
+		).
 		Named("forgejo").
 		Complete(r)
 }
@@ -289,4 +340,46 @@ func countAttached(ctx context.Context, c client.Client, key types.NamespacedNam
 		}
 	}
 	return total, nil
+}
+
+// attachmentChanged fires when a resource appears or disappears, which is when
+// the number bound to an instance changes. Updates are ignored: the binding is
+// recorded once and refused thereafter, so an update cannot move a resource from
+// one instance to another.
+func attachmentChanged() predicate.Predicate {
+	return predicate.Funcs{
+		CreateFunc:  func(event.CreateEvent) bool { return true },
+		DeleteFunc:  func(event.DeleteEvent) bool { return true },
+		UpdateFunc:  func(event.UpdateEvent) bool { return false },
+		GenericFunc: func(event.GenericEvent) bool { return false },
+	}
+}
+
+// forgejoOf enqueues the instance a resource is bound to. A resource that has
+// not recorded a binding yet could belong to any of them, so all are woken —
+// there are few, and this only fires on create and delete.
+func (r *ForgejoReconciler) forgejoOf(ctx context.Context, obj client.Object) []reconcile.Request {
+	b, ok := obj.(bound)
+	if !ok {
+		return nil
+	}
+	ref := b.GetStatusForgejoRef()
+	if ref == nil {
+		ref = b.GetForgejoRef()
+	}
+	if ref == nil {
+		var list forgev1alpha1.ForgejoList
+		if err := r.List(ctx, &list); err != nil {
+			return nil
+		}
+		out := make([]reconcile.Request, 0, len(list.Items))
+		for i := range list.Items {
+			out = append(out, reconcile.Request{NamespacedName: types.NamespacedName{
+				Namespace: list.Items[i].Namespace, Name: list.Items[i].Name}})
+		}
+		return out
+	}
+	resolved := ref.ResolveIn(obj.GetNamespace())
+	return []reconcile.Request{{NamespacedName: types.NamespacedName{
+		Namespace: resolved.Namespace, Name: resolved.Name}}}
 }
