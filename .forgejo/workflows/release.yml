@@ -110,6 +110,13 @@ jobs:
           set -eu
           REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
           COMMIT=$(echo "$COMMIT_SHA" | cut -c1-7)
+          # The release commit's own twelve-character tag. A HelmRelease reading
+          # the chart from Git with reconcileStrategy: Revision derives the image
+          # tag from the chart version's build metadata, which on this commit is
+          # this SHA — and main.yml deliberately skips release commits, so this
+          # is the only job that can publish it. Without it the cluster asks for
+          # an image that will never exist and stays on the previous one.
+          SHORT_SHA=$(echo "$COMMIT_SHA" | cut -c1-12)
           VERSION="${TAG#v}"
           BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           podman --storage-driver=vfs build --tls-verify=false \
@@ -117,10 +124,12 @@ jobs:
             --build-arg COMMIT="$COMMIT" \
             --build-arg BUILT_AT="$BUILD_TIME" \
             -t "$REGISTRY/images/platform/forge-operator:$VERSION" \
+            -t "$REGISTRY/images/platform/forge-operator:$SHORT_SHA" \
             -t "$REGISTRY/images/platform/forge-operator:latest" \
             -f Dockerfile .
           podman login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
           podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forge-operator:$VERSION"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forge-operator:$SHORT_SHA"
           podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forge-operator:latest"
 
   notes:

@@ -199,3 +199,21 @@ because nothing is responsible for them:
   `ownerReferences`, so garbage collection never sees them. See
   [Ownership and cleanup](./namespaced-resource-model.md#ownership-and-cleanup) —
   the new operator should not repeat this.
+
+## Keeping the chart and the binary together
+
+A HelmRelease that reads the chart from a GitRepository with
+`reconcileStrategy: Revision` upgrades on every commit, so the image has to move
+with it. The chart derives the tag from the chart version — `0.6.0` from a
+released chart, the twelve-character commit from a Git source — and two jobs
+publish under that name:
+
+- `main.yml` tags every ordinary commit's image with its short SHA.
+- `release.yml` does the same for the release commit, which `main.yml` skips by
+  design. Without that the cluster asks for an image nobody will ever build and
+  quietly stays on the previous one.
+
+Both halves have to move together. If either stops publishing the short tag, the
+symptom is not an error — it is a Deployment in ImagePullBackOff behind a pod
+that is still serving, which reads as healthy from every angle except the version
+in the logs.
