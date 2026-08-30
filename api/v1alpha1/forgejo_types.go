@@ -24,6 +24,25 @@ type ForgejoSpec struct {
 	// Insecure skips TLS verification. Only for internal CAs.
 	// +optional
 	Insecure bool `json:"insecure,omitempty"`
+
+	// AllowedFrom restricts which namespaces may bind to this instance.
+	// Absent means every namespace may.
+	// +optional
+	AllowedFrom *AllowedFrom `json:"allowedFrom,omitempty"`
+}
+
+// AllowedFrom restricts which namespaces may bind to a Forgejo.
+//
+// Absent means open, which deliberately inverts the Gateway API's default of
+// permitting only the Gateway's own namespace. The assumption being encoded is
+// that whoever administers the cluster also administers the forge — true for a
+// self-hosted instance, and false the moment it is not. Anyone tightening this
+// is changing that assumption, not just a default.
+type AllowedFrom struct {
+	// NamespaceSelector selects the namespaces allowed to bind. An empty
+	// selector matches every namespace; leaving the field out does the same.
+	// +optional
+	NamespaceSelector *metav1.LabelSelector `json:"namespaceSelector,omitempty"`
 }
 
 // ForgejoStatus defines the observed state of Forgejo.

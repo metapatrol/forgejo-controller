@@ -62,10 +62,16 @@ func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		return r.handleActionVariableDeletion(ctx, &fav)
 	}
 
-	forgeClient, err := r.Clients.Forgejo(boundTo(fav.Spec.ForgejoRef, fav.Namespace))
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, fav.Spec.ForgejoRef, fav.Namespace)
 	if err != nil {
-		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
-		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		if forgejoNotReady(err) {
+			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
+			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		}
+		// What is left is configuration: the instance does not exist, or this
+		// namespace may not bind to it. Requeuing quietly would leave that
+		// invisible in `kubectl get`.
+		return r.failActionVariable(ctx, &fav, fmt.Sprintf("resolving the bound Forgejo: %v", err))
 	}
 
 	if !controllerutil.ContainsFinalizer(&fav, forgeActionVariableFinalizer) {
@@ -181,7 +187,7 @@ func (r *ActionVariableReconciler) handleActionVariableDeletion(
 	}
 
 	if fav.Spec.DeletionPolicy != forgev1alpha1.DeletionPolicyRetain && len(fav.Status.SyncedScopes) > 0 {
-		forgeClient, err := r.Clients.Forgejo(boundTo(fav.Spec.ForgejoRef, fav.Namespace))
+		forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, fav.Spec.ForgejoRef, fav.Namespace)
 		if err != nil {
 			logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",
 				"name", fav.Name)

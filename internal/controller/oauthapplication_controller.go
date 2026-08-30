@@ -79,10 +79,16 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return r.handleOAuthApplicationDeletion(ctx, &app)
 	}
 
-	forgeClient, err := r.Clients.Forgejo(boundTo(app.Spec.ForgejoRef, app.Namespace))
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, app.Spec.ForgejoRef, app.Namespace)
 	if err != nil {
-		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
-		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		if forgejoNotReady(err) {
+			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
+			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		}
+		// What is left is configuration: the instance does not exist, or this
+		// namespace may not bind to it. Requeuing quietly would leave that
+		// invisible in `kubectl get`.
+		return r.failOAuthApplication(ctx, &app, fmt.Sprintf("resolving the bound Forgejo: %v", err))
 	}
 
 	if !controllerutil.ContainsFinalizer(&app, forgeOAuthApplicationFinalizer) {
@@ -241,7 +247,7 @@ func (r *OAuthApplicationReconciler) handleOAuthApplicationDeletion(
 	// readable as well — dropping the Secret would strand a working client.
 	if app.Spec.DeletionPolicy != forgev1alpha1.DeletionPolicyRetain {
 		if app.Status.ApplicationID != 0 {
-			forgeClient, err := r.Clients.Forgejo(boundTo(app.Spec.ForgejoRef, app.Namespace))
+			forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, app.Spec.ForgejoRef, app.Namespace)
 			if err != nil {
 				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",
 					"name", app.Name)

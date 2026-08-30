@@ -83,10 +83,16 @@ func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{RequeueAfter: requeueBackoff(member.Status.RetryCount)}, nil
 	}
 
-	forgeClient, err := r.Clients.Forgejo(boundTo(member.Spec.ForgejoRef, member.Namespace))
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, member.Spec.ForgejoRef, member.Namespace)
 	if err != nil {
-		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
-		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		if forgejoNotReady(err) {
+			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
+			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		}
+		// What is left is configuration: the instance does not exist, or this
+		// namespace may not bind to it. Requeuing quietly would leave that
+		// invisible in `kubectl get`.
+		return r.fail(ctx, &member, fmt.Sprintf("resolving the bound Forgejo: %v", err))
 	}
 
 	username := user.Spec.Username
@@ -169,7 +175,7 @@ func (r *MembershipReconciler) handleMemberDeletion(ctx context.Context, member 
 			}
 
 			if username != "" {
-				fc, err := r.Clients.Forgejo(boundTo(member.Spec.ForgejoRef, member.Namespace))
+				fc, err := forgeClientFor(ctx, r.Client, r.Clients, member.Spec.ForgejoRef, member.Namespace)
 				if err == nil {
 					if rmErr := fc.RemoveMembershipship(ctx, member.Spec.OrganizationRef, member.Spec.Team, username); rmErr != nil {
 						logger.Error(rmErr, "failed to remove Forgejo team membership, continuing with finalizer removal",

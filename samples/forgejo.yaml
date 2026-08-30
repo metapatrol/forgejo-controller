@@ -12,3 +12,10 @@ spec:
   # tokenSecretRef:
   #   name: forgejo-admin-token
   #   key: token
+  # Which namespaces may bind to this instance. Absent means every namespace may
+  # — the assumption being that whoever administers the cluster also administers
+  # the forge. The instance's own namespace is always allowed.
+  # allowedFrom:
+  #   namespaceSelector:
+  #     matchLabels:
+  #       forge.metapatrol.com/attach: "true"

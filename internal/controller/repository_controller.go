@@ -58,10 +58,20 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	forgeClient, err := r.Clients.Forgejo(boundTo(repo.Spec.ForgejoRef, repo.Namespace))
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, repo.Spec.ForgejoRef, repo.Namespace)
 	if err != nil {
-		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
-		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		if forgejoNotReady(err) {
+			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
+			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		}
+		// What is left is configuration: the instance does not exist, or this
+		// namespace may not bind to it. Requeuing quietly would leave that
+		// invisible in `kubectl get`.
+		repo.Status.RetryCount++
+		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("resolving the bound Forgejo: %v", err), 0, ""); statusErr != nil {
+			logger.Error(statusErr, "failed to update Repository status")
+		}
+		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
 	}
 
 	// Resolve ownerRef to the Forgejo username/org name
@@ -150,7 +160,7 @@ func (r *RepositoryReconciler) handleRepoDeletion(ctx context.Context, repo *for
 
 	if controllerutil.ContainsFinalizer(repo, forgeFinalizerName) {
 		if repo.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
-			fc, err := r.Clients.Forgejo(boundTo(repo.Spec.ForgejoRef, repo.Namespace))
+			fc, err := forgeClientFor(ctx, r.Client, r.Clients, repo.Spec.ForgejoRef, repo.Namespace)
 			if err == nil {
 				if delErr := fc.DeleteRepo(ctx, repo.Spec.OwnerRef.Name, repo.Name); delErr != nil {
 					logger.Error(delErr, "failed to delete Forgejo repository, continuing with finalizer removal", "repo", repo.Name, "org", repo.Spec.OwnerRef.Name)

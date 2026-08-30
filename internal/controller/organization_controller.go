@@ -59,10 +59,20 @@ func (r *OrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	forgeClient, err := r.Clients.Forgejo(boundTo(org.Spec.ForgejoRef, org.Namespace))
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, org.Spec.ForgejoRef, org.Namespace)
 	if err != nil {
-		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
-		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		if forgejoNotReady(err) {
+			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
+			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		}
+		// What is left is configuration: the instance does not exist, or this
+		// namespace may not bind to it. Requeuing quietly would leave that
+		// invisible in `kubectl get`.
+		org.Status.RetryCount++
+		if statusErr := r.setOrgStatus(ctx, &org, phaseError, fmt.Sprintf("resolving the bound Forgejo: %v", err)); statusErr != nil {
+			logger.Error(statusErr, "failed to update Organization status")
+		}
+		return ctrl.Result{RequeueAfter: requeueBackoff(org.Status.RetryCount)}, nil
 	}
 
 	spec := forgejoAdapter.OrgSpec{
@@ -101,7 +111,7 @@ func (r *OrganizationReconciler) handleOrgDeletion(ctx context.Context, org *for
 
 	if controllerutil.ContainsFinalizer(org, forgeFinalizerName) {
 		if org.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
-			fc, err := r.Clients.Forgejo(boundTo(org.Spec.ForgejoRef, org.Namespace))
+			fc, err := forgeClientFor(ctx, r.Client, r.Clients, org.Spec.ForgejoRef, org.Namespace)
 			if err == nil {
 				if delErr := fc.DeleteOrg(ctx, org.Name); delErr != nil {
 					logger.Error(delErr, "failed to delete Forgejo organization, continuing with finalizer removal", "org", org.Name)

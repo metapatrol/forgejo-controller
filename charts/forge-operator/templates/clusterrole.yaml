@@ -46,13 +46,17 @@ rules:
       - actionvariables/finalizers
       - oauthapplications/finalizers
     verbs: ["update"]
-  # Secrets (for token resolution + CI secret sync)
+  # Secrets (token resolution, generated credentials, Actions secret values)
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get", "list", "watch", "create", "update", "delete"]
   # ConfigMaps (for Actions variable values)
   - apiGroups: [""]
     resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
+  # Namespaces, to evaluate a Forgejo's spec.allowedFrom selector
+  - apiGroups: [""]
+    resources: ["namespaces"]
     verbs: ["get", "list", "watch"]
   # Events
   - apiGroups: [""]

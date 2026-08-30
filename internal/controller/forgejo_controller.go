@@ -38,6 +38,8 @@ type ForgejoReconciler struct {
 // +kubebuilder:rbac:groups=forge.metapatrol.com,resources=forgejos/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=forge.metapatrol.com,resources=forgejos/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
+// Namespaces are read to evaluate a Forgejo's spec.allowedFrom selector.
+// +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
 
 func (r *ForgejoReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)

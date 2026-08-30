@@ -60,10 +60,20 @@ func (r *TeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	forgeClient, err := r.Clients.Forgejo(boundTo(team.Spec.ForgejoRef, team.Namespace))
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, team.Spec.ForgejoRef, team.Namespace)
 	if err != nil {
-		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
-		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		if forgejoNotReady(err) {
+			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
+			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		}
+		// What is left is configuration: the instance does not exist, or this
+		// namespace may not bind to it. Requeuing quietly would leave that
+		// invisible in `kubectl get`.
+		team.Status.RetryCount++
+		if statusErr := r.setTeamStatus(ctx, &team, phaseError, fmt.Sprintf("resolving the bound Forgejo: %v", err)); statusErr != nil {
+			logger.Error(statusErr, "failed to update Team status")
+		}
+		return ctrl.Result{RequeueAfter: requeueBackoff(team.Status.RetryCount)}, nil
 	}
 
 	teamName := team.TeamName()
@@ -100,7 +110,7 @@ func (r *TeamReconciler) handleTeamDeletion(ctx context.Context, team *forgev1al
 
 	if controllerutil.ContainsFinalizer(team, forgeFinalizerName) {
 		if team.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
-			fc, err := r.Clients.Forgejo(boundTo(team.Spec.ForgejoRef, team.Namespace))
+			fc, err := forgeClientFor(ctx, r.Client, r.Clients, team.Spec.ForgejoRef, team.Namespace)
 			if err == nil {
 				if delErr := fc.DeleteTeam(ctx, team.Spec.OrganizationRef, team.TeamName()); delErr != nil {
 					logger.Error(delErr, "failed to delete Forgejo team, continuing with finalizer removal", "team", team.TeamName(), "org", team.Spec.OrganizationRef)

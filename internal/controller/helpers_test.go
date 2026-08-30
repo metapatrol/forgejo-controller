@@ -29,11 +29,34 @@ func testForgejoRef() forgev1alpha1.ForgejoRef {
 
 // newOperatorFakeClient builds an API client that knows the operator's CRDs and
 // serves their status subresource, as the real one does.
+//
+// It seeds the Forgejo every fixture binds to unless the caller brought its own.
+// Resolving a binding reads that resource — it is where spec.allowedFrom lives —
+// so a client without one answers NotFound for every reconcile.
 func newOperatorFakeClient(objs ...client.Object) client.Client {
 	scheme := runtime.NewScheme()
 	_ = forgev1alpha1.AddToScheme(scheme)
 	_ = clientgoscheme.AddToScheme(scheme)
+
+	hasForgejo := false
+	for _, o := range objs {
+		if _, ok := o.(*forgev1alpha1.Forgejo); ok {
+			hasForgejo = true
+			break
+		}
+	}
+	if !hasForgejo && !skipForgejoSeed {
+		objs = append(objs, testForgejo())
+	}
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).WithStatusSubresource(objs...).Build()
+}
+
+// testForgejo is the instance testForgejoRef points at.
+func testForgejo() *forgev1alpha1.Forgejo {
+	return &forgev1alpha1.Forgejo{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "default"},
+		Spec:       forgev1alpha1.ForgejoSpec{URL: "https://forgejo.example.com"},
+	}
 }
 
 // testSecret builds a Kubernetes Secret in testNamespace, the shape
@@ -43,4 +66,16 @@ func testSecret(name, key, value string) *corev1.Secret {
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
 		Data:       map[string][]byte{key: []byte(value)},
 	}
+}
+
+// skipForgejoSeed suppresses the seeded Forgejo for the one test that asserts
+// what happens without it. Set it through withoutForgejo, never directly.
+var skipForgejoSeed bool
+
+// withoutForgejo runs fn against a fake client that has no Forgejo, which is how
+// a resource pointing at an instance that does not exist behaves.
+func withoutForgejo(fn func()) {
+	skipForgejoSeed = true
+	defer func() { skipForgejoSeed = false }()
+	fn()
 }

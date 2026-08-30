@@ -144,7 +144,9 @@ to is the first thing anyone debugging will want to see.
 ## allowedFrom
 
 `Forgejo` declares which namespaces may bind to it. **Absent means open** — any
-namespace may bind.
+namespace may bind. Implemented; the instance's own namespace is always allowed,
+because someone who can edit the Forgejo can point it anywhere and locking out
+the resources beside it protects nothing.
 
 ```yaml
 spec:
@@ -159,8 +161,10 @@ cluster admin and the forge admin are the same person, which is true for a
 self-hosted instance and false the moment it is not. Anyone tightening this is
 changing that assumption, not just a default.
 
-`status.attached` reports how many objects are bound, the way a `Gateway` reports
-`attachedRoutes`.
+`status.attached`, reporting how many objects are bound the way a `Gateway`
+reports `attachedRoutes`, is not built yet: it needs a pass over all nine kinds
+on every Forgejo reconcile, and is worth doing with the claim index rather than
+without it.
 
 ## Claims
 

@@ -305,7 +305,8 @@ func TestOAuthApplication_RetainKeepsApplicationAndSecret(t *testing.T) {
 func TestOAuthApplication_RequeuesWhenForgejoMissing(t *testing.T) {
 	app := oauthAppCR("grafana", "https://grafana.example.com/login/generic_oauth")
 	fg := &mocks.ForgejoMock{}
-	r := newOAuthAppReconciler(fg, app) // no Forgejo CR
+	var r *OAuthApplicationReconciler
+	withoutForgejo(func() { r = newOAuthAppReconciler(fg, app) })
 
 	res := reconcileOAuthApp(t, r, app.Name)
 	assert.Equal(t, requeueBackoff(1), res.RequeueAfter)

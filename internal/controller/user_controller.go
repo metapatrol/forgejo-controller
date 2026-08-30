@@ -64,10 +64,16 @@ func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	forgeClient, err := r.Clients.Forgejo(boundTo(user.Spec.ForgejoRef, user.Namespace))
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, user.Spec.ForgejoRef, user.Namespace)
 	if err != nil {
-		logger.Info("Forgejo client not ready, requeuing", "reason", err.Error())
-		return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		if forgejoNotReady(err) {
+			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
+			return ctrl.Result{RequeueAfter: requeueNotReady}, nil
+		}
+		// What is left is configuration: the instance does not exist, or this
+		// namespace may not bind to it. Requeuing quietly would leave that
+		// invisible in `kubectl get`.
+		return r.fail(ctx, &user, fmt.Sprintf("resolving the bound Forgejo: %v", err))
 	}
 
 	// --- Resolve or generate password ---
@@ -225,7 +231,7 @@ func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgev1al
 
 	if controllerutil.ContainsFinalizer(user, userFinalizerName) {
 		if user.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
-			fc, err := r.Clients.Forgejo(boundTo(user.Spec.ForgejoRef, user.Namespace))
+			fc, err := forgeClientFor(ctx, r.Client, r.Clients, user.Spec.ForgejoRef, user.Namespace)
 			if err == nil {
 				if delErr := fc.DeleteUser(ctx, user.Spec.Username); delErr != nil {
 					logger.Error(delErr, "failed to delete Forgejo user, continuing with finalizer removal",
