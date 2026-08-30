@@ -11,6 +11,16 @@ spec:
       {{- include "forge-operator.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      {{- /*
+        The rendered pod template has to change when the chart does, or the
+        Deployment is never rolled and the running binary silently lags the
+        chart it was installed from.
+      */}}
+      annotations:
+        forge.metapatrol.com/chart-version: {{ .Chart.Version | quote }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         {{- include "forge-operator.selectorLabels" . | nindent 8 }}
     spec:

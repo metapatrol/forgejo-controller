@@ -30,6 +30,7 @@ Kubernetes operator for managing Forgejo forge resources.
 | manager.metricsBindAddress | string | `":8080"` |  |
 | nameOverride | string | `""` |  |
 | nodeSelector | object | `{}` |  |
+| podAnnotations | object | `{}` |  |
 | rbac.create | bool | `true` |  |
 | replicaCount | int | `1` |  |
 | resources.limits.cpu | string | `"500m"` |  |

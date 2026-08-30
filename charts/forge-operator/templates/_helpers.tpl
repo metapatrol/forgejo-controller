@@ -62,6 +62,31 @@ ServiceAccount name.
 {{/*
 Image reference.
 */}}
+{{- /*
+  The image tag, in three steps.
+
+  An explicit .Values.image.tag always wins. Otherwise the chart version decides,
+  and it decides differently depending on where the chart came from:
+
+    0.3.0                 a released chart -> appVersion, the released image
+    0.3.0+ab12cd34ef56    a Git source     -> that commit's image
+
+  Flux appends the commit to the chart version when a HelmRelease reads a chart
+  from a GitRepository with `reconcileStrategy: Revision`. Without this branch
+  such a release tracks the chart on every commit while pinning the image to the
+  last cut release — templates and CRDs move, the operator does not, and the
+  cluster runs code nobody pushed there on purpose. CI pushes an image under that
+  same twelve-character tag so this resolves.
+*/ -}}
 {{- define "forge-operator.image" -}}
-{{- printf "%s:%s" .Values.image.repository (default .Chart.AppVersion .Values.image.tag) }}
+{{- $tag := .Values.image.tag -}}
+{{- if not $tag -}}
+  {{- $parts := splitList "+" .Chart.Version -}}
+  {{- if gt (len $parts) 1 -}}
+    {{- $tag = last $parts -}}
+  {{- else -}}
+    {{- $tag = .Chart.AppVersion -}}
+  {{- end -}}
+{{- end -}}
+{{- printf "%s:%s" .Values.image.repository $tag }}
 {{- end }}

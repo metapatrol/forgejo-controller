@@ -47,6 +47,10 @@ envFrom: []
 # - secretRef:
 #     name: forge-operator-secrets
 
+# podAnnotations are added to the operator Pod. The chart always adds
+# forge.metapatrol.com/chart-version itself.
+podAnnotations: {}
+
 nodeSelector: {}
 tolerations: []
 affinity: {}

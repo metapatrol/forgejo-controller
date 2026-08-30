@@ -163,6 +163,13 @@ jobs:
           set -eu
           REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
           COMMIT=$(echo "$COMMIT_SHA" | cut -c1-7)
+          # Twelve characters, because that is what Flux writes into a chart
+          # version's build metadata when a HelmRelease reads the chart from a
+          # GitRepository (0.3.0+ab12cd34ef56). The chart derives the image tag
+          # from it, so a cluster tracking a branch runs the commit it tracks
+          # rather than the last cut release. Change one and the other stops
+          # resolving.
+          SHORT_SHA=$(echo "$COMMIT_SHA" | cut -c1-12)
           BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           podman --storage-driver=vfs build --tls-verify=false \
             --build-arg VERSION="$COMMIT" \
@@ -170,10 +177,12 @@ jobs:
             --build-arg BUILT_AT="$BUILD_TIME" \
             -t "$REGISTRY/images/platform/forge-operator:latest" \
             -t "$REGISTRY/images/platform/forge-operator:$COMMIT_SHA" \
+            -t "$REGISTRY/images/platform/forge-operator:$SHORT_SHA" \
             -f Dockerfile .
           podman login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
           podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forge-operator:latest"
           podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forge-operator:$COMMIT_SHA"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forge-operator:$SHORT_SHA"
 
   semantic-release:
     needs: [verify, config]
