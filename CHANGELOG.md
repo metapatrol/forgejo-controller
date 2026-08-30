@@ -1,3 +1,162 @@
+# [0.2.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.1.0...v0.2.0) (2026-08-30)
+
+
+* chore!: name the binary and the chart forge-operator ([1fd4074](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/1fd407457a07909fdee84a3bb7a71ee18d8affc2))
+* feat!: drop the REST API, forgectl and the self-update server ([bfb0ce1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/bfb0ce1d4435b8b2837c8c2bc11897891f4fd380))
+* feat!: make every kind namespaced and bind it to a named Forgejo ([de76b83](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/de76b83bbc4e249d8f39765bc11d08996a420446))
+* feat!: move the API group to forge.metapatrol.com ([ffad7f0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/ffad7f0b0cf54adc6932df41afef02d653815222))
+* refactor!: flatten Forgejo.spec.forgejo into Forgejo.spec ([b78107f](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/b78107f7873313ea8d944b7ca154a86b47850db0))
+
+
+### BREAKING CHANGES
+
+* every CRD changes scope, and `spec.forgejoRef` is required on
+all of them. Scope is immutable on a CRD — the API server rejects a change and so
+does the replace that Helm's CreateReplace performs, verified against the test
+cluster — so the CRDs have to be deleted and recreated. There is no upgrade path.
+
+    kind: Organization
+    metadata:
+      namespace: games
+    spec:
+      forgejoRef:
+        name: default        # namespace defaults to the resource's own
+
+The ref is required rather than defaulted to a single instance. A resource that
+does not say which Forgejo it belongs to has no meaning once there is more than
+one, and guessing is worse than asking. A default instance is additive and can
+come later; its subtleties — resolving once so a changed default cannot silently
+re-target bound resources, and failing closed on two defaults — deserve their own
+commit and their own tests.
+
+What falls out of it, and is the reason for doing it:
+
+  - **Every Secret reference resolves in the referring resource's own namespace.**
+    OPERATOR_NAMESPACE is gone, along with all sixteen call sites and the
+    Downward API block in the chart. A cluster-scoped Forgejo needed a
+    {namespace, name} reference to its credentials, which let anyone who could
+    create one read any Secret in the cluster — the escalation ClusterIssuer has
+    in cert-manager. A namespaced one takes a bare name.
+
+  - **The client store is keyed by Forgejo.** It held one client and a `ready`
+    flag while nothing enforced the singleton it assumed: two Forgejo CRs both
+    reconciled, both reported Ready, and every other controller talked to
+    whichever refreshed last, changing on every requeue. That was a live bug, not
+    a missing feature.
+
+  - **The Secret and ConfigMap watch handlers get simpler and more correct.**
+    They filtered on the operator namespace and then listed every CR in the
+    cluster; they now list the namespace the changed object is in, which is
+    exactly the set that can refer to it.
+
+  - `resolveOIDCEndpoints` looked up a Forgejo named "default" — a singleton
+    assumption sharper than the store's, demanding not just one instance but one
+    with a particular name. It now reads the instance the application is bound to.
+
+The plugin follows kubectl instead of guessing: `-n` selects a namespace, `-A`
+crosses all of them, and the default is the kubeconfig's. Its operator-Deployment
+discovery is deleted — it existed to find where Secrets lived, and Secrets now
+live beside the resource that names them.
+
+The CRD scope test flips to Namespaced and says why it is worth having: a scope
+regression is not fixed by the next release, it needs the CRDs deleted by hand on
+every cluster that has them.
+* the connection fields move up one level.
+
+    spec:                        spec:
+      forgejo:                     url: https://forgejo.example.com
+        url: ...          ->       insecure: true
+        insecure: true             credentialsSecretRef:
+        credentialsSecretRef:        name: forgejo-admin
+          name: forgejo-admin
+
+The removed field was required, so a manifest that still nests is rejected by the
+CRD rather than silently pruned — which is the good failure here.
+
+ForgejoConfig goes with it; there is no second consumer of that shape now that
+Woodpecker is gone.
+* the chart is renamed, so it is a different release identity —
+an existing install has to be removed rather than upgraded. The image path moves
+with it.
+
+This only became possible when the REST API and forgectl went. `forged` was
+named to pair with a `-ctl` binary, in the convention where a `d` and a `ctl` are
+two halves of one thing. With no second half the `d` distinguished the daemon
+from nothing and cost a word — and it carried a reading nobody wanted, since
+`forged` also means counterfeited, which is unfortunate for something that
+manages identities and credentials.
+
+`kubectl-forge` keeps a name of its own because kubectl dictates it: the binary
+has to be `kubectl-forge` for `kubectl forge` to work.
+
+The plugin's operator-discovery label follows the chart name, so
+operatorNamespaceLabel moves with it — the two have to agree or `kubectl forge`
+cannot find the namespace the operator runs in.
+
+docs/design/hard-fork.md's naming section is rewritten rather than substituted:
+it argued for `forged` as a daemon name, and that argument is now the reason the
+name is gone.
+* the REST API is removed and so is `forgectl`. There is no
+migration; the equivalent is `kubectl`, and `kubectl forge` for the questions
+that span kinds.
+
+The reason is not that any of it was broken. It is that a second surface over
+the same resources has to be kept in step by hand — the REST API exposed eight
+of the ten kinds, and nothing but discipline made that number move when a kind
+was added. A custom resource is already an API, with authentication, RBAC, watch
+semantics, admission and a client everyone has installed.
+
+What that removes beyond the code: five direct dependencies and their transitive
+closure — chi, kin-openapi, oapi-codegen's runtime, lestrrat-go/jwx and
+fsnotify. go.mod loses 21 lines and go.sum 47. cmd/forged/main.go goes from 271
+lines to 140, because the auth chain and the HTTP server were most of it.
+
+One thing was rescued rather than deleted: cmd/forgectl/formatter is the table
+printer kubectl-forge's `status` uses, so it moves to cmd/kubectl-forge/formatter
+rather than going with the CLI that happened to host it.
+
+The chart loses its Service, the `auth` values block, the --api-bind-address and
+--auth-config flags and port 8090; the container now publishes metrics and health
+alone. NOTES.txt is rewritten — it announced that the operator "is now watching
+for ForgejoProject CRDs", a kind that has never existed in this project.
+
+CI loses the image-forgectl job in both workflows and the cross-compile-and-embed
+step that fed it, and the release publishes four binaries instead of six.
+* every CRD is a new resource under a new group. The old ones do
+not convert and are not upgraded in place; they are deleted and replaced.
+
+  forgejos.forge.metapatrol.com   organizations.forge.metapatrol.com
+  users.forge.metapatrol.com      repositories.forge.metapatrol.com
+  teams.forge.metapatrol.com      memberships.forge.metapatrol.com
+  webhooks.forge.metapatrol.com   actionsecrets.forge.metapatrol.com
+  oauthapplications.forge.metapatrol.com
+  actionvariables.forge.metapatrol.com
+
+The substitution had to tell a group from a hostname, because they share a
+suffix. `metapatrol.local` stays wherever it names a host — forgejo., zot., id.,
+grafana., and the Go module path `forgejo.metapatrol.local/platform/forge-operator`,
+which is 133 occurrences on its own and is a package path, not a domain we own
+the meaning of.
+
+Two things that look like hosts and are not, so they moved:
+
+  - `LeaderElectionID` was "forge-operator.metapatrol.local". It names a Lease,
+    not a host, and follows the domain.
+
+  - samples/webhook.yaml pointed at https://ci.metapatrol.local/hook — the
+    Woodpecker host, which no longer resolves. A sample should not name a real
+    dead host, so it is example.com now.
+
+Everything derived from the group follows: the finalizers
+(`actionsecret.forge.metapatrol.com/finalizer`), the labels and annotations
+(`forge.metapatrol.com/user`), the RBAC rules, and the admission paths, which
+controller-runtime spells with the dots as dashes —
+`/validate-forge-metapatrol-com-v1alpha1-forgejo`.
+
+With this the group and the kind names are final. Only the scope is left before
+the CRDs stop being recreated on every change, which is the condition for
+letting Flux install this rather than a hand-run helm upgrade.
+
 # [0.1.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.0.0...v0.1.0) (2026-08-30)
 
 
