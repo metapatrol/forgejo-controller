@@ -6,8 +6,11 @@ import (
 
 // MembershipSpec defines the desired state of a forgejo team member (junction table).
 type MembershipSpec struct {
-	// ForgejoRef names the instance this resource belongs to.
-	ForgejoRef ForgejoRef `json:"forgejoRef"`
+	// ForgejoRef names the instance this resource belongs to. Leave it out and
+	// the Forgejo marked spec.default is used — but only when exactly one is,
+	// and the choice is then recorded in status.forgejoRef and never re-made.
+	// +optional
+	ForgejoRef ForgejoRef `json:"forgejoRef,omitempty"`
 
 	// UserRef references a User resource by metadata.name.
 	UserRef string `json:"userRef"`
@@ -30,6 +33,12 @@ type MembershipSpec struct {
 
 // MembershipStatus defines the observed state of Membership.
 type MembershipStatus struct {
+	// ForgejoRef is the instance this resource is bound to, resolved once and
+	// then authoritative. It is not re-derived: a default that changes later
+	// must not silently move a bound resource to another instance.
+	// +optional
+	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
+
 	// Phase is the current lifecycle phase of the resource.
 	// +optional
 	Phase string `json:"phase,omitempty"`
@@ -57,6 +66,7 @@ type MembershipStatus struct {
 // +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organizationRef`
 // +kubebuilder:printcolumn:name="Team",type=string,JSONPath=`.spec.team`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
+// +kubebuilder:printcolumn:name="Forgejo",type=string,JSONPath=`.status.forgejoRef.name`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // Membership is the Schema for the memberships API.

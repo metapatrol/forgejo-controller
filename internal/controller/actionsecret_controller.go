@@ -63,7 +63,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return r.handleActionSecretDeletion(ctx, &fas)
 	}
 
-	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, fas.Spec.ForgejoRef, fas.Namespace)
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, &fas)
 	if err != nil {
 		if forgejoNotReady(err) {
 			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
@@ -201,7 +201,7 @@ func (r *ActionSecretReconciler) handleActionSecretDeletion(
 	}
 
 	if fas.Spec.DeletionPolicy != forgev1alpha1.DeletionPolicyRetain && len(fas.Status.SyncedScopes) > 0 {
-		forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, fas.Spec.ForgejoRef, fas.Namespace)
+		forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, fas)
 		if err != nil {
 			logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",
 				"name", fas.Name)

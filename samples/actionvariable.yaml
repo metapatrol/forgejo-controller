@@ -8,6 +8,8 @@ metadata:
   name: forge-build-config
 spec:
   # The instance this belongs to. Namespace defaults to this resource's own.
+  # Leave it out entirely and the Forgejo marked spec.default is used — the
+  # choice is then recorded in status.forgejoRef and never re-made.
   forgejoRef:
     name: default
   scopes:

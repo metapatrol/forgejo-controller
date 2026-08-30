@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	ctrl "sigs.k8s.io/controller-runtime"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
@@ -28,6 +30,15 @@ func forgejoAllowing(key, value string) *forgev1alpha1.Forgejo {
 	return f
 }
 
+// orgIn builds an Organization in ns, optionally naming an instance.
+func orgIn(ns, name string, ref *forgev1alpha1.ForgejoRef) *forgev1alpha1.Organization {
+	o := &forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name}}
+	if ref != nil {
+		o.Spec.ForgejoRef = *ref
+	}
+	return o
+}
+
 func storeFor(fg *mocks.ForgejoMock) *clients.Store {
 	s := clients.NewStore()
 	s.SetForTest(testForgejoKey, fg)
@@ -35,34 +46,39 @@ func storeFor(fg *mocks.ForgejoMock) *clients.Store {
 }
 
 func TestAllowedFromAbsentAdmitsEveryNamespace(t *testing.T) {
-	c := newOperatorFakeClient(namespaceWithLabels("games", nil))
-	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), testForgejoRef().ResolveIn(testNamespace), "games")
+	org := orgIn("games", "o", ptrRef(testForgejoRef().ResolveIn(testNamespace)))
+	c := newOperatorFakeClient(namespaceWithLabels("games", nil), org)
+	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), org)
 	assert.NoError(t, err, "no selector means open, which is the documented default")
 }
 
 func TestAllowedFromRejectsANamespaceThatDoesNotMatch(t *testing.T) {
-	c := newOperatorFakeClient(forgejoAllowing("forge/attach", "true"), namespaceWithLabels("games", nil))
+	org := orgIn("games", "o", ptrRef(testForgejoRef().ResolveIn(testNamespace)))
+	c := newOperatorFakeClient(forgejoAllowing("forge/attach", "true"), namespaceWithLabels("games", nil), org)
 
-	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), testForgejoRef().ResolveIn(testNamespace), "games")
+	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), org)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "may not bind")
 	assert.False(t, forgejoNotReady(err), "a policy refusal is configuration, not a slow start")
 }
 
 func TestAllowedFromAdmitsAMatchingNamespace(t *testing.T) {
+	org := orgIn("games", "o", ptrRef(testForgejoRef().ResolveIn(testNamespace)))
 	c := newOperatorFakeClient(
 		forgejoAllowing("forge/attach", "true"),
 		namespaceWithLabels("games", map[string]string{"forge/attach": "true"}),
+		org,
 	)
-	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), testForgejoRef().ResolveIn(testNamespace), "games")
+	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), org)
 	assert.NoError(t, err)
 }
 
 // Someone who can edit the Forgejo can already point it anywhere, so locking out
 // the resources beside it protects nothing and only surprises.
 func TestAllowedFromAlwaysAdmitsTheInstancesOwnNamespace(t *testing.T) {
-	c := newOperatorFakeClient(forgejoAllowing("forge/attach", "true"), namespaceWithLabels(testNamespace, nil))
-	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), testForgejoRef(), testNamespace)
+	org := orgIn(testNamespace, "o", ptrRef(testForgejoRef()))
+	c := newOperatorFakeClient(forgejoAllowing("forge/attach", "true"), namespaceWithLabels(testNamespace, nil), org)
+	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), org)
 	assert.NoError(t, err)
 }
 
@@ -70,15 +86,140 @@ func TestBindingToAMissingForgejoIsNotTransient(t *testing.T) {
 	var c = newOperatorFakeClient()
 	withoutForgejo(func() { c = newOperatorFakeClient() })
 
-	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), testForgejoRef(), testNamespace)
+	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), orgIn(testNamespace, "o", ptrRef(testForgejoRef())))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "reading Forgejo")
 	assert.False(t, forgejoNotReady(err))
 }
 
 func TestAnInstanceThatHasNotReconciledIsTransient(t *testing.T) {
-	c := newOperatorFakeClient()
-	_, err := forgeClientFor(context.Background(), c, clients.NewStore(), testForgejoRef(), testNamespace)
+	org := orgIn(testNamespace, "o", ptrRef(testForgejoRef()))
+	c := newOperatorFakeClient(org)
+	_, err := forgeClientFor(context.Background(), c, clients.NewStore(), org)
 	require.Error(t, err)
 	assert.True(t, forgejoNotReady(err), "the instance exists and is permitted; only its client is missing")
+}
+
+func ptrRef(r forgev1alpha1.ForgejoRef) *forgev1alpha1.ForgejoRef { return &r }
+
+// A Forgejo marked spec.default is what a resource that names none binds to.
+func TestABareResourceBindsToTheDefaultInstance(t *testing.T) {
+	def := testForgejo()
+	def.Spec.Default = true
+	org := orgIn("games", "games", nil)
+	c := newOperatorFakeClient(def, org)
+
+	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), org)
+	require.NoError(t, err)
+
+	var got forgev1alpha1.Organization
+	require.NoError(t, c.Get(context.Background(), types.NamespacedName{Namespace: "games", Name: "games"}, &got))
+	require.NotNil(t, got.Status.ForgejoRef, "the choice has to be recorded, not re-made")
+	assert.Equal(t, testNamespace, got.Status.ForgejoRef.Namespace)
+	assert.Equal(t, "default", got.Status.ForgejoRef.Name)
+}
+
+// The reason resolution is recorded: moving spec.default must not move what is
+// already bound. That would create the organisation on a second instance and
+// orphan the first, silently.
+func TestAChangedDefaultDoesNotMoveABoundResource(t *testing.T) {
+	first := testForgejo()
+	first.Spec.Default = true
+	org := orgIn("games", "games", nil)
+	c := newOperatorFakeClient(first, org)
+
+	require.NoError(t, func() error {
+		_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), org)
+		return err
+	}())
+
+	// The default moves to another instance.
+	second := &forgev1alpha1.Forgejo{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "forgejo-b", Name: "default"},
+		Spec:       forgev1alpha1.ForgejoSpec{URL: "https://b.example.com", Default: true},
+	}
+	require.NoError(t, c.Create(context.Background(), second))
+	first.Spec.Default = false
+	require.NoError(t, c.Update(context.Background(), first))
+
+	var bound forgev1alpha1.Organization
+	require.NoError(t, c.Get(context.Background(), types.NamespacedName{Namespace: "games", Name: "games"}, &bound))
+	ref, isNew, err := resolveBinding(context.Background(), c, &bound)
+	require.NoError(t, err)
+	assert.False(t, isNew, "already bound, nothing to record")
+	assert.Equal(t, testNamespace, ref.Namespace, "it stays on the instance it was bound to")
+}
+
+func TestNoRefAndNoDefaultIsRefused(t *testing.T) {
+	c := newOperatorFakeClient(orgIn("games", "games", nil))
+	_, _, err := resolveBinding(context.Background(), c, orgIn("games", "games", nil))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no Forgejo marked spec.default")
+}
+
+// Two defaults mean the cluster disagrees with itself. Picking one would bind
+// resources to an arbitrary instance — and permanently, since it is recorded.
+func TestTwoDefaultsAreRefusedAndBothAreNamed(t *testing.T) {
+	a := testForgejo()
+	a.Spec.Default = true
+	b := &forgev1alpha1.Forgejo{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "forgejo-b", Name: "default"},
+		Spec:       forgev1alpha1.ForgejoSpec{URL: "https://b.example.com", Default: true},
+	}
+	c := newOperatorFakeClient(a, b)
+
+	_, _, err := resolveBinding(context.Background(), c, orgIn("games", "games", nil))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "2 Forgejos claim spec.default")
+	assert.Contains(t, err.Error(), "forge/default")
+	assert.Contains(t, err.Error(), "forgejo-b/default")
+}
+
+// Changing spec.forgejoRef on a bound resource is a migration between instances,
+// not an edit, and is refused rather than performed.
+func TestRebindingIsRefused(t *testing.T) {
+	org := orgIn("games", "games", ptrRef(forgev1alpha1.ForgejoRef{Name: "default", Namespace: "forgejo-b"}))
+	org.Status.ForgejoRef = ptrRef(forgev1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace})
+	c := newOperatorFakeClient(org)
+
+	_, _, err := resolveBinding(context.Background(), c, org)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "rebinding is not automatic")
+}
+
+// The instances have to report the disagreement themselves. Otherwise both look
+// healthy while every resource that names none goes to Error about a
+// cluster-level problem neither admits to.
+func TestCompetingDefaultsAreReportedOnTheInstances(t *testing.T) {
+	a := testForgejo()
+	a.Spec.Default = true
+	b := &forgev1alpha1.Forgejo{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "forgejo-b", Name: "default", UID: "b"},
+		Spec:       forgev1alpha1.ForgejoSpec{URL: "https://b.example.com", Default: true},
+	}
+	a.UID = "a"
+	c := newOperatorFakeClient(a, b)
+	r := &ForgejoReconciler{Client: c, Scheme: c.Scheme(), Clients: clients.NewStore()}
+
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "default"}})
+	require.NoError(t, err)
+
+	var got forgev1alpha1.Forgejo
+	require.NoError(t, c.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "default"}, &got))
+	assert.Equal(t, phaseError, got.Status.Phase)
+	assert.Contains(t, got.Status.LastError, "forgejo-b/default")
+	assert.Contains(t, got.Status.LastError, "so none of them is")
+}
+
+// One default is not a conflict, and must not be reported as one.
+func TestASingleDefaultIsNotAConflict(t *testing.T) {
+	only := testForgejo()
+	only.Spec.Default = true
+	only.UID = "a"
+	c := newOperatorFakeClient(only)
+
+	others, err := otherDefaults(context.Background(), c, only)
+	require.NoError(t, err)
+	assert.Empty(t, others, "a Forgejo does not compete with itself")
 }

@@ -15,8 +15,11 @@ import (
 // updates the application when the spec actually drifts from what Forgejo holds,
 // or when the Secret has gone missing — a steady-state reconcile never rotates.
 type OAuthApplicationSpec struct {
-	// ForgejoRef names the instance this resource belongs to.
-	ForgejoRef ForgejoRef `json:"forgejoRef"`
+	// ForgejoRef names the instance this resource belongs to. Leave it out and
+	// the Forgejo marked spec.default is used — but only when exactly one is,
+	// and the choice is then recorded in status.forgejoRef and never re-made.
+	// +optional
+	ForgejoRef ForgejoRef `json:"forgejoRef,omitempty"`
 
 	// Name is the application name as shown in Forgejo. Defaults to metadata.name.
 	//
@@ -170,6 +173,12 @@ type OAuthApplicationSecretKeys struct {
 
 // OAuthApplicationStatus defines the observed state of OAuthApplication.
 type OAuthApplicationStatus struct {
+	// ForgejoRef is the instance this resource is bound to, resolved once and
+	// then authoritative. It is not re-derived: a default that changes later
+	// must not silently move a bound resource to another instance.
+	// +optional
+	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
+
 	// Phase is the current lifecycle phase of the resource.
 	// +optional
 	Phase string `json:"phase,omitempty"`
@@ -234,6 +243,7 @@ type OAuthApplicationStatus struct {
 // +kubebuilder:printcolumn:name="ClientID",type=string,JSONPath=`.status.clientID`
 // +kubebuilder:printcolumn:name="Secret",type=string,JSONPath=`.status.secretName`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
+// +kubebuilder:printcolumn:name="Forgejo",type=string,JSONPath=`.status.forgejoRef.name`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // OAuthApplication is the Schema for the oauthapplications API.

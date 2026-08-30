@@ -9,6 +9,8 @@ metadata:
   name: alice
 spec:
   # The instance this belongs to. Namespace defaults to this resource's own.
+  # Leave it out entirely and the Forgejo marked spec.default is used — the
+  # choice is then recorded in status.forgejoRef and never re-made.
   forgejoRef:
     name: default
   username: alice
@@ -31,6 +33,8 @@ metadata:
   name: ci-bot
 spec:
   # The instance this belongs to. Namespace defaults to this resource's own.
+  # Leave it out entirely and the Forgejo marked spec.default is used — the
+  # choice is then recorded in status.forgejoRef and never re-made.
   forgejoRef:
     name: default
   username: ci-bot
@@ -54,6 +58,8 @@ metadata:
   name: readonly-bot
 spec:
   # The instance this belongs to. Namespace defaults to this resource's own.
+  # Leave it out entirely and the Forgejo marked spec.default is used — the
+  # choice is then recorded in status.forgejoRef and never re-made.
   forgejoRef:
     name: default
   username: readonly-bot
@@ -85,6 +91,8 @@ metadata:
   name: admin-bot
 spec:
   # The instance this belongs to. Namespace defaults to this resource's own.
+  # Leave it out entirely and the Forgejo marked spec.default is used — the
+  # choice is then recorded in status.forgejoRef and never re-made.
   forgejoRef:
     name: default
   username: admin-bot

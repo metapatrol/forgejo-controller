@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
+	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -28,6 +30,93 @@ func boundTo(ref forgev1alpha1.ForgejoRef, namespace string) types.NamespacedNam
 	return types.NamespacedName{Namespace: r.Namespace, Name: r.Name}
 }
 
+// bound is a resource that belongs to a Forgejo: it may name one, and it records
+// the one it was bound to.
+type bound interface {
+	client.Object
+	GetForgejoRef() forgev1alpha1.ForgejoRef
+	GetStatusForgejoRef() *forgev1alpha1.ForgejoRef
+	SetStatusForgejoRef(*forgev1alpha1.ForgejoRef)
+}
+
+// resolveBinding decides which Forgejo a resource belongs to, and records the
+// answer so it is never decided twice.
+//
+// Order: what status already says, then what the spec says, then the instance
+// marked spec.default.
+//
+// Resolving once is the point. StorageClass's admission plugin writes the
+// resolved class into the PVC at creation for the same reason: a default that
+// changes later must not re-target what is already bound. Here that would mean
+// creating the organisation on a second instance and orphaning the first, with
+// nothing reporting a change.
+func resolveBinding(ctx context.Context, c client.Client, obj bound) (forgev1alpha1.ForgejoRef, bool, error) {
+	spec := obj.GetForgejoRef()
+
+	if recorded := obj.GetStatusForgejoRef(); recorded != nil {
+		// Changing spec.forgejoRef on a bound resource is a migration between
+		// instances, not an edit. It needs a human, so it is refused rather than
+		// performed.
+		if spec.Name != "" {
+			want := spec.ResolveIn(obj.GetNamespace())
+			if want != *recorded {
+				return forgev1alpha1.ForgejoRef{}, false, fmt.Errorf(
+					"spec.forgejoRef names %s/%s but this resource is bound to %s/%s: rebinding is not automatic, delete and recreate it",
+					want.Namespace, want.Name, recorded.Namespace, recorded.Name)
+			}
+		}
+		return *recorded, false, nil
+	}
+
+	if spec.Name != "" {
+		return spec.ResolveIn(obj.GetNamespace()), true, nil
+	}
+
+	def, err := defaultForgejo(ctx, c)
+	if err != nil {
+		return forgev1alpha1.ForgejoRef{}, false, err
+	}
+	return def, true, nil
+}
+
+// defaultForgejo finds the instance marked spec.default.
+//
+// It fails closed on both edges. None means the resource named no instance and
+// none volunteered, which is a manifest that says nothing about where it belongs.
+// More than one means the cluster disagrees with itself, and picking any of them
+// would bind resources to an arbitrary instance — quietly, and permanently, since
+// the choice is then recorded.
+func defaultForgejo(ctx context.Context, c client.Client) (forgev1alpha1.ForgejoRef, error) {
+	var list forgev1alpha1.ForgejoList
+	if err := c.List(ctx, &list); err != nil {
+		return forgev1alpha1.ForgejoRef{}, fmt.Errorf("listing Forgejos to find the default: %w", err)
+	}
+	var found []forgev1alpha1.ForgejoRef
+	for i := range list.Items {
+		if list.Items[i].Spec.Default {
+			found = append(found, forgev1alpha1.ForgejoRef{
+				Namespace: list.Items[i].Namespace, Name: list.Items[i].Name,
+			})
+		}
+	}
+	switch len(found) {
+	case 1:
+		return found[0], nil
+	case 0:
+		return forgev1alpha1.ForgejoRef{}, fmt.Errorf(
+			"no spec.forgejoRef and no Forgejo marked spec.default")
+	default:
+		names := make([]string, 0, len(found))
+		for _, f := range found {
+			names = append(names, f.Namespace+"/"+f.Name)
+		}
+		sort.Strings(names)
+		return forgev1alpha1.ForgejoRef{}, fmt.Errorf(
+			"no spec.forgejoRef, and %d Forgejos claim spec.default (%s): exactly one may",
+			len(found), strings.Join(names, ", "))
+	}
+}
+
 // forgeClientFor resolves a resource's binding and hands back the client for it,
 // having first checked that the resource's namespace is allowed to bind.
 //
@@ -38,10 +127,14 @@ func forgeClientFor(
 	ctx context.Context,
 	c client.Client,
 	store *clients.Store,
-	ref forgev1alpha1.ForgejoRef,
-	namespace string,
+	obj bound,
 ) (fjAdapter.Client, error) {
-	key := boundTo(ref, namespace)
+	ref, isNew, err := resolveBinding(ctx, c, obj)
+	if err != nil {
+		return nil, err
+	}
+	namespace := obj.GetNamespace()
+	key := types.NamespacedName{Namespace: ref.Namespace, Name: ref.Name}
 
 	var instance forgev1alpha1.Forgejo
 	if err := c.Get(ctx, key, &instance); err != nil {
@@ -49,6 +142,15 @@ func forgeClientFor(
 	}
 	if err := allowedToBind(ctx, c, &instance, namespace); err != nil {
 		return nil, err
+	}
+	if isNew {
+		// Recorded last, and only once the instance is known to exist and to
+		// admit this namespace. A binding that cannot be used is not one worth
+		// making permanent — and permanent is what recording it means.
+		obj.SetStatusForgejoRef(&ref)
+		if err := c.Status().Update(ctx, obj); err != nil {
+			return nil, fmt.Errorf("recording the binding on %s: %w", obj.GetName(), err)
+		}
 	}
 
 	fj, err := store.Forgejo(key)

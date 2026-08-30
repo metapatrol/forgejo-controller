@@ -2,6 +2,9 @@ package controller
 
 import (
 	"context"
+	"fmt"
+	"sort"
+	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -54,6 +57,27 @@ func (r *ForgejoReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 			return ctrl.Result{}, nil
 		}
 		return ctrl.Result{}, err
+	}
+
+	// Competing defaults are reported where they are made, not only where they
+	// are felt. Without this the instances both look healthy and every resource
+	// that names none goes to Error with a message about a cluster-level
+	// disagreement neither of them admits to.
+	if instance.Spec.Default {
+		others, err := otherDefaults(ctx, r.Client, &instance)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if len(others) > 0 {
+			msg := fmt.Sprintf("spec.default is also set on %s: exactly one Forgejo may be the default, so none of them is",
+				strings.Join(others, ", "))
+			instance.Status.RetryCount++
+			instance.Status.LastError = msg
+			if statusErr := r.setStatus(ctx, &instance, phaseError, msg); statusErr != nil {
+				logger.Error(statusErr, "failed to update Forgejo status")
+			}
+			return ctrl.Result{RequeueAfter: requeueBackoff(instance.Status.RetryCount)}, nil
+		}
 	}
 
 	// Refresh shared adapter clients from current Forgejo spec.
@@ -167,4 +191,21 @@ func (r *ForgejoReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		).
 		Named("platform").
 		Complete(r)
+}
+
+// otherDefaults names the Forgejos besides this one that claim spec.default.
+func otherDefaults(ctx context.Context, c client.Client, self *forgev1alpha1.Forgejo) ([]string, error) {
+	var list forgev1alpha1.ForgejoList
+	if err := c.List(ctx, &list); err != nil {
+		return nil, fmt.Errorf("listing Forgejos: %w", err)
+	}
+	var names []string
+	for i := range list.Items {
+		o := &list.Items[i]
+		if o.Spec.Default && o.UID != self.UID {
+			names = append(names, o.Namespace+"/"+o.Name)
+		}
+	}
+	sort.Strings(names)
+	return names, nil
 }

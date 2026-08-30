@@ -7,8 +7,11 @@ import (
 
 // WebhookSpec defines the desired state of a Forgejo webhook.
 type WebhookSpec struct {
-	// ForgejoRef names the instance this resource belongs to.
-	ForgejoRef ForgejoRef `json:"forgejoRef"`
+	// ForgejoRef names the instance this resource belongs to. Leave it out and
+	// the Forgejo marked spec.default is used — but only when exactly one is,
+	// and the choice is then recorded in status.forgejoRef and never re-made.
+	// +optional
+	ForgejoRef ForgejoRef `json:"forgejoRef,omitempty"`
 
 	// OwnerRef identifies the org that owns this webhook (for org-level webhooks).
 	// Mutually exclusive with RepositoryRef.
@@ -46,6 +49,12 @@ type WebhookSpec struct {
 
 // WebhookStatus defines the observed state of Webhook.
 type WebhookStatus struct {
+	// ForgejoRef is the instance this resource is bound to, resolved once and
+	// then authoritative. It is not re-derived: a default that changes later
+	// must not silently move a bound resource to another instance.
+	// +optional
+	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
+
 	// Phase is the current lifecycle phase.
 	// +optional
 	Phase string `json:"phase,omitempty"`
@@ -76,6 +85,7 @@ type WebhookStatus struct {
 // +kubebuilder:printcolumn:name="URL",type=string,JSONPath=`.spec.url`
 // +kubebuilder:printcolumn:name="Active",type=boolean,JSONPath=`.spec.active`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
+// +kubebuilder:printcolumn:name="Forgejo",type=string,JSONPath=`.status.forgejoRef.name`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // Webhook is the Schema for the webhooks API.

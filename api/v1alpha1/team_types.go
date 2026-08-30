@@ -6,8 +6,11 @@ import (
 
 // TeamSpec defines the desired state of a Forgejo organization team.
 type TeamSpec struct {
-	// ForgejoRef names the instance this resource belongs to.
-	ForgejoRef ForgejoRef `json:"forgejoRef"`
+	// ForgejoRef names the instance this resource belongs to. Leave it out and
+	// the Forgejo marked spec.default is used — but only when exactly one is,
+	// and the choice is then recorded in status.forgejoRef and never re-made.
+	// +optional
+	ForgejoRef ForgejoRef `json:"forgejoRef,omitempty"`
 
 	// Name is the Forgejo team name. If omitted, defaults to metadata.name.
 	// Use this when the Forgejo team name contains uppercase or special characters
@@ -44,6 +47,12 @@ type TeamSpec struct {
 
 // TeamStatus defines the observed state of Team.
 type TeamStatus struct {
+	// ForgejoRef is the instance this resource is bound to, resolved once and
+	// then authoritative. It is not re-derived: a default that changes later
+	// must not silently move a bound resource to another instance.
+	// +optional
+	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
+
 	// Phase is the current lifecycle phase of the resource.
 	// +optional
 	Phase string `json:"phase,omitempty"`
@@ -70,6 +79,7 @@ type TeamStatus struct {
 // +kubebuilder:printcolumn:name="Organization",type=string,JSONPath=`.spec.organizationRef`
 // +kubebuilder:printcolumn:name="Permission",type=string,JSONPath=`.spec.permission`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
+// +kubebuilder:printcolumn:name="Forgejo",type=string,JSONPath=`.status.forgejoRef.name`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // Team is the Schema for the teams API.

@@ -12,6 +12,8 @@ metadata:
   name: grafana
 spec:
   # The instance this belongs to. Namespace defaults to this resource's own.
+  # Leave it out entirely and the Forgejo marked spec.default is used — the
+  # choice is then recorded in status.forgejoRef and never re-made.
   forgejoRef:
     name: default
   # Optional — defaults to metadata.name. This is the name shown in Forgejo and
@@ -34,6 +36,8 @@ metadata:
   name: forge-cli
 spec:
   # The instance this belongs to. Namespace defaults to this resource's own.
+  # Leave it out entirely and the Forgejo marked spec.default is used — the
+  # choice is then recorded in status.forgejoRef and never re-made.
   forgejoRef:
     name: default
   redirectURIs:
@@ -56,6 +60,8 @@ metadata:
   name: envoy-gateway
 spec:
   # The instance this belongs to. Namespace defaults to this resource's own.
+  # Leave it out entirely and the Forgejo marked spec.default is used — the
+  # choice is then recorded in status.forgejoRef and never re-made.
   forgejoRef:
     name: default
   redirectURIs:

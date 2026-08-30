@@ -18,8 +18,11 @@ const (
 
 // OrganizationSpec defines the desired state of a Forgejo organization.
 type OrganizationSpec struct {
-	// ForgejoRef names the instance this resource belongs to.
-	ForgejoRef ForgejoRef `json:"forgejoRef"`
+	// ForgejoRef names the instance this resource belongs to. Leave it out and
+	// the Forgejo marked spec.default is used — but only when exactly one is,
+	// and the choice is then recorded in status.forgejoRef and never re-made.
+	// +optional
+	ForgejoRef ForgejoRef `json:"forgejoRef,omitempty"`
 
 	// DisplayName is the human-readable name of the organization.
 	// +optional
@@ -38,6 +41,12 @@ type OrganizationSpec struct {
 
 // OrganizationStatus defines the observed state of Organization.
 type OrganizationStatus struct {
+	// ForgejoRef is the instance this resource is bound to, resolved once and
+	// then authoritative. It is not re-derived: a default that changes later
+	// must not silently move a bound resource to another instance.
+	// +optional
+	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
+
 	// Phase is the current lifecycle phase of the resource.
 	// +optional
 	Phase string `json:"phase,omitempty"`
@@ -63,6 +72,7 @@ type OrganizationStatus struct {
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Visibility",type=string,JSONPath=`.spec.visibility`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
+// +kubebuilder:printcolumn:name="Forgejo",type=string,JSONPath=`.status.forgejoRef.name`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // Organization is the Schema for the organizations API.

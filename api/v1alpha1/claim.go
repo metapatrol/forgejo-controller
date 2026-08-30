@@ -15,6 +15,8 @@ import (
 //
 // The key never includes the instance. Callers combine it with the resolved
 // forgejoRef, because the same name on two Forgejos is two different objects.
+//
+// +kubebuilder:object:generate=false
 type Claimant interface {
 	ClaimKey() string
 }

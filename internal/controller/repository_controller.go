@@ -80,7 +80,7 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, repo.Spec.ForgejoRef, repo.Namespace)
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, &repo)
 	if err != nil {
 		if forgejoNotReady(err) {
 			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
@@ -183,7 +183,7 @@ func (r *RepositoryReconciler) handleRepoDeletion(ctx context.Context, repo *for
 
 	if controllerutil.ContainsFinalizer(repo, forgeFinalizerName) {
 		if repo.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
-			fc, err := forgeClientFor(ctx, r.Client, r.Clients, repo.Spec.ForgejoRef, repo.Namespace)
+			fc, err := forgeClientFor(ctx, r.Client, r.Clients, repo)
 			if err == nil {
 				if delErr := fc.DeleteRepo(ctx, repo.Spec.OwnerRef.Name, repo.Name); delErr != nil {
 					logger.Error(delErr, "failed to delete Forgejo repository, continuing with finalizer removal", "repo", repo.Name, "org", repo.Spec.OwnerRef.Name)

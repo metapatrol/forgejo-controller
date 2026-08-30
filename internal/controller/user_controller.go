@@ -86,7 +86,7 @@ func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, user.Spec.ForgejoRef, user.Namespace)
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, &user)
 	if err != nil {
 		if forgejoNotReady(err) {
 			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
@@ -253,7 +253,7 @@ func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgev1al
 
 	if controllerutil.ContainsFinalizer(user, userFinalizerName) {
 		if user.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
-			fc, err := forgeClientFor(ctx, r.Client, r.Clients, user.Spec.ForgejoRef, user.Namespace)
+			fc, err := forgeClientFor(ctx, r.Client, r.Clients, user)
 			if err == nil {
 				if delErr := fc.DeleteUser(ctx, user.Spec.Username); delErr != nil {
 					logger.Error(delErr, "failed to delete Forgejo user, continuing with finalizer removal",

@@ -11,8 +11,11 @@ import (
 // operator tracks a hash per entry to detect changes and re-writes on a slow
 // cadence to repair out-of-band deletions.
 type ActionSecretSpec struct {
-	// ForgejoRef names the instance this resource belongs to.
-	ForgejoRef ForgejoRef `json:"forgejoRef"`
+	// ForgejoRef names the instance this resource belongs to. Leave it out and
+	// the Forgejo marked spec.default is used — but only when exactly one is,
+	// and the choice is then recorded in status.forgejoRef and never re-made.
+	// +optional
+	ForgejoRef ForgejoRef `json:"forgejoRef,omitempty"`
 
 	// Scopes selects where in Forgejo the secrets are created. The same set of
 	// secrets is written to every listed scope.
@@ -88,6 +91,12 @@ type ActionSecretEntry struct {
 
 // ActionSecretStatus defines the observed state of ActionSecret.
 type ActionSecretStatus struct {
+	// ForgejoRef is the instance this resource is bound to, resolved once and
+	// then authoritative. It is not re-derived: a default that changes later
+	// must not silently move a bound resource to another instance.
+	// +optional
+	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
+
 	// Phase is the current lifecycle phase of the resource.
 	// +optional
 	Phase string `json:"phase,omitempty"`
@@ -146,6 +155,7 @@ type SyncedActionSecret struct {
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Scopes",type=string,JSONPath=`.status.scopeSummary`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
+// +kubebuilder:printcolumn:name="Forgejo",type=string,JSONPath=`.status.forgejoRef.name`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // ActionSecret is the Schema for the actionsecrets API.

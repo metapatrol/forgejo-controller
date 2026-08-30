@@ -79,7 +79,7 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return r.handleOAuthApplicationDeletion(ctx, &app)
 	}
 
-	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, app.Spec.ForgejoRef, app.Namespace)
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, &app)
 	if err != nil {
 		if forgejoNotReady(err) {
 			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
@@ -269,7 +269,7 @@ func (r *OAuthApplicationReconciler) handleOAuthApplicationDeletion(
 	// readable as well — dropping the Secret would strand a working client.
 	if app.Spec.DeletionPolicy != forgev1alpha1.DeletionPolicyRetain {
 		if app.Status.ApplicationID != 0 {
-			forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, app.Spec.ForgejoRef, app.Namespace)
+			forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, app)
 			if err != nil {
 				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",
 					"name", app.Name)

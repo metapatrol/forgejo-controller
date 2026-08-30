@@ -105,7 +105,7 @@ func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{RequeueAfter: requeueBackoff(member.Status.RetryCount)}, nil
 	}
 
-	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, member.Spec.ForgejoRef, member.Namespace)
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, &member)
 	if err != nil {
 		if forgejoNotReady(err) {
 			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
@@ -197,7 +197,7 @@ func (r *MembershipReconciler) handleMemberDeletion(ctx context.Context, member 
 			}
 
 			if username != "" {
-				fc, err := forgeClientFor(ctx, r.Client, r.Clients, member.Spec.ForgejoRef, member.Namespace)
+				fc, err := forgeClientFor(ctx, r.Client, r.Clients, member)
 				if err == nil {
 					if rmErr := fc.RemoveMembershipship(ctx, member.Spec.OrganizationRef, member.Spec.Team, username); rmErr != nil {
 						logger.Error(rmErr, "failed to remove Forgejo team membership, continuing with finalizer removal",

@@ -25,6 +25,12 @@ type ForgejoSpec struct {
 	// +optional
 	Insecure bool `json:"insecure,omitempty"`
 
+	// Default marks this instance as the one resources bind to when they name
+	// none. At most one Forgejo in the cluster may set it; with more than one,
+	// none of them serves as the default and all are marked in conflict.
+	// +optional
+	Default bool `json:"default,omitempty"`
+
 	// AllowedFrom restricts which namespaces may bind to this instance.
 	// Absent means every namespace may.
 	// +optional

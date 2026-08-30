@@ -106,6 +106,10 @@ picking one would bind objects to an arbitrary instance.
 
 ### Resolution is durable, not lazy
 
+Implemented, including both edges: no default and no ref is refused, and two
+defaults are refused with both named — on the resources that cannot bind *and*
+on the instances that disagree.
+
 The binding is resolved **once**, when the object is first reconciled, and
 recorded in `status.forgejoRef`. Every reconcile after that uses the recorded
 value.

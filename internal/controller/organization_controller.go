@@ -81,7 +81,7 @@ func (r *OrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, org.Spec.ForgejoRef, org.Namespace)
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, &org)
 	if err != nil {
 		if forgejoNotReady(err) {
 			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
@@ -134,7 +134,7 @@ func (r *OrganizationReconciler) handleOrgDeletion(ctx context.Context, org *for
 
 	if controllerutil.ContainsFinalizer(org, forgeFinalizerName) {
 		if org.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
-			fc, err := forgeClientFor(ctx, r.Client, r.Clients, org.Spec.ForgejoRef, org.Namespace)
+			fc, err := forgeClientFor(ctx, r.Client, r.Clients, org)
 			if err == nil {
 				if delErr := fc.DeleteOrg(ctx, org.Name); delErr != nil {
 					logger.Error(delErr, "failed to delete Forgejo organization, continuing with finalizer removal", "org", org.Name)

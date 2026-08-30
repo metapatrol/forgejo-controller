@@ -74,7 +74,7 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, hook.Spec.ForgejoRef, hook.Namespace)
+	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, &hook)
 	if err != nil {
 		if forgejoNotReady(err) {
 			logger.Info("the bound Forgejo has not reconciled yet, requeuing", "reason", err.Error())
@@ -162,7 +162,7 @@ func (r *WebhookReconciler) handleDeletion(ctx context.Context, hook *forgev1alp
 
 	if controllerutil.ContainsFinalizer(hook, forgeWebhookFinalizer) {
 		if hook.Status.HookID != 0 {
-			fc, err := forgeClientFor(ctx, r.Client, r.Clients, hook.Spec.ForgejoRef, hook.Namespace)
+			fc, err := forgeClientFor(ctx, r.Client, r.Clients, hook)
 			if err == nil {
 				if hook.Spec.RepositoryRef != "" {
 					parts := strings.SplitN(hook.Spec.RepositoryRef, "/", 2)

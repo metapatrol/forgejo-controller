@@ -27,6 +27,9 @@ spec:
     - jsonPath: .status.phase
       name: Phase
       type: string
+    - jsonPath: .status.forgejoRef.name
+      name: Forgejo
+      type: string
     - jsonPath: .metadata.creationTimestamp
       name: Age
       type: date
@@ -84,7 +87,10 @@ spec:
                 - Delete
                 type: string
               forgejoRef:
-                description: ForgejoRef names the instance this resource belongs to.
+                description: |-
+                  ForgejoRef names the instance this resource belongs to. Leave it out and
+                  the Forgejo marked spec.default is used — but only when exactly one is,
+                  and the choice is then recorded in status.forgejoRef and never re-made.
                 properties:
                   name:
                     description: Name of the Forgejo resource.
@@ -230,7 +236,6 @@ spec:
                     type: string
                 type: object
             required:
-            - forgejoRef
             - redirectURIs
             type: object
           status:
@@ -312,6 +317,24 @@ spec:
                   - type
                   type: object
                 type: array
+              forgejoRef:
+                description: |-
+                  ForgejoRef is the instance this resource is bound to, resolved once and
+                  then authoritative. It is not re-derived: a default that changes later
+                  must not silently move a bound resource to another instance.
+                properties:
+                  name:
+                    description: Name of the Forgejo resource.
+                    minLength: 1
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace the Forgejo lives in. Defaults to the referring resource's own
+                      namespace.
+                    type: string
+                required:
+                - name
+                type: object
               lastError:
                 description: LastError holds the most recent error message from a
                   failed reconciliation.
