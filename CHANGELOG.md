@@ -1,3 +1,47 @@
+# [0.6.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.5.2...v0.6.0) (2026-08-30)
+
+
+* feat!: give Repository its units, merge settings, website and archived flag ([dd0c2e0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/dd0c2e02a80a1920d13f2862509e23213d4ede10))
+
+
+### Bug Fixes
+
+* say so when Forgejo refuses the default branch instead of reporting Ready ([e5838a0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/e5838a0d3221db4b0b7fa592f1f7e992e82c941d))
+* stop gitleaks reading a key name as a credential ([67caec3](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/67caec36c1b12855c1922ca14f9aeee020e42e7f))
+
+
+### Features
+
+* add BranchProtection, the rule about what may reach a branch ([d988e19](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/d988e191d283fb8fc45bad7fff4aa2c0d7e9d282))
+* declare a repository's deploy keys ([0969717](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/0969717e1875bf5d8035a16ff89650ec2b6a0c22))
+* declare a repository's push mirrors ([6e7843c](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/6e7843cee37519067bc338cc7ab5acb481baf1f9))
+* let organizations and teams declare the fields they were only keeping ([087aa84](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/087aa8460323ff7499b0ab6699499ebb5a5165f9))
+* webhook flavour and filtering, membership visibility, account policy ([eb23ab9](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/eb23ab9f20fdc396a9e9315e87ef98c13dc2c598))
+
+
+### BREAKING CHANGES
+
+* `spec.actions.enabled` becomes `spec.units.actions`. It is a
+move, not a rename of meaning — the rule that omitting it leaves the unit
+untouched now applies to all seven.
+
+That rule is what makes adoption safe, and it is the reason every one of these is
+a pointer: a manifest that says nothing about the wiki must not switch it off.
+There is a test for exactly that, because the tempting implementation — send the
+whole struct every time — would quietly reset units on every repository the
+operator adopts.
+
+Merge settings are the ones a team standardises across repositories and
+otherwise sets by hand in each: the four merge styles, fast-forward-only, the
+default style, delete-branch-after-merge and whitespace conflicts.
+
+`archived` lights up `ArchiveRepo`, which has been in the adapter and the client
+interface all along without a single caller. It is the step between "in use" and
+"gone" that deletionPolicy has no room for. It is applied on its own and last:
+Forgejo refuses other edits on an archived repository, so a combined request
+would fail for everything else too, and once archived the reconciler stops rather
+than collecting a 403 from an edit nobody asked for.
+
 ## [0.5.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.5.1...v0.5.2) (2026-08-30)
 
 
