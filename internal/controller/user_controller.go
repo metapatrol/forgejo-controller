@@ -372,6 +372,12 @@ func (r *UserReconciler) ensureSSHKeypair(ctx context.Context, user *forgev1alph
 			secretKey + ".pub": []byte(pubKeyStr),
 		},
 	}
+	// The Secret dies with the User. A managed-by label describes but collects
+	// nothing — that is why <username>-woodpecker-token outlived by three months
+	// the integration that made it.
+	if err := controllerutil.SetControllerReference(user, secret, r.Scheme); err != nil {
+		return "", err
+	}
 	if err := r.Create(ctx, secret); err != nil {
 		return "", fmt.Errorf("creating SSH secret %s: %w", ref.Name, err)
 	}
@@ -426,6 +432,12 @@ func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgev1alpha
 			"username": []byte(user.Spec.Username),
 			"password": []byte(password),
 		},
+	}
+	// The Secret dies with the User. A managed-by label describes but collects
+	// nothing — that is why <username>-woodpecker-token outlived by three months
+	// the integration that made it.
+	if err := controllerutil.SetControllerReference(user, secret, r.Scheme); err != nil {
+		return "", err
 	}
 	if err := r.Create(ctx, secret); err != nil && !apierrors.IsAlreadyExists(err) {
 		return "", fmt.Errorf("creating credentials secret %s: %w", secretName, err)
@@ -542,6 +554,12 @@ func (r *UserReconciler) ensureForgejoPAT(
 			},
 		},
 		Data: map[string][]byte{secretKey: []byte(pat)},
+	}
+	// The Secret dies with the User. A managed-by label describes but collects
+	// nothing — that is why <username>-woodpecker-token outlived by three months
+	// the integration that made it.
+	if err := controllerutil.SetControllerReference(user, secret, r.Scheme); err != nil {
+		return err
 	}
 
 	existing := &corev1.Secret{}

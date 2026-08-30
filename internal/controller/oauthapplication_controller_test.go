@@ -38,8 +38,10 @@ func oauthAppCR(name string, uris ...string) *forgev1alpha1.OAuthApplication {
 func newOAuthAppReconciler(fg *mocks.ForgejoMock, objs ...client.Object) *OAuthApplicationReconciler {
 	store := clients.NewStore()
 	store.SetForTest(testForgejoKey, fg)
+	c := newOperatorFakeClient(objs...)
 	return &OAuthApplicationReconciler{
-		Client:  newOperatorFakeClient(objs...),
+		Client:  c,
+		Scheme:  c.Scheme(),
 		Clients: store,
 	}
 }

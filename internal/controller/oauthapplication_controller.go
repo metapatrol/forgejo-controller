@@ -536,6 +536,15 @@ func (r *OAuthApplicationReconciler) ensureCredentialsSecret(
 			ObjectMeta: metav1.ObjectMeta{Name: target.name, Namespace: target.namespace, Labels: labels},
 			Data:       data,
 		}
+		// Owned only when it lands beside the application. Kubernetes disallows
+		// an owner reference across namespaces, so a Secret written elsewhere —
+		// the Envoy OIDC credential next to its SecurityPolicy — cannot be
+		// collected and is removed by the finalizer instead.
+		if target.namespace == app.Namespace {
+			if ownErr := controllerutil.SetControllerReference(app, secret, r.Scheme); ownErr != nil {
+				return fmt.Errorf("owning credentials Secret %s: %w", target, ownErr)
+			}
+		}
 		if createErr := r.Create(ctx, secret); createErr != nil {
 			return fmt.Errorf("creating credentials Secret %s: %w", target, createErr)
 		}

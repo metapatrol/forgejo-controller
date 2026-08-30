@@ -262,7 +262,7 @@ Objects the operator creates must carry `ownerReferences` back to the CR that
 caused them, so that Kubernetes garbage collection removes them when the CR
 goes.
 
-The current operator does not do this. It labels generated Secrets with
+The forked operator does this now; the one it was forked from did not. It labels generated Secrets with
 `app.kubernetes.io/managed-by: platform-operator` and nothing else, which is
 descriptive but has no effect — a label does not make anything collect. That is
 why `automation-woodpecker-token` outlived the integration that created it by

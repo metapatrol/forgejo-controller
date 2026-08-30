@@ -733,3 +733,51 @@ func TestSameScopeSet(t *testing.T) {
 	assert.False(t, sameScopeSet([]string{"a", "b"}, []string{"a", "c"}))
 	assert.False(t, sameScopeSet([]string{"a", "a"}, []string{"a", "b"}))
 }
+
+// A generated Secret has to be owned, not merely labelled. A managed-by label
+// describes and collects nothing, which is why <username>-woodpecker-token
+// outlived by three months the integration that created it: the code that
+// deleted it went with the adapter, and nothing else was responsible.
+func TestGeneratedSecretsAreOwnedByTheUser(t *testing.T) {
+	user := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot"},
+		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+			Username:       "labs-bot",
+			Email:          "labs-bot@example.com",
+			ServiceAccount: true,
+			SSH: &forgev1alpha1.SSHKeyGenSpec{
+				AutoGenerate:        true,
+				PrivateKeySecretRef: forgev1alpha1.SSHPrivateKeySecretRef{Name: "labs-bot-ssh", Key: "id_ed25519"},
+			},
+			Credentials: &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+		},
+	}
+	fakeClient := newUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	r := &UserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newUserStore(fj)}
+
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "labs-bot"}}
+	for i := 0; i < 3; i++ {
+		if _, err := r.Reconcile(context.Background(), req); err != nil {
+			require.NoError(t, err)
+		}
+	}
+
+	var secrets corev1.SecretList
+	require.NoError(t, fakeClient.List(context.Background(), &secrets, client.InNamespace(testNamespace)))
+
+	generated := 0
+	for _, s := range secrets.Items {
+		if s.Labels["app.kubernetes.io/managed-by"] != "forge-operator" {
+			continue
+		}
+		generated++
+		require.Len(t, s.OwnerReferences, 1, "Secret %q carries no owner", s.Name)
+		owner := s.OwnerReferences[0]
+		assert.Equal(t, "User", owner.Kind)
+		assert.Equal(t, "labs-bot", owner.Name)
+		require.NotNil(t, owner.Controller)
+		assert.True(t, *owner.Controller, "the User must be the controlling owner, so deletion cascades")
+	}
+	assert.Positive(t, generated, "the fixture is meant to generate Secrets")
+}
