@@ -52,6 +52,7 @@ Provisions a user identity in Forgejo.
 | `spec.forgejoToken.scopes` | []string | ❌ | OAuth2 scopes; default: `write:repository write:issue write:package read:user read:organization` |
 | `spec.forgejoToken.secretRef.name` | string | ❌ | Target Secret name (default: `<username>-forgejo-token`) |
 | `spec.forgejoToken.secretRef.key` | string | ❌ | Key within the Secret (default: `token`) |
+| `spec.policy.active` `.prohibitLogin` `.restricted` `.allowCreateOrganization` `.maxRepoCreation` `.visibility` | | ❌ | Account policy. `prohibitLogin` is offboarding without deletion. Forgejo reports none of these, so they cannot be compared before writing — the block is opt-in for that reason |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | What happens to the Forgejo user on CR deletion |
 
 Changing `spec.forgejoToken.scopes` on an existing user **rotates the token**: Forgejo offers no
@@ -167,6 +168,7 @@ Creates and manages a Forgejo organization.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `spec.displayName` | string | ❌ | Display name |
+| `spec.description` `.website` `.location` `.email` | *string | ❌ | Omit one and Forgejo keeps what it has — which is what lets an organization be adopted without losing a description nobody declared |
 | `spec.visibility` | `public` / `private` | ❌ | Organization visibility |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete org in Forgejo on CR deletion |
 
@@ -195,6 +197,8 @@ units, repository access) and never touches the member list.
 | `spec.organizationRef` | string | ✅ | Name of the Organization CR |
 | `spec.permission` | `read` / `write` / `admin` / `owner` | ✅ | Access level (default: `read`) |
 | `spec.units` | []string | ❌ | Repo units: `code`, `issues`, `pulls`, `releases`, `wiki`, `projects`, `packages` (default: code, issues, pulls, releases, wiki) |
+| `spec.description` | *string | ❌ | The team's description |
+| `spec.canCreateOrgRepo` | *bool | ❌ | Members may create repositories in the organization |
 | `spec.includesAllRepositories` | *bool | ❌ | Access to all repos in the org (default: `true`) |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete team in Forgejo on CR deletion |
 
@@ -235,9 +239,24 @@ Creates a Forgejo repository under an organization or a user.
 | `spec.merge.*` | | ❌ | `allowMerge`, `allowRebase`, `allowRebaseMerge`, `allowSquash`, `allowFastForwardOnly`, `defaultStyle`, `deleteBranchAfterMerge`, `ignoreWhitespaceConflicts` |
 | `spec.website` | *string | ❌ | Repository link. Omit to leave untouched |
 | `spec.archived` | *bool | ❌ | Read-only in Forgejo without deleting. Nothing else can be edited while archived |
+| `spec.pushMirrors[].remoteAddress` | string | ✅ | The URL pushed to, and what a mirror is matched on — Forgejo names mirrors itself |
+| `spec.pushMirrors[].interval` `.syncOnCommit` `.username` | | ❌ | Schedule and remote identity |
+| `spec.pushMirrors[].passwordSecretRef` | *SecretKeySelector | ❌ | Remote credential. Never readable back, so a hash in status decides when to replace the mirror |
+| `spec.deployKeys[].title` | string | ✅ | Identifies the key; Forgejo rejects two with the same title |
+| `spec.deployKeys[].publicKey` | string | ❌ | Exactly one of this or `generate` |
+| `spec.deployKeys[].generate.secretName` `.key` | | ❌ | The operator makes an ed25519 pair and owns the Secret |
+| `spec.deployKeys[].readOnly` | *bool | ❌ | Defaults to `true` |
 | `spec.collaborators[].userRef` | string | ❌ | User CR name |
 | `spec.collaborators[].permission` | `read` / `write` / `admin` | ❌ | Access level |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete repo in Forgejo on CR deletion |
+
+A push mirror or deploy key that Forgejo has and the manifest does not name is
+removed: the manifest is the list, not a starting set. Neither has an update
+endpoint, so a changed one is deleted and created again.
+
+`status.pushMirrors[]` carries `lastUpdate` and `lastError` from Forgejo. A
+mirror that has been failing for days is otherwise invisible — the repository is
+fine, the resource is Ready, and nothing is arriving at the far end.
 
 ### Example
 
@@ -286,6 +305,9 @@ Creates a Forgejo webhook on a repository or organization.
 | `spec.contentType` | `json` / `form` | ❌ | Payload format (default: `json`) |
 | `spec.events` | []string | ❌ | Forgejo events (default: `["push"]`) |
 | `spec.active` | bool | ❌ | Enabled (default: `true`) |
+| `spec.type` | string | ❌ | Hook flavour: gitea (default), forgejo, slack, matrix, discord, … |
+| `spec.branchFilter` | string | ❌ | Glob limiting which branches fire it |
+| `spec.authorizationHeaderRef` | *SecretKeySelector | ❌ | Value sent as the Authorization header, from a Secret in this namespace |
 | `spec.secretRef` | *SecretKeySelector | ❌ | K8s Secret with webhook token |
 
 > Exactly one of `ownerRef` or `repositoryRef` must be set.
@@ -329,6 +351,7 @@ built-in `Owners` team.
 | `spec.userRef` | string | ✅ | User CR name |
 | `spec.organizationRef` | string | ✅ | Organization CR name |
 | `spec.team` | string | ✅ | Forgejo team name (use `Owners` for org-admin) |
+| `spec.public` | *bool | ❌ | Show the membership on the profile and the member list. Forgejo keeps memberships private unless asked, so omitting this means private |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Remove team membership on CR deletion |
 
 ### Example — regular team member
@@ -726,3 +749,47 @@ spec:
     - http://127.0.0.1:8085/callback
   confidentialClient: false
 ```
+
+---
+
+## BranchProtection
+
+A rule about what may reach a branch. A kind rather than a field on Repository:
+the person who owns the policy is not always the person who declares the
+repository, so it can live in another namespace under different RBAC.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `spec.forgejoRef` | *ForgejoRef | ❌ | Instance this belongs to; the default when omitted |
+| `spec.repositoryRef` | string | ✅ | `owner/name` |
+| `spec.ruleName` | string | ✅ | A branch name, or a glob such as `release/*`. Also the rule's identity in Forgejo |
+| `spec.push.enabled` | *bool | ❌ | Whether direct pushes are allowed at all. `false` means every change arrives through a pull request |
+| `spec.push.users` `.teams` | []string | ❌ | Who may push regardless. Naming anyone turns the whitelist on |
+| `spec.push.deployKeys` | *bool | ❌ | Whether a deploy key may push |
+| `spec.merge.users` `.teams` | []string | ❌ | Who may merge |
+| `spec.statusChecks.contexts` | []string | ❌ | Checks that must pass. Naming any turns the requirement on |
+| `spec.approvals.required` | *int64 | ❌ | How many approving reviews a pull request needs |
+| `spec.approvals.users` `.teams` | []string | ❌ | Whose approval counts — naming anyone stops everyone else's from counting |
+| `spec.approvals.blockOnRejectedReviews` | *bool | ❌ | Refuse a merge while a review requests changes |
+| `spec.approvals.blockOnOfficialReviewRequests` | *bool | ❌ | Refuse while a requested review is outstanding |
+| `spec.approvals.dismissStale` | *bool | ❌ | Drop approvals when new commits arrive |
+| `spec.blockOnOutdatedBranch` | *bool | ❌ | Refuse while the branch is behind its base |
+| `spec.requireSignedCommits` | *bool | ❌ | Refuse unsigned commits |
+| `spec.protectedFilePatterns` | string | ❌ | Globs nobody may change, even with push rights |
+| `spec.unprotectedFilePatterns` | string | ❌ | Globs anyone with push rights may change |
+| `spec.deletionPolicy` | string | ❌ | `Retain` (default) or `Delete` |
+
+The three whitelists derive their enable flags from their contents. Carrying both
+a list and a flag would let them disagree, and a populated whitelist that is
+switched off is a rule that silently does nothing.
+
+`deletionPolicy` defaults to `Retain`, and here that is the point rather than a
+convention: dropping a manifest must not quietly unprotect a branch.
+
+Unlike push mirrors and deploy keys, Forgejo gives branch protection a full CRUD,
+so a change is an edit. Deleting a rule to recreate it would leave the branch
+open in between.
+
+### Example
+
+See `samples/branchprotection.yaml`.
