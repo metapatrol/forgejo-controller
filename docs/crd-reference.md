@@ -258,6 +258,13 @@ endpoint, so a changed one is deleted and created again.
 mirror that has been failing for days is otherwise invisible — the repository is
 fine, the resource is Ready, and nothing is arriving at the far end.
 
+Mirrors, deploy keys and collaborators are reconciled independently of one
+another. A remote that refuses the connection puts the repository in `Error`
+and its reason in `status.lastError`, but the deploy keys and collaborators are
+still applied, and a second mirror beside the failing one is still configured.
+Whatever succeeded is recorded, so `status` shows the part that worked rather
+than nothing at all. Several failures are reported together, separated by `;`.
+
 ### Example
 
 ```yaml

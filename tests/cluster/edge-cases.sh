@@ -39,10 +39,11 @@ until_match(){ # kind name ns jsonpath muster timeout
 cleanup(){
   # Delete the resources and wait: their finalizers have to run before the
   # namespaces go, or a following run starts against a namespace in Terminating.
-  for ns in ec-owner ec-dup ec-free; do
+  for ns in ec-owner ec-dup ec-free ec-repo; do
+    $K delete repositories -n $ns --all --timeout=90s >/dev/null 2>&1
     $K delete organizations,actionsecrets -n $ns --all --timeout=90s >/dev/null 2>&1
   done
-  for ns in ec-owner ec-dup ec-free; do
+  for ns in ec-owner ec-dup ec-free ec-repo; do
     $K delete ns $ns --wait=false >/dev/null 2>&1
   done
   $K patch forgejo default -n ${A} --type merge -p '{"spec":{"default":false}}' >/dev/null 2>&1
@@ -162,6 +163,43 @@ $K label ns ec-dup forge.metapatrol.com/attach=true --overwrite >/dev/null
 until_match organization shared ec-dup '{.status.phase}' Ready 90
 want "a labelled namespace is admitted"          "Ready"          "$(f organization shared ec-dup '{.status.phase}')"
 $K patch forgejo default -n ${A} --type json -p '[{"op":"remove","path":"/spec/allowedFrom"}]' >/dev/null
+
+echo "== 8. a failing sub-resource does not take the rest of the repository down"
+# The credential points at a Secret that does not exist, so the mirror cannot be
+# configured. The deploy key beside it is independent and has to be made anyway:
+# a repository that silently ends up with no key because an unrelated remote was
+# unreachable is the bug this guards.
+$K create ns ec-repo >/dev/null 2>&1
+cat <<EOF | apply
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Organization
+metadata: {name: ec-sub, namespace: ec-repo}
+spec: {forgejoRef: {name: default, namespace: ${A}}, deletionPolicy: Delete}
+---
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Repository
+metadata: {name: ec-subrepo, namespace: ec-repo}
+spec:
+  forgejoRef: {name: default, namespace: ${A}}
+  ownerRef: {kind: Organization, name: ec-sub}
+  deletionPolicy: Delete
+  pushMirrors:
+    - remoteAddress: http://example.invalid/x.git
+      passwordSecretRef: {name: no-such-secret, key: token}
+  deployKeys:
+    - title: ec-key
+      generate: {secretName: ec-generated-key}
+EOF
+until_match repository ec-subrepo ec-repo '{.status.phase}' Error 90
+want "the mirror failure is reported"    "push mirrors"  "$(f repository ec-subrepo ec-repo '{.status.lastError}')"
+want "the deploy key is made regardless" "ec-key"        "$(f repository ec-subrepo ec-repo '{.status.deployKeys[0].title}')"
+want "and its material lands in a Secret" "id_ed25519"   "$($K get secret ec-generated-key -n ec-repo -o jsonpath='{.data}' 2>&1)"
+want "owned by the repository"           "ec-subrepo"    "$($K get secret ec-generated-key -n ec-repo -o jsonpath='{.metadata.ownerReferences[0].name}' 2>&1)"
+
+# With the mirror gone the repository has nothing left to fail on.
+$K patch repository ec-subrepo -n ec-repo --type json -p '[{"op":"remove","path":"/spec/pushMirrors"}]' >/dev/null
+until_match repository ec-subrepo ec-repo '{.status.phase}' Ready 90
+want "and it recovers once the mirror is dropped" "Ready" "$(f repository ec-subrepo ec-repo '{.status.phase}')"
 
 echo
 echo "== $pass passed, $fail failed"
