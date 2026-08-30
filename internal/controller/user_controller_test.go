@@ -12,6 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -780,4 +781,44 @@ func TestGeneratedSecretsAreOwnedByTheUser(t *testing.T) {
 		assert.True(t, *owner.Controller, "the User must be the controlling owner, so deletion cascades")
 	}
 	assert.Positive(t, generated, "the fixture is meant to generate Secrets")
+}
+
+// The policy edit carries login_name and source_id back unchanged. Omitting them
+// detaches the account from its authentication source, which is the one way this
+// edit can do real damage.
+func TestUserPolicyIsOnlyWrittenWhenDeclared(t *testing.T) {
+	withPolicy := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "leaver"},
+		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+			Username: "leaver", Email: "leaver@example.com",
+			Policy: &forgev1alpha1.UserPolicySpec{ProhibitLogin: ptr.To(true), Visibility: "private"},
+		},
+	}
+	c := newUserFakeClient(withPolicy)
+	fg := &mocks.ForgejoMock{}
+	r := &UserReconciler{Client: c, Scheme: c.Scheme(), Clients: newUserStore(fg)}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "leaver"}}
+	for i := 0; i < 2; i++ {
+		_, _ = r.Reconcile(context.Background(), req)
+	}
+	require.True(t, fg.Called.SetUserPolicyCalled)
+	require.NotNil(t, fg.Called.SetUserPolicyArgs.ProhibitLogin)
+	assert.True(t, *fg.Called.SetUserPolicyArgs.ProhibitLogin)
+	assert.Equal(t, "private", fg.Called.SetUserPolicyArgs.Visibility)
+	assert.Nil(t, fg.Called.SetUserPolicyArgs.Restricted, "an undeclared field stays unmanaged")
+
+	// And a user without a policy block never reaches the edit at all.
+	plain := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "plain"},
+		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+			Username: "plain", Email: "plain@example.com"},
+	}
+	c2 := newUserFakeClient(plain)
+	fg2 := &mocks.ForgejoMock{}
+	r2 := &UserReconciler{Client: c2, Scheme: c2.Scheme(), Clients: newUserStore(fg2)}
+	req2 := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "plain"}}
+	for i := 0; i < 2; i++ {
+		_, _ = r2.Reconcile(context.Background(), req2)
+	}
+	assert.False(t, fg2.Called.SetUserPolicyCalled, "no policy block, no admin edit")
 }

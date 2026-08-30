@@ -141,6 +141,13 @@ func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		}
 	}
 
+	// --- Forgejo: account policy, when the resource declares any of it ---
+	if user.Spec.Policy != nil {
+		if err := r.applyUserPolicy(ctx, &user, forgeClient); err != nil {
+			return r.fail(ctx, &user, fmt.Sprintf("applying account policy failed: %v", err))
+		}
+	}
+
 	// --- Forgejo: provision per-user PAT if requested ---
 	if user.Spec.ForgejoToken != nil {
 		if err := r.ensureForgejoPAT(ctx, &user, password, forgeClient); err != nil {
@@ -643,4 +650,31 @@ func (r *UserReconciler) usersForForgejo(ctx context.Context, obj client.Object)
 		return nil
 	}
 	return boundToForgejo(itemPtrs(list.Items), client.ObjectKeyFromObject(obj))
+}
+
+// applyUserPolicy writes the declared account policy.
+//
+// Unlike the admin flag it cannot read the current state first — Forgejo does
+// not report these on the user endpoint — so the edit is made whenever the
+// resource declares any of them. The account is read only to carry its
+// login_name and source_id through, which is what keeps the edit from detaching
+// it from its authentication source.
+func (r *UserReconciler) applyUserPolicy(
+	ctx context.Context,
+	user *forgev1alpha1.User,
+	forgeClient forgejoAdapter.Client,
+) error {
+	account, err := forgeClient.GetUser(ctx, user.Spec.Username)
+	if err != nil {
+		return fmt.Errorf("reading account %q: %w", user.Spec.Username, err)
+	}
+	p := user.Spec.Policy
+	return forgeClient.SetUserPolicy(ctx, account, forgejoAdapter.UserPolicy{
+		Active:                  p.Active,
+		ProhibitLogin:           p.ProhibitLogin,
+		Restricted:              p.Restricted,
+		AllowCreateOrganization: p.AllowCreateOrganization,
+		MaxRepoCreation:         p.MaxRepoCreation,
+		Visibility:              p.Visibility,
+	})
 }

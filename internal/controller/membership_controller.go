@@ -126,6 +126,14 @@ func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return r.fail(ctx, &member, fmt.Sprintf("EnsureTeamMembership failed: %v", err))
 	}
 
+	// Visibility is a separate call, and only made when declared — Forgejo's
+	// default is private and flipping it unasked would expose a membership.
+	if member.Spec.Public != nil {
+		if err := forgeClient.SetOrgMembershipVisibility(ctx, member.Spec.OrganizationRef, username, *member.Spec.Public); err != nil {
+			return r.fail(ctx, &member, fmt.Sprintf("setting membership visibility failed: %v", err))
+		}
+	}
+
 	logger.Info("Membership synced", "userRef", member.Spec.UserRef, "org", member.Spec.OrganizationRef, "team", member.Spec.Team)
 
 	member.Status.RetryCount = 0

@@ -90,6 +90,13 @@ spec:
                   Organization is the Forgejo organization this user should be a member of.
                   Must match the name of a Organization resource.
                 type: string
+              public:
+                description: |-
+                  Public makes the membership visible on the user's profile and the
+                  organization's member list. Forgejo keeps memberships private unless asked,
+                  so leaving this out means private — and setting it to false makes that
+                  explicit rather than merely unstated.
+                type: boolean
               team:
                 description: |-
                   Team is the Forgejo team name within the organization to add the user to.

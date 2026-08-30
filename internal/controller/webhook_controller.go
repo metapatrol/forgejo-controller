@@ -105,6 +105,20 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		secret = val
 	}
 
+	// The Authorization header is a credential like the secret beside it, so it
+	// comes from a Secret rather than the manifest.
+	var authHeader string
+	if hook.Spec.AuthorizationHeaderRef != nil {
+		val, err := resolveWebhookSecret(ctx, r.Client, hook.Namespace, *hook.Spec.AuthorizationHeaderRef)
+		if err != nil {
+			hook.Status.RetryCount++
+			hook.Status.LastError = err.Error()
+			_ = r.setWebhookStatus(ctx, &hook, phaseError, fmt.Sprintf("resolving authorizationHeaderRef: %v", err))
+			return ctrl.Result{RequeueAfter: requeueBackoff(hook.Status.RetryCount)}, nil
+		}
+		authHeader = val
+	}
+
 	events := hook.Spec.Events
 	if len(events) == 0 {
 		events = []string{"push"}
@@ -121,6 +135,10 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		Events:      events,
 		Active:      hook.Spec.Active,
 		Secret:      secret,
+
+		Type:                hook.Spec.Type,
+		BranchFilter:        hook.Spec.BranchFilter,
+		AuthorizationHeader: authHeader,
 	}
 
 	var hookID int64

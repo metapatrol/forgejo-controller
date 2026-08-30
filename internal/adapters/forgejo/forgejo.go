@@ -86,6 +86,10 @@ type Client interface {
 	// them clears the account's authentication source binding.
 	SetUserAdmin(ctx context.Context, user UserAccount, admin bool) error
 
+	// SetUserPolicy applies the account-level policy fields. Only the ones the
+	// caller declares are sent; the rest are left as they are.
+	SetUserPolicy(ctx context.Context, user UserAccount, policy UserPolicy) error
+
 	// CountAdmins returns the number of Forgejo administrators.
 	CountAdmins(ctx context.Context) (int, error)
 
@@ -101,6 +105,10 @@ type Client interface {
 	// EnsureTeamMembership adds a user to the named team in the given org (idempotent).
 	// Forgejo treats team membership as the authoritative grant of org membership.
 	EnsureTeamMembership(ctx context.Context, orgName, teamName, username string) error
+
+	// SetOrgMembershipVisibility makes a membership public or private. Forgejo
+	// keeps memberships private by default, so a public one has to be asked for.
+	SetOrgMembershipVisibility(ctx context.Context, orgName, username string, public bool) error
 
 	// RemoveTeamMembership removes a user from the named team in the given org (idempotent).
 	// If the team does not exist or the user is not a member, the call is a no-op.
@@ -537,4 +545,27 @@ func (g *GiteaClient) ListCollaborators(_ context.Context, owner, repo string) (
 		names[i] = u.UserName
 	}
 	return names, nil
+}
+
+// UserPolicy is the account-level policy an operator may enforce. Every field is
+// a pointer: nil means the resource does not manage it.
+//
+// Forgejo exposes none of these on the ordinary user endpoint, so they cannot be
+// compared before writing — the edit is made whenever one is declared, which is
+// idempotent but not free. That is the reason they are opt-in rather than
+// defaulted.
+type UserPolicy struct {
+	// Active is whether the account may be used at all.
+	Active *bool
+	// ProhibitLogin blocks sign-in while leaving the account and its content in
+	// place — the offboarding step that is not deletion.
+	ProhibitLogin *bool
+	// Restricted limits the account to repositories it is explicitly given.
+	Restricted *bool
+	// AllowCreateOrganization permits the account to create organizations.
+	AllowCreateOrganization *bool
+	// MaxRepoCreation caps how many repositories the account may create.
+	MaxRepoCreation *int
+	// Visibility is the profile's visibility: public, limited or private.
+	Visibility string
 }

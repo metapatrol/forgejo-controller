@@ -14,6 +14,17 @@ type WebhookSpec struct {
 	Events      []string
 	Active      bool
 	Secret      string
+
+	// Type is the hook flavour — "forgejo" and "gitea" post Forgejo's own
+	// payload, the others post what that service expects. Empty means gitea,
+	// which is what every hook was before this field existed.
+	Type string
+	// BranchFilter limits which branches fire the hook (glob, e.g. "main" or
+	// "release/*"). Empty means all.
+	BranchFilter string
+	// AuthorizationHeader is sent verbatim as the Authorization header. It is a
+	// credential and comes from a Secret, like the hook secret beside it.
+	AuthorizationHeader string
 }
 
 // EnsureRepoWebhook creates or updates a webhook on a repository.
@@ -34,8 +45,10 @@ func (g *GiteaClient) EnsureRepoWebhook(_ context.Context, owner, repo string, o
 					"content_type": opts.ContentType,
 					"secret":       opts.Secret,
 				},
-				Events: opts.Events,
-				Active: &active,
+				Events:              opts.Events,
+				Active:              &active,
+				BranchFilter:        opts.BranchFilter,
+				AuthorizationHeader: opts.AuthorizationHeader,
 			})
 			if err != nil {
 				return 0, fmt.Errorf("updating webhook on %s/%s: %w", owner, repo, err)
@@ -46,14 +59,16 @@ func (g *GiteaClient) EnsureRepoWebhook(_ context.Context, owner, repo string, o
 
 	// Create
 	hook, _, err := g.inner.CreateRepoHook(owner, repo, gitea.CreateHookOption{
-		Type: gitea.HookTypeGitea,
+		Type: hookType(opts.Type),
 		Config: map[string]string{
 			"url":          opts.URL,
 			"content_type": opts.ContentType,
 			"secret":       opts.Secret,
 		},
-		Events: opts.Events,
-		Active: opts.Active,
+		Events:              opts.Events,
+		Active:              opts.Active,
+		BranchFilter:        opts.BranchFilter,
+		AuthorizationHeader: opts.AuthorizationHeader,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("creating webhook on %s/%s: %w", owner, repo, err)
@@ -77,8 +92,10 @@ func (g *GiteaClient) EnsureOrgWebhook(_ context.Context, org string, opts Webho
 					"content_type": opts.ContentType,
 					"secret":       opts.Secret,
 				},
-				Events: opts.Events,
-				Active: &active,
+				Events:              opts.Events,
+				Active:              &active,
+				BranchFilter:        opts.BranchFilter,
+				AuthorizationHeader: opts.AuthorizationHeader,
 			})
 			if err != nil {
 				return 0, fmt.Errorf("updating webhook on org %s: %w", org, err)
@@ -88,14 +105,16 @@ func (g *GiteaClient) EnsureOrgWebhook(_ context.Context, org string, opts Webho
 	}
 
 	hook, _, err := g.inner.CreateOrgHook(org, gitea.CreateHookOption{
-		Type: gitea.HookTypeGitea,
+		Type: hookType(opts.Type),
 		Config: map[string]string{
 			"url":          opts.URL,
 			"content_type": opts.ContentType,
 			"secret":       opts.Secret,
 		},
-		Events: opts.Events,
-		Active: opts.Active,
+		Events:              opts.Events,
+		Active:              opts.Active,
+		BranchFilter:        opts.BranchFilter,
+		AuthorizationHeader: opts.AuthorizationHeader,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("creating webhook on org %s: %w", org, err)
@@ -119,4 +138,13 @@ func (g *GiteaClient) DeleteOrgWebhook(_ context.Context, org string, hookID int
 		return fmt.Errorf("deleting webhook %d from org %s: %w", hookID, org, err)
 	}
 	return nil
+}
+
+// hookType maps the declared flavour onto the SDK's type, defaulting to the one
+// every hook had before the field existed.
+func hookType(t string) gitea.HookType {
+	if t == "" {
+		return gitea.HookTypeGitea
+	}
+	return gitea.HookType(t)
 }

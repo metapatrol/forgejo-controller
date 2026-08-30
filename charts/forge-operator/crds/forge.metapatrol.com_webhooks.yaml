@@ -59,6 +59,37 @@ spec:
                 default: true
                 description: Active controls whether the webhook is enabled.
                 type: boolean
+              authorizationHeaderRef:
+                description: |-
+                  AuthorizationHeaderRef resolves the value sent verbatim as the hook's
+                  Authorization header. It is a credential, so it comes from a Secret in this
+                  resource's own namespace rather than from the manifest.
+                properties:
+                  key:
+                    description: The key of the secret to select from.  Must be a
+                      valid secret key.
+                    type: string
+                  name:
+                    default: ""
+                    description: |-
+                      Name of the referent.
+                      This field is effectively required, but due to backwards compatibility is
+                      allowed to be empty. Instances of this type with an empty value here are
+                      almost certainly wrong.
+                      More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                    type: string
+                  optional:
+                    description: Specify whether the Secret or its key must be defined
+                    type: boolean
+                required:
+                - key
+                type: object
+                x-kubernetes-map-type: atomic
+              branchFilter:
+                description: |-
+                  BranchFilter limits which branches fire the hook — a glob, such as "main"
+                  or "release/*". Empty means every branch.
+                type: string
               contentType:
                 default: json
                 description: 'ContentType is the payload format: json or form.'
@@ -139,6 +170,24 @@ spec:
                 - key
                 type: object
                 x-kubernetes-map-type: atomic
+              type:
+                description: |-
+                  Type is the hook flavour. "forgejo" and "gitea" post Forgejo's own payload;
+                  the others post what that service expects. Defaults to gitea, which is what
+                  every hook was before this field existed.
+                enum:
+                - gitea
+                - forgejo
+                - slack
+                - discord
+                - dingtalk
+                - telegram
+                - msteams
+                - feishu
+                - matrix
+                - wechatwork
+                - packagist
+                type: string
               url:
                 description: URL is the webhook target URL.
                 type: string

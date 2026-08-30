@@ -42,6 +42,24 @@ type WebhookSpec struct {
 	// +kubebuilder:default=true
 	Active bool `json:"active,omitempty"`
 
+	// Type is the hook flavour. "forgejo" and "gitea" post Forgejo's own payload;
+	// the others post what that service expects. Defaults to gitea, which is what
+	// every hook was before this field existed.
+	// +optional
+	// +kubebuilder:validation:Enum=gitea;forgejo;slack;discord;dingtalk;telegram;msteams;feishu;matrix;wechatwork;packagist
+	Type string `json:"type,omitempty"`
+
+	// BranchFilter limits which branches fire the hook — a glob, such as "main"
+	// or "release/*". Empty means every branch.
+	// +optional
+	BranchFilter string `json:"branchFilter,omitempty"`
+
+	// AuthorizationHeaderRef resolves the value sent verbatim as the hook's
+	// Authorization header. It is a credential, so it comes from a Secret in this
+	// resource's own namespace rather than from the manifest.
+	// +optional
+	AuthorizationHeaderRef *corev1.SecretKeySelector `json:"authorizationHeaderRef,omitempty"`
+
 	// SecretRef references a K8s Secret containing the webhook secret token.
 	// +optional
 	SecretRef *corev1.SecretKeySelector `json:"secretRef,omitempty"`

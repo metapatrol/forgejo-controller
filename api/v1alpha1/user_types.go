@@ -67,6 +67,12 @@ type UserSpec struct {
 	// +optional
 	ForgejoToken *ForgejoTokenSpec `json:"forgejoToken,omitempty"`
 
+	// Policy is the account-level policy the operator enforces. Every field in it
+	// is optional and unset means unmanaged — Forgejo does not report these on
+	// the ordinary user endpoint, so they cannot be compared before writing.
+	// +optional
+	Policy *UserPolicySpec `json:"policy,omitempty"`
+
 	// DeletionPolicy controls whether the external resources (e.g. Forgejo user)
 	// are cleaned up when the CR is deleted. Defaults to Retain.
 	// +optional
@@ -222,4 +228,35 @@ type UserList struct {
 
 func init() {
 	SchemeBuilder.Register(&User{}, &UserList{})
+}
+
+// UserPolicySpec is the account-level policy for a User.
+type UserPolicySpec struct {
+	// Active is whether the account may be used at all.
+	// +optional
+	Active *bool `json:"active,omitempty"`
+
+	// ProhibitLogin blocks sign-in while leaving the account and everything it
+	// owns in place. It is offboarding without deletion, and the reason
+	// deletionPolicy alone is not enough for a person who leaves.
+	// +optional
+	ProhibitLogin *bool `json:"prohibitLogin,omitempty"`
+
+	// Restricted limits the account to the repositories it is explicitly given.
+	// +optional
+	Restricted *bool `json:"restricted,omitempty"`
+
+	// AllowCreateOrganization permits the account to create organizations.
+	// +optional
+	AllowCreateOrganization *bool `json:"allowCreateOrganization,omitempty"`
+
+	// MaxRepoCreation caps how many repositories the account may create.
+	// +optional
+	// +kubebuilder:validation:Minimum=-1
+	MaxRepoCreation *int `json:"maxRepoCreation,omitempty"`
+
+	// Visibility is the profile's visibility.
+	// +optional
+	// +kubebuilder:validation:Enum=public;limited;private
+	Visibility string `json:"visibility,omitempty"`
 }

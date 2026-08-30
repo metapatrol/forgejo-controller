@@ -91,3 +91,31 @@ func (g *GiteaClient) CountAdmins(_ context.Context) (int, error) {
 		}
 	}
 }
+
+// SetUserPolicy applies the declared account policy.
+//
+// LoginName and SourceID are carried through for the same reason SetUserAdmin
+// carries them: they bind the account to its authentication source, and an edit
+// that omits them detaches it.
+func (g *GiteaClient) SetUserPolicy(_ context.Context, user UserAccount, policy UserPolicy) error {
+	if user.Username == "" {
+		return fmt.Errorf("forgejo: SetUserPolicy needs a username")
+	}
+	opt := gitea.EditUserOption{
+		LoginName:               user.LoginName,
+		SourceID:                user.SourceID,
+		Active:                  policy.Active,
+		ProhibitLogin:           policy.ProhibitLogin,
+		Restricted:              policy.Restricted,
+		AllowCreateOrganization: policy.AllowCreateOrganization,
+		MaxRepoCreation:         policy.MaxRepoCreation,
+	}
+	if policy.Visibility != "" {
+		v := gitea.VisibleType(policy.Visibility)
+		opt.Visibility = &v
+	}
+	if _, err := g.inner.AdminEditUser(user.Username, opt); err != nil {
+		return fmt.Errorf("forgejo: setting policy for user %q: %w", user.Username, err)
+	}
+	return nil
+}

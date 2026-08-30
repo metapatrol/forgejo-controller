@@ -13,6 +13,9 @@ type ForgejoCalled struct {
 	EnsureOrgSpec              forgejo.OrgSpec
 	EnsureTeamCalled           bool
 	EnsureTeamName             string
+	SetUserPolicyCalled        bool
+	SetUserPolicyArgs          forgejo.UserPolicy
+	MembershipVisibility       []MembershipVisibilityCall
 	EnsureTeamSpec             forgejo.TeamSpec
 	EnsureTeamMembershipCalled bool
 	EnsureTeamMembershipArgs   struct{ Org, Team, Username string }
@@ -411,4 +414,23 @@ func (m *ForgejoMock) storeOAuthApp(owner string, app forgejo.OAuthApp) {
 func redactOAuthSecret(app forgejo.OAuthApp) *forgejo.OAuthApp {
 	app.ClientSecret = ""
 	return &app
+}
+
+func (m *ForgejoMock) SetOrgMembershipVisibility(_ context.Context, org, username string, public bool) error {
+	m.Called.MembershipVisibility = append(m.Called.MembershipVisibility,
+		MembershipVisibilityCall{Org: org, Username: username, Public: public})
+	return m.Called.Error
+}
+
+// MembershipVisibilityCall records one visibility change.
+type MembershipVisibilityCall struct {
+	Org      string
+	Username string
+	Public   bool
+}
+
+func (m *ForgejoMock) SetUserPolicy(_ context.Context, user forgejo.UserAccount, policy forgejo.UserPolicy) error {
+	m.Called.SetUserPolicyCalled = true
+	m.Called.SetUserPolicyArgs = policy
+	return m.Called.Error
 }

@@ -363,3 +363,11 @@ func sameUnits(a, b []gitea.RepoUnitType) bool {
 	}
 	return true
 }
+
+// SetOrgMembershipVisibility makes a membership public or private.
+func (c *GiteaClient) SetOrgMembershipVisibility(_ context.Context, orgName, username string, public bool) error {
+	if _, err := c.inner.SetPublicOrgMembership(orgName, username, public); err != nil {
+		return fmt.Errorf("setting membership visibility for %s in %s: %w", username, orgName, err)
+	}
+	return nil
+}

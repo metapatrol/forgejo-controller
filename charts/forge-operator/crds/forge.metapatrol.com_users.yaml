@@ -154,6 +154,42 @@ spec:
               fullName:
                 description: FullName is the display name of the user.
                 type: string
+              policy:
+                description: |-
+                  Policy is the account-level policy the operator enforces. Every field in it
+                  is optional and unset means unmanaged — Forgejo does not report these on
+                  the ordinary user endpoint, so they cannot be compared before writing.
+                properties:
+                  active:
+                    description: Active is whether the account may be used at all.
+                    type: boolean
+                  allowCreateOrganization:
+                    description: AllowCreateOrganization permits the account to create
+                      organizations.
+                    type: boolean
+                  maxRepoCreation:
+                    description: MaxRepoCreation caps how many repositories the account
+                      may create.
+                    minimum: -1
+                    type: integer
+                  prohibitLogin:
+                    description: |-
+                      ProhibitLogin blocks sign-in while leaving the account and everything it
+                      owns in place. It is offboarding without deletion, and the reason
+                      deletionPolicy alone is not enough for a person who leaves.
+                    type: boolean
+                  restricted:
+                    description: Restricted limits the account to the repositories
+                      it is explicitly given.
+                    type: boolean
+                  visibility:
+                    description: Visibility is the profile's visibility.
+                    enum:
+                    - public
+                    - limited
+                    - private
+                    type: string
+                type: object
               serviceAccount:
                 description: ServiceAccount indicates whether this user is a service/bot
                   account.

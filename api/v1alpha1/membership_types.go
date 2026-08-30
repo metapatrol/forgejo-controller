@@ -25,6 +25,13 @@ type MembershipSpec struct {
 	// team can be referenced directly to grant org-admin permissions.
 	Team string `json:"team"`
 
+	// Public makes the membership visible on the user's profile and the
+	// organization's member list. Forgejo keeps memberships private unless asked,
+	// so leaving this out means private — and setting it to false makes that
+	// explicit rather than merely unstated.
+	// +optional
+	Public *bool `json:"public,omitempty"`
+
 	// DeletionPolicy controls whether the team membership is removed when the CR is deleted.
 	// Defaults to Retain.
 	// +optional
