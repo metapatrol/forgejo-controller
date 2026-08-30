@@ -1,3 +1,10 @@
+## [0.6.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.6.0...v0.6.1) (2026-08-30)
+
+
+### Bug Fixes
+
+* reach push mirrors and deploy keys without collaborators ([a7973c8](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/a7973c82187d2ff0d662e8acfdd4a44d847b58a0))
+
 # [0.6.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.5.2...v0.6.0) (2026-08-30)
 
 
