@@ -165,10 +165,11 @@ cluster admin and the forge admin are the same person, which is true for a
 self-hosted instance and false the moment it is not. Anyone tightening this is
 changing that assumption, not just a default.
 
-`status.attached`, reporting how many objects are bound the way a `Gateway`
-reports `attachedRoutes`, is not built yet: it needs a pass over all nine kinds
-on every Forgejo reconcile, and is worth doing with the claim index rather than
-without it.
+`status.attached` reports how many resources are bound, the way a `Gateway`
+reports `attachedRoutes`, and is a printer column. It is nine cached lists per
+Forgejo reconcile — no API calls, since the client reads from the informer cache.
+A counter maintained by each controller would be cheaper and would drift the
+first time a path that binds or unbinds forgot to move it.
 
 ## Claims
 

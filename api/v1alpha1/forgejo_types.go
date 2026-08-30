@@ -72,6 +72,13 @@ type ForgejoStatus struct {
 	// RetryCount tracks consecutive failed reconciliation attempts.
 	// +optional
 	RetryCount int `json:"retryCount,omitempty"`
+
+	// Attached counts the resources bound to this instance, the way a Gateway
+	// reports attachedRoutes. It answers "is anything using this?" without
+	// listing nine kinds by hand, which is the question asked before deleting a
+	// Forgejo and the one hardest to answer otherwise.
+	// +optional
+	Attached int `json:"attached,omitempty"`
 }
 
 // +kubebuilder:object:root=true
@@ -80,6 +87,7 @@ type ForgejoStatus struct {
 // +kubebuilder:resource:path=forgejos
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
+// +kubebuilder:printcolumn:name="Attached",type=integer,JSONPath=`.status.attached`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // Forgejo is the Schema for the forgejos API.

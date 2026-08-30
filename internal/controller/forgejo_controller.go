@@ -95,6 +95,11 @@ func (r *ForgejoReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 
 	logger.Info("Forgejo clients refreshed", "name", instance.Name)
 
+	attached, err := countAttached(ctx, r.Client, types.NamespacedName{Namespace: instance.Namespace, Name: instance.Name})
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	instance.Status.Attached = attached
 	instance.Status.RetryCount = 0
 	instance.Status.LastError = ""
 	if err := r.setStatus(ctx, &instance, phaseReady, "Clients initialized successfully"); err != nil {
@@ -239,4 +244,49 @@ func (r *ForgejoReconciler) otherForgejos(ctx context.Context, obj client.Object
 		})
 	}
 	return out
+}
+
+// countAttached counts the resources bound to one instance, across every kind
+// that can be.
+//
+// Nine cached lists per Forgejo reconcile, which costs no API call — the client
+// reads from the informer cache. The alternative, a counter maintained by each
+// controller, would need every path that binds or unbinds to remember to move
+// it, and would drift the first time one did not.
+func countAttached(ctx context.Context, c client.Client, key types.NamespacedName) (int, error) {
+	total := 0
+	count := func(err error, n int) error {
+		if err != nil {
+			return err
+		}
+		total += n
+		return nil
+	}
+
+	var users forgev1alpha1.UserList
+	var orgs forgev1alpha1.OrganizationList
+	var teams forgev1alpha1.TeamList
+	var members forgev1alpha1.MembershipList
+	var repos forgev1alpha1.RepositoryList
+	var hooks forgev1alpha1.WebhookList
+	var secrets forgev1alpha1.ActionSecretList
+	var vars forgev1alpha1.ActionVariableList
+	var apps forgev1alpha1.OAuthApplicationList
+
+	for _, step := range []func() error{
+		func() error { return count(c.List(ctx, &users), len(boundToForgejo(itemPtrs(users.Items), key))) },
+		func() error { return count(c.List(ctx, &orgs), len(boundToForgejo(itemPtrs(orgs.Items), key))) },
+		func() error { return count(c.List(ctx, &teams), len(boundToForgejo(itemPtrs(teams.Items), key))) },
+		func() error { return count(c.List(ctx, &members), len(boundToForgejo(itemPtrs(members.Items), key))) },
+		func() error { return count(c.List(ctx, &repos), len(boundToForgejo(itemPtrs(repos.Items), key))) },
+		func() error { return count(c.List(ctx, &hooks), len(boundToForgejo(itemPtrs(hooks.Items), key))) },
+		func() error { return count(c.List(ctx, &secrets), len(boundToForgejo(itemPtrs(secrets.Items), key))) },
+		func() error { return count(c.List(ctx, &vars), len(boundToForgejo(itemPtrs(vars.Items), key))) },
+		func() error { return count(c.List(ctx, &apps), len(boundToForgejo(itemPtrs(apps.Items), key))) },
+	} {
+		if err := step(); err != nil {
+			return 0, err
+		}
+	}
+	return total, nil
 }

@@ -282,3 +282,27 @@ func TestAForgejoChangeWakesWhatIsBoundToIt(t *testing.T) {
 	assert.True(t, names["unbound"], "bound to whichever is default — this change may have decided that")
 	assert.False(t, names["theirs"], "another instance's business")
 }
+
+// status.attached answers "is anything using this?" before someone deletes a
+// Forgejo — the question that is otherwise nine `kubectl get`s and a filter.
+func TestAttachedCountsEveryKindBoundToTheInstance(t *testing.T) {
+	here := &forgev1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}
+	elsewhere := &forgev1alpha1.ForgejoRef{Name: "default", Namespace: "forgejo-b"}
+
+	c := newOperatorFakeClient(
+		orgIn("games", "a", here),
+		orgIn("games", "b", elsewhere),
+		&forgev1alpha1.User{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "games", Name: "u"},
+			Spec:       forgev1alpha1.UserSpec{ForgejoRef: here, Username: "u"},
+		},
+		&forgev1alpha1.Repository{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "games", Name: "r"},
+			Spec:       forgev1alpha1.RepositorySpec{ForgejoRef: here},
+		},
+	)
+
+	n, err := countAttached(context.Background(), c, types.NamespacedName{Namespace: testNamespace, Name: "default"})
+	require.NoError(t, err)
+	assert.Equal(t, 3, n, "one Organization, one User, one Repository — not the Organization on the other instance")
+}
