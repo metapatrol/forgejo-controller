@@ -13,9 +13,10 @@ type ForgejoCalled struct {
 	EnsureOrgSpec              forgejo.OrgSpec
 	EnsureTeamCalled           bool
 	EnsureTeamName             string
-	EnsureMembershipshipCalled bool
-	EnsureMembershipshipArgs   struct{ Org, Team, Username string }
-	RemoveMembershipshipCalled []struct{ Org, Team, Username string }
+	EnsureTeamSpec             forgejo.TeamSpec
+	EnsureTeamMembershipCalled bool
+	EnsureTeamMembershipArgs   struct{ Org, Team, Username string }
+	RemoveTeamMembershipCalled []struct{ Org, Team, Username string }
 	EnsureRepoCalled           bool
 	EnsureRepoSpec             forgejo.RepoSpec
 	EnsureRepoResult           forgejo.RepoResult
@@ -180,20 +181,21 @@ func (m *ForgejoMock) EnsureOrg(_ context.Context, spec forgejo.OrgSpec) error {
 	return m.Called.Error
 }
 
-func (m *ForgejoMock) EnsureTeam(_ context.Context, _, teamName, _ string, _ []string, _ *bool) (int64, error) {
+func (m *ForgejoMock) EnsureTeam(_ context.Context, spec forgejo.TeamSpec) (int64, error) {
 	m.Called.EnsureTeamCalled = true
-	m.Called.EnsureTeamName = teamName
+	m.Called.EnsureTeamName = spec.Name
+	m.Called.EnsureTeamSpec = spec
 	return 1, m.Called.Error
 }
 
-func (m *ForgejoMock) EnsureMembershipship(_ context.Context, org, team, username string) error {
-	m.Called.EnsureMembershipshipCalled = true
-	m.Called.EnsureMembershipshipArgs = struct{ Org, Team, Username string }{org, team, username}
+func (m *ForgejoMock) EnsureTeamMembership(_ context.Context, org, team, username string) error {
+	m.Called.EnsureTeamMembershipCalled = true
+	m.Called.EnsureTeamMembershipArgs = struct{ Org, Team, Username string }{org, team, username}
 	return m.Called.Error
 }
 
-func (m *ForgejoMock) RemoveMembershipship(_ context.Context, org, team, username string) error {
-	m.Called.RemoveMembershipshipCalled = append(m.Called.RemoveMembershipshipCalled, struct{ Org, Team, Username string }{org, team, username})
+func (m *ForgejoMock) RemoveTeamMembership(_ context.Context, org, team, username string) error {
+	m.Called.RemoveTeamMembershipCalled = append(m.Called.RemoveTeamMembershipCalled, struct{ Org, Team, Username string }{org, team, username})
 	return m.Called.Error
 }
 

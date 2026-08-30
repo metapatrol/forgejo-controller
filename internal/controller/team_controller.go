@@ -10,6 +10,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
+
+	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -104,7 +106,15 @@ func (r *TeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 
 	// Team declares the team itself only (permission, units, includesAllRepositories).
 	// Membership is authoritatively owned by Membership CRs — this controller never touches members.
-	if _, err := forgeClient.EnsureTeam(ctx, team.Spec.OrganizationRef, teamName, team.Spec.Permission, team.Spec.Units, team.Spec.IncludesAllRepositories); err != nil {
+	if _, err := forgeClient.EnsureTeam(ctx, fjAdapter.TeamSpec{
+		Organization:            team.Spec.OrganizationRef,
+		Name:                    teamName,
+		Permission:              team.Spec.Permission,
+		Units:                   team.Spec.Units,
+		IncludesAllRepositories: team.Spec.IncludesAllRepositories,
+		Description:             team.Spec.Description,
+		CanCreateOrgRepo:        team.Spec.CanCreateOrgRepo,
+	}); err != nil {
 		logger.Error(err, "failed to ensure Team", "team", teamName, "org", team.Spec.OrganizationRef)
 		team.Status.RetryCount++
 		team.Status.LastError = err.Error()

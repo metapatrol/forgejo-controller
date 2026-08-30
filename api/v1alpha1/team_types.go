@@ -39,6 +39,16 @@ type TeamSpec struct {
 	// +kubebuilder:default=true
 	IncludesAllRepositories *bool `json:"includesAllRepositories,omitempty"`
 
+	// Description is the team's description in Forgejo.
+	// +optional
+	// +kubebuilder:validation:MaxLength=255
+	Description *string `json:"description,omitempty"`
+
+	// CanCreateOrgRepo lets members of this team create repositories in the
+	// organization.
+	// +optional
+	CanCreateOrgRepo *bool `json:"canCreateOrgRepo,omitempty"`
+
 	// DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
 	// Defaults to Retain.
 	// +optional

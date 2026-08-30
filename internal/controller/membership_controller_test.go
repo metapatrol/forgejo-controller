@@ -80,10 +80,10 @@ func TestMembershipReconciler_AddsToNamedTeam(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
-	assert.True(t, fj.Called.EnsureMembershipshipCalled)
-	assert.Equal(t, "platform", fj.Called.EnsureMembershipshipArgs.Org)
-	assert.Equal(t, "devs", fj.Called.EnsureMembershipshipArgs.Team)
-	assert.Equal(t, "alice-fj", fj.Called.EnsureMembershipshipArgs.Username,
+	assert.True(t, fj.Called.EnsureTeamMembershipCalled)
+	assert.Equal(t, "platform", fj.Called.EnsureTeamMembershipArgs.Org)
+	assert.Equal(t, "devs", fj.Called.EnsureTeamMembershipArgs.Team)
+	assert.Equal(t, "alice-fj", fj.Called.EnsureTeamMembershipArgs.Username,
 		"must use spec.username from the resolved User, not CR name")
 
 	var updated forgev1alpha1.Membership
@@ -112,8 +112,8 @@ func TestMembershipReconciler_OwnersTeamRoute(t *testing.T) {
 	_, err := reconcileMemberTwice(t, r, "admin-owners")
 
 	require.NoError(t, err)
-	assert.True(t, fj.Called.EnsureMembershipshipCalled)
-	assert.Equal(t, "Owners", fj.Called.EnsureMembershipshipArgs.Team)
+	assert.True(t, fj.Called.EnsureTeamMembershipCalled)
+	assert.Equal(t, "Owners", fj.Called.EnsureTeamMembershipArgs.Team)
 }
 
 func TestMembershipReconciler_UserNotFound(t *testing.T) {
@@ -136,7 +136,7 @@ func TestMembershipReconciler_UserNotFound(t *testing.T) {
 	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "carol-forgejo"}})
 	require.NoError(t, err)
 	assert.Equal(t, requeueNotReady, result.RequeueAfter)
-	assert.False(t, fj.Called.EnsureMembershipshipCalled,
+	assert.False(t, fj.Called.EnsureTeamMembershipCalled,
 		"Forgejo must not be touched while waiting for the User")
 }
 
@@ -165,7 +165,7 @@ func TestMembershipReconciler_UserNotReady(t *testing.T) {
 	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "dave-devs"}})
 	require.NoError(t, err)
 	assert.Equal(t, requeueNotReady, result.RequeueAfter)
-	assert.False(t, fj.Called.EnsureMembershipshipCalled)
+	assert.False(t, fj.Called.EnsureTeamMembershipCalled)
 }
 
 func TestMembershipReconciler_ForgeError(t *testing.T) {
@@ -237,7 +237,7 @@ func TestMembershipReconciler_FinalizerAdded(t *testing.T) {
 	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "grace-devs"}})
 	require.NoError(t, err)
 	assert.Equal(t, ctrl.Result{Requeue: true}, result)
-	assert.False(t, fj.Called.EnsureMembershipshipCalled,
+	assert.False(t, fj.Called.EnsureTeamMembershipCalled,
 		"adapter must not be touched on the finalizer-add reconcile")
 
 	var updated forgev1alpha1.Membership
@@ -272,10 +272,10 @@ func TestMembershipReconciler_DeletionPolicyDelete(t *testing.T) {
 	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "henry-devs"}})
 	require.NoError(t, err)
 
-	require.Len(t, fj.Called.RemoveMembershipshipCalled, 1)
-	assert.Equal(t, "platform", fj.Called.RemoveMembershipshipCalled[0].Org)
-	assert.Equal(t, "devs", fj.Called.RemoveMembershipshipCalled[0].Team)
-	assert.Equal(t, "henry-fj", fj.Called.RemoveMembershipshipCalled[0].Username)
+	require.Len(t, fj.Called.RemoveTeamMembershipCalled, 1)
+	assert.Equal(t, "platform", fj.Called.RemoveTeamMembershipCalled[0].Org)
+	assert.Equal(t, "devs", fj.Called.RemoveTeamMembershipCalled[0].Team)
+	assert.Equal(t, "henry-fj", fj.Called.RemoveTeamMembershipCalled[0].Username)
 
 	var updated forgev1alpha1.Membership
 	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "henry-devs"}, &updated)
@@ -307,8 +307,8 @@ func TestMembershipReconciler_DeletionPolicyRetain(t *testing.T) {
 	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "iris-devs"}})
 	require.NoError(t, err)
 
-	assert.Empty(t, fj.Called.RemoveMembershipshipCalled,
-		"RemoveMembershipship must not be called when DeletionPolicy=Retain")
+	assert.Empty(t, fj.Called.RemoveTeamMembershipCalled,
+		"RemoveTeamMembership must not be called when DeletionPolicy=Retain")
 
 	var updated forgev1alpha1.Membership
 	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "iris-devs"}, &updated)

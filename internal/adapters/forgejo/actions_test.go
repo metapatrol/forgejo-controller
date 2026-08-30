@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	gitea "code.gitea.io/sdk/gitea"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -204,4 +205,15 @@ func TestActionSecretMethods_RejectInvalidTarget(t *testing.T) {
 	c := newRawClient("https://forgejo.invalid")
 	require.Error(t, c.EnsureActionSecret(context.Background(), ActionScope{}, "TOKEN", "v"))
 	require.Error(t, c.DeleteActionSecret(context.Background(), ActionScope{}, "TOKEN"))
+}
+
+// Forgejo returns a team's units in its own order, so comparing the slices
+// directly would report a change on every reconcile and edit the team forever.
+func TestSameUnitsIgnoresOrder(t *testing.T) {
+	a := []gitea.RepoUnitType{gitea.RepoUnitCode, gitea.RepoUnitIssues, gitea.RepoUnitPulls}
+	b := []gitea.RepoUnitType{gitea.RepoUnitPulls, gitea.RepoUnitCode, gitea.RepoUnitIssues}
+	assert.True(t, sameUnits(a, b))
+	assert.False(t, sameUnits(a, b[:2]), "a shorter set is a different set")
+	assert.False(t, sameUnits(a, []gitea.RepoUnitType{gitea.RepoUnitCode, gitea.RepoUnitCode, gitea.RepoUnitIssues}),
+		"duplicates are not the same as distinct units")
 }

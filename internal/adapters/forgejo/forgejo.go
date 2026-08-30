@@ -96,15 +96,15 @@ type Client interface {
 
 	// EnsureTeam ensures a named team exists in the org with the given permission.
 	// Returns the team ID.
-	EnsureTeam(ctx context.Context, orgName, teamName, permission string, units []string, includesAllRepos *bool) (int64, error)
+	EnsureTeam(ctx context.Context, spec TeamSpec) (int64, error)
 
-	// EnsureMembershipship adds a user to the named team in the given org (idempotent).
+	// EnsureTeamMembership adds a user to the named team in the given org (idempotent).
 	// Forgejo treats team membership as the authoritative grant of org membership.
-	EnsureMembershipship(ctx context.Context, orgName, teamName, username string) error
+	EnsureTeamMembership(ctx context.Context, orgName, teamName, username string) error
 
-	// RemoveMembershipship removes a user from the named team in the given org (idempotent).
+	// RemoveTeamMembership removes a user from the named team in the given org (idempotent).
 	// If the team does not exist or the user is not a member, the call is a no-op.
-	RemoveMembershipship(ctx context.Context, orgName, teamName, username string) error
+	RemoveTeamMembership(ctx context.Context, orgName, teamName, username string) error
 
 	// --- Repository management ---
 

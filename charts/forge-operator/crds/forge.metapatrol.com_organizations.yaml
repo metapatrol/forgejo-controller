@@ -60,8 +60,21 @@ spec:
                 - Retain
                 - Delete
                 type: string
+              description:
+                description: |-
+                  Description is the organization's description.
+
+                  Leaving it out keeps whatever Forgejo already has, which is what lets an
+                  organization be adopted without losing a description nobody declared.
+                  Setting it makes the operator own the field.
+                maxLength: 255
+                type: string
               displayName:
                 description: DisplayName is the human-readable name of the organization.
+                type: string
+              email:
+                description: Email is the organization's contact address. Absent means
+                  untouched.
                 type: string
               forgejoRef:
                 description: |-
@@ -81,6 +94,10 @@ spec:
                 required:
                 - name
                 type: object
+              location:
+                description: Location is the organization's location. Absent means
+                  untouched.
+                type: string
               visibility:
                 default: public
                 description: Visibility controls who can see the organization.
@@ -88,6 +105,11 @@ spec:
                 - public
                 - limited
                 - private
+                type: string
+              website:
+                description: |-
+                  Website is the organization's website. Same rule as description: absent
+                  means untouched.
                 type: string
             type: object
           status:

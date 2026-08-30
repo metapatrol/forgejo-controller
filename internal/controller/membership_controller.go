@@ -122,8 +122,8 @@ func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 
 	// Adding the user to the team is the authoritative grant of org membership in Forgejo —
 	// there is no separate "org membership" call.
-	if err := forgeClient.EnsureMembershipship(ctx, member.Spec.OrganizationRef, member.Spec.Team, username); err != nil {
-		return r.fail(ctx, &member, fmt.Sprintf("EnsureMembershipship failed: %v", err))
+	if err := forgeClient.EnsureTeamMembership(ctx, member.Spec.OrganizationRef, member.Spec.Team, username); err != nil {
+		return r.fail(ctx, &member, fmt.Sprintf("EnsureTeamMembership failed: %v", err))
 	}
 
 	logger.Info("Membership synced", "userRef", member.Spec.UserRef, "org", member.Spec.OrganizationRef, "team", member.Spec.Team)
@@ -200,7 +200,7 @@ func (r *MembershipReconciler) handleMemberDeletion(ctx context.Context, member 
 			if username != "" {
 				fc, err := forgeClientFor(ctx, r.Client, r.Clients, member)
 				if err == nil {
-					if rmErr := fc.RemoveMembershipship(ctx, member.Spec.OrganizationRef, member.Spec.Team, username); rmErr != nil {
+					if rmErr := fc.RemoveTeamMembership(ctx, member.Spec.OrganizationRef, member.Spec.Team, username); rmErr != nil {
 						logger.Error(rmErr, "failed to remove Forgejo team membership, continuing with finalizer removal",
 							"org", member.Spec.OrganizationRef, "team", member.Spec.Team, "username", username)
 					}

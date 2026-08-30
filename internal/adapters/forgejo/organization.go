@@ -14,6 +14,14 @@ type OrgSpec struct {
 	Name        string
 	DisplayName string
 	Visibility  string // "public", "limited", "private"
+
+	// The four fields Forgejo's edit clears when they are not sent. A nil
+	// pointer means "leave whatever is there" — which is what adoption needs —
+	// while a set one means the resource declares it.
+	Description *string
+	Website     *string
+	Location    *string
+	Email       *string
 }
 
 // EnsureOrg creates or updates a Forgejo organization to match the desired spec.
@@ -26,11 +34,24 @@ func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) error {
 	visibility := gitea.VisibleType(spec.Visibility)
 
 	if resp != nil && resp.StatusCode == http.StatusNotFound {
-		_, _, err := c.inner.CreateOrg(gitea.CreateOrgOption{
+		create := gitea.CreateOrgOption{
 			Name:       spec.Name,
 			FullName:   spec.DisplayName,
 			Visibility: visibility,
-		})
+		}
+		if spec.Description != nil {
+			create.Description = *spec.Description
+		}
+		if spec.Website != nil {
+			create.Website = *spec.Website
+		}
+		if spec.Location != nil {
+			create.Location = *spec.Location
+		}
+		if spec.Email != nil {
+			create.Email = *spec.Email
+		}
+		_, _, err := c.inner.CreateOrg(create)
 		if err != nil {
 			return fmt.Errorf("creating org %s: %w", spec.Name, err)
 		}
@@ -60,6 +81,19 @@ func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) error {
 		edit.Location = current.Location
 		edit.Email = current.Email
 	}
+	// A declared value replaces what is there; an undeclared one keeps it.
+	if spec.Description != nil {
+		edit.Description = *spec.Description
+	}
+	if spec.Website != nil {
+		edit.Website = *spec.Website
+	}
+	if spec.Location != nil {
+		edit.Location = *spec.Location
+	}
+	if spec.Email != nil {
+		edit.Email = *spec.Email
+	}
 	if _, err := c.inner.EditOrg(spec.Name, edit); err != nil {
 		return fmt.Errorf("updating org %s: %w", spec.Name, err)
 	}
@@ -82,7 +116,8 @@ func permissionToAccessMode(perm string) gitea.AccessMode {
 
 // EnsureTeam ensures a named team exists in the given org with the given permission.
 // Returns the team ID.
-func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permission string, units []string, includesAllRepos *bool) (int64, error) {
+func (c *GiteaClient) EnsureTeam(_ context.Context, spec TeamSpec) (int64, error) {
+	orgName, teamName, permission, units, includesAllRepos := spec.Organization, spec.Name, spec.Permission, spec.Units, spec.IncludesAllRepositories
 	teams, resp, err := c.inner.ListOrgTeams(orgName, gitea.ListTeamsOptions{ListOptions: gitea.ListOptions{PageSize: 50}})
 	if err != nil {
 		if resp != nil && resp.StatusCode == http.StatusNotFound {
@@ -96,14 +131,33 @@ func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permissio
 
 	for _, t := range teams {
 		if t.Name == teamName {
-			// Team exists — sync permission if changed
-			if t.Permission != access {
-				if _, err := c.inner.EditTeam(t.ID, gitea.EditTeamOption{
-					Name:       teamName,
-					Permission: access,
-					Units:      repoUnits,
-				}); err != nil {
-					return 0, fmt.Errorf("updating team %s permission: %w", teamName, err)
+			// The edit used to fire only when the permission differed, so a
+			// changed unit list or includesAllRepositories was never applied to
+			// an existing team. Everything the spec declares is compared.
+			edit := gitea.EditTeamOption{
+				Name:                    teamName,
+				Permission:              access,
+				Units:                   repoUnits,
+				Description:             &t.Description,
+				IncludesAllRepositories: &t.IncludesAllRepositories,
+				CanCreateOrgRepo:        &t.CanCreateOrgRepo,
+			}
+			changed := t.Permission != access || !sameUnits(t.Units, repoUnits)
+			if spec.Description != nil && *spec.Description != t.Description {
+				edit.Description = spec.Description
+				changed = true
+			}
+			if includesAllRepos != nil && *includesAllRepos != t.IncludesAllRepositories {
+				edit.IncludesAllRepositories = includesAllRepos
+				changed = true
+			}
+			if spec.CanCreateOrgRepo != nil && *spec.CanCreateOrgRepo != t.CanCreateOrgRepo {
+				edit.CanCreateOrgRepo = spec.CanCreateOrgRepo
+				changed = true
+			}
+			if changed {
+				if _, err := c.inner.EditTeam(t.ID, edit); err != nil {
+					return 0, fmt.Errorf("updating team %s: %w", teamName, err)
 				}
 			}
 			return t.ID, nil
@@ -115,6 +169,12 @@ func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permissio
 		Name:       teamName,
 		Permission: access,
 		Units:      repoUnits,
+	}
+	if spec.Description != nil {
+		opt.Description = *spec.Description
+	}
+	if spec.CanCreateOrgRepo != nil {
+		opt.CanCreateOrgRepo = *spec.CanCreateOrgRepo
 	}
 	if includesAllRepos != nil {
 		opt.IncludesAllRepositories = *includesAllRepos
@@ -144,9 +204,9 @@ func (c *GiteaClient) EnsureTeam(_ context.Context, orgName, teamName, permissio
 	return team.ID, nil
 }
 
-// EnsureMembershipship adds a single user to the named team in the given org (idempotent).
+// EnsureTeamMembership adds a single user to the named team in the given org (idempotent).
 // Team membership in Forgejo is the authoritative grant of org membership.
-func (c *GiteaClient) EnsureMembershipship(_ context.Context, orgName, teamName, username string) error {
+func (c *GiteaClient) EnsureTeamMembership(_ context.Context, orgName, teamName, username string) error {
 	teamID, err := c.findTeamID(orgName, teamName)
 	if err != nil {
 		return err
@@ -157,9 +217,9 @@ func (c *GiteaClient) EnsureMembershipship(_ context.Context, orgName, teamName,
 	return nil
 }
 
-// RemoveMembershipship removes a user from the named team (idempotent).
+// RemoveTeamMembership removes a user from the named team (idempotent).
 // If the team is gone or the user is not a member, returns nil.
-func (c *GiteaClient) RemoveMembershipship(_ context.Context, orgName, teamName, username string) error {
+func (c *GiteaClient) RemoveTeamMembership(_ context.Context, orgName, teamName, username string) error {
 	teamID, err := c.findTeamID(orgName, teamName)
 	if err != nil {
 		// Team gone — nothing to remove.
@@ -271,4 +331,35 @@ func toRepoUnitTypes(units []string) []gitea.RepoUnitType {
 		}
 	}
 	return result
+}
+
+// TeamSpec is the desired state of a Forgejo team.
+type TeamSpec struct {
+	Organization            string
+	Name                    string
+	Permission              string
+	Units                   []string
+	IncludesAllRepositories *bool
+	Description             *string
+	CanCreateOrgRepo        *bool
+}
+
+// sameUnits compares two unit sets irrespective of order — Forgejo returns them
+// in its own, so a plain slice comparison would report a change on every
+// reconcile and edit the team forever.
+func sameUnits(a, b []gitea.RepoUnitType) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	seen := make(map[gitea.RepoUnitType]int, len(a))
+	for _, x := range a {
+		seen[x]++
+	}
+	for _, x := range b {
+		seen[x]--
+		if seen[x] < 0 {
+			return false
+		}
+	}
+	return true
 }

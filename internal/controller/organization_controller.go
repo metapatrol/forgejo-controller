@@ -104,6 +104,10 @@ func (r *OrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		Name:        org.Name,
 		DisplayName: org.Spec.DisplayName,
 		Visibility:  org.Spec.Visibility,
+		Description: org.Spec.Description,
+		Website:     org.Spec.Website,
+		Location:    org.Spec.Location,
+		Email:       org.Spec.Email,
 	}
 
 	if err := forgeClient.EnsureOrg(ctx, spec); err != nil {

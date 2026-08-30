@@ -77,8 +77,8 @@ func TestTeamReconciler_DoesNotTouchMembers(t *testing.T) {
 	_, err := reconcileTeamTwice(t, r, "test-team")
 	require.NoError(t, err)
 
-	assert.False(t, fj.Called.EnsureMembershipshipCalled, "Team must not add members")
-	assert.Empty(t, fj.Called.RemoveMembershipshipCalled, "Team must not remove members")
+	assert.False(t, fj.Called.EnsureTeamMembershipCalled, "Team must not add members")
+	assert.Empty(t, fj.Called.RemoveTeamMembershipCalled, "Team must not remove members")
 }
 
 func TestTeamReconciler_FinalizerAdded(t *testing.T) {

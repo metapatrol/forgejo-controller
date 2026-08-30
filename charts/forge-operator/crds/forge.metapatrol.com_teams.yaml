@@ -56,6 +56,11 @@ spec:
             description: TeamSpec defines the desired state of a Forgejo organization
               team.
             properties:
+              canCreateOrgRepo:
+                description: |-
+                  CanCreateOrgRepo lets members of this team create repositories in the
+                  organization.
+                type: boolean
               deletionPolicy:
                 description: |-
                   DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
@@ -63,6 +68,10 @@ spec:
                 enum:
                 - Retain
                 - Delete
+                type: string
+              description:
+                description: Description is the team's description in Forgejo.
+                maxLength: 255
                 type: string
               forgejoRef:
                 description: |-
