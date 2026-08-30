@@ -51,6 +51,28 @@ func (r *TeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		return r.handleTeamDeletion(ctx, &team)
 	}
 
+	// The claim comes before the finalizer, and that order is the whole safety
+	// of this: a resource that loses must not carry one. If it did, removing the
+	// duplicate manifest would run its deletion path and delete the real Forgejo
+	// object — which belongs to the winner, not to it.
+	var contenders forgev1alpha1.TeamList
+	if err := r.List(ctx, &contenders); err != nil {
+		return ctrl.Result{}, err
+	}
+	if owner, mine := claimIsOurs(&team, itemPtrs(contenders.Items)); !mine {
+		team.Status.LastError = claimConflictMessage(owner)
+		if controllerutil.RemoveFinalizer(&team, forgeFinalizerName) {
+			if err := r.Update(ctx, &team); err != nil {
+				return ctrl.Result{}, err
+			}
+		}
+		if statusErr := r.setTeamStatus(ctx, &team, phaseError, claimConflictMessage(owner)); statusErr != nil {
+			logger.Error(statusErr, "failed to update Team status")
+		}
+		team.Status.RetryCount++
+		return ctrl.Result{RequeueAfter: requeueBackoff(team.Status.RetryCount)}, nil
+	}
+
 	// Add finalizer if not present
 	if !controllerutil.ContainsFinalizer(&team, forgeFinalizerName) {
 		controllerutil.AddFinalizer(&team, forgeFinalizerName)
@@ -70,6 +92,7 @@ func (r *TeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		// namespace may not bind to it. Requeuing quietly would leave that
 		// invisible in `kubectl get`.
 		team.Status.RetryCount++
+		team.Status.LastError = fmt.Sprintf("resolving the bound Forgejo: %v", err)
 		if statusErr := r.setTeamStatus(ctx, &team, phaseError, fmt.Sprintf("resolving the bound Forgejo: %v", err)); statusErr != nil {
 			logger.Error(statusErr, "failed to update Team status")
 		}

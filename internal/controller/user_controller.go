@@ -55,6 +55,28 @@ func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		return r.handleUserDeletion(ctx, &user)
 	}
 
+	// The claim comes before the finalizer, and that order is the whole safety
+	// of this: a resource that loses must not carry one. If it did, removing the
+	// duplicate manifest would run its deletion path and delete the real Forgejo
+	// object — which belongs to the winner, not to it.
+	var contenders forgev1alpha1.UserList
+	if err := r.List(ctx, &contenders); err != nil {
+		return ctrl.Result{}, err
+	}
+	if owner, mine := claimIsOurs(&user, itemPtrs(contenders.Items)); !mine {
+		user.Status.LastError = claimConflictMessage(owner)
+		if controllerutil.RemoveFinalizer(&user, userFinalizerName) {
+			if err := r.Update(ctx, &user); err != nil {
+				return ctrl.Result{}, err
+			}
+		}
+		if statusErr := r.setStatus(ctx, &user, phaseError, claimConflictMessage(owner), user.Status.ForgeUserCreated); statusErr != nil {
+			logger.Error(statusErr, "failed to update User status")
+		}
+		user.Status.RetryCount++
+		return ctrl.Result{RequeueAfter: requeueBackoff(user.Status.RetryCount)}, nil
+	}
+
 	// Add finalizer if not present
 	if !controllerutil.ContainsFinalizer(&user, userFinalizerName) {
 		controllerutil.AddFinalizer(&user, userFinalizerName)

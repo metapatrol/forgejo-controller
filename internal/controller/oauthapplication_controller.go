@@ -91,6 +91,28 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return r.failOAuthApplication(ctx, &app, fmt.Sprintf("resolving the bound Forgejo: %v", err))
 	}
 
+	// The claim comes before the finalizer, and that order is the whole safety
+	// of this: a resource that loses must not carry one. If it did, removing the
+	// duplicate manifest would run its deletion path and delete the real Forgejo
+	// object — which belongs to the winner, not to it.
+	var contenders forgev1alpha1.OAuthApplicationList
+	if err := r.List(ctx, &contenders); err != nil {
+		return ctrl.Result{}, err
+	}
+	if owner, mine := claimIsOurs(&app, itemPtrs(contenders.Items)); !mine {
+		app.Status.LastError = claimConflictMessage(owner)
+		if controllerutil.RemoveFinalizer(&app, forgeOAuthApplicationFinalizer) {
+			if err := r.Update(ctx, &app); err != nil {
+				return ctrl.Result{}, err
+			}
+		}
+		if statusErr := r.setOAuthApplicationStatus(ctx, &app, phaseError, claimConflictMessage(owner)); statusErr != nil {
+			logger.Error(statusErr, "failed to update OAuthApplication status")
+		}
+		app.Status.RetryCount++
+		return ctrl.Result{RequeueAfter: requeueBackoff(app.Status.RetryCount)}, nil
+	}
+
 	if !controllerutil.ContainsFinalizer(&app, forgeOAuthApplicationFinalizer) {
 		controllerutil.AddFinalizer(&app, forgeOAuthApplicationFinalizer)
 		if err := r.Update(ctx, &app); err != nil {

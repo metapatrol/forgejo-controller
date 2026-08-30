@@ -26,3 +26,30 @@ func (r ForgejoRef) ResolveIn(namespace string) ForgejoRef {
 	}
 	return r
 }
+
+// GetForgejoRef returns the instance User is bound to.
+func (o *User) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+
+// GetForgejoRef returns the instance Organization is bound to.
+func (o *Organization) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+
+// GetForgejoRef returns the instance Team is bound to.
+func (o *Team) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+
+// GetForgejoRef returns the instance Membership is bound to.
+func (o *Membership) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+
+// GetForgejoRef returns the instance Repository is bound to.
+func (o *Repository) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+
+// GetForgejoRef returns the instance Webhook is bound to.
+func (o *Webhook) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+
+// GetForgejoRef returns the instance ActionSecret is bound to.
+func (o *ActionSecret) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+
+// GetForgejoRef returns the instance ActionVariable is bound to.
+func (o *ActionVariable) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+
+// GetForgejoRef returns the instance OAuthApplication is bound to.
+func (o *OAuthApplication) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }

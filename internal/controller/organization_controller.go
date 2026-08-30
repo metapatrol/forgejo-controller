@@ -50,6 +50,28 @@ func (r *OrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return r.handleOrgDeletion(ctx, &org)
 	}
 
+	// The claim comes before the finalizer, and that order is the whole safety
+	// of this: a resource that loses must not carry one. If it did, removing the
+	// duplicate manifest would run its deletion path and delete the real Forgejo
+	// object — which belongs to the winner, not to it.
+	var contenders forgev1alpha1.OrganizationList
+	if err := r.List(ctx, &contenders); err != nil {
+		return ctrl.Result{}, err
+	}
+	if owner, mine := claimIsOurs(&org, itemPtrs(contenders.Items)); !mine {
+		org.Status.LastError = claimConflictMessage(owner)
+		if controllerutil.RemoveFinalizer(&org, forgeFinalizerName) {
+			if err := r.Update(ctx, &org); err != nil {
+				return ctrl.Result{}, err
+			}
+		}
+		if statusErr := r.setOrgStatus(ctx, &org, phaseError, claimConflictMessage(owner)); statusErr != nil {
+			logger.Error(statusErr, "failed to update Organization status")
+		}
+		org.Status.RetryCount++
+		return ctrl.Result{RequeueAfter: requeueBackoff(org.Status.RetryCount)}, nil
+	}
+
 	// Add finalizer if not present
 	if !controllerutil.ContainsFinalizer(&org, forgeFinalizerName) {
 		controllerutil.AddFinalizer(&org, forgeFinalizerName)
@@ -69,6 +91,7 @@ func (r *OrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		// namespace may not bind to it. Requeuing quietly would leave that
 		// invisible in `kubectl get`.
 		org.Status.RetryCount++
+		org.Status.LastError = fmt.Sprintf("resolving the bound Forgejo: %v", err)
 		if statusErr := r.setOrgStatus(ctx, &org, phaseError, fmt.Sprintf("resolving the bound Forgejo: %v", err)); statusErr != nil {
 			logger.Error(statusErr, "failed to update Organization status")
 		}

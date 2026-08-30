@@ -49,6 +49,28 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return r.handleRepoDeletion(ctx, &repo)
 	}
 
+	// The claim comes before the finalizer, and that order is the whole safety
+	// of this: a resource that loses must not carry one. If it did, removing the
+	// duplicate manifest would run its deletion path and delete the real Forgejo
+	// object — which belongs to the winner, not to it.
+	var contenders forgev1alpha1.RepositoryList
+	if err := r.List(ctx, &contenders); err != nil {
+		return ctrl.Result{}, err
+	}
+	if owner, mine := claimIsOurs(&repo, itemPtrs(contenders.Items)); !mine {
+		repo.Status.LastError = claimConflictMessage(owner)
+		if controllerutil.RemoveFinalizer(&repo, forgeFinalizerName) {
+			if err := r.Update(ctx, &repo); err != nil {
+				return ctrl.Result{}, err
+			}
+		}
+		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, claimConflictMessage(owner), 0, ""); statusErr != nil {
+			logger.Error(statusErr, "failed to update Repository status")
+		}
+		repo.Status.RetryCount++
+		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
+	}
+
 	// Add finalizer if not present
 	if !controllerutil.ContainsFinalizer(&repo, forgeFinalizerName) {
 		controllerutil.AddFinalizer(&repo, forgeFinalizerName)
@@ -68,6 +90,7 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		// namespace may not bind to it. Requeuing quietly would leave that
 		// invisible in `kubectl get`.
 		repo.Status.RetryCount++
+		repo.Status.LastError = fmt.Sprintf("resolving the bound Forgejo: %v", err)
 		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("resolving the bound Forgejo: %v", err), 0, ""); statusErr != nil {
 			logger.Error(statusErr, "failed to update Repository status")
 		}

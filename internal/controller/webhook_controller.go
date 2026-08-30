@@ -46,6 +46,26 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		return r.handleDeletion(ctx, &hook)
 	}
 
+	// The claim comes before the finalizer, and that order is the whole safety
+	// of this: a resource that loses must not carry one. If it did, removing the
+	// duplicate manifest would run its deletion path and delete the real Forgejo
+	// object — which belongs to the winner, not to it.
+	var contenders forgev1alpha1.WebhookList
+	if err := r.List(ctx, &contenders); err != nil {
+		return ctrl.Result{}, err
+	}
+	if owner, mine := claimIsOurs(&hook, itemPtrs(contenders.Items)); !mine {
+		hook.Status.LastError = claimConflictMessage(owner)
+		if controllerutil.RemoveFinalizer(&hook, forgeWebhookFinalizer) {
+			if err := r.Update(ctx, &hook); err != nil {
+				return ctrl.Result{}, err
+			}
+		}
+		_ = r.setWebhookStatus(ctx, &hook, phaseError, claimConflictMessage(owner))
+		hook.Status.RetryCount++
+		return ctrl.Result{RequeueAfter: requeueBackoff(hook.Status.RetryCount)}, nil
+	}
+
 	if !controllerutil.ContainsFinalizer(&hook, forgeWebhookFinalizer) {
 		controllerutil.AddFinalizer(&hook, forgeWebhookFinalizer)
 		if err := r.Update(ctx, &hook); err != nil {
@@ -64,6 +84,7 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		// namespace may not bind to it. Requeuing quietly would leave that
 		// invisible in `kubectl get`.
 		hook.Status.RetryCount++
+		hook.Status.LastError = fmt.Sprintf("resolving the bound Forgejo: %v", err)
 		_ = r.setWebhookStatus(ctx, &hook, phaseError, fmt.Sprintf("resolving the bound Forgejo: %v", err))
 		return ctrl.Result{RequeueAfter: requeueBackoff(hook.Status.RetryCount)}, nil
 	}

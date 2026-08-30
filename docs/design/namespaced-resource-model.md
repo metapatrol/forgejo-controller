@@ -174,6 +174,13 @@ names are instance-global, and nothing stops `games/Organization/games` and
 
 ### Claim key
 
+Implemented for the seven kinds that manage one Forgejo object each.
+`ActionSecret` and `ActionVariable` are not: they fan out across scopes and carry
+several entries, so a resource holds one claim per (scope, entry name) pair
+rather than one claim outright. Partial ownership — writing the pairs it won and
+reporting the rest as conflicts — is a different shape and belongs in its own
+change.
+
 Identity is the natural key from the [Kinds](#kinds) table, prefixed with the
 bound instance. `Webhook` is the loose one: Forgejo permits several hooks with
 the same URL on one repository, so the URL is not a true unique key. It is still
@@ -207,8 +214,10 @@ case that needs a test.
 
 Two mechanical pieces:
 
-- A **field index** on the claim key, so finding candidates is not a cluster-wide
-  `List` on every reconcile.
+- Finding the candidates. This lists the kind and filters in Go rather than using
+  a field index: controller-runtime reads from the informer cache, so the `List`
+  costs no API call, and an index would save the filtering rather than a round
+  trip. It is worth adding when the filtering starts to show.
 - A **fan-out watch**: any change to an object enqueues every object sharing its
   claim key. Without it the runner-up never learns that the winner is gone.
 

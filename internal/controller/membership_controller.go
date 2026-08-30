@@ -50,6 +50,28 @@ func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return r.handleMemberDeletion(ctx, &member)
 	}
 
+	// The claim comes before the finalizer, and that order is the whole safety
+	// of this: a resource that loses must not carry one. If it did, removing the
+	// duplicate manifest would run its deletion path and delete the real Forgejo
+	// object — which belongs to the winner, not to it.
+	var contenders forgev1alpha1.MembershipList
+	if err := r.List(ctx, &contenders); err != nil {
+		return ctrl.Result{}, err
+	}
+	if owner, mine := claimIsOurs(&member, itemPtrs(contenders.Items)); !mine {
+		member.Status.LastError = claimConflictMessage(owner)
+		if controllerutil.RemoveFinalizer(&member, teamMemberFinalizerName) {
+			if err := r.Update(ctx, &member); err != nil {
+				return ctrl.Result{}, err
+			}
+		}
+		if statusErr := r.setStatus(ctx, &member, phaseError, claimConflictMessage(owner)); statusErr != nil {
+			logger.Error(statusErr, "failed to update Membership status")
+		}
+		member.Status.RetryCount++
+		return ctrl.Result{RequeueAfter: requeueBackoff(member.Status.RetryCount)}, nil
+	}
+
 	// Add finalizer if not present
 	if !controllerutil.ContainsFinalizer(&member, teamMemberFinalizerName) {
 		controllerutil.AddFinalizer(&member, teamMemberFinalizerName)
