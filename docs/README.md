@@ -5,3 +5,4 @@
 - **[kubectl plugin](./kubectl-plugin.md)** — `kubectl platform get | status | tree | describe | oidc | rotate`
 - **[Vision](./VISION.md)** — where this is going
 - **[Sequence diagrams](./sequences/)** — per-controller lifecycles
+- **[Design: namespaced resource model](./design/namespaced-resource-model.md)** — the shape the next major version takes
