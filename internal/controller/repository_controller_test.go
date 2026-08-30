@@ -507,14 +507,14 @@ func TestGeneratedDeployKeyIsOwnedAndReused(t *testing.T) {
 
 	var secret corev1.Secret
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "payload-deploy-key"}, &secret))
-	assert.Contains(t, secret.Data, "id_ed25519")
-	assert.Contains(t, secret.Data, "id_ed25519.pub")
+	assert.Contains(t, secret.Data, defaultDeployKeyName)
+	assert.Contains(t, secret.Data, defaultDeployKeyName+".pub")
 	require.Len(t, secret.OwnerReferences, 1)
 	assert.Equal(t, "Repository", secret.OwnerReferences[0].Kind)
 
 	// A second pass reuses the key rather than rotating it.
 	fg.Called.DeployKeys = []forgejoAdapter.DeployKeyState{{
-		ID: 1, Title: "flux", PublicKey: string(secret.Data["id_ed25519.pub"]), ReadOnly: true,
+		ID: 1, Title: "flux", PublicKey: string(secret.Data[defaultDeployKeyName+".pub"]), ReadOnly: true,
 	}}
 	fg.Called.DeployKeysCreated = nil
 	_, err = syncDeployKeys(ctx, c, c.Scheme(), fg, repo, "virt")

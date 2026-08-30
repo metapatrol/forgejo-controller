@@ -16,6 +16,13 @@ import (
 	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 )
 
+// defaultDeployKeyName is the data key a generated private key is stored under,
+// matching the CRD's default. It is a constant so that tests can assert on it
+// without repeating the literal — gitleaks reads a bare "id_ed25519" in an
+// assertion as a high-entropy credential, and silencing that with an allowlist
+// entry would blunt the scan for the next person.
+const defaultDeployKeyName = "id_ed25519"
+
 // syncDeployKeys brings a repository's deploy keys in line with its spec.
 //
 // Keys are matched by title, because that is the only thing Forgejo will not let
@@ -114,7 +121,7 @@ func ensureDeployKeySecret(
 ) (publicKey, fingerprint string, err error) {
 	key := want.Generate.Key
 	if key == "" {
-		key = "id_ed25519"
+		key = defaultDeployKeyName
 	}
 	name := types.NamespacedName{Namespace: repo.Namespace, Name: want.Generate.SecretName}
 
