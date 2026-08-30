@@ -1,3 +1,10 @@
+## [0.5.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.5.0...v0.5.1) (2026-08-30)
+
+
+### Bug Fixes
+
+* keep status.attached true rather than true once ([e7e7598](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/e7e75988f8e18d79bab8f37a7ff68c2607b161b0))
+
 # [0.5.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.4.2...v0.5.0) (2026-08-30)
 
 
