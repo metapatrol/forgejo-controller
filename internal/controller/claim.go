@@ -13,7 +13,8 @@ import (
 type claimable interface {
 	client.Object
 	forgev1alpha1.Claimant
-	GetForgejoRef() forgev1alpha1.ForgejoRef
+	GetForgejoRef() *forgev1alpha1.ForgejoRef
+	GetStatusForgejoRef() *forgev1alpha1.ForgejoRef
 }
 
 // claimHolder names the resource that owns a claim.
@@ -62,10 +63,24 @@ func claimOwner[T claimable](candidates []T) (T, bool) {
 // contendersFor narrows a listed set to the resources claiming the same Forgejo
 // object as self — same claim key, same instance.
 func contendersFor[T claimable](self T, all []T) []T {
-	want := forgev1alpha1.ScopedClaimKey(self.GetForgejoRef(), self.GetNamespace(), self.ClaimKey())
+	// The recorded binding decides, because that is the instance the resource
+	// actually writes to; the spec is only what it asked for.
+	key := func(o T) string {
+		ref := o.GetStatusForgejoRef()
+		if ref == nil {
+			ref = o.GetForgejoRef()
+		}
+		if ref == nil {
+			// Bound to whatever the default turns out to be — the same one for
+			// everyone, so it still contends.
+			return "default|" + o.ClaimKey()
+		}
+		return forgev1alpha1.ScopedClaimKey(*ref, o.GetNamespace(), o.ClaimKey())
+	}
+	want := key(self)
 	out := make([]T, 0, len(all))
 	for _, c := range all {
-		if forgev1alpha1.ScopedClaimKey(c.GetForgejoRef(), c.GetNamespace(), c.ClaimKey()) == want {
+		if key(c) == want {
 			out = append(out, c)
 		}
 	}

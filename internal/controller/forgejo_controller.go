@@ -13,9 +13,11 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
@@ -189,7 +191,17 @@ func (r *ForgejoReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			&corev1.Secret{},
 			handler.EnqueueRequestsFromMapFunc(r.findForgejosForSecret),
 		).
-		Named("platform").
+		// A Forgejo's own health depends on the others: marking a second one
+		// spec.default makes the first one wrong, and it would not otherwise
+		// find out until its next resync. GenerationChangedPredicate keeps this
+		// off status writes, which every reconcile makes — without it the
+		// instances would wake each other forever.
+		Watches(
+			&forgev1alpha1.Forgejo{},
+			handler.EnqueueRequestsFromMapFunc(r.otherForgejos),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+		).
+		Named("forgejo").
 		Complete(r)
 }
 
@@ -208,4 +220,23 @@ func otherDefaults(ctx context.Context, c client.Client, self *forgev1alpha1.For
 	}
 	sort.Strings(names)
 	return names, nil
+}
+
+// otherForgejos enqueues every Forgejo except the one that changed.
+func (r *ForgejoReconciler) otherForgejos(ctx context.Context, obj client.Object) []reconcile.Request {
+	var list forgev1alpha1.ForgejoList
+	if err := r.List(ctx, &list); err != nil {
+		return nil
+	}
+	var out []reconcile.Request
+	for i := range list.Items {
+		o := &list.Items[i]
+		if o.Namespace == obj.GetNamespace() && o.Name == obj.GetName() {
+			continue
+		}
+		out = append(out, reconcile.Request{
+			NamespacedName: types.NamespacedName{Namespace: o.Namespace, Name: o.Name},
+		})
+	}
+	return out
 }

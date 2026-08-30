@@ -10,7 +10,7 @@ type TeamSpec struct {
 	// the Forgejo marked spec.default is used — but only when exactly one is,
 	// and the choice is then recorded in status.forgejoRef and never re-made.
 	// +optional
-	ForgejoRef ForgejoRef `json:"forgejoRef,omitempty"`
+	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
 
 	// Name is the Forgejo team name. If omitted, defaults to metadata.name.
 	// Use this when the Forgejo team name contains uppercase or special characters

@@ -23,8 +23,8 @@ var testForgejoKey = types.NamespacedName{Namespace: testNamespace, Name: "defau
 
 // testForgejoRef is the ref that resolves to testForgejoKey from a fixture in
 // testNamespace.
-func testForgejoRef() forgev1alpha1.ForgejoRef {
-	return forgev1alpha1.ForgejoRef{Name: "default"}
+func testForgejoRef() *forgev1alpha1.ForgejoRef {
+	return &forgev1alpha1.ForgejoRef{Name: "default"}
 }
 
 // newOperatorFakeClient builds an API client that knows the operator's CRDs and

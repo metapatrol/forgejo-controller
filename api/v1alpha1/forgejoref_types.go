@@ -28,31 +28,31 @@ func (r ForgejoRef) ResolveIn(namespace string) ForgejoRef {
 }
 
 // GetForgejoRef returns the instance User is bound to.
-func (o *User) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+func (o *User) GetForgejoRef() *ForgejoRef { return o.Spec.ForgejoRef }
 
 // GetForgejoRef returns the instance Organization is bound to.
-func (o *Organization) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+func (o *Organization) GetForgejoRef() *ForgejoRef { return o.Spec.ForgejoRef }
 
 // GetForgejoRef returns the instance Team is bound to.
-func (o *Team) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+func (o *Team) GetForgejoRef() *ForgejoRef { return o.Spec.ForgejoRef }
 
 // GetForgejoRef returns the instance Membership is bound to.
-func (o *Membership) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+func (o *Membership) GetForgejoRef() *ForgejoRef { return o.Spec.ForgejoRef }
 
 // GetForgejoRef returns the instance Repository is bound to.
-func (o *Repository) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+func (o *Repository) GetForgejoRef() *ForgejoRef { return o.Spec.ForgejoRef }
 
 // GetForgejoRef returns the instance Webhook is bound to.
-func (o *Webhook) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+func (o *Webhook) GetForgejoRef() *ForgejoRef { return o.Spec.ForgejoRef }
 
 // GetForgejoRef returns the instance ActionSecret is bound to.
-func (o *ActionSecret) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+func (o *ActionSecret) GetForgejoRef() *ForgejoRef { return o.Spec.ForgejoRef }
 
 // GetForgejoRef returns the instance ActionVariable is bound to.
-func (o *ActionVariable) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+func (o *ActionVariable) GetForgejoRef() *ForgejoRef { return o.Spec.ForgejoRef }
 
 // GetForgejoRef returns the instance OAuthApplication is bound to.
-func (o *OAuthApplication) GetForgejoRef() ForgejoRef { return o.Spec.ForgejoRef }
+func (o *OAuthApplication) GetForgejoRef() *ForgejoRef { return o.Spec.ForgejoRef }
 
 // GetStatusForgejoRef returns the binding recorded on User, if any.
 func (o *User) GetStatusForgejoRef() *ForgejoRef { return o.Status.ForgejoRef }

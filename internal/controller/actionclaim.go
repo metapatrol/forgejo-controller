@@ -161,11 +161,11 @@ func actionVariableClaimants(
 // boundToSame reports whether a resource belongs to the given instance, reading
 // the recorded binding first and falling back to what the spec asks for — the
 // same order resolveBinding uses, without writing anything.
-func boundToSame(spec forgev1alpha1.ForgejoRef, recorded *forgev1alpha1.ForgejoRef, namespace string, want forgev1alpha1.ForgejoRef) bool {
+func boundToSame(spec *forgev1alpha1.ForgejoRef, recorded *forgev1alpha1.ForgejoRef, namespace string, want forgev1alpha1.ForgejoRef) bool {
 	if recorded != nil {
 		return *recorded == want
 	}
-	if spec.Name == "" {
+	if spec == nil {
 		// Bound to the default, which is the same default for everyone: a
 		// resource that has not recorded yet still contends.
 		return true

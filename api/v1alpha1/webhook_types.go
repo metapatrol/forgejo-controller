@@ -11,7 +11,7 @@ type WebhookSpec struct {
 	// the Forgejo marked spec.default is used — but only when exactly one is,
 	// and the choice is then recorded in status.forgejoRef and never re-made.
 	// +optional
-	ForgejoRef ForgejoRef `json:"forgejoRef,omitempty"`
+	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
 
 	// OwnerRef identifies the org that owns this webhook (for org-level webhooks).
 	// Mutually exclusive with RepositoryRef.

@@ -23,7 +23,7 @@ func orgClaiming(ns, name string, age time.Duration, uid string) *forgev1alpha1.
 			UID:               types.UID(uid),
 			CreationTimestamp: metav1.NewTime(time.Now().Add(-age).Truncate(time.Second)),
 		},
-		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: forgev1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}},
+		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: &forgev1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}},
 	}
 }
 
@@ -59,7 +59,7 @@ func TestEqualAgesBreakOnNamespaceThenName(t *testing.T) {
 func TestADifferentForgejoIsADifferentClaim(t *testing.T) {
 	here := orgClaiming("games", "games", 2*time.Hour, "a")
 	elsewhere := orgClaiming("sandbox", "games", 3*time.Hour, "b")
-	elsewhere.Spec.ForgejoRef = forgev1alpha1.ForgejoRef{Name: "default", Namespace: "forgejo-b"}
+	elsewhere.Spec.ForgejoRef = &forgev1alpha1.ForgejoRef{Name: "default", Namespace: "forgejo-b"}
 
 	// The older resource would win if the key ignored the instance.
 	owner, mine := claimIsOurs(here, []*forgev1alpha1.Organization{here, elsewhere})
@@ -120,7 +120,7 @@ func TestALosingClaimantCarriesNoFinalizerAndDeletesNothing(t *testing.T) {
 			Namespace: testNamespace, Name: "games", UID: "owner",
 			CreationTimestamp: metav1.NewTime(time.Now().Add(-2 * time.Hour)),
 		},
-		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: ref, DeletionPolicy: forgev1alpha1.DeletionPolicyDelete},
+		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: &ref, DeletionPolicy: forgev1alpha1.DeletionPolicyDelete},
 	}
 	// A second manifest for the same organisation, in another namespace.
 	duplicate := &forgev1alpha1.Organization{
@@ -128,7 +128,7 @@ func TestALosingClaimantCarriesNoFinalizerAndDeletesNothing(t *testing.T) {
 			Namespace: "sandbox", Name: "games", UID: "duplicate",
 			CreationTimestamp: metav1.NewTime(time.Now().Add(-time.Hour)),
 		},
-		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: ref, DeletionPolicy: forgev1alpha1.DeletionPolicyDelete},
+		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: &ref, DeletionPolicy: forgev1alpha1.DeletionPolicyDelete},
 	}
 
 	c := newOperatorFakeClient(owner, duplicate)

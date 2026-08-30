@@ -22,7 +22,7 @@ type OrganizationSpec struct {
 	// the Forgejo marked spec.default is used — but only when exactly one is,
 	// and the choice is then recorded in status.forgejoRef and never re-made.
 	// +optional
-	ForgejoRef ForgejoRef `json:"forgejoRef,omitempty"`
+	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
 
 	// DisplayName is the human-readable name of the organization.
 	// +optional

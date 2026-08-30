@@ -32,11 +32,10 @@ func forgejoAllowing(key, value string) *forgev1alpha1.Forgejo {
 
 // orgIn builds an Organization in ns, optionally naming an instance.
 func orgIn(ns, name string, ref *forgev1alpha1.ForgejoRef) *forgev1alpha1.Organization {
-	o := &forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name}}
-	if ref != nil {
-		o.Spec.ForgejoRef = *ref
+	return &forgev1alpha1.Organization{
+		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
+		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: ref},
 	}
-	return o
 }
 
 func storeFor(fg *mocks.ForgejoMock) *clients.Store {
@@ -76,7 +75,7 @@ func TestAllowedFromAdmitsAMatchingNamespace(t *testing.T) {
 // Someone who can edit the Forgejo can already point it anywhere, so locking out
 // the resources beside it protects nothing and only surprises.
 func TestAllowedFromAlwaysAdmitsTheInstancesOwnNamespace(t *testing.T) {
-	org := orgIn(testNamespace, "o", ptrRef(testForgejoRef()))
+	org := orgIn(testNamespace, "o", testForgejoRef())
 	c := newOperatorFakeClient(forgejoAllowing("forge/attach", "true"), namespaceWithLabels(testNamespace, nil), org)
 	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), org)
 	assert.NoError(t, err)
@@ -86,14 +85,14 @@ func TestBindingToAMissingForgejoIsNotTransient(t *testing.T) {
 	var c = newOperatorFakeClient()
 	withoutForgejo(func() { c = newOperatorFakeClient() })
 
-	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), orgIn(testNamespace, "o", ptrRef(testForgejoRef())))
+	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), orgIn(testNamespace, "o", testForgejoRef()))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "reading Forgejo")
 	assert.False(t, forgejoNotReady(err))
 }
 
 func TestAnInstanceThatHasNotReconciledIsTransient(t *testing.T) {
-	org := orgIn(testNamespace, "o", ptrRef(testForgejoRef()))
+	org := orgIn(testNamespace, "o", testForgejoRef())
 	c := newOperatorFakeClient(org)
 	_, err := forgeClientFor(context.Background(), c, clients.NewStore(), org)
 	require.Error(t, err)
@@ -222,4 +221,23 @@ func TestASingleDefaultIsNotAConflict(t *testing.T) {
 	others, err := otherDefaults(context.Background(), c, only)
 	require.NoError(t, err)
 	assert.Empty(t, others, "a Forgejo does not compete with itself")
+}
+
+// Marking a second Forgejo default makes the first one wrong, and it has to hear
+// about it — otherwise it stays Ready until its next resync while every resource
+// that names no instance fails.
+func TestAChangedForgejoWakesTheOthers(t *testing.T) {
+	a := testForgejo()
+	a.UID = "a"
+	b := &forgev1alpha1.Forgejo{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "forgejo-b", Name: "default", UID: "b"},
+		Spec:       forgev1alpha1.ForgejoSpec{URL: "https://b.example.com"},
+	}
+	c := newOperatorFakeClient(a, b)
+	r := &ForgejoReconciler{Client: c, Scheme: c.Scheme(), Clients: clients.NewStore()}
+
+	reqs := r.otherForgejos(context.Background(), b)
+	require.Len(t, reqs, 1, "the changed instance wakes the others, not itself")
+	assert.Equal(t, testNamespace, reqs[0].Namespace)
+	assert.Equal(t, "default", reqs[0].Name)
 }

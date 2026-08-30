@@ -15,7 +15,7 @@ type ActionSecretSpec struct {
 	// the Forgejo marked spec.default is used — but only when exactly one is,
 	// and the choice is then recorded in status.forgejoRef and never re-made.
 	// +optional
-	ForgejoRef ForgejoRef `json:"forgejoRef,omitempty"`
+	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
 
 	// Scopes selects where in Forgejo the secrets are created. The same set of
 	// secrets is written to every listed scope.

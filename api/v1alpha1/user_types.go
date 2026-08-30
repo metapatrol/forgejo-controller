@@ -10,7 +10,7 @@ type UserSpec struct {
 	// the Forgejo marked spec.default is used — but only when exactly one is,
 	// and the choice is then recorded in status.forgejoRef and never re-made.
 	// +optional
-	ForgejoRef ForgejoRef `json:"forgejoRef,omitempty"`
+	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
 
 	// Username is the login name used across all integrated services.
 	Username string `json:"username"`

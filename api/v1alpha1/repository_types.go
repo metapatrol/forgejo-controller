@@ -10,7 +10,7 @@ type RepositorySpec struct {
 	// the Forgejo marked spec.default is used — but only when exactly one is,
 	// and the choice is then recorded in status.forgejoRef and never re-made.
 	// +optional
-	ForgejoRef ForgejoRef `json:"forgejoRef,omitempty"`
+	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
 
 	// OwnerRef identifies the owner of this repository — either a Organization or User.
 	// If Kind is omitted, the controller looks up Organization first, then User.

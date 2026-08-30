@@ -25,7 +25,10 @@ import (
 // default is what makes the common shape — an instance and its resources in one
 // namespace — free of boilerplate, without making the binding implicit when they
 // are apart.
-func boundTo(ref forgev1alpha1.ForgejoRef, namespace string) types.NamespacedName {
+func boundTo(ref *forgev1alpha1.ForgejoRef, namespace string) types.NamespacedName {
+	if ref == nil {
+		return types.NamespacedName{}
+	}
 	r := ref.ResolveIn(namespace)
 	return types.NamespacedName{Namespace: r.Namespace, Name: r.Name}
 }
@@ -34,7 +37,7 @@ func boundTo(ref forgev1alpha1.ForgejoRef, namespace string) types.NamespacedNam
 // the one it was bound to.
 type bound interface {
 	client.Object
-	GetForgejoRef() forgev1alpha1.ForgejoRef
+	GetForgejoRef() *forgev1alpha1.ForgejoRef
 	GetStatusForgejoRef() *forgev1alpha1.ForgejoRef
 	SetStatusForgejoRef(*forgev1alpha1.ForgejoRef)
 }
@@ -57,7 +60,7 @@ func resolveBinding(ctx context.Context, c client.Client, obj bound) (forgev1alp
 		// Changing spec.forgejoRef on a bound resource is a migration between
 		// instances, not an edit. It needs a human, so it is refused rather than
 		// performed.
-		if spec.Name != "" {
+		if spec != nil {
 			want := spec.ResolveIn(obj.GetNamespace())
 			if want != *recorded {
 				return forgev1alpha1.ForgejoRef{}, false, fmt.Errorf(
@@ -68,7 +71,7 @@ func resolveBinding(ctx context.Context, c client.Client, obj bound) (forgev1alp
 		return *recorded, false, nil
 	}
 
-	if spec.Name != "" {
+	if spec != nil {
 		return spec.ResolveIn(obj.GetNamespace()), true, nil
 	}
 
