@@ -14,8 +14,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
@@ -239,6 +241,25 @@ func resolveWebhookSecret(ctx context.Context, k8s client.Client, namespace stri
 func (r *WebhookReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&forgev1alpha1.Webhook{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		// A change to the instance has to reach what is bound to it. Without this
+		// a tightened spec.allowedFrom, a rotated credential or a moved URL
+		// takes effect only on resources that happen to change afterwards.
+		// Filtered on generation, so the instance's own status writes — one per
+		// reconcile — do not wake everything.
+		Watches(
+			&forgev1alpha1.Forgejo{},
+			handler.EnqueueRequestsFromMapFunc(r.webhooksForForgejo),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+		).
 		Named("webhook").
 		Complete(r)
+}
+
+// webhooksForForgejo enqueues the Webhooks bound to a changed Forgejo.
+func (r *WebhookReconciler) webhooksForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
+	var list forgev1alpha1.WebhookList
+	if err := r.List(ctx, &list); err != nil {
+		return nil
+	}
+	return boundToForgejo(itemPtrs(list.Items), client.ObjectKeyFromObject(obj))
 }

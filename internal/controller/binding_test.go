@@ -241,3 +241,44 @@ func TestAChangedForgejoWakesTheOthers(t *testing.T) {
 	assert.Equal(t, testNamespace, reqs[0].Namespace)
 	assert.Equal(t, "default", reqs[0].Name)
 }
+
+// The cluster shape: a resource that is already bound, in a namespace that does
+// not match a selector added afterwards. Tightening allowedFrom has to take
+// effect on what is already there, not only on what is created next.
+func TestAllowedFromAppliesToAnAlreadyBoundResource(t *testing.T) {
+	inst := forgejoAllowing("forge.metapatrol.com/attach", "true")
+	org := orgIn("outside", "probe", &forgev1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace})
+	org.Status.ForgejoRef = &forgev1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}
+	c := newOperatorFakeClient(inst, namespaceWithLabels("outside", nil), org)
+
+	_, err := forgeClientFor(context.Background(), c, storeFor(&mocks.ForgejoMock{}), org)
+	require.Error(t, err, "a selector that excludes this namespace must stop it")
+	assert.Contains(t, err.Error(), "may not bind")
+}
+
+// A change to a Forgejo has to reach what is bound to it. Without this,
+// tightening allowedFrom or rotating a credential takes effect only on the
+// resources that happen to change afterwards — the operator's view drifts and
+// nothing re-converges.
+func TestAForgejoChangeWakesWhatIsBoundToIt(t *testing.T) {
+	here := &forgev1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}
+	elsewhere := &forgev1alpha1.ForgejoRef{Name: "default", Namespace: "forgejo-b"}
+
+	mine := orgIn("games", "mine", here)
+	theirs := orgIn("games", "theirs", elsewhere)
+	unbound := orgIn("games", "unbound", nil)
+	recorded := orgIn("games", "recorded", elsewhere)
+	recorded.Status.ForgejoRef = here // the record wins over the spec
+
+	items := []*forgev1alpha1.Organization{mine, theirs, unbound, recorded}
+	reqs := boundToForgejo(items, types.NamespacedName{Namespace: testNamespace, Name: "default"})
+
+	names := map[string]bool{}
+	for _, r := range reqs {
+		names[r.Name] = true
+	}
+	assert.True(t, names["mine"], "bound by spec")
+	assert.True(t, names["recorded"], "bound by record, which is what it actually writes to")
+	assert.True(t, names["unbound"], "bound to whichever is default — this change may have decided that")
+	assert.False(t, names["theirs"], "another instance's business")
+}

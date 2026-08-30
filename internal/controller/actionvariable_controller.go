@@ -349,6 +349,25 @@ func (r *ActionVariableReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&forgev1alpha1.ActionVariable{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.configMapToActionVariables)).
+		// A change to the instance has to reach what is bound to it. Without this
+		// a tightened spec.allowedFrom, a rotated credential or a moved URL
+		// takes effect only on resources that happen to change afterwards.
+		// Filtered on generation, so the instance's own status writes — one per
+		// reconcile — do not wake everything.
+		Watches(
+			&forgev1alpha1.Forgejo{},
+			handler.EnqueueRequestsFromMapFunc(r.actionVariablesForForgejo),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+		).
 		Named("actionvariable").
 		Complete(r)
+}
+
+// actionVariablesForForgejo enqueues the ActionVariables bound to a changed Forgejo.
+func (r *ActionVariableReconciler) actionVariablesForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
+	var list forgev1alpha1.ActionVariableList
+	if err := r.List(ctx, &list); err != nil {
+		return nil
+	}
+	return boundToForgejo(itemPtrs(list.Items), client.ObjectKeyFromObject(obj))
 }

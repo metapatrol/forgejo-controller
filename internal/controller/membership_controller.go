@@ -15,6 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
@@ -229,6 +230,16 @@ func (r *MembershipReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			&forgev1alpha1.Team{},
 			handler.EnqueueRequestsFromMapFunc(r.findMembersForTeam),
 		).
+		// A change to the instance has to reach what is bound to it. Without this
+		// a tightened spec.allowedFrom, a rotated credential or a moved URL
+		// takes effect only on resources that happen to change afterwards.
+		// Filtered on generation, so the instance's own status writes — one per
+		// reconcile — do not wake everything.
+		Watches(
+			&forgev1alpha1.Forgejo{},
+			handler.EnqueueRequestsFromMapFunc(r.membershipsForForgejo),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+		).
 		Named("membership").
 		Complete(r)
 }
@@ -273,4 +284,13 @@ func (r *MembershipReconciler) findMembersForTeam(ctx context.Context, obj clien
 		}
 	}
 	return requests
+}
+
+// membershipsForForgejo enqueues the Memberships bound to a changed Forgejo.
+func (r *MembershipReconciler) membershipsForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
+	var list forgev1alpha1.MembershipList
+	if err := r.List(ctx, &list); err != nil {
+		return nil
+	}
+	return boundToForgejo(itemPtrs(list.Items), client.ObjectKeyFromObject(obj))
 }

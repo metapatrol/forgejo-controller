@@ -16,8 +16,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
@@ -316,6 +318,16 @@ func (r *UserReconciler) deleteManagedSecret(ctx context.Context, ns, name, kind
 func (r *UserReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&forgev1alpha1.User{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		// A change to the instance has to reach what is bound to it. Without this
+		// a tightened spec.allowedFrom, a rotated credential or a moved URL
+		// takes effect only on resources that happen to change afterwards.
+		// Filtered on generation, so the instance's own status writes — one per
+		// reconcile — do not wake everything.
+		Watches(
+			&forgev1alpha1.Forgejo{},
+			handler.EnqueueRequestsFromMapFunc(r.usersForForgejo),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+		).
 		Named("user").
 		Complete(r)
 }
@@ -622,4 +634,13 @@ func resolveForgejoTokenTarget(user *forgev1alpha1.User) (name, key string) {
 		}
 	}
 	return name, key
+}
+
+// usersForForgejo enqueues the Users bound to a changed Forgejo.
+func (r *UserReconciler) usersForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
+	var list forgev1alpha1.UserList
+	if err := r.List(ctx, &list); err != nil {
+		return nil
+	}
+	return boundToForgejo(itemPtrs(list.Items), client.ObjectKeyFromObject(obj))
 }

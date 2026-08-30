@@ -364,6 +364,16 @@ func (r *ActionSecretReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&forgev1alpha1.ActionSecret{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.secretToActionSecrets)).
+		// A change to the instance has to reach what is bound to it. Without this
+		// a tightened spec.allowedFrom, a rotated credential or a moved URL
+		// takes effect only on resources that happen to change afterwards.
+		// Filtered on generation, so the instance's own status writes — one per
+		// reconcile — do not wake everything.
+		Watches(
+			&forgev1alpha1.Forgejo{},
+			handler.EnqueueRequestsFromMapFunc(r.actionSecretsForForgejo),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+		).
 		Named("actionsecret").
 		Complete(r)
 }
@@ -374,4 +384,13 @@ func (r *ActionSecretReconciler) SetupWithManager(mgr ctrl.Manager) error {
 func secretHash(value string) string {
 	sum := sha256.Sum256([]byte(value))
 	return fmt.Sprintf("%x", sum[:8])
+}
+
+// actionSecretsForForgejo enqueues the ActionSecrets bound to a changed Forgejo.
+func (r *ActionSecretReconciler) actionSecretsForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
+	var list forgev1alpha1.ActionSecretList
+	if err := r.List(ctx, &list); err != nil {
+		return nil
+	}
+	return boundToForgejo(itemPtrs(list.Items), client.ObjectKeyFromObject(obj))
 }

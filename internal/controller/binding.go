@@ -12,6 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
@@ -201,4 +202,29 @@ func allowedToBind(ctx context.Context, c client.Client, instance *forgev1alpha1
 			namespace, instance.Namespace, instance.Name)
 	}
 	return nil
+}
+
+// boundToForgejo turns a listed set into requests for the resources bound to one
+// instance.
+//
+// A resource that has recorded nothing yet is woken regardless: it is bound to
+// whichever Forgejo is the default, and this change may have decided that.
+func boundToForgejo[T bound](items []T, key types.NamespacedName) []reconcile.Request {
+	var out []reconcile.Request
+	for _, o := range items {
+		ref := o.GetStatusForgejoRef()
+		if ref == nil {
+			ref = o.GetForgejoRef()
+		}
+		if ref != nil {
+			r := ref.ResolveIn(o.GetNamespace())
+			if r.Namespace != key.Namespace || r.Name != key.Name {
+				continue
+			}
+		}
+		out = append(out, reconcile.Request{
+			NamespacedName: types.NamespacedName{Namespace: o.GetNamespace(), Name: o.GetName()},
+		})
+	}
+	return out
 }
