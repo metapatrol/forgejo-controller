@@ -1,3 +1,10 @@
+## [0.5.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.5.1...v0.5.2) (2026-08-30)
+
+
+### Bug Fixes
+
+* stop clearing organization fields the operator does not manage ([f07c644](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/f07c6447cce2d4493f11387c85c7b4034beb6b87))
+
 ## [0.5.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.5.0...v0.5.1) (2026-08-30)
 
 
