@@ -2,8 +2,8 @@ apiVersion: v2
 name: forge-operator
 description: Kubernetes operator for managing Forgejo forge resources.
 type: application
-version: 0.4.2
-appVersion: "0.4.2"
+version: 0.5.0
+appVersion: "0.5.0"
 keywords:
   - platform
   - operator

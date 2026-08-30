@@ -1,3 +1,10 @@
+# [0.5.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.4.2...v0.5.0) (2026-08-30)
+
+
+### Features
+
+* report how many resources are bound to each Forgejo ([77939ec](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/77939ec3f47b2649484c218bacf53d5137af7d16))
+
 ## [0.4.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.4.1...v0.4.2) (2026-08-30)
 
 
