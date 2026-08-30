@@ -1,3 +1,13 @@
+# [0.7.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.6.3...v0.7.0) (2026-08-30)
+
+
+* fix!: drop Membership.spec.public, which Forgejo will not let the operator set ([f328e23](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/f328e238a124546516f48532ed52f5de3c7999df))
+
+
+### BREAKING CHANGES
+
+* Membership.spec.public is removed. It never took effect.
+
 ## [0.6.3](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.6.2...v0.6.3) (2026-08-30)
 
 
