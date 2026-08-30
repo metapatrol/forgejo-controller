@@ -35,7 +35,7 @@ anywhere on `PATH` becomes `kubectl forge`.
 ```bash
 # From a release
 curl -fsSLo kubectl-forge \
-  https://forgejo.metapatrol.local/api/packages/platform/generic/kubectl-forge/v4.9.0/kubectl-forge-linux-amd64
+  https://forgejo.metapatrol.local/api/packages/platform/generic/kubectl-forge/v0.1.0/kubectl-forge-linux-amd64
 chmod +x kubectl-forge
 sudo mv kubectl-forge /usr/local/bin/
 

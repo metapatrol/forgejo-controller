@@ -91,6 +91,42 @@ The domain the API group hangs off. `forge.<domain>` is the shape; the domain
 itself must be a real one, not `metapatrol.local`. The kind names are settled —
 see the table in the resource-model document.
 
+## Versioning
+
+forge-operator starts at 0.0.0. The 42 tags the clone brought along belong to
+platform-operator and are deleted; `v0.0.0` is seeded on the last commit before
+the fork's own work so that semantic-release has a floor to count from.
+
+That seed is not optional. Verified against semantic-release 25.0.9:
+
+    No git tag version found on branch main
+    There is no previous release, the next release version is 1.0.0
+
+With no tag it starts at 1.0.0, and — worse — the release notes have no lower
+bound, so the first changelog would be all 212 inherited commits under the new
+name.
+
+Seeding the tag is not enough on its own either. SemVer says a breaking change
+on 0.x bumps the minor; semantic-release does not implement that rule and maps
+`BREAKING CHANGE` to major whatever the current version is. With the tag seeded
+and the default rules, the fork's first four commits analysed as `major release`
+and landed on 1.0.0 — 0.x skipped entirely, on the very first release.
+
+So `.releaserc.json` overrides it:
+
+    ["@semantic-release/commit-analyzer", {
+      "releaseRules": [{"breaking": true, "release": "minor"}]
+    }]
+
+which produces 0.1.0. The custom rule is evaluated before the preset's, and
+everything it does not match still falls through to the defaults, so `feat` and
+`fix` keep their usual meaning.
+
+**Remove that override on the way to 1.0.0.** Once the API is declared stable a
+breaking change has to bump the major again, and a rule that silently keeps
+turning them into minors is worse than never having had one. It is the single
+thing in the release configuration with an expiry date.
+
 ## What carries over
 
 **The git history.** A hard fork does not have to mean an empty repository. The
