@@ -1,3 +1,11 @@
+# [0.3.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.2.0...v0.3.0) (2026-08-30)
+
+
+### Features
+
+* decide who owns a Forgejo object when two resources claim it ([279a968](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/279a9686117e665165ffcdebdc5fc51c9653eee3))
+* let a Forgejo say which namespaces may bind to it ([ceaef59](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/ceaef5986c49bfa8c9ff09395e1634b8ee00d352))
+
 # [0.2.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.1.0...v0.2.0) (2026-08-30)
 
 
