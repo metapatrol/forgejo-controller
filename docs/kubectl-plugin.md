@@ -251,7 +251,7 @@ every consumer has to be restarted or reloaded afterwards.
 Every forge CRD is cluster-scoped, so the kubeconfig's current namespace says
 nothing about where the operator runs — and is deliberately ignored. Secrets that
 carry no namespace of their own are looked up in the namespace of the operator's
-own Deployment (found by its `app.kubernetes.io/name: forged` label), falling
+own Deployment (found by its `app.kubernetes.io/name: forge-operator` label), falling
 back to `forge-system`. `-n` overrides both.
 
 ## RBAC

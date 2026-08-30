@@ -71,7 +71,7 @@ graph TD
 ### 1. Install the operator
 
 ```bash
-helm install forged oci://zot.metapatrol.local/charts/platform/forged \
+helm install forge-operator oci://zot.metapatrol.local/charts/platform/forge-operator \
   --namespace forge-system --create-namespace
 # Pin to a specific tag with --version <chart-version>; the chart bakes the
 # matching image tag. The latest released version is shown on the project
@@ -193,7 +193,7 @@ After reconcile the operator creates these Secrets in the operator namespace:
 
 | Binary | Description |
 |---|---|
-| `forged` | The operator daemon (controller-manager) |
+| `forge-operator` | The operator daemon (controller-manager) |
 | `kubectl-forge` | kubectl plugin (`kubectl forge ...`) — reads the CRDs through the Kubernetes API, authenticated by the kubeconfig |
 
 The Kubernetes API is the only API. There is no REST endpoint and no separate
@@ -244,7 +244,7 @@ For existing users created without `spec.credentials.secretRef`, migration is a 
 
 ```bash
 make generate               # deepcopy + API types
-make generate-crds          # CRD manifests → charts/forged/crds/
+make generate-crds          # CRD manifests → charts/forge-operator/crds/
 make build                  # compile all binaries
 make build-kubectl-forge # the kubectl plugin → bin/kubectl-forge
 make test                   # run all tests

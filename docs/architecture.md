@@ -10,7 +10,7 @@ This document describes the high-level component architecture of the forge-opera
 graph TB
     subgraph "Kubernetes Cluster"
         subgraph "forge-system namespace"
-            forged["forged\n(controller-manager)"]
+            forge-operator["forge-operator\n(controller-manager)"]
         end
 
         subgraph "CRDs — forge.metapatrol.com/v1alpha1"
@@ -36,21 +36,21 @@ graph TB
     end
 
     %% Controller-CRD relationships
-    forged -->|reconciles| Forgejo
-    forged -->|reconciles| User
-    forged -->|reconciles| Membership
-    forged -->|reconciles| ForgeOrg
-    forged -->|reconciles| Team
-    forged -->|reconciles| ForgeRepo
-    forged -->|reconciles| Webhook
-    forged -->|reconciles| ForgeOAuthApp
+    forge-operator -->|reconciles| Forgejo
+    forge-operator -->|reconciles| User
+    forge-operator -->|reconciles| Membership
+    forge-operator -->|reconciles| ForgeOrg
+    forge-operator -->|reconciles| Team
+    forge-operator -->|reconciles| ForgeRepo
+    forge-operator -->|reconciles| Webhook
+    forge-operator -->|reconciles| ForgeOAuthApp
 
     %% Forgejo is root config
-    Forgejo -.->|provides clients to| forged
+    Forgejo -.->|provides clients to| forge-operator
 
     %% External system calls
-    forged -->|"users, SSH keys"| Forgejo
-    forged -->|"orgs, teams, repos"| Forgejo
+    forge-operator -->|"users, SSH keys"| Forgejo
+    forge-operator -->|"orgs, teams, repos"| Forgejo
 ```
 
 ---

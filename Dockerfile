@@ -11,8 +11,8 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
     -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.builtAt=${BUILT_AT}" \
-    -o /forged ./cmd/forged
+    -o /forge-operator ./cmd/forge-operator
 
 FROM gcr.io/distroless/static:nonroot
-COPY --from=builder /forged /forged
-ENTRYPOINT ["/forged"]
+COPY --from=builder /forge-operator /forge-operator
+ENTRYPOINT ["/forge-operator"]

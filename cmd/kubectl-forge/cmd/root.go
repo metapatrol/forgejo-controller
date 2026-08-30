@@ -1,6 +1,6 @@
 // Package cmd implements the kubectl-forge plugin.
 //
-// Every command here talks to the Kubernetes API, never to forged's REST
+// Every command here talks to the Kubernetes API, never to forge-operator's REST
 // API: the kubeconfig already carries the caller's identity, and the operator's
 // CRDs already carry the answer. That keeps authentication, authorization and
 // audit exactly where the cluster puts them, and means a command can never show
@@ -48,8 +48,8 @@ type options struct {
 const defaultOperatorNamespace = "forge-system"
 
 // operatorNamespaceLabel selects the operator's own Deployment. The chart is
-// named forged, so its workload carries this regardless of release name.
-const operatorNamespaceLabel = "forged"
+// named forge-operator, so its workload carries this regardless of release name.
+const operatorNamespaceLabel = "forge-operator"
 
 // Execute builds the command tree and runs it.
 func Execute() error {

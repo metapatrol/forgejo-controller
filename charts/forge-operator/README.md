@@ -1,4 +1,4 @@
-# forged
+# forge-operator
 
 Kubernetes operator for managing Forgejo forge resources.
 
@@ -21,7 +21,7 @@ Kubernetes operator for managing Forgejo forge resources.
 | envFrom | list | `[]` |  |
 | fullnameOverride | string | `""` |  |
 | image.pullPolicy | string | `"IfNotPresent"` |  |
-| image.repository | string | `"zot.metapatrol.local/images/platform/forged"` |  |
+| image.repository | string | `"zot.metapatrol.local/images/platform/forge-operator"` |  |
 | image.tag | string | `""` |  |
 | imagePullSecrets | list | `[]` |  |
 | logging.format | string | `"json"` |  |

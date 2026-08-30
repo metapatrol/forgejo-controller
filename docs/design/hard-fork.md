@@ -25,36 +25,33 @@ and no one holds a claim on it. The API vocabulary already committed to it.
 
 ### The name
 
-**`forge-operator`**, built on the root `forge`:
+**`forge-operator`**, everywhere:
 
 | | |
 | --- | --- |
 | repository, project | `forge-operator` |
-| daemon | `forged` |
+| daemon | `forge-operator` |
 | kubectl plugin | `kubectl forge` |
-| chart | `forged` |
-| API group | `forge.<domain>` |
+| chart | `forge-operator` |
+| image | `images/platform/forge-operator` |
+| API group | `forge.metapatrol.com` |
 
 *Operator* rather than *controller*: in Kubernetes vocabulary a controller is the
 generic mechanism — the built-in ones are controllers too — while an operator is
 specifically what this is, CRDs plus domain knowledge in a control loop.
 
-The suffix lives on the repository name alone; every other position derives from
-the one root, which is what the fork is for. That split is the ecosystem norm —
-the project is `cert-manager`, the binaries are `cert-manager-controller` and
-`cmctl`. `forgekeeper` fails here instead: the daemon becomes `forgekeeperd`, the
-plugin gets shortened back to `kubectl forge`, and one thing has two names again.
+One name at every position, which was the point of the exercise. It only became
+possible once the REST API and `forgectl` went: the daemon was called `forged`
+to pair with a `-ctl` binary, in the convention where a `d` and a `ctl` are two
+halves of one thing. With no second half, the `d` distinguished the daemon from
+nothing and cost a word. `forgekeeper` fails the same test from the other side —
+its daemon would have been `forgekeeperd`.
 
-`forged` is a genuine daemon name rather than a pun — past participle and
-`d`-suffix at once. It is deliberately *not* the project name: `forged` also
-means counterfeited, which is an unfortunate reading for something that manages
-identities and credentials. Next to `kubelet` and `containerd` the daemon reads
-as a daemon; standing alone as a project it would not.
+Dropping `forged` also drops a reading nobody wanted: it means *counterfeited*,
+which is unfortunate for something that manages identities and credentials.
 
-One ambiguity the name carries and the README has to close early: `forge-operator`
-could be read as something that *runs* a forge. It does not. Forgejo is deployed
-by its own chart; this operator declares what lives inside an instance that
-already exists.
+The plugin keeps a name of its own because kubectl dictates it: the binary must
+be `kubectl-forge` for `kubectl forge` to work.
 
 The one real objection is that `forge` is generic — Laravel Forge, Autodesk
 Forge, Minecraft Forge. That would be disqualifying for something being sold. It

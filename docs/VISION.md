@@ -85,7 +85,7 @@ The forge-operator deliberately **does not** manage:
 
 ### One Operator, One Binary
 
-All controllers run in a single `forged` binary. No separate operator per service. This
+All controllers run in a single `forge-operator` binary. No separate operator per service. This
 reduces operational complexity and makes deployment straightforward (one Helm chart, one Pod).
 
 ### Cluster-Scoped CRDs

@@ -19,10 +19,10 @@ the expensive one.
     ci.yml       secret-scan ─┐
                  lint ────────┴─> test, generated, helm
 
-    main.yml     config, secret-scan, lint ─> verify ─┬─> image-forged
+    main.yml     config, secret-scan, lint ─> verify ─┬─> image-forge-operator
                                                      └─> semantic-release
 
-    release.yml  validate ─> test ─> image-forged ─> notes ─┬─> binaries ─┬─> docs
+    release.yml  validate ─> test ─> image-forge-operator ─> notes ─┬─> binaries ─┬─> docs
                                                             └─> chart ────┘
 
 `test`, `generated` and `helm` each `go install` a toolchain before they do

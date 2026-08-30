@@ -82,7 +82,7 @@ var (
 // so the operator's own Deployment decides where its Secrets are looked up.
 func TestOperatorNamespaceFollowsTheOperatorsDeployment(t *testing.T) {
 	deployment := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
-		Name:      "forge-operator-forged",
+		Name:      "forge-operator-forge-operator",
 		Namespace: "forgejo-ops",
 		Labels:    map[string]string{"app.kubernetes.io/name": operatorNamespaceLabel},
 	}}
@@ -100,7 +100,7 @@ func TestOperatorNamespaceFallsBackToTheChartDefault(t *testing.T) {
 
 func TestOperatorNamespaceHonoursTheFlag(t *testing.T) {
 	deployment := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
-		Name:      "forge-operator-forged",
+		Name:      "forge-operator-forge-operator",
 		Namespace: "forgejo-ops",
 		Labels:    map[string]string{"app.kubernetes.io/name": operatorNamespaceLabel},
 	}}

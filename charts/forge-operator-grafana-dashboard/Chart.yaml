@@ -1,5 +1,5 @@
 apiVersion: v2
-name: forged-grafana-dashboard
+name: forge-operator-grafana-dashboard
 description: Grafana dashboard for the forge-operator (deployed as a ConfigMap for the Grafana sidecar)
 type: application
 version: 0.1.0

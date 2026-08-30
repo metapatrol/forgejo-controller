@@ -10,7 +10,7 @@ CONTROLLER_GEN_VERSION ?= v0.20.1
 GOLANGCI_LINT_VERSION ?= v2.11.4
 GITLEAKS_VERSION ?= v8.30.1
 
-.PHONY: secret-scan secret-scan-history generate generate-crds build test integration-test lint clean build-forged build-kubectl-forge build-all changelog helm-docs helm-lint helm-package install-tools
+.PHONY: secret-scan secret-scan-history generate generate-crds build test integration-test lint clean build-forge-operator build-kubectl-forge build-all changelog helm-docs helm-lint helm-package install-tools
 
 VERSION ?= $(shell git describe --tags --always --dirty)
 
@@ -29,14 +29,14 @@ lint:
 	golangci-lint run ./...
 
 clean:
-	rm -f forged kubectl-forge forged-* kubectl-forge-*
+	rm -f forge-operator kubectl-forge forge-operator-* kubectl-forge-*
 	rm -rf bin/
 
 # Build binaries for current platform (quick dev build)
-build-forged:
+build-forge-operator:
 	CGO_ENABLED=0 go build \
 		-ldflags="-s -w -X main.version=$(VERSION) -X main.commit=$(shell git rev-parse --short HEAD) -X main.builtAt=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
-		-o bin/forged ./cmd/forged
+		-o bin/forge-operator ./cmd/forge-operator
 
 # kubectl plugin: kubectl finds it on PATH as "kubectl-forge" and exposes it
 # as "kubectl forge <command>".
@@ -47,7 +47,7 @@ build-kubectl-forge:
 # Cross-compile all binaries for release platforms
 build-all:
 	@mkdir -p bin
-	@for bin in forged kubectl-forge; do \
+	@for bin in forge-operator kubectl-forge; do \
 		for arch in amd64 arm64; do \
 			echo "Building $$bin linux/$$arch..."; \
 			CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build \
@@ -65,14 +65,14 @@ install-tools:
 	go install sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_GEN_VERSION)
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 
-# Generate CRD manifests from CRD type annotations into charts/forged/crds/
+# Generate CRD manifests from CRD type annotations into charts/forge-operator/crds/
 # CRDs are managed by Flux (install.crds/upgrade.crds: CreateReplace in HelmRelease).
 generate-crds:
-	@mkdir -p charts/forged/crds
+	@mkdir -p charts/forge-operator/crds
 	controller-gen crd:generateEmbeddedObjectMeta=true \
 		paths="./api/v1alpha1/..." \
-		output:crd:artifacts:config=charts/forged/crds
-	@echo "Done. CRDs updated in charts/forged/crds/"
+		output:crd:artifacts:config=charts/forge-operator/crds
+	@echo "Done. CRDs updated in charts/forge-operator/crds/"
 
 # Generate Helm chart documentation (README.md) via helm-docs
 helm-docs:
@@ -80,11 +80,11 @@ helm-docs:
 
 # Lint the Helm chart
 helm-lint:
-	helm lint charts/forged
+	helm lint charts/forge-operator
 
 # Package the Helm chart
 helm-package:
-	helm package charts/forged --destination bin/
+	helm package charts/forge-operator --destination bin/
 
 # Generate CHANGELOG.md from conventional commits
 changelog:

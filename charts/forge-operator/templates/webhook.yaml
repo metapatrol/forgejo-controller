@@ -11,7 +11,7 @@ metadata:
     {{- end }}
 webhooks:
 {{- /*
-  One entry per validator registered in cmd/forged/main.go — keep the two in
+  One entry per validator registered in cmd/forge-operator/main.go — keep the two in
   step, a validator with no entry here is simply never called.
 
   Neither the group nor the path is free-form. The rule matches on the CRDs'

@@ -1,4 +1,4 @@
-# forged-grafana-dashboard
+# forge-operator-grafana-dashboard
 
 Grafana dashboard for the forge-operator (deployed as a ConfigMap for the Grafana sidecar)
 
