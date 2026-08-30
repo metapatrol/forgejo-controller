@@ -10,7 +10,7 @@ CONTROLLER_GEN_VERSION ?= v0.20.1
 GOLANGCI_LINT_VERSION ?= v2.11.4
 GITLEAKS_VERSION ?= v8.30.1
 
-.PHONY: secret-scan secret-scan-history generate generate-crds build test integration-test lint clean build-platformd build-platformctl build-kubectl-platform build-all changelog helm-docs helm-lint helm-package install-tools
+.PHONY: secret-scan secret-scan-history generate generate-crds build test integration-test lint clean build-forged build-forgectl build-kubectl-forge build-all changelog helm-docs helm-lint helm-package install-tools
 
 VERSION ?= $(shell git describe --tags --always --dirty)
 
@@ -29,29 +29,29 @@ lint:
 	golangci-lint run ./...
 
 clean:
-	rm -f platformd platformctl kubectl-platform platformd-* platformctl-* kubectl-platform-*
+	rm -f forged forgectl kubectl-forge forged-* forgectl-* kubectl-forge-*
 	rm -rf bin/
 
 # Build binaries for current platform (quick dev build)
-build-platformd:
+build-forged:
 	CGO_ENABLED=0 go build \
 		-ldflags="-s -w -X main.version=$(VERSION) -X main.commit=$(shell git rev-parse --short HEAD) -X main.builtAt=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
-		-o bin/platformd ./cmd/platformd
+		-o bin/forged ./cmd/forged
 
-build-platformctl:
+build-forgectl:
 	CGO_ENABLED=0 go build -ldflags="-X main.version=$(VERSION)" \
-		-o bin/platformctl ./cmd/platformctl
+		-o bin/forgectl ./cmd/forgectl
 
-# kubectl plugin: kubectl finds it on PATH as "kubectl-platform" and exposes it
-# as "kubectl platform <command>".
-build-kubectl-platform:
+# kubectl plugin: kubectl finds it on PATH as "kubectl-forge" and exposes it
+# as "kubectl forge <command>".
+build-kubectl-forge:
 	CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=$(VERSION)" \
-		-o bin/kubectl-platform ./cmd/kubectl-platform
+		-o bin/kubectl-forge ./cmd/kubectl-forge
 
 # Cross-compile all binaries for release platforms
 build-all:
 	@mkdir -p bin
-	@for bin in platformd platformctl kubectl-platform; do \
+	@for bin in forged forgectl kubectl-forge; do \
 		for arch in amd64 arm64; do \
 			echo "Building $$bin linux/$$arch..."; \
 			CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build \
@@ -70,14 +70,14 @@ install-tools:
 	go install sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_GEN_VERSION)
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 
-# Generate CRD manifests from CRD type annotations into charts/platformd/crds/
+# Generate CRD manifests from CRD type annotations into charts/forged/crds/
 # CRDs are managed by Flux (install.crds/upgrade.crds: CreateReplace in HelmRelease).
 generate-crds:
-	@mkdir -p charts/platformd/crds
+	@mkdir -p charts/forged/crds
 	controller-gen crd:generateEmbeddedObjectMeta=true \
 		paths="./api/v1alpha1/..." \
-		output:crd:artifacts:config=charts/platformd/crds
-	@echo "Done. CRDs updated in charts/platformd/crds/"
+		output:crd:artifacts:config=charts/forged/crds
+	@echo "Done. CRDs updated in charts/forged/crds/"
 
 # Generate Helm chart documentation (README.md) via helm-docs
 helm-docs:
@@ -85,33 +85,33 @@ helm-docs:
 
 # Lint the Helm chart
 helm-lint:
-	helm lint charts/platformd
+	helm lint charts/forged
 
 # Package the Helm chart
 helm-package:
-	helm package charts/platformd --destination bin/
+	helm package charts/forged --destination bin/
 
-# Cross-compile platformctl for all supported platforms
-build-platformctl-all:
+# Cross-compile forgectl for all supported platforms
+build-forgectl-all:
 	@mkdir -p bin
-	GOOS=linux GOARCH=amd64 go build -ldflags="-X main.version=$(VERSION)" -o bin/platformctl-linux-amd64 ./cmd/platformctl
-	GOOS=linux GOARCH=arm64 go build -ldflags="-X main.version=$(VERSION)" -o bin/platformctl-linux-arm64 ./cmd/platformctl
+	GOOS=linux GOARCH=amd64 go build -ldflags="-X main.version=$(VERSION)" -o bin/forgectl-linux-amd64 ./cmd/forgectl
+	GOOS=linux GOARCH=arm64 go build -ldflags="-X main.version=$(VERSION)" -o bin/forgectl-linux-arm64 ./cmd/forgectl
 
 # Generate manifest.json from cross-compiled binaries
 generate-manifest:
-	go run ./cmd/internal/gen-manifest bin/ $(VERSION) > cmd/platformd/embedded/manifest.json
+	go run ./cmd/internal/gen-manifest bin/ $(VERSION) > cmd/forged/embedded/manifest.json
 
 # Copy binaries to embedded directory
 embed-binaries:
-	cp bin/platformctl-* cmd/platformd/embedded/
+	cp bin/forgectl-* cmd/forged/embedded/
 
 # Verify embedded manifest
 verify-manifest:
-	go run ./cmd/internal/gen-manifest --verify cmd/platformd/embedded/
+	go run ./cmd/internal/gen-manifest --verify cmd/forged/embedded/
 
-# Full build: cross-compile → embed → verify → build platformd
-build-platformd-release: build-platformctl-all generate-manifest embed-binaries verify-manifest
-	CGO_ENABLED=0 go build -ldflags="-X main.version=$(VERSION)" -o bin/platformd ./cmd/platformd
+# Full build: cross-compile → embed → verify → build forged
+build-forged-release: build-forgectl-all generate-manifest embed-binaries verify-manifest
+	CGO_ENABLED=0 go build -ldflags="-X main.version=$(VERSION)" -o bin/forged ./cmd/forged
 
 # Generate CHANGELOG.md from conventional commits
 changelog:

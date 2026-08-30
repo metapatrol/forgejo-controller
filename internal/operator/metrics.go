@@ -13,7 +13,7 @@ var (
 	// Labels carry the static build-time metadata.
 	BuildInfo = prometheus.NewGaugeVec(
 		prometheus.GaugeOpts{
-			Name: "platform_operator_build_info",
+			Name: "forge_operator_build_info",
 			Help: "Build information for forge-operator.",
 		},
 		[]string{"version", "commit", "built_at", "go_version"},
@@ -22,7 +22,7 @@ var (
 	// ManagedObjects tracks the number of managed Kubernetes objects per CRD kind.
 	ManagedObjects = prometheus.NewGaugeVec(
 		prometheus.GaugeOpts{
-			Name: "platform_operator_managed_objects",
+			Name: "forge_operator_managed_objects",
 			Help: "Number of managed Kubernetes objects by CRD kind.",
 		},
 		[]string{"kind"},
@@ -31,7 +31,7 @@ var (
 	// AuthErrors counts authentication errors by reason.
 	AuthErrors = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "platform_operator_auth_errors_total",
+			Name: "forge_operator_auth_errors_total",
 			Help: "Total number of authentication errors.",
 		},
 		[]string{"reason"},

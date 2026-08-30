@@ -1,0 +1,17 @@
+apiVersion: v2
+name: forged
+description: Kubernetes operator for managing Forgejo platform resources.
+type: application
+version: 5.0.0
+appVersion: "5.0.0"
+keywords:
+  - platform
+  - operator
+  - forgejo
+  - mattermost
+home: https://forgejo.metapatrol.local/platform/forge-operator
+sources:
+  - https://forgejo.metapatrol.local/platform/forge-operator
+maintainers:
+  - name: Magnus
+    email: magnus@metapatrol.local

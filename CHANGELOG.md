@@ -27,14 +27,14 @@ created, and the "Known Limitations" section documenting the hazard is no longer
 needed.
 
 The REST API loses /api/v1/ciorganizationsecrets and /api/v1/cirepositorysecrets
-and their schemas; platformctl loses ciorgsecrets/cireposecrets from get and
-describe; kubectl-platform loses the four kinds from its registry, tree and
+and their schemas; forgectl loses ciorgsecrets/cireposecrets from get and
+describe; kubectl-forge loses the four kinds from its registry, tree and
 status. Regenerating the OpenAPI types also renames the TeamMemberStatusPhase
 constants from bare Ready/Error to the prefixed form the other four enums
 already used — oapi-codegen only left them unprefixed while a colliding enum
 existed.
 
-kubectl-platform's phase fallback goes too: deriving a phase from the Synced
+kubectl-forge's phase fallback goes too: deriving a phase from the Synced
 condition existed solely for CIGlobalSecret, the one kind without status.phase.
 Every remaining kind has one, so the branch had no caller left.
 
@@ -57,7 +57,7 @@ Migration, for a cluster that already runs this operator:
 
 ### Features
 
-* add a kubectl-platform plugin for inspecting the operator's resources ([06efeb2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/06efeb2c6d643f9b740c3e5a9849c8a76217e78b))
+* add a kubectl-forge plugin for inspecting the operator's resources ([06efeb2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/06efeb2c6d643f9b740c3e5a9849c8a76217e78b))
 
 ## [4.8.3](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v4.8.2...v4.8.3) (2026-08-27)
 
@@ -372,14 +372,14 @@ CRDs regenerated.
 ### Bug Fixes
 
 * strip v prefix from container image tags ([82f0aef](https://forgejo.metapatrol.local/platform/forge-operator/commit/82f0aefbd13bcecef635625f8bed1f3f0cf23b40))
-* update CRD scope test path after chart rename to platformd ([4ee38b2](https://forgejo.metapatrol.local/platform/forge-operator/commit/4ee38b2a1f2d552d7430a19a0ed847bb9c56a0c4))
+* update CRD scope test path after chart rename to forged ([4ee38b2](https://forgejo.metapatrol.local/platform/forge-operator/commit/4ee38b2a1f2d552d7430a19a0ed847bb9c56a0c4))
 
 ## [1.1.1](https://forgejo.metapatrol.local/platform/forge-operator/compare/v1.1.0...v1.1.1) (2026-03-26)
 
 
 ### Bug Fixes
 
-* update CRD scope test path after chart rename to platformd ([d3769df](https://forgejo.metapatrol.local/platform/forge-operator/commit/d3769df8c48fad5a31c69710a69f8080a9e9be82))
+* update CRD scope test path after chart rename to forged ([d3769df](https://forgejo.metapatrol.local/platform/forge-operator/commit/d3769df8c48fad5a31c69710a69f8080a9e9be82))
 
 # [1.1.0](https://forgejo.metapatrol.local/platform/forge-operator/compare/v1.0.0...v1.1.0) (2026-03-26)
 
@@ -387,7 +387,7 @@ CRDs regenerated.
 ### Bug Fixes
 
 * add CIGlobalSecret CRD manifest to Helm chart ([#96](https://forgejo.metapatrol.local/platform/forge-operator/issues/96)) ([e4d548e](https://forgejo.metapatrol.local/platform/forge-operator/commit/e4d548e8e9b0afc23f1eecd628d0864701e4fd24))
-* address errcheck lint findings in platformctl client + formatter ([92ac39b](https://forgejo.metapatrol.local/platform/forge-operator/commit/92ac39bfc483e88768298c87cdff3e42bfa1fb8b))
+* address errcheck lint findings in forgectl client + formatter ([92ac39b](https://forgejo.metapatrol.local/platform/forge-operator/commit/92ac39bfc483e88768298c87cdff3e42bfa1fb8b))
 * align OCI paths with platform naming convention ([db6933b](https://forgejo.metapatrol.local/platform/forge-operator/commit/db6933bf5326546ae18f6cd84081020bf6d45d74))
 * CIGlobalSecret scope in crd-reference.md Namespaced → Cluster ([b4fa1f0](https://forgejo.metapatrol.local/platform/forge-operator/commit/b4fa1f0dffef6f2999846e110dfb8cb0fece1608))
 * CIGlobalSecret scope Namespaced → Cluster ([#96](https://forgejo.metapatrol.local/platform/forge-operator/issues/96)) ([5ec21a9](https://forgejo.metapatrol.local/platform/forge-operator/commit/5ec21a942f59f909a06d12613e924b0ee4ceb8a6))
@@ -397,7 +397,7 @@ CRDs regenerated.
 
 ### Features
 
-* auth middleware for platformd HTTP API ([#79](https://forgejo.metapatrol.local/platform/forge-operator/issues/79)) ([51741b1](https://forgejo.metapatrol.local/platform/forge-operator/commit/51741b1256c4ee9b1e7369940a70729ce4ccebb2))
+* auth middleware for forged HTTP API ([#79](https://forgejo.metapatrol.local/platform/forge-operator/issues/79)) ([51741b1](https://forgejo.metapatrol.local/platform/forge-operator/commit/51741b1256c4ee9b1e7369940a70729ce4ccebb2))
 * CIGlobalSecret CRD for Woodpecker global secrets ([#96](https://forgejo.metapatrol.local/platform/forge-operator/issues/96)) ([2f71eb4](https://forgejo.metapatrol.local/platform/forge-operator/commit/2f71eb473cff6d1307bbad9ddbb5f935d143b708))
 * configurable log format flag --log-format (text/json) ([#70](https://forgejo.metapatrol.local/platform/forge-operator/issues/70)) ([aa8f467](https://forgejo.metapatrol.local/platform/forge-operator/commit/aa8f467f8fb97d376aab58dcf36e73bae433d40d))
 * exponential backoff + lastError/retryCount status fields ([#43](https://forgejo.metapatrol.local/platform/forge-operator/issues/43)) ([1a756a2](https://forgejo.metapatrol.local/platform/forge-operator/commit/1a756a2a62376745b2a1ca54de2c9729db063152))
@@ -406,11 +406,11 @@ CRDs regenerated.
 * Grafana dashboard with controller-runtime metrics panels ([#44](https://forgejo.metapatrol.local/platform/forge-operator/issues/44)) ([c01a36a](https://forgejo.metapatrol.local/platform/forge-operator/commit/c01a36a6e82a5eea5113d6ffe5b6b6516482766c))
 * HTTP API logging + Prometheus metrics middleware ([#45](https://forgejo.metapatrol.local/platform/forge-operator/issues/45)) ([b71a300](https://forgejo.metapatrol.local/platform/forge-operator/commit/b71a3004901f30c86083634c9431958ddf542244))
 * internal/auth package with apikey + JWT + chain + hot-reload ([#78](https://forgejo.metapatrol.local/platform/forge-operator/issues/78)) ([9a5a3ba](https://forgejo.metapatrol.local/platform/forge-operator/commit/9a5a3ba510f7a7bbaeafc0fa27f9e0b49942fe90))
-* platformctl auth — apikey + OAuth client credentials ([#80](https://forgejo.metapatrol.local/platform/forge-operator/issues/80)) ([3f9a753](https://forgejo.metapatrol.local/platform/forge-operator/commit/3f9a753ca8a8af545645a018e04cd53ceb70933d))
-* platformctl describe subcommand ([#38](https://forgejo.metapatrol.local/platform/forge-operator/issues/38)) ([191e5e6](https://forgejo.metapatrol.local/platform/forge-operator/commit/191e5e6911601cf58a91207ad62832b4c69d8f2e))
-* platformctl get subcommands + HTTP client ([#36](https://forgejo.metapatrol.local/platform/forge-operator/issues/36)) ([141ed67](https://forgejo.metapatrol.local/platform/forge-operator/commit/141ed677dd784ceae6a944a15f8a7eb2c5fa6344))
-* platformctl status command ([#37](https://forgejo.metapatrol.local/platform/forge-operator/issues/37)) ([65681be](https://forgejo.metapatrol.local/platform/forge-operator/commit/65681beba292f6d0bf96d9f66f6621c1ccf26814))
-* platformctl update — self-update from platformd server ([#82](https://forgejo.metapatrol.local/platform/forge-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/forge-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
+* forgectl auth — apikey + OAuth client credentials ([#80](https://forgejo.metapatrol.local/platform/forge-operator/issues/80)) ([3f9a753](https://forgejo.metapatrol.local/platform/forge-operator/commit/3f9a753ca8a8af545645a018e04cd53ceb70933d))
+* forgectl describe subcommand ([#38](https://forgejo.metapatrol.local/platform/forge-operator/issues/38)) ([191e5e6](https://forgejo.metapatrol.local/platform/forge-operator/commit/191e5e6911601cf58a91207ad62832b4c69d8f2e))
+* forgectl get subcommands + HTTP client ([#36](https://forgejo.metapatrol.local/platform/forge-operator/issues/36)) ([141ed67](https://forgejo.metapatrol.local/platform/forge-operator/commit/141ed677dd784ceae6a944a15f8a7eb2c5fa6344))
+* forgectl status command ([#37](https://forgejo.metapatrol.local/platform/forge-operator/issues/37)) ([65681be](https://forgejo.metapatrol.local/platform/forge-operator/commit/65681beba292f6d0bf96d9f66f6621c1ccf26814))
+* forgectl update — self-update from forged server ([#82](https://forgejo.metapatrol.local/platform/forge-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/forge-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
 * Prometheus metrics — build info, managed objects, auth errors ([#87](https://forgejo.metapatrol.local/platform/forge-operator/issues/87)) ([614cf03](https://forgejo.metapatrol.local/platform/forge-operator/commit/614cf03be43b9be6619febb9b43882294ff087ea))
 * self-update server — /update/manifest + /update/{platform} endpoints ([#81](https://forgejo.metapatrol.local/platform/forge-operator/issues/81)) ([d8618fe](https://forgejo.metapatrol.local/platform/forge-operator/commit/d8618fe1e654395f54bed7a950fa79602e6355cf))
 * validating admission webhooks for Platform, ForgeRepository, TeamMember ([#47](https://forgejo.metapatrol.local/platform/forge-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/forge-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
@@ -423,7 +423,7 @@ CRDs regenerated.
 ### Bug Fixes
 
 * add CIGlobalSecret CRD manifest to Helm chart ([#96](https://forgejo.metapatrol.local/platform/forge-operator/issues/96)) ([e4d548e](https://forgejo.metapatrol.local/platform/forge-operator/commit/e4d548e8e9b0afc23f1eecd628d0864701e4fd24))
-* address errcheck lint findings in platformctl client + formatter ([92ac39b](https://forgejo.metapatrol.local/platform/forge-operator/commit/92ac39bfc483e88768298c87cdff3e42bfa1fb8b))
+* address errcheck lint findings in forgectl client + formatter ([92ac39b](https://forgejo.metapatrol.local/platform/forge-operator/commit/92ac39bfc483e88768298c87cdff3e42bfa1fb8b))
 * CIGlobalSecret scope in crd-reference.md Namespaced → Cluster ([b4fa1f0](https://forgejo.metapatrol.local/platform/forge-operator/commit/b4fa1f0dffef6f2999846e110dfb8cb0fece1608))
 * CIGlobalSecret scope Namespaced → Cluster ([#96](https://forgejo.metapatrol.local/platform/forge-operator/issues/96)) ([5ec21a9](https://forgejo.metapatrol.local/platform/forge-operator/commit/5ec21a942f59f909a06d12613e924b0ee4ceb8a6))
 * move VISION.md to docs/ ([#93](https://forgejo.metapatrol.local/platform/forge-operator/issues/93)) ([552800e](https://forgejo.metapatrol.local/platform/forge-operator/commit/552800ec0806022de5f9a53ddb95150238e6a836))
@@ -432,7 +432,7 @@ CRDs regenerated.
 
 ### Features
 
-* auth middleware for platformd HTTP API ([#79](https://forgejo.metapatrol.local/platform/forge-operator/issues/79)) ([51741b1](https://forgejo.metapatrol.local/platform/forge-operator/commit/51741b1256c4ee9b1e7369940a70729ce4ccebb2))
+* auth middleware for forged HTTP API ([#79](https://forgejo.metapatrol.local/platform/forge-operator/issues/79)) ([51741b1](https://forgejo.metapatrol.local/platform/forge-operator/commit/51741b1256c4ee9b1e7369940a70729ce4ccebb2))
 * CIGlobalSecret CRD for Woodpecker global secrets ([#96](https://forgejo.metapatrol.local/platform/forge-operator/issues/96)) ([2f71eb4](https://forgejo.metapatrol.local/platform/forge-operator/commit/2f71eb473cff6d1307bbad9ddbb5f935d143b708))
 * configurable log format flag --log-format (text/json) ([#70](https://forgejo.metapatrol.local/platform/forge-operator/issues/70)) ([aa8f467](https://forgejo.metapatrol.local/platform/forge-operator/commit/aa8f467f8fb97d376aab58dcf36e73bae433d40d))
 * exponential backoff + lastError/retryCount status fields ([#43](https://forgejo.metapatrol.local/platform/forge-operator/issues/43)) ([1a756a2](https://forgejo.metapatrol.local/platform/forge-operator/commit/1a756a2a62376745b2a1ca54de2c9729db063152))
@@ -441,11 +441,11 @@ CRDs regenerated.
 * Grafana dashboard with controller-runtime metrics panels ([#44](https://forgejo.metapatrol.local/platform/forge-operator/issues/44)) ([c01a36a](https://forgejo.metapatrol.local/platform/forge-operator/commit/c01a36a6e82a5eea5113d6ffe5b6b6516482766c))
 * HTTP API logging + Prometheus metrics middleware ([#45](https://forgejo.metapatrol.local/platform/forge-operator/issues/45)) ([b71a300](https://forgejo.metapatrol.local/platform/forge-operator/commit/b71a3004901f30c86083634c9431958ddf542244))
 * internal/auth package with apikey + JWT + chain + hot-reload ([#78](https://forgejo.metapatrol.local/platform/forge-operator/issues/78)) ([9a5a3ba](https://forgejo.metapatrol.local/platform/forge-operator/commit/9a5a3ba510f7a7bbaeafc0fa27f9e0b49942fe90))
-* platformctl auth — apikey + OAuth client credentials ([#80](https://forgejo.metapatrol.local/platform/forge-operator/issues/80)) ([3f9a753](https://forgejo.metapatrol.local/platform/forge-operator/commit/3f9a753ca8a8af545645a018e04cd53ceb70933d))
-* platformctl describe subcommand ([#38](https://forgejo.metapatrol.local/platform/forge-operator/issues/38)) ([191e5e6](https://forgejo.metapatrol.local/platform/forge-operator/commit/191e5e6911601cf58a91207ad62832b4c69d8f2e))
-* platformctl get subcommands + HTTP client ([#36](https://forgejo.metapatrol.local/platform/forge-operator/issues/36)) ([141ed67](https://forgejo.metapatrol.local/platform/forge-operator/commit/141ed677dd784ceae6a944a15f8a7eb2c5fa6344))
-* platformctl status command ([#37](https://forgejo.metapatrol.local/platform/forge-operator/issues/37)) ([65681be](https://forgejo.metapatrol.local/platform/forge-operator/commit/65681beba292f6d0bf96d9f66f6621c1ccf26814))
-* platformctl update — self-update from platformd server ([#82](https://forgejo.metapatrol.local/platform/forge-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/forge-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
+* forgectl auth — apikey + OAuth client credentials ([#80](https://forgejo.metapatrol.local/platform/forge-operator/issues/80)) ([3f9a753](https://forgejo.metapatrol.local/platform/forge-operator/commit/3f9a753ca8a8af545645a018e04cd53ceb70933d))
+* forgectl describe subcommand ([#38](https://forgejo.metapatrol.local/platform/forge-operator/issues/38)) ([191e5e6](https://forgejo.metapatrol.local/platform/forge-operator/commit/191e5e6911601cf58a91207ad62832b4c69d8f2e))
+* forgectl get subcommands + HTTP client ([#36](https://forgejo.metapatrol.local/platform/forge-operator/issues/36)) ([141ed67](https://forgejo.metapatrol.local/platform/forge-operator/commit/141ed677dd784ceae6a944a15f8a7eb2c5fa6344))
+* forgectl status command ([#37](https://forgejo.metapatrol.local/platform/forge-operator/issues/37)) ([65681be](https://forgejo.metapatrol.local/platform/forge-operator/commit/65681beba292f6d0bf96d9f66f6621c1ccf26814))
+* forgectl update — self-update from forged server ([#82](https://forgejo.metapatrol.local/platform/forge-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/forge-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
 * Prometheus metrics — build info, managed objects, auth errors ([#87](https://forgejo.metapatrol.local/platform/forge-operator/issues/87)) ([614cf03](https://forgejo.metapatrol.local/platform/forge-operator/commit/614cf03be43b9be6619febb9b43882294ff087ea))
 * self-update server — /update/manifest + /update/{platform} endpoints ([#81](https://forgejo.metapatrol.local/platform/forge-operator/issues/81)) ([d8618fe](https://forgejo.metapatrol.local/platform/forge-operator/commit/d8618fe1e654395f54bed7a950fa79602e6355cf))
 * validating admission webhooks for Platform, ForgeRepository, TeamMember ([#47](https://forgejo.metapatrol.local/platform/forge-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/forge-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
@@ -458,7 +458,7 @@ CRDs regenerated.
 ### Bug Fixes
 
 * add CIGlobalSecret CRD manifest to Helm chart ([#96](https://forgejo.metapatrol.local/platform/forge-operator/issues/96)) ([e4d548e](https://forgejo.metapatrol.local/platform/forge-operator/commit/e4d548e8e9b0afc23f1eecd628d0864701e4fd24))
-* address errcheck lint findings in platformctl client + formatter ([92ac39b](https://forgejo.metapatrol.local/platform/forge-operator/commit/92ac39bfc483e88768298c87cdff3e42bfa1fb8b))
+* address errcheck lint findings in forgectl client + formatter ([92ac39b](https://forgejo.metapatrol.local/platform/forge-operator/commit/92ac39bfc483e88768298c87cdff3e42bfa1fb8b))
 * CIGlobalSecret scope in crd-reference.md Namespaced → Cluster ([b4fa1f0](https://forgejo.metapatrol.local/platform/forge-operator/commit/b4fa1f0dffef6f2999846e110dfb8cb0fece1608))
 * CIGlobalSecret scope Namespaced → Cluster ([#96](https://forgejo.metapatrol.local/platform/forge-operator/issues/96)) ([5ec21a9](https://forgejo.metapatrol.local/platform/forge-operator/commit/5ec21a942f59f909a06d12613e924b0ee4ceb8a6))
 * move VISION.md to docs/ ([#93](https://forgejo.metapatrol.local/platform/forge-operator/issues/93)) ([552800e](https://forgejo.metapatrol.local/platform/forge-operator/commit/552800ec0806022de5f9a53ddb95150238e6a836))
@@ -466,7 +466,7 @@ CRDs regenerated.
 
 ### Features
 
-* auth middleware for platformd HTTP API ([#79](https://forgejo.metapatrol.local/platform/forge-operator/issues/79)) ([51741b1](https://forgejo.metapatrol.local/platform/forge-operator/commit/51741b1256c4ee9b1e7369940a70729ce4ccebb2))
+* auth middleware for forged HTTP API ([#79](https://forgejo.metapatrol.local/platform/forge-operator/issues/79)) ([51741b1](https://forgejo.metapatrol.local/platform/forge-operator/commit/51741b1256c4ee9b1e7369940a70729ce4ccebb2))
 * CIGlobalSecret CRD for Woodpecker global secrets ([#96](https://forgejo.metapatrol.local/platform/forge-operator/issues/96)) ([2f71eb4](https://forgejo.metapatrol.local/platform/forge-operator/commit/2f71eb473cff6d1307bbad9ddbb5f935d143b708))
 * configurable log format flag --log-format (text/json) ([#70](https://forgejo.metapatrol.local/platform/forge-operator/issues/70)) ([aa8f467](https://forgejo.metapatrol.local/platform/forge-operator/commit/aa8f467f8fb97d376aab58dcf36e73bae433d40d))
 * exponential backoff + lastError/retryCount status fields ([#43](https://forgejo.metapatrol.local/platform/forge-operator/issues/43)) ([1a756a2](https://forgejo.metapatrol.local/platform/forge-operator/commit/1a756a2a62376745b2a1ca54de2c9729db063152))
@@ -475,11 +475,11 @@ CRDs regenerated.
 * Grafana dashboard with controller-runtime metrics panels ([#44](https://forgejo.metapatrol.local/platform/forge-operator/issues/44)) ([c01a36a](https://forgejo.metapatrol.local/platform/forge-operator/commit/c01a36a6e82a5eea5113d6ffe5b6b6516482766c))
 * HTTP API logging + Prometheus metrics middleware ([#45](https://forgejo.metapatrol.local/platform/forge-operator/issues/45)) ([b71a300](https://forgejo.metapatrol.local/platform/forge-operator/commit/b71a3004901f30c86083634c9431958ddf542244))
 * internal/auth package with apikey + JWT + chain + hot-reload ([#78](https://forgejo.metapatrol.local/platform/forge-operator/issues/78)) ([9a5a3ba](https://forgejo.metapatrol.local/platform/forge-operator/commit/9a5a3ba510f7a7bbaeafc0fa27f9e0b49942fe90))
-* platformctl auth — apikey + OAuth client credentials ([#80](https://forgejo.metapatrol.local/platform/forge-operator/issues/80)) ([3f9a753](https://forgejo.metapatrol.local/platform/forge-operator/commit/3f9a753ca8a8af545645a018e04cd53ceb70933d))
-* platformctl describe subcommand ([#38](https://forgejo.metapatrol.local/platform/forge-operator/issues/38)) ([191e5e6](https://forgejo.metapatrol.local/platform/forge-operator/commit/191e5e6911601cf58a91207ad62832b4c69d8f2e))
-* platformctl get subcommands + HTTP client ([#36](https://forgejo.metapatrol.local/platform/forge-operator/issues/36)) ([141ed67](https://forgejo.metapatrol.local/platform/forge-operator/commit/141ed677dd784ceae6a944a15f8a7eb2c5fa6344))
-* platformctl status command ([#37](https://forgejo.metapatrol.local/platform/forge-operator/issues/37)) ([65681be](https://forgejo.metapatrol.local/platform/forge-operator/commit/65681beba292f6d0bf96d9f66f6621c1ccf26814))
-* platformctl update — self-update from platformd server ([#82](https://forgejo.metapatrol.local/platform/forge-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/forge-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
+* forgectl auth — apikey + OAuth client credentials ([#80](https://forgejo.metapatrol.local/platform/forge-operator/issues/80)) ([3f9a753](https://forgejo.metapatrol.local/platform/forge-operator/commit/3f9a753ca8a8af545645a018e04cd53ceb70933d))
+* forgectl describe subcommand ([#38](https://forgejo.metapatrol.local/platform/forge-operator/issues/38)) ([191e5e6](https://forgejo.metapatrol.local/platform/forge-operator/commit/191e5e6911601cf58a91207ad62832b4c69d8f2e))
+* forgectl get subcommands + HTTP client ([#36](https://forgejo.metapatrol.local/platform/forge-operator/issues/36)) ([141ed67](https://forgejo.metapatrol.local/platform/forge-operator/commit/141ed677dd784ceae6a944a15f8a7eb2c5fa6344))
+* forgectl status command ([#37](https://forgejo.metapatrol.local/platform/forge-operator/issues/37)) ([65681be](https://forgejo.metapatrol.local/platform/forge-operator/commit/65681beba292f6d0bf96d9f66f6621c1ccf26814))
+* forgectl update — self-update from forged server ([#82](https://forgejo.metapatrol.local/platform/forge-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/forge-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
 * Prometheus metrics — build info, managed objects, auth errors ([#87](https://forgejo.metapatrol.local/platform/forge-operator/issues/87)) ([614cf03](https://forgejo.metapatrol.local/platform/forge-operator/commit/614cf03be43b9be6619febb9b43882294ff087ea))
 * self-update server — /update/manifest + /update/{platform} endpoints ([#81](https://forgejo.metapatrol.local/platform/forge-operator/issues/81)) ([d8618fe](https://forgejo.metapatrol.local/platform/forge-operator/commit/d8618fe1e654395f54bed7a950fa79602e6355cf))
 * validating admission webhooks for Platform, ForgeRepository, TeamMember ([#47](https://forgejo.metapatrol.local/platform/forge-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/forge-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
@@ -492,7 +492,7 @@ CRDs regenerated.
 ### Bug Fixes
 
 * add CIGlobalSecret CRD manifest to Helm chart ([#96](https://forgejo.metapatrol.local/platform/forge-operator/issues/96)) ([e4d548e](https://forgejo.metapatrol.local/platform/forge-operator/commit/e4d548e8e9b0afc23f1eecd628d0864701e4fd24))
-* address errcheck lint findings in platformctl client + formatter ([92ac39b](https://forgejo.metapatrol.local/platform/forge-operator/commit/92ac39bfc483e88768298c87cdff3e42bfa1fb8b))
+* address errcheck lint findings in forgectl client + formatter ([92ac39b](https://forgejo.metapatrol.local/platform/forge-operator/commit/92ac39bfc483e88768298c87cdff3e42bfa1fb8b))
 * CIGlobalSecret scope in crd-reference.md Namespaced → Cluster ([b4fa1f0](https://forgejo.metapatrol.local/platform/forge-operator/commit/b4fa1f0dffef6f2999846e110dfb8cb0fece1608))
 * CIGlobalSecret scope Namespaced → Cluster ([#96](https://forgejo.metapatrol.local/platform/forge-operator/issues/96)) ([5ec21a9](https://forgejo.metapatrol.local/platform/forge-operator/commit/5ec21a942f59f909a06d12613e924b0ee4ceb8a6))
 * move VISION.md to docs/ ([#93](https://forgejo.metapatrol.local/platform/forge-operator/issues/93)) ([552800e](https://forgejo.metapatrol.local/platform/forge-operator/commit/552800ec0806022de5f9a53ddb95150238e6a836))
@@ -500,7 +500,7 @@ CRDs regenerated.
 
 ### Features
 
-* auth middleware for platformd HTTP API ([#79](https://forgejo.metapatrol.local/platform/forge-operator/issues/79)) ([51741b1](https://forgejo.metapatrol.local/platform/forge-operator/commit/51741b1256c4ee9b1e7369940a70729ce4ccebb2))
+* auth middleware for forged HTTP API ([#79](https://forgejo.metapatrol.local/platform/forge-operator/issues/79)) ([51741b1](https://forgejo.metapatrol.local/platform/forge-operator/commit/51741b1256c4ee9b1e7369940a70729ce4ccebb2))
 * CIGlobalSecret CRD for Woodpecker global secrets ([#96](https://forgejo.metapatrol.local/platform/forge-operator/issues/96)) ([2f71eb4](https://forgejo.metapatrol.local/platform/forge-operator/commit/2f71eb473cff6d1307bbad9ddbb5f935d143b708))
 * configurable log format flag --log-format (text/json) ([#70](https://forgejo.metapatrol.local/platform/forge-operator/issues/70)) ([aa8f467](https://forgejo.metapatrol.local/platform/forge-operator/commit/aa8f467f8fb97d376aab58dcf36e73bae433d40d))
 * exponential backoff + lastError/retryCount status fields ([#43](https://forgejo.metapatrol.local/platform/forge-operator/issues/43)) ([1a756a2](https://forgejo.metapatrol.local/platform/forge-operator/commit/1a756a2a62376745b2a1ca54de2c9729db063152))
@@ -509,11 +509,11 @@ CRDs regenerated.
 * Grafana dashboard with controller-runtime metrics panels ([#44](https://forgejo.metapatrol.local/platform/forge-operator/issues/44)) ([c01a36a](https://forgejo.metapatrol.local/platform/forge-operator/commit/c01a36a6e82a5eea5113d6ffe5b6b6516482766c))
 * HTTP API logging + Prometheus metrics middleware ([#45](https://forgejo.metapatrol.local/platform/forge-operator/issues/45)) ([b71a300](https://forgejo.metapatrol.local/platform/forge-operator/commit/b71a3004901f30c86083634c9431958ddf542244))
 * internal/auth package with apikey + JWT + chain + hot-reload ([#78](https://forgejo.metapatrol.local/platform/forge-operator/issues/78)) ([9a5a3ba](https://forgejo.metapatrol.local/platform/forge-operator/commit/9a5a3ba510f7a7bbaeafc0fa27f9e0b49942fe90))
-* platformctl auth — apikey + OAuth client credentials ([#80](https://forgejo.metapatrol.local/platform/forge-operator/issues/80)) ([3f9a753](https://forgejo.metapatrol.local/platform/forge-operator/commit/3f9a753ca8a8af545645a018e04cd53ceb70933d))
-* platformctl describe subcommand ([#38](https://forgejo.metapatrol.local/platform/forge-operator/issues/38)) ([191e5e6](https://forgejo.metapatrol.local/platform/forge-operator/commit/191e5e6911601cf58a91207ad62832b4c69d8f2e))
-* platformctl get subcommands + HTTP client ([#36](https://forgejo.metapatrol.local/platform/forge-operator/issues/36)) ([141ed67](https://forgejo.metapatrol.local/platform/forge-operator/commit/141ed677dd784ceae6a944a15f8a7eb2c5fa6344))
-* platformctl status command ([#37](https://forgejo.metapatrol.local/platform/forge-operator/issues/37)) ([65681be](https://forgejo.metapatrol.local/platform/forge-operator/commit/65681beba292f6d0bf96d9f66f6621c1ccf26814))
-* platformctl update — self-update from platformd server ([#82](https://forgejo.metapatrol.local/platform/forge-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/forge-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
+* forgectl auth — apikey + OAuth client credentials ([#80](https://forgejo.metapatrol.local/platform/forge-operator/issues/80)) ([3f9a753](https://forgejo.metapatrol.local/platform/forge-operator/commit/3f9a753ca8a8af545645a018e04cd53ceb70933d))
+* forgectl describe subcommand ([#38](https://forgejo.metapatrol.local/platform/forge-operator/issues/38)) ([191e5e6](https://forgejo.metapatrol.local/platform/forge-operator/commit/191e5e6911601cf58a91207ad62832b4c69d8f2e))
+* forgectl get subcommands + HTTP client ([#36](https://forgejo.metapatrol.local/platform/forge-operator/issues/36)) ([141ed67](https://forgejo.metapatrol.local/platform/forge-operator/commit/141ed677dd784ceae6a944a15f8a7eb2c5fa6344))
+* forgectl status command ([#37](https://forgejo.metapatrol.local/platform/forge-operator/issues/37)) ([65681be](https://forgejo.metapatrol.local/platform/forge-operator/commit/65681beba292f6d0bf96d9f66f6621c1ccf26814))
+* forgectl update — self-update from forged server ([#82](https://forgejo.metapatrol.local/platform/forge-operator/issues/82)) ([9e83d8b](https://forgejo.metapatrol.local/platform/forge-operator/commit/9e83d8b7a57f26e408ac5b9a7e4dcc2f62ced787))
 * Prometheus metrics — build info, managed objects, auth errors ([#87](https://forgejo.metapatrol.local/platform/forge-operator/issues/87)) ([614cf03](https://forgejo.metapatrol.local/platform/forge-operator/commit/614cf03be43b9be6619febb9b43882294ff087ea))
 * self-update server — /update/manifest + /update/{platform} endpoints ([#81](https://forgejo.metapatrol.local/platform/forge-operator/issues/81)) ([d8618fe](https://forgejo.metapatrol.local/platform/forge-operator/commit/d8618fe1e654395f54bed7a950fa79602e6355cf))
 * validating admission webhooks for Platform, ForgeRepository, TeamMember ([#47](https://forgejo.metapatrol.local/platform/forge-operator/issues/47)) ([9cf38be](https://forgejo.metapatrol.local/platform/forge-operator/commit/9cf38bebeb8c6e34fa8f91f761205f7a828ded5c))
@@ -536,7 +536,7 @@ CRDs regenerated.
 
 ### Features
 
-* add Cobra CLI to platformctl with version, status, completion commands ([#3](https://forgejo.metapatrol.local/platform/forge-operator/issues/3)) ([903a4e9](https://forgejo.metapatrol.local/platform/forge-operator/commit/903a4e9d34a16a96676ed9486f8d8bf1260d0868))
+* add Cobra CLI to forgectl with version, status, completion commands ([#3](https://forgejo.metapatrol.local/platform/forge-operator/issues/3)) ([903a4e9](https://forgejo.metapatrol.local/platform/forge-operator/commit/903a4e9d34a16a96676ed9486f8d8bf1260d0868))
 * add controller stubs for all 7 CRD types ([f99bf75](https://forgejo.metapatrol.local/platform/forge-operator/commit/f99bf75fabe9feadcf5b57d08468b63ecce1375b))
 * add CRD types and OpenAPI spec for all platform resources ([d33171a](https://forgejo.metapatrol.local/platform/forge-operator/commit/d33171ae4b107d95a8cd3869c03c93a9f7cb43dd))
 * implement CIOrganizationSecret and CIRepositorySecret controllers ([c4bf1ff](https://forgejo.metapatrol.local/platform/forge-operator/commit/c4bf1ffd45447441a96659bf6801ad3227d58cca)), closes [#23](https://forgejo.metapatrol.local/platform/forge-operator/issues/23)

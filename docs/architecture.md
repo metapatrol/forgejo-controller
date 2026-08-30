@@ -10,8 +10,8 @@ This document describes the high-level component architecture of the forge-opera
 graph TB
     subgraph "Kubernetes Cluster"
         subgraph "platform-system namespace"
-            platformd["platformd\n(controller-manager)"]
-            platformctl["platformctl\n(CLI / self-update)"]
+            forged["forged\n(controller-manager)"]
+            forgectl["forgectl\n(CLI / self-update)"]
         end
 
         subgraph "CRDs — metapatrol.local/v1alpha1"
@@ -37,24 +37,24 @@ graph TB
     end
 
     %% Controller-CRD relationships
-    platformd -->|reconciles| Platform
-    platformd -->|reconciles| PlatformUser
-    platformd -->|reconciles| TeamMember
-    platformd -->|reconciles| ForgeOrg
-    platformd -->|reconciles| ForgeTeam
-    platformd -->|reconciles| ForgeRepo
-    platformd -->|reconciles| ForgeWebhook
-    platformd -->|reconciles| ForgeOAuthApp
+    forged -->|reconciles| Platform
+    forged -->|reconciles| PlatformUser
+    forged -->|reconciles| TeamMember
+    forged -->|reconciles| ForgeOrg
+    forged -->|reconciles| ForgeTeam
+    forged -->|reconciles| ForgeRepo
+    forged -->|reconciles| ForgeWebhook
+    forged -->|reconciles| ForgeOAuthApp
 
     %% Platform is root config
-    Platform -.->|provides clients to| platformd
+    Platform -.->|provides clients to| forged
 
     %% External system calls
-    platformd -->|"users, SSH keys"| Forgejo
-    platformd -->|"orgs, teams, repos"| Forgejo
+    forged -->|"users, SSH keys"| Forgejo
+    forged -->|"orgs, teams, repos"| Forgejo
 
-    %% platformctl self-update
-    platformctl -->|"self-update trigger"| platformd
+    %% forgectl self-update
+    forgectl -->|"self-update trigger"| forged
 ```
 
 ---
@@ -117,21 +117,21 @@ state is untouched. Validation in the `PlatformUserValidator` webhook rejects
 
 ---
 
-## Self-Update Flow (platformctl → platformd)
+## Self-Update Flow (forgectl → forged)
 
 ```mermaid
 sequenceDiagram
     actor Admin
-    participant platformctl
-    participant platformd
+    participant forgectl
+    participant forged
     participant K8s as Kubernetes API
 
-    Admin->>platformctl: platformctl self-update --version v1.2.3
-    platformctl->>platformd: POST /api/v1/update (version, image ref)
-    platformd->>K8s: Update Deployment image tag
-    K8s-->>platformd: ok
-    platformd-->>platformctl: {"status": "updating"}
-    platformctl-->>Admin: Update triggered, new version: v1.2.3
+    Admin->>forgectl: forgectl self-update --version v1.2.3
+    forgectl->>forged: POST /api/v1/update (version, image ref)
+    forged->>K8s: Update Deployment image tag
+    K8s-->>forged: ok
+    forged-->>forgectl: {"status": "updating"}
+    forgectl-->>Admin: Update triggered, new version: v1.2.3
 ```
 
 ---

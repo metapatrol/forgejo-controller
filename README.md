@@ -71,7 +71,7 @@ graph TD
 ### 1. Install the operator
 
 ```bash
-helm install platformd oci://zot.metapatrol.local/charts/platform/platformd \
+helm install forged oci://zot.metapatrol.local/charts/platform/forged \
   --namespace platform-system --create-namespace
 # Pin to a specific tag with --version <chart-version>; the chart bakes the
 # matching image tag. The latest released version is shown on the project
@@ -193,24 +193,24 @@ After reconcile the operator creates these Secrets in the operator namespace:
 
 | Binary | Description |
 |---|---|
-| `platformd` | The operator daemon (controller-manager) |
-| `platformctl` | CLI for the operator's REST API — for agents and scripts with no kubeconfig |
-| `kubectl-platform` | kubectl plugin (`kubectl platform ...`) — reads the CRDs through the Kubernetes API, authenticated by the kubeconfig |
+| `forged` | The operator daemon (controller-manager) |
+| `forgectl` | CLI for the operator's REST API — for agents and scripts with no kubeconfig |
+| `kubectl-forge` | kubectl plugin (`kubectl forge ...`) — reads the CRDs through the Kubernetes API, authenticated by the kubeconfig |
 
-### `kubectl platform`
+### `kubectl forge`
 
-Drop the `kubectl-platform` binary on `PATH` and kubectl exposes it as a
+Drop the `kubectl-forge` binary on `PATH` and kubectl exposes it as a
 subcommand. It answers the questions that span resources, which is what plain
 `kubectl get` cannot do:
 
 ```bash
-kubectl platform get orgs                     # kubectl's columns, plus short names
-kubectl platform get all                      # all 10 kinds — kubectl's "all" has none of them
-kubectl platform status                       # health of all 10 kinds in one flat table
-kubectl platform tree                         # the reference graph, Platform down to leaves
-kubectl platform describe platformuser/automation
-kubectl platform oidc envoy-gateway -o securitypolicy
-kubectl platform rotate oauth envoy-gateway
+kubectl forge get orgs                     # kubectl's columns, plus short names
+kubectl forge get all                      # all 10 kinds — kubectl's "all" has none of them
+kubectl forge status                       # health of all 10 kinds in one flat table
+kubectl forge tree                         # the reference graph, Platform down to leaves
+kubectl forge describe platformuser/automation
+kubectl forge oidc envoy-gateway -o securitypolicy
+kubectl forge rotate oauth envoy-gateway
 ```
 
 `get` asks the API server to render the CRDs' printer columns, so its output is
@@ -241,9 +241,9 @@ For existing users created without `spec.credentials.secretRef`, migration is a 
 
 ```bash
 make generate               # deepcopy + API types
-make generate-crds          # CRD manifests → charts/platformd/crds/
+make generate-crds          # CRD manifests → charts/forged/crds/
 make build                  # compile all binaries
-make build-kubectl-platform # the kubectl plugin → bin/kubectl-platform
+make build-kubectl-forge # the kubectl plugin → bin/kubectl-forge
 make test                   # run all tests
 make lint                   # golangci-lint
 make helm-docs              # regenerate chart READMEs

@@ -1,8 +1,8 @@
-# `kubectl platform` — the kubectl plugin
+# `kubectl forge` — the kubectl plugin
 
-`kubectl-platform` is a second CLI in this repository. It answers questions that
+`kubectl-forge` is a second CLI in this repository. It answers questions that
 span the operator's resources, and it does so through the **Kubernetes API**, not
-through platformd's REST API.
+through forged's REST API.
 
 That choice is the whole design:
 
@@ -11,7 +11,7 @@ That choice is the whole design:
   knows.
 - **Authorization is RBAC.** A command can never show more than its caller may
   read; a kind the caller cannot list is reported as a warning, not a failure.
-- **Coverage is complete.** platformd's REST API exposes 8 of the 10 kinds. The
+- **Coverage is complete.** forged's REST API exposes 8 of the 10 kinds. The
   Kubernetes API exposes all of them, including `ForgeOAuthApplication`.
 
 It follows kubectl's own shape: `get` and `describe` mean what they always mean,
@@ -22,35 +22,35 @@ nowhere in the API.
 
 | Binary | Talks to | Authenticates with | Use it for |
 |---|---|---|---|
-| `kubectl-platform` | Kubernetes API | kubeconfig | humans and operators at a terminal |
-| `platformctl` | platformd REST API | API key or OAuth client credentials | agents and scripts with no kubeconfig |
+| `kubectl-forge` | Kubernetes API | kubeconfig | humans and operators at a terminal |
+| `forgectl` | forged REST API | API key or OAuth client credentials | agents and scripts with no kubeconfig |
 
 ---
 
 ## Install
 
-kubectl discovers plugins by filename: an executable called `kubectl-platform`
-anywhere on `PATH` becomes `kubectl platform`.
+kubectl discovers plugins by filename: an executable called `kubectl-forge`
+anywhere on `PATH` becomes `kubectl forge`.
 
 ```bash
 # From a release
-curl -fsSLo kubectl-platform \
-  https://forgejo.metapatrol.local/api/packages/platform/generic/kubectl-platform/v4.9.0/kubectl-platform-linux-amd64
-chmod +x kubectl-platform
-sudo mv kubectl-platform /usr/local/bin/
+curl -fsSLo kubectl-forge \
+  https://forgejo.metapatrol.local/api/packages/platform/generic/kubectl-forge/v4.9.0/kubectl-forge-linux-amd64
+chmod +x kubectl-forge
+sudo mv kubectl-forge /usr/local/bin/
 
 # From a checkout
-make build-kubectl-platform && sudo install bin/kubectl-platform /usr/local/bin/
+make build-kubectl-forge && sudo install bin/kubectl-forge /usr/local/bin/
 
 kubectl plugin list | grep platform
-kubectl platform status
+kubectl forge status
 ```
 
 Shell completion covers the subcommands and flags that kubectl's own completion
 does not reach:
 
 ```bash
-source <(kubectl platform completion bash)
+source <(kubectl forge completion bash)
 ```
 
 Every command accepts `--kubeconfig`, `--context` and `-n/--namespace`.
@@ -66,7 +66,7 @@ into a `Table`, which is the same request kubectl makes. The output is therefore
 identical to `kubectl get`, with no second copy of the column definitions to drift.
 
 ```console
-$ kubectl platform get orgs
+$ kubectl forge get orgs
 NAME    VISIBILITY   PHASE   AGE
 bots    public       Ready   154d
 games   public       Ready   129d
@@ -78,18 +78,18 @@ What it adds over plain kubectl:
 - **Short names.** The CRDs declare no `shortNames`, so kubectl needs
   `forgeoauthapplications` spelled out. Here `oauthapp`, `orgs`, `repos`,
   `teams`, `members`, `users`, `crons` and the rest all resolve.
-- **Several kinds at once** — `kubectl platform get orgs,repos,teams`.
+- **Several kinds at once** — `kubectl forge get orgs,repos,teams`.
 - **`all` means all ten platform kinds**, which kubectl's own `all` never
   includes. A kind the caller cannot read becomes a warning, not a failure.
 
 Every argument shape kubectl accepts works:
 
 ```bash
-kubectl platform get orgs
-kubectl platform get oauthapp envoy-gateway
-kubectl platform get forgerepository/forge-operator -o yaml
-kubectl platform get all
-kubectl platform get users -l app.kubernetes.io/part-of=platform
+kubectl forge get orgs
+kubectl forge get oauthapp envoy-gateway
+kubectl forge get forgerepository/forge-operator -o yaml
+kubectl forge get all
+kubectl forge get users -l app.kubernetes.io/part-of=platform
 ```
 
 `-o` takes `table` (default), `wide`, `json`, `yaml` and `name`; `--no-headers`
@@ -104,7 +104,7 @@ ten into one table with the operator's last error inline — the difference
 between "what is there" and "what is broken".
 
 ```console
-$ kubectl platform status
+$ kubectl forge status
 KIND                    NAME                    PHASE   AGE    MESSAGE
 ----                    ----                    -----   ---    -------
 Platform                default                 Ready   154d
@@ -134,7 +134,7 @@ the `PlatformUser` that owns it. No label selector or `ownerReference`
 reconstructs that shape. This walks it.
 
 ```console
-$ kubectl platform tree
+$ kubectl forge tree
 RESOURCE                                    DETAIL                                  PHASE
 Platform/default                            https://forgejo.metapatrol.local        Ready
 ├─ PlatformUser/automation                  automation (service account)            Ready
@@ -156,8 +156,8 @@ CRDs accept the name of an organization created by hand, and Forgejo's built-in
 Pass a resource to render only its subtree:
 
 ```bash
-kubectl platform tree forgeorganization/games
-kubectl platform tree platformuser/automation
+kubectl forge tree forgeorganization/games
+kubectl forge tree platformuser/automation
 ```
 
 An Actions secret or variable appears once under **each** scope it writes to,
@@ -170,7 +170,7 @@ reference graph, and every Kubernetes Secret its spec or status names — with
 whether that Secret exists and which keys it holds.
 
 ```console
-$ kubectl platform describe platformuser/automation
+$ kubectl forge describe platformuser/automation
 ...
 Secrets:
   SECRET                                        KEY   STATE   KEYS PRESENT
@@ -195,7 +195,7 @@ CR's status. The Secret's key names are configurable, so even reading it by hand
 means checking the mapping first.
 
 ```console
-$ kubectl platform oidc envoy-gateway
+$ kubectl forge oidc envoy-gateway
 APPLICATION         envoy-gateway
 OWNER               automation
 SECRET              envoy-gateway-system/envoy-gateway-oidc
@@ -223,7 +223,7 @@ An application that maps its keys elsewhere is fine for other consumers and
 silently never authenticates for Envoy:
 
 ```console
-$ kubectl platform oidc envoy-gateway -o securitypolicy > policy.yaml
+$ kubectl forge oidc envoy-gateway -o securitypolicy > policy.yaml
 warning: Envoy Gateway reads the client ID from key "client-id", but the Secret
 uses "clientID" — set spec.secretRef.keys.clientID
 ```
@@ -236,8 +236,8 @@ therefore the supported way to rotate deliberately; these subcommands do exactly
 that, against the right Secret, after saying what will break.
 
 ```bash
-kubectl platform rotate oauth envoy-gateway
-kubectl platform rotate forgejo-token automation
+kubectl forge rotate oauth envoy-gateway
+kubectl forge rotate forgejo-token automation
 ```
 
 Both prompt for confirmation (`-y` skips it) and both **refuse to touch a Secret
@@ -253,7 +253,7 @@ every consumer has to be restarted or reloaded afterwards.
 Every platform CRD is cluster-scoped, so the kubeconfig's current namespace says
 nothing about where the operator runs — and is deliberately ignored. Secrets that
 carry no namespace of their own are looked up in the namespace of the operator's
-own Deployment (found by its `app.kubernetes.io/name: platformd` label), falling
+own Deployment (found by its `app.kubernetes.io/name: forged` label), falling
 back to `platform-system`. `-n` overrides both.
 
 ## RBAC

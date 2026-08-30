@@ -11,8 +11,8 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
     -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.builtAt=${BUILT_AT}" \
-    -o /platformd ./cmd/platformd
+    -o /forged ./cmd/forged
 
 FROM gcr.io/distroless/static:nonroot
-COPY --from=builder /platformd /platformd
-ENTRYPOINT ["/platformd"]
+COPY --from=builder /forged /forged
+ENTRYPOINT ["/forged"]

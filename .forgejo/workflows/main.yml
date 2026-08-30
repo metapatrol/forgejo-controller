@@ -120,16 +120,16 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
       - run: go test -v -count=1 ./...
 
-  # platformd embeds platformctl: cmd/platformd/update.go carries
+  # forged embeds forgectl: cmd/forged/update.go carries
   # `//go:embed all:embedded`, and the Dockerfile's `COPY . .` picks up
-  # whatever cmd/platformd/embedded/ holds at build time.
+  # whatever cmd/forged/embedded/ holds at build time.
   #
   # In Woodpecker the cross-compile was a separate step that happened to leave
   # its output in the shared workspace. Actions jobs do not share one, so the
   # cross-compile and the image build are one job here. Splitting them would
   # need the binaries passed as artefacts — more moving parts for a build that
   # takes a minute.
-  image-platformd:
+  image-forged:
     needs: [verify, config]
     if: needs.config.outputs.publish == 'true'
     runs-on: docker
@@ -160,18 +160,18 @@ jobs:
             exit 1
           fi
           echo "secrets present"
-      # The Makefile owns the chain, so a local `make build-platformd-release`
+      # The Makefile owns the chain, so a local `make build-forged-release`
       # and this job cannot drift apart.
-      - name: Cross-compile platformctl and embed it
+      - name: Cross-compile forgectl and embed it
         env:
           COMMIT_SHA: ${{ github.sha }}
           CGO_ENABLED: "0"
         run: |
           set -eu
           COMMIT=$(echo "$COMMIT_SHA" | cut -c1-7)
-          make build-platformctl-all generate-manifest embed-binaries verify-manifest VERSION="$COMMIT"
+          make build-forgectl-all generate-manifest embed-binaries verify-manifest VERSION="$COMMIT"
           echo "Embedded:"
-          ls -lh cmd/platformd/embedded/
+          ls -lh cmd/forged/embedded/
       # podman rather than buildah: this runner's package sources have no
       # buildah, and no docker daemon or socket to fall back on. The commands
       # are the same and the Dockerfile is unchanged.
@@ -189,15 +189,15 @@ jobs:
             --build-arg VERSION="$COMMIT" \
             --build-arg COMMIT="$COMMIT" \
             --build-arg BUILT_AT="$BUILD_TIME" \
-            -t "$REGISTRY/images/platform/platformd:latest" \
-            -t "$REGISTRY/images/platform/platformd:$COMMIT_SHA" \
+            -t "$REGISTRY/images/platform/forged:latest" \
+            -t "$REGISTRY/images/platform/forged:$COMMIT_SHA" \
             -f Dockerfile .
           podman login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/platformd:latest"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/platformd:$COMMIT_SHA"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forged:latest"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forged:$COMMIT_SHA"
 
-  # platformctl embeds nothing, so this one is a plain build.
-  image-platformctl:
+  # forgectl embeds nothing, so this one is a plain build.
+  image-forgectl:
     needs: [verify, config]
     if: needs.config.outputs.publish == 'true'
     runs-on: docker
@@ -234,12 +234,12 @@ jobs:
             --build-arg VERSION="$COMMIT" \
             --build-arg COMMIT="$COMMIT" \
             --build-arg BUILT_AT="$BUILD_TIME" \
-            -t "$REGISTRY/images/platform/platformctl:latest" \
-            -t "$REGISTRY/images/platform/platformctl:$COMMIT_SHA" \
-            -f Dockerfile.platformctl .
+            -t "$REGISTRY/images/platform/forgectl:latest" \
+            -t "$REGISTRY/images/platform/forgectl:$COMMIT_SHA" \
+            -f Dockerfile.forgectl .
           podman login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/platformctl:latest"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/platformctl:$COMMIT_SHA"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forgectl:latest"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forgectl:$COMMIT_SHA"
 
   semantic-release:
     needs: [verify, config]

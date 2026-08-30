@@ -12,7 +12,7 @@ import (
 var (
 	httpRequestDuration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "platform_operator_http_request_duration_seconds",
+			Name:    "forge_operator_http_request_duration_seconds",
 			Help:    "Duration of HTTP API requests in seconds.",
 			Buckets: prometheus.DefBuckets,
 		},
@@ -20,7 +20,7 @@ var (
 	)
 	httpRequestsTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "platform_operator_http_requests_total",
+			Name: "forge_operator_http_requests_total",
 			Help: "Total number of HTTP API requests.",
 		},
 		[]string{"method", "path", "status"},

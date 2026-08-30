@@ -123,9 +123,9 @@ jobs:
           FAIL=0
           for f in /tmp/crd-check/*.yaml; do
             name=$(basename "$f")
-            target="charts/platformd/crds/$name"
+            target="charts/forged/crds/$name"
             if [ ! -f "$target" ]; then
-              echo "ERROR: $name missing from charts/platformd/crds/"
+              echo "ERROR: $name missing from charts/forged/crds/"
               FAIL=1
             elif ! diff -q "$f" "$target" > /dev/null 2>&1; then
               echo "ERROR: $name is out of date. Run: make generate-crds"
@@ -166,13 +166,13 @@ jobs:
           go install helm.sh/helm/v3/cmd/helm@v3.16.3
           go install github.com/norwoodj/helm-docs/cmd/helm-docs@v1.14.2
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      # Both charts, not just platformd: the dashboard chart is released from
+      # Both charts, not just forged: the dashboard chart is released from
       # this repository too, and a chart that fails to render is found at
       # install time otherwise.
       - name: Lint and render both charts
         run: |
           set -eu
-          for chart in charts/platformd charts/platformd-grafana-dashboard; do
+          for chart in charts/forged charts/forged-grafana-dashboard; do
             echo "--- $chart"
             helm lint "$chart"
             helm template "$chart" > /dev/null
@@ -181,7 +181,7 @@ jobs:
         run: |
           set -eu
           FAIL=0
-          for chart in charts/platformd charts/platformd-grafana-dashboard; do
+          for chart in charts/forged charts/forged-grafana-dashboard; do
             name=$(basename "$chart")
             cp "$chart/README.md" "/tmp/readme-$name-original.md"
             helm-docs --chart-search-root "$chart" --output-file README.md --log-level warning

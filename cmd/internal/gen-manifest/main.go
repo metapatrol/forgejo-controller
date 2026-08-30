@@ -1,8 +1,8 @@
-// gen-manifest generates or verifies the manifest.json for embedded platformctl binaries.
+// gen-manifest generates or verifies the manifest.json for embedded forgectl binaries.
 //
 // Usage:
 //
-//	gen-manifest <binaries-dir> <version>   — scan dir for platformctl-* binaries, write manifest JSON to stdout
+//	gen-manifest <binaries-dir> <version>   — scan dir for forgectl-* binaries, write manifest JSON to stdout
 //	gen-manifest --verify <embedded-dir>    — re-hash all binaries in dir, compare with manifest.json, exit non-zero on mismatch
 package main
 
@@ -31,11 +31,11 @@ type BinaryEntry struct {
 
 // knownPlatforms maps filename suffixes to platform keys.
 var knownPlatforms = map[string]string{
-	"platformctl-linux-amd64":       "linux-amd64",
-	"platformctl-linux-arm64":       "linux-arm64",
-	"platformctl-darwin-amd64":      "darwin-amd64",
-	"platformctl-darwin-arm64":      "darwin-arm64",
-	"platformctl-windows-amd64.exe": "windows-amd64",
+	"forgectl-linux-amd64":       "linux-amd64",
+	"forgectl-linux-arm64":       "linux-arm64",
+	"forgectl-darwin-amd64":      "darwin-amd64",
+	"forgectl-darwin-arm64":      "darwin-arm64",
+	"forgectl-windows-amd64.exe": "windows-amd64",
 }
 
 func main() {
@@ -69,7 +69,7 @@ func main() {
 	}
 }
 
-// generate scans binariesDir for platformctl-* files and writes a manifest to stdout.
+// generate scans binariesDir for forgectl-* files and writes a manifest to stdout.
 func generate(binariesDir, version string) error {
 	manifest := Manifest{
 		Version:  version,
@@ -90,7 +90,7 @@ func generate(binariesDir, version string) error {
 	}
 
 	if len(manifest.Binaries) == 0 {
-		return fmt.Errorf("no platformctl binaries found in %s", binariesDir)
+		return fmt.Errorf("no forgectl binaries found in %s", binariesDir)
 	}
 
 	enc := json.NewEncoder(os.Stdout)
@@ -163,7 +163,7 @@ func hashFile(path string) (BinaryEntry, error) {
 // platformToFilename converts a platform key like "linux-amd64" to a filename.
 func platformToFilename(platform string) string {
 	if strings.HasPrefix(platform, "windows-") {
-		return "platformctl-" + platform + ".exe"
+		return "forgectl-" + platform + ".exe"
 	}
-	return "platformctl-" + platform
+	return "forgectl-" + platform
 }

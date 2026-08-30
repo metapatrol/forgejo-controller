@@ -1,0 +1,72 @@
+# Default values for forge-operator.
+
+replicaCount: 1
+
+image:
+  repository: zot.metapatrol.local/images/platform/forged
+  pullPolicy: IfNotPresent
+  tag: ""  # Defaults to .Chart.AppVersion
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+# RBAC: ClusterRole + ClusterRoleBinding for CRD access
+rbac:
+  create: true
+
+# Resource requests and limits
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+# Controller manager settings
+manager:
+  metricsBindAddress: ":8080"
+  healthProbeBindAddress: ":8081"
+  apiBindAddress: ":8090"
+  leaderElect: false
+
+# Logging configuration
+logging:
+  # Log format: text (human-readable) or json (structured, recommended for production)
+  format: json
+
+# Env vars (e.g. for secrets passed via envFrom)
+env: []
+
+envFrom: []
+# - secretRef:
+#     name: forge-operator-secrets
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+auth:
+  # Enable authentication for the HTTP API.
+  # When enabled, an auth config file is mounted from the referenced Secret.
+  enabled: false
+  # Reference to a Secret containing the auth config file.
+  configSecretRef:
+    name: ""
+    key: "auth.yaml"
+
+# Validating admission webhooks
+# Requires cert-manager or a manually provisioned TLS certificate for the webhook server.
+webhook:
+  # enabled controls whether the ValidatingWebhookConfiguration is deployed.
+  # Set to true only when TLS is properly configured (e.g. via cert-manager).
+  enabled: false
+  certManager:
+    # enabled injects the cert-manager CA annotation on the webhook configuration.
+    enabled: false

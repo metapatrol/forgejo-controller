@@ -85,7 +85,7 @@ The forge-operator deliberately **does not** manage:
 
 ### One Operator, One Binary
 
-All controllers run in a single `platformd` binary. No separate operator per service. This
+All controllers run in a single `forged` binary. No separate operator per service. This
 reduces operational complexity and makes deployment straightforward (one Helm chart, one Pod).
 
 ### Cluster-Scoped CRDs
@@ -112,10 +112,10 @@ If an external service is temporarily unavailable, the operator:
 Other controllers are not affected. The Platform CR becoming temporarily unreachable does not
 crash the operator — it simply retries.
 
-### Self-Update via platformctl
+### Self-Update via forgectl
 
-The operator ships a companion CLI (`platformctl`) that can trigger in-cluster self-updates
-via `platformd`. This allows zero-downtime operator upgrades initiated from outside the cluster
+The operator ships a companion CLI (`forgectl`) that can trigger in-cluster self-updates
+via `forged`. This allows zero-downtime operator upgrades initiated from outside the cluster
 without requiring `kubectl` access to the operator namespace.
 
 ### DeletionPolicy: Retain by Default

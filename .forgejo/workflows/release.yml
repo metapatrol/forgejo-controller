@@ -5,8 +5,8 @@
 # nothing but the fact that it failed, while a job per phase makes the name
 # that goes red the diagnosis.
 #
-#   validate -> test -> image-platformd  ─┬─> notes ─┬─> binaries ─┬─> docs
-#                       image-platformctl ┘          └─> chart ────┘
+#   validate -> test -> image-forged  ─┬─> notes ─┬─> binaries ─┬─> docs
+#                       image-forgectl ┘          └─> chart ────┘
 #
 # Nothing is published until both images are built and pushed. `notes` creates
 # the Forgejo release, and a release that exists for a version whose image
@@ -72,9 +72,9 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
       - run: go test ./...
 
-  # As in main.yml: platformd embeds platformctl, so the cross-compile and the
+  # As in main.yml: forged embeds forgectl, so the cross-compile and the
   # image build share one job rather than a workspace that no longer exists.
-  image-platformd:
+  image-forged:
     needs: test
     runs-on: docker
     env:
@@ -102,15 +102,15 @@ jobs:
             exit 1
           fi
           echo "secrets present"
-      - name: Cross-compile platformctl and embed it
+      - name: Cross-compile forgectl and embed it
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
           CGO_ENABLED: "0"
         run: |
           set -eu
-          make build-platformctl-all generate-manifest embed-binaries verify-manifest VERSION="${TAG#v}"
+          make build-forgectl-all generate-manifest embed-binaries verify-manifest VERSION="${TAG#v}"
           echo "Embedded:"
-          ls -lh cmd/platformd/embedded/
+          ls -lh cmd/forged/embedded/
       - name: Install podman
         run: command -v podman >/dev/null || (apt-get update -qq && apt-get install -y -qq podman)
       - name: Build and push the tagged image
@@ -127,14 +127,14 @@ jobs:
             --build-arg VERSION="$VERSION" \
             --build-arg COMMIT="$COMMIT" \
             --build-arg BUILT_AT="$BUILD_TIME" \
-            -t "$REGISTRY/images/platform/platformd:$VERSION" \
-            -t "$REGISTRY/images/platform/platformd:latest" \
+            -t "$REGISTRY/images/platform/forged:$VERSION" \
+            -t "$REGISTRY/images/platform/forged:latest" \
             -f Dockerfile .
           podman login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/platformd:$VERSION"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/platformd:latest"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forged:$VERSION"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forged:latest"
 
-  image-platformctl:
+  image-forgectl:
     needs: test
     runs-on: docker
     env:
@@ -174,15 +174,15 @@ jobs:
             --build-arg VERSION="$VERSION" \
             --build-arg COMMIT="$COMMIT" \
             --build-arg BUILT_AT="$BUILD_TIME" \
-            -t "$REGISTRY/images/platform/platformctl:$VERSION" \
-            -t "$REGISTRY/images/platform/platformctl:latest" \
-            -f Dockerfile.platformctl .
+            -t "$REGISTRY/images/platform/forgectl:$VERSION" \
+            -t "$REGISTRY/images/platform/forgectl:latest" \
+            -f Dockerfile.forgectl .
           podman login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/platformctl:$VERSION"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/platformctl:latest"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forgectl:$VERSION"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forgectl:latest"
 
   notes:
-    needs: [image-platformd, image-platformctl]
+    needs: [image-forged, image-forgectl]
     runs-on: docker
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -250,22 +250,22 @@ jobs:
           VERSION="${TAG#v}"
           BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           for GOARCH in amd64 arm64; do
-            for BIN in platformd platformctl kubectl-platform; do
+            for BIN in forged forgectl kubectl-forge; do
               GOOS=linux GOARCH=$GOARCH go build -trimpath \
                 -ldflags "-s -w -X main.version=$VERSION -X main.commit=$COMMIT -X main.builtAt=$BUILD_TIME" \
                 -o "$BIN-linux-$GOARCH" "./cmd/$BIN"
             done
           done
-          ls -lh platformd-linux-* platformctl-linux-* kubectl-platform-linux-*
+          ls -lh forged-linux-* forgectl-linux-* kubectl-forge-linux-*
 
           RELEASE_ID=$(curl -k -sf -H "Authorization: token $AUTOMATION_TOKEN" \
             "$FORGEJO_BASE_URL/api/v1/repos/$FORGEJO_REPO/releases/tags/$TAG" | jq -r '.id')
           echo "release id: $RELEASE_ID"
           [ -n "$RELEASE_ID" ] && [ "$RELEASE_ID" != "null" ]
 
-          for BIN in platformd-linux-amd64 platformd-linux-arm64 \
-                     platformctl-linux-amd64 platformctl-linux-arm64 \
-                     kubectl-platform-linux-amd64 kubectl-platform-linux-arm64; do
+          for BIN in forged-linux-amd64 forged-linux-arm64 \
+                     forgectl-linux-amd64 forgectl-linux-arm64 \
+                     kubectl-forge-linux-amd64 kubectl-forge-linux-arm64; do
             # The release asset is the artefact of record. It needs only
             # write:repository, which the automation token has.
             HTTP=$(curl -k -s -o /dev/null -w "%{http_code}" -X POST \
@@ -281,7 +281,7 @@ jobs:
             # release whose assets are attached is done either way. Widen
             # AUTOMATION_TOKEN to turn the warning back into an upload.
             # Strip the "-linux-<arch>" suffix. Cutting on the first dash
-            # would file kubectl-platform under a package called "kubectl".
+            # would file kubectl-forge under a package called "kubectl".
             PKG="${BIN%-linux-*}"
             HTTP=$(curl -k -s -o /dev/null -w "%{http_code}" -X PUT \
               -H "Authorization: token $AUTOMATION_TOKEN" -H "Content-Type: application/octet-stream" \
@@ -335,7 +335,7 @@ jobs:
             "$FORGEJO_BASE_URL/api/v1/repos/$FORGEJO_REPO/releases/tags/$TAG" | jq -r '.id')
           [ -n "$RELEASE_ID" ] && [ "$RELEASE_ID" != "null" ]
 
-          for CHART_DIR in charts/platformd charts/platformd-grafana-dashboard; do
+          for CHART_DIR in charts/forged charts/forged-grafana-dashboard; do
             CHART_NAME=$(basename "$CHART_DIR")
             sed -i "s/^version:.*/version: $VERSION/" "$CHART_DIR/Chart.yaml"
             sed -i "s/^appVersion:.*/appVersion: \"$VERSION\"/" "$CHART_DIR/Chart.yaml"

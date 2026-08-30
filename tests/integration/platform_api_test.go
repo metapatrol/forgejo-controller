@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"forgejo.metapatrol.local/platform/forge-operator/cmd/platformctl/client"
+	"forgejo.metapatrol.local/platform/forge-operator/cmd/forgectl/client"
 )
 
 // TestPlatformAPIListPlatforms calls ListPlatforms against the real forge-operator HTTP API.

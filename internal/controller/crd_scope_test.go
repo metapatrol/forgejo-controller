@@ -38,7 +38,7 @@ func TestCRDScopes(t *testing.T) {
 		"metapatrol.local_forgeoauthapplications": "Cluster",
 	}
 
-	crdDir := filepath.Join("..", "..", "charts", "platformd", "crds")
+	crdDir := filepath.Join("..", "..", "charts", "forged", "crds")
 	entries, err := os.ReadDir(crdDir)
 	require.NoError(t, err, "CRD directory must exist: %s", crdDir)
 

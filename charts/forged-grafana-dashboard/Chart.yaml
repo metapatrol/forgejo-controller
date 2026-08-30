@@ -1,0 +1,17 @@
+apiVersion: v2
+name: forged-grafana-dashboard
+description: Grafana dashboard for the forge-operator (deployed as a ConfigMap for the Grafana sidecar)
+type: application
+version: 5.0.0
+appVersion: "5.0.0"
+keywords:
+  - forge-operator
+  - grafana
+  - dashboard
+  - openclaw
+home: https://forgejo.metapatrol.local/platform/forge-operator
+sources:
+  - https://forgejo.metapatrol.local/platform/forge-operator
+maintainers:
+  - name: magnus
+    url: https://forgejo.metapatrol.local/magnus
