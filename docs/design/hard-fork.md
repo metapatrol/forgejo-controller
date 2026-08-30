@@ -23,21 +23,53 @@ Practical consequence: `forgejo-operator` is out. What remains is the category.
 A *forge* is a generic term — GitHub, GitLab, Gitea and Forgejo are all forges —
 and no one holds a claim on it. The API vocabulary already committed to it.
 
-### Candidates
+### The name
 
-**`forge` / `forged` / `kubectl forge`** — the plainest option, and the current
-front-runner. `forged` is a genuine daemon name rather than a pun: past
-participle and `d`-suffix at once, and "your Forgejo instance, forged from
-manifests" is the function, not a slogan. It harmonises with the API group
-carrying the domain (`organizations.forge.<domain>`), so the kinds lose their
-redundant `Forge` prefix for free.
+**`forge-operator`**, built on the root `forge`:
 
-**`forgekeeper`** — a *keeper* maintains something continuously, which describes
-the operating mode rather than only the domain. The daemon becomes
-`forgekeeperd`, one syllable too many.
+| | |
+| --- | --- |
+| repository, project | `forge-operator` |
+| daemon | `forged` |
+| CLI | `forgectl` |
+| kubectl plugin | `kubectl forge` |
+| chart | `forged` |
+| API group | `forge.<domain>` |
 
-Rejected, with reasons, so they are not revisited:
+*Operator* rather than *controller*: in Kubernetes vocabulary a controller is the
+generic mechanism — the built-in ones are controllers too — while an operator is
+specifically what this is, CRDs plus domain knowledge in a control loop.
 
+The suffix lives on the repository name alone; every other position derives from
+the one root, which is what the fork is for. That split is the ecosystem norm —
+the project is `cert-manager`, the binaries are `cert-manager-controller` and
+`cmctl`. `forgekeeper` fails here instead: the daemon becomes `forgekeeperd`, the
+plugin gets shortened back to `kubectl forge`, and one thing has two names again.
+
+`forged` is a genuine daemon name rather than a pun — past participle and
+`d`-suffix at once. It is deliberately *not* the project name: `forged` also
+means counterfeited, which is an unfortunate reading for something that manages
+identities and credentials. Next to `kubelet` and `containerd` the daemon reads
+as a daemon; standing alone as a project it would not.
+
+One ambiguity the name carries and the README has to close early: `forge-operator`
+could be read as something that *runs* a forge. It does not. Forgejo is deployed
+by its own chart; this operator declares what lives inside an instance that
+already exists.
+
+The one real objection is that `forge` is generic — Laravel Forge, Autodesk
+Forge, Minecraft Forge. That would be disqualifying for something being sold. It
+is not here, because the two places the name actually carries weight qualify it
+anyway: the API group carries the domain, and the repository carries both its
+owner and the `-operator` suffix.
+
+### Rejected
+
+Listed with reasons so they are not revisited.
+
+- **`forgekeeper`** — a *keeper* maintains something continuously, which
+  describes the operating mode and not just the domain. Lost on the suffix
+  problem above; the runner-up if `forge` ever proves too generic in practice.
 - **`anvil`** — the best metaphor in the field, and unusable. Foundry's `anvil`
   is an everyday command for the same audience, plus anvil.works. Fighting for
   search results you cannot win.
@@ -53,10 +85,11 @@ Rejected, with reasons, so they are not revisited:
   brand defence and category positioning, neither of which applies to something
   that is not being sold.
 
-### Also to be decided
+### Still open
 
-The API group must be a real domain, not `metapatrol.local`. The kind names are
-settled — see the table in the resource-model document.
+The domain the API group hangs off. `forge.<domain>` is the shape; the domain
+itself must be a real one, not `metapatrol.local`. The kind names are settled —
+see the table in the resource-model document.
 
 ## What carries over
 

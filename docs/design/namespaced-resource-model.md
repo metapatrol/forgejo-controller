@@ -314,9 +314,9 @@ handed out, not on the shape of the API.
 
 ## Open questions
 
-- **Name, API group, binary names.** Candidates so far: `forge` / `forged` /
-  `kubectl forge`, `forgekeeper`. Not settled. The group must be a real domain,
-  not `metapatrol.local`.
+- **The domain the API group hangs off.** The project is `forge-operator` and the
+  group is `forge.<domain>` — see [Hard fork](./hard-fork.md#the-name). The domain
+  itself is still to be chosen; it must be a real one, not `metapatrol.local`.
 - **Per-organization restriction in `allowedFrom`.** Letting a `Forgejo` say
   which orgs a namespace may claim would turn claim conflicts from the routine
   mechanism into a backstop for overlapping selectors and same-namespace
