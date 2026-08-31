@@ -235,10 +235,6 @@ func (m *ForgejoMock) EnsureRepo(_ context.Context, spec forgejo.RepoSpec) (forg
 	return m.Called.EnsureRepoResult, m.Called.Error
 }
 
-func (m *ForgejoMock) ArchiveRepo(_ context.Context, _, _ string) error {
-	return m.Called.Error
-}
-
 func (m *ForgejoMock) EnsureActionSecret(_ context.Context, scope forgejo.ActionScope, name, value string) error {
 	m.Called.EnsureActionSecretCalled = append(m.Called.EnsureActionSecretCalled,
 		ActionCall{Scope: scope, Name: name, Value: value})

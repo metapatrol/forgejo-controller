@@ -118,9 +118,6 @@ type Client interface {
 	// EnsureRepo creates or updates a Forgejo repository to match the desired spec.
 	EnsureRepo(ctx context.Context, spec RepoSpec) (RepoResult, error)
 
-	// ArchiveRepo archives a Forgejo repository (soft delete on removal).
-	ArchiveRepo(ctx context.Context, owner, name string) error
-
 	// Push mirrors. There is no update endpoint, so changing one is a delete
 	// and a create — see push_mirror.go for why.
 	ListPushMirrors(ctx context.Context, owner, repo string) ([]PushMirrorState, error)
@@ -526,18 +523,6 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 	}
 
 	return RepoResult{ID: repo.ID, HTMLURL: repo.HTMLURL, Exists: true, ActionsEnabled: repo.HasActions, DefaultBranch: repo.DefaultBranch}, nil
-}
-
-// ArchiveRepo archives a Forgejo repository (soft delete on removal).
-func (g *GiteaClient) ArchiveRepo(_ context.Context, owner, name string) error {
-	archived := true
-	_, _, err := g.inner.EditRepo(owner, name, gitea.EditRepoOption{
-		Archived: &archived,
-	})
-	if err != nil {
-		return fmt.Errorf("archiving repo %s/%s: %w", owner, name, err)
-	}
-	return nil
 }
 
 // EnsureCollaborator adds or updates a collaborator on a repository.
