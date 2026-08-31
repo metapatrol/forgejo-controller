@@ -1,3 +1,10 @@
+## [0.8.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.8.0...v0.8.1) (2026-08-31)
+
+
+### Bug Fixes
+
+* revoke the token the operator issued, and state the deletion default ([32e0d6d](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/32e0d6de9ca6180a0032f61f8d2f8a72807c5583))
+
 # [0.8.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.7.1...v0.8.0) (2026-08-31)
 
 
