@@ -23,6 +23,7 @@ pass=0; fail=0
 ok()  { printf "  \033[32m ok \033[0m %s\n" "$1"; pass=$((pass+1)); }
 bad() { printf "  \033[31mFAIL\033[0m %s\n       want: %s\n       got:  %s\n" "$1" "$2" "$3"; fail=$((fail+1)); }
 want(){ if echo "$3" | grep -q -- "$2"; then ok "$1"; else bad "$1" "$2" "$3"; fi; }
+gone(){ if echo "$3" | grep -q -- "$2"; then bad "$1" "no $2" "$3"; else ok "$1"; fi; }
 f()   { $K get "$1" "$2" -n "$3" -o jsonpath="$4" 2>&1; }
 apply(){ $K apply -f - 2>&1 | grep -v "unchanged\|created\|configured" || true; }
 
@@ -39,11 +40,12 @@ until_match(){ # kind name ns jsonpath muster timeout
 cleanup(){
   # Delete the resources and wait: their finalizers have to run before the
   # namespaces go, or a following run starts against a namespace in Terminating.
-  for ns in ec-owner ec-dup ec-free ec-repo; do
+  for ns in ec-owner ec-dup ec-free ec-repo ec-team; do
     $K delete repositories -n $ns --all --timeout=90s >/dev/null 2>&1
+    $K delete teams -n $ns --all --timeout=90s >/dev/null 2>&1
     $K delete organizations,actionsecrets -n $ns --all --timeout=90s >/dev/null 2>&1
   done
-  for ns in ec-owner ec-dup ec-free ec-repo; do
+  for ns in ec-owner ec-dup ec-free ec-repo ec-team; do
     $K delete ns $ns --wait=false >/dev/null 2>&1
   done
   $K patch forgejo default -n ${A} --type merge -p '{"spec":{"default":false}}' >/dev/null 2>&1
@@ -200,6 +202,91 @@ want "owned by the repository"           "ec-subrepo"    "$($K get secret ec-gen
 $K patch repository ec-subrepo -n ec-repo --type json -p '[{"op":"remove","path":"/spec/pushMirrors"}]' >/dev/null
 until_match repository ec-subrepo ec-repo '{.status.phase}' Ready 90
 want "and it recovers once the mirror is dropped" "Ready" "$(f repository ec-subrepo ec-repo '{.status.phase}')"
+
+echo "== 9. an organization team reaches one repository"
+# The grant that was missing: a team on this repository rather than on all of
+# them. Everything goes in at once on purpose — the Repository is created before
+# its teams exist in Forgejo, so reaching Ready at all is the Team watch doing
+# its job. Without it the repository would sit at "not ready yet" until
+# something else happened to touch it.
+$K create ns ec-team >/dev/null 2>&1
+cat <<EOF | apply
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Organization
+metadata: {name: ec-teamorg, namespace: ec-team}
+spec: {forgejoRef: {name: default, namespace: ${A}}, deletionPolicy: Delete}
+---
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Team
+metadata: {name: ec-one, namespace: ec-team}
+spec:
+  forgejoRef: {name: default, namespace: ${A}}
+  organizationRef: ec-teamorg
+  permission: write
+  includesAllRepositories: false
+  deletionPolicy: Delete
+---
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Team
+metadata: {name: ec-all, namespace: ec-team}
+spec:
+  forgejoRef: {name: default, namespace: ${A}}
+  organizationRef: ec-teamorg
+  permission: read
+  includesAllRepositories: true
+  deletionPolicy: Delete
+---
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Repository
+metadata: {name: ec-teamrepo, namespace: ec-team}
+spec:
+  forgejoRef: {name: default, namespace: ${A}}
+  ownerRef: {kind: Organization, name: ec-teamorg}
+  deletionPolicy: Delete
+  teams:
+    - teamRef: ec-one
+    - teamRef: ec-all
+EOF
+until_match repository ec-teamrepo ec-team '{.status.phase}' Ready 150
+want "a repository applied before its team settles anyway" "Ready"  "$(f repository ec-teamrepo ec-team '{.status.phase}')"
+want "the team is granted this one repository"             "ec-one" "$(f repository ec-teamrepo ec-team '{.status.teams[*].name}')"
+# This value exists nowhere in the manifest: it is read back from Forgejo, which
+# is what makes it evidence that the grant is real and not just recorded.
+want "and an org-wide team is seen for what it is"         "true"   "$(f repository ec-teamrepo ec-team '{.status.teams[?(@.name=="ec-all")].includesAllRepositories}')"
+
+# Dropping the team from the manifest takes the access away — but only the grant
+# this repository made. The org-wide one is the team's own, and Forgejo will not
+# let a single repository opt out of it.
+$K patch repository ec-teamrepo -n ec-team --type json -p '[{"op":"remove","path":"/spec/teams/0"}]' >/dev/null
+until_match repository ec-teamrepo ec-team '{.status.teams[*].name}' ec-all 90
+sleep 5
+teams_now=$(f repository ec-teamrepo ec-team '{.status.teams[*].name}')
+gone "the repository-level grant is revoked with the spec" "ec-one" "$teams_now"
+want "and the org-wide one survives it"                    "ec-all" "$teams_now"
+
+# A team from another organization cannot reach this repository. Forgejo answers
+# that attempt with a 404 that reads like the repository is missing, so the
+# operator refuses it by name instead of making the call.
+cat <<EOF | apply
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Organization
+metadata: {name: ec-otherorg, namespace: ec-team}
+spec: {forgejoRef: {name: default, namespace: ${A}}, deletionPolicy: Delete}
+---
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Team
+metadata: {name: ec-outsider, namespace: ec-team}
+spec:
+  forgejoRef: {name: default, namespace: ${A}}
+  organizationRef: ec-otherorg
+  permission: read
+  includesAllRepositories: false
+  deletionPolicy: Delete
+EOF
+until_match team ec-outsider ec-team '{.status.phase}' Ready 90
+$K patch repository ec-teamrepo -n ec-team --type json -p '[{"op":"add","path":"/spec/teams/-","value":{"teamRef":"ec-outsider"}}]' >/dev/null
+until_match repository ec-teamrepo ec-team '{.status.phase}' Error 90
+want "a team from another organization is refused" "belongs to organization" "$(f repository ec-teamrepo ec-team '{.status.lastError}')"
 
 echo
 echo "== $pass passed, $fail failed"

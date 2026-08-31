@@ -197,6 +197,13 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	}
 	repo.Status.DeployKeys = keys
 
+	teams, err := syncRepoTeams(ctx, r.Client, forgeClient, &repo, ownerName, isUserRepo)
+	if err != nil {
+		logger.Error(err, "failed to sync repository teams", "repo", repo.Name)
+		problems = append(problems, fmt.Sprintf("teams: %v", err))
+	}
+	repo.Status.Teams = teams
+
 	if len(repo.Spec.Collaborators) > 0 {
 		if err := r.syncCollaborators(ctx, &repo, forgeClient); err != nil {
 			logger.Error(err, "failed to sync collaborators", "repo", repo.Name)
@@ -390,6 +397,14 @@ func (r *RepositoryReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			&forgev1alpha1.Organization{},
 			handler.EnqueueRequestsFromMapFunc(r.findReposForOwner),
 		).
+		// A Team that is only now created or has only now become Ready has to
+		// reach the repositories that name it. Without this a repository whose
+		// team was applied in the same breath reports "team is not ready yet"
+		// and stays that way until something else happens to it.
+		Watches(
+			&forgev1alpha1.Team{},
+			handler.EnqueueRequestsFromMapFunc(r.findReposForTeam),
+		).
 		// A change to the instance has to reach what is bound to it. Without this
 		// a tightened spec.allowedFrom, a rotated credential or a moved URL
 		// takes effect only on resources that happen to change afterwards.
@@ -441,6 +456,28 @@ func (r *RepositoryReconciler) findReposForUser(ctx context.Context, obj client.
 			if c.UserRef == obj.GetName() {
 				requests = append(requests, ctrl.Request{
 					NamespacedName: client.ObjectKeyFromObject(&repo),
+				})
+				break
+			}
+		}
+	}
+	return requests
+}
+
+// findReposForTeam returns reconcile requests for the Repositories that name the
+// given Team. Namespace-scoped, because a teamRef only ever means a Team beside
+// the Repository that names it.
+func (r *RepositoryReconciler) findReposForTeam(ctx context.Context, obj client.Object) []ctrl.Request {
+	var repos forgev1alpha1.RepositoryList
+	if err := r.List(ctx, &repos, client.InNamespace(obj.GetNamespace())); err != nil {
+		return nil
+	}
+	var requests []ctrl.Request
+	for i := range repos.Items {
+		for _, t := range repos.Items[i].Spec.Teams {
+			if t.TeamRef == obj.GetName() {
+				requests = append(requests, ctrl.Request{
+					NamespacedName: client.ObjectKeyFromObject(&repos.Items[i]),
 				})
 				break
 			}

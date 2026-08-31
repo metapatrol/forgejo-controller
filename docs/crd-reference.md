@@ -248,6 +248,7 @@ Creates a Forgejo repository under an organization or a user.
 | `spec.deployKeys[].readOnly` | *bool | ❌ | Defaults to `true` |
 | `spec.collaborators[].userRef` | string | ❌ | User CR name |
 | `spec.collaborators[].permission` | `read` / `write` / `admin` | ❌ | Access level |
+| `spec.teams[].teamRef` | string | ❌ | Team CR name; the team has to belong to the owning organization |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete repo in Forgejo on CR deletion |
 
 A push mirror or deploy key that Forgejo has and the manifest does not name is
@@ -258,7 +259,22 @@ endpoint, so a changed one is deleted and created again.
 mirror that has been failing for days is otherwise invisible — the repository is
 fine, the resource is Ready, and nothing is arriving at the far end.
 
-Mirrors, deploy keys and collaborators are reconciled independently of one
+`spec.teams` grants an organization team access to this one repository — the
+other half of `Team.spec.includesAllRepositories`, which is all of them or none.
+The level is the team's own: Forgejo's endpoint takes a team name and nothing
+else, so set `permission` and `units` on the Team.
+
+Revoking is deliberately narrower than for mirrors and keys. Only a team that
+stands in `status.teams` is ever taken off again — a team that was granted by
+hand or by an older manifest survives adoption, and a team with
+`includesAllRepositories` is recorded but never fought over, because Forgejo will
+not let one repository opt out of an organization-wide grant. A team that cannot
+be resolved right now (its CR missing, or not yet `Ready`) is reported in
+`status.lastError` and **keeps** the access it already has: a Team briefly
+leaving `Ready` must not cost every repository that names it. On a repository
+owned by a User the field is refused outright — a user's repository has no teams.
+
+Mirrors, deploy keys, teams and collaborators are reconciled independently of one
 another. A remote that refuses the connection puts the repository in `Error`
 and its reason in `status.lastError`, but the deploy keys and collaborators are
 still applied, and a second mirror beside the failing one is still configured.
@@ -291,6 +307,10 @@ spec:
   collaborators:
     - userRef: alice
       permission: admin
+  # The team's own permission and units apply; this only says which
+  # repository it reaches.
+  teams:
+    - teamRef: reviewers
 ```
 
 `spec.units` is opt-in per unit: omitting one leaves it as it is (so a

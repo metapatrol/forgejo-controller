@@ -69,6 +69,17 @@ type RepositorySpec struct {
 	// +optional
 	DeployKeys []DeployKey `json:"deployKeys,omitempty"`
 
+	// Teams are the organization teams that reach this repository.
+	//
+	// The access a team gets is the team's own — Forgejo takes a team name and
+	// nothing else here — so this grants and revokes, it does not configure.
+	// Set the level on the Team resource.
+	//
+	// Only an organization has teams: on a repository owned by a User this is
+	// refused rather than quietly ignored.
+	// +optional
+	Teams []RepositoryTeam `json:"teams,omitempty"`
+
 	// DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
 	// Defaults to Retain.
 	// +optional
@@ -185,6 +196,11 @@ type RepositoryStatus struct {
 	// PushMirrors is the observed state of each mirror.
 	// +optional
 	PushMirrors []PushMirrorStatus `json:"pushMirrors,omitempty"`
+
+	// Teams is what this resource has granted, and it is what makes revoking
+	// safe: only a team named here is ever taken off the repository again.
+	// +optional
+	Teams []RepositoryTeamStatus `json:"teams,omitempty"`
 
 	// ForgejoRef is the instance this resource is bound to, resolved once and
 	// then authoritative. It is not re-derived: a default that changes later
@@ -371,4 +387,27 @@ type DeployKeyStatus struct {
 	// SecretName holds the generated private key, when the operator made one.
 	// +optional
 	SecretName string `json:"secretName,omitempty"`
+}
+
+// RepositoryTeam grants an organization team access to this repository.
+type RepositoryTeam struct {
+	// TeamRef is the name of a Team resource in this namespace. The team has to
+	// belong to the organization that owns this repository — a team cannot
+	// reach across organizations, and Forgejo answers a request that tries with
+	// a 404 that says nothing about why.
+	TeamRef string `json:"teamRef"`
+}
+
+// RepositoryTeamStatus is one team grant as this resource left it.
+type RepositoryTeamStatus struct {
+	// Name is the team's name in Forgejo.
+	Name string `json:"name"`
+	// TeamRef is the Team resource the grant came from.
+	// +optional
+	TeamRef string `json:"teamRef,omitempty"`
+	// IncludesAllRepositories records that the team reaches this repository
+	// because it reaches every repository in the organization. Such a grant is
+	// the team's, not the repository's, and removing it here is not possible.
+	// +optional
+	IncludesAllRepositories bool `json:"includesAllRepositories,omitempty"`
 }

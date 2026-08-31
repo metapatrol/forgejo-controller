@@ -14,11 +14,11 @@ type ForgejoCalled struct {
 	// Forgejo never reads one back, so nothing else can show it.
 	WebhookSpecs []forgejo.WebhookSpec
 
-	EnsureOrgCalled            bool
-	EnsureOrgSpec              forgejo.OrgSpec
+	EnsureOrgCalled bool
+	EnsureOrgSpec   forgejo.OrgSpec
 	// EnsureOrgResult is what EnsureOrg reports back. The zero value means "the
 	// visibility the spec asked for", so tests that do not care are unaffected.
-	EnsureOrgResult forgejo.OrgResult
+	EnsureOrgResult            forgejo.OrgResult
 	EnsureTeamCalled           bool
 	EnsureTeamName             string
 	PushMirrors                []forgejo.PushMirrorState
@@ -27,6 +27,9 @@ type ForgejoCalled struct {
 	DeployKeys                 []forgejo.DeployKeyState
 	DeployKeysCreated          []forgejo.DeployKeySpec
 	DeployKeysDeleted          []int64
+	RepoTeams                  []forgejo.RepoTeamState
+	RepoTeamsAdded             []string
+	RepoTeamsRemoved           []string
 	BranchProtections          []forgejo.BranchProtectionSpec
 	BranchProtectionsDeleted   []string
 	SetUserPolicyCalled        bool
@@ -442,8 +445,6 @@ func redactOAuthSecret(app forgejo.OAuthApp) *forgejo.OAuthApp {
 	return &app
 }
 
-
-
 func (m *ForgejoMock) SetUserPolicy(_ context.Context, user forgejo.UserAccount, policy forgejo.UserPolicy) error {
 	m.Called.SetUserPolicyCalled = true
 	m.Called.SetUserPolicyArgs = policy
@@ -486,6 +487,20 @@ func (m *ForgejoMock) CreateDeployKey(_ context.Context, _, _ string, spec forge
 
 func (m *ForgejoMock) DeleteDeployKey(_ context.Context, _, _ string, id int64) error {
 	m.Called.DeployKeysDeleted = append(m.Called.DeployKeysDeleted, id)
+	return m.Called.Error
+}
+
+func (m *ForgejoMock) ListRepoTeams(_ context.Context, _, _ string) ([]forgejo.RepoTeamState, error) {
+	return m.Called.RepoTeams, m.Called.Error
+}
+
+func (m *ForgejoMock) AddRepoTeam(_ context.Context, _, _, team string) error {
+	m.Called.RepoTeamsAdded = append(m.Called.RepoTeamsAdded, team)
+	return m.Called.Error
+}
+
+func (m *ForgejoMock) RemoveRepoTeam(_ context.Context, _, _, team string) error {
+	m.Called.RepoTeamsRemoved = append(m.Called.RepoTeamsRemoved, team)
 	return m.Called.Error
 }
 

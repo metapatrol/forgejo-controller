@@ -149,6 +149,17 @@ type Client interface {
 	// ListCollaborators returns the usernames of all collaborators on a repository.
 	ListCollaborators(ctx context.Context, owner, repo string) ([]string, error)
 
+	// --- Team access to a repository ---
+
+	// ListRepoTeams returns the teams that reach a repository.
+	ListRepoTeams(ctx context.Context, owner, repo string) ([]RepoTeamState, error)
+
+	// AddRepoTeam grants a team access to a repository. Idempotent.
+	AddRepoTeam(ctx context.Context, owner, repo, team string) error
+
+	// RemoveRepoTeam takes that access away again. Idempotent.
+	RemoveRepoTeam(ctx context.Context, owner, repo, team string) error
+
 	// --- Forgejo Actions secrets and variables ---
 
 	// EnsureActionSecret creates or updates a Forgejo Actions secret in the given
@@ -561,6 +572,46 @@ func (g *GiteaClient) ListCollaborators(_ context.Context, owner, repo string) (
 		names[i] = u.UserName
 	}
 	return names, nil
+}
+
+// RepoTeamState is a team as Forgejo reports it on a repository.
+type RepoTeamState struct {
+	// Name is the team's name.
+	Name string
+
+	// IncludesAllRepositories is whether the team is here because it reaches
+	// every repository in the organization. Forgejo will not let a single
+	// repository opt out of that, so such a grant can be read but not revoked.
+	IncludesAllRepositories bool
+}
+
+// ListRepoTeams returns the teams that reach a repository.
+func (g *GiteaClient) ListRepoTeams(_ context.Context, owner, repo string) ([]RepoTeamState, error) {
+	teams, _, err := g.inner.GetRepoTeams(owner, repo)
+	if err != nil {
+		return nil, fmt.Errorf("listing teams for %s/%s: %w", owner, repo, err)
+	}
+	out := make([]RepoTeamState, len(teams))
+	for i, t := range teams {
+		out[i] = RepoTeamState{Name: t.Name, IncludesAllRepositories: t.IncludesAllRepositories}
+	}
+	return out, nil
+}
+
+// AddRepoTeam grants a team access to a repository. Idempotent.
+func (g *GiteaClient) AddRepoTeam(_ context.Context, owner, repo, team string) error {
+	if _, err := g.inner.AddRepoTeam(owner, repo, team); err != nil {
+		return fmt.Errorf("adding team %q to %s/%s: %w", team, owner, repo, err)
+	}
+	return nil
+}
+
+// RemoveRepoTeam takes that access away again. Idempotent.
+func (g *GiteaClient) RemoveRepoTeam(_ context.Context, owner, repo, team string) error {
+	if _, err := g.inner.RemoveRepoTeam(owner, repo, team); err != nil {
+		return fmt.Errorf("removing team %q from %s/%s: %w", team, owner, repo, err)
+	}
+	return nil
 }
 
 // UserPolicy is the account-level policy an operator may enforce. Every field is

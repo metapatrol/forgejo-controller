@@ -299,6 +299,31 @@ spec:
                   - remoteAddress
                   type: object
                 type: array
+              teams:
+                description: |-
+                  Teams are the organization teams that reach this repository.
+
+                  The access a team gets is the team's own — Forgejo takes a team name and
+                  nothing else here — so this grants and revokes, it does not configure.
+                  Set the level on the Team resource.
+
+                  Only an organization has teams: on a repository owned by a User this is
+                  refused rather than quietly ignored.
+                items:
+                  description: RepositoryTeam grants an organization team access to
+                    this repository.
+                  properties:
+                    teamRef:
+                      description: |-
+                        TeamRef is the name of a Team resource in this namespace. The team has to
+                        belong to the organization that owns this repository — a team cannot
+                        reach across organizations, and Forgejo answers a request that tries with
+                        a 404 that says nothing about why.
+                      type: string
+                  required:
+                  - teamRef
+                  type: object
+                type: array
               topics:
                 description: Topics are labels/tags for the repository.
                 items:
@@ -505,6 +530,30 @@ spec:
               retryCount:
                 description: RetryCount tracks consecutive failed reconciliation attempts.
                 type: integer
+              teams:
+                description: |-
+                  Teams is what this resource has granted, and it is what makes revoking
+                  safe: only a team named here is ever taken off the repository again.
+                items:
+                  description: RepositoryTeamStatus is one team grant as this resource
+                    left it.
+                  properties:
+                    includesAllRepositories:
+                      description: |-
+                        IncludesAllRepositories records that the team reaches this repository
+                        because it reaches every repository in the organization. Such a grant is
+                        the team's, not the repository's, and removing it here is not possible.
+                      type: boolean
+                    name:
+                      description: Name is the team's name in Forgejo.
+                      type: string
+                    teamRef:
+                      description: TeamRef is the Team resource the grant came from.
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
             type: object
         type: object
     served: true
