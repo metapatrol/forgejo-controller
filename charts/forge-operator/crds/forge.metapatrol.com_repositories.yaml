@@ -96,6 +96,7 @@ spec:
                 description: DefaultBranch is the default branch name for the repository.
                 type: string
               deletionPolicy:
+                default: Retain
                 description: |-
                   DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
                   Defaults to Retain.

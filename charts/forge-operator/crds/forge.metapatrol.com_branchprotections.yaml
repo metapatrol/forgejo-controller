@@ -105,6 +105,7 @@ spec:
                   is behind its base.
                 type: boolean
               deletionPolicy:
+                default: Retain
                 description: |-
                   DeletionPolicy controls whether the rule is removed from Forgejo when this
                   resource is deleted. Defaults to Retain — dropping a manifest should not

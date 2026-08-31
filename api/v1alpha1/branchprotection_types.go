@@ -65,6 +65,7 @@ type BranchProtectionSpec struct {
 	// resource is deleted. Defaults to Retain — dropping a manifest should not
 	// quietly unprotect a branch.
 	// +optional
+	// +kubebuilder:default=Retain
 	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
 }
 

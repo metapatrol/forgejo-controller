@@ -76,6 +76,7 @@ type UserSpec struct {
 	// DeletionPolicy controls whether the external resources (e.g. Forgejo user)
 	// are cleaned up when the CR is deleted. Defaults to Retain.
 	// +optional
+	// +kubebuilder:default=Retain
 	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
 }
 

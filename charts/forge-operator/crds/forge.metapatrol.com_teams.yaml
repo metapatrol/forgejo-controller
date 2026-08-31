@@ -62,6 +62,7 @@ spec:
                   organization.
                 type: boolean
               deletionPolicy:
+                default: Retain
                 description: |-
                   DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
                   Defaults to Retain.

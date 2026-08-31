@@ -4,6 +4,29 @@ All CRDs belong to the API group `forge.metapatrol.com/v1alpha1`. All are namesp
 
 ---
 
+## Deletion policy
+
+Most kinds carry `spec.deletionPolicy`, and the default is not the same for all
+of them:
+
+| Default | Kinds | Why |
+|---|---|---|
+| `Retain` | User, Organization, Team, Repository, Membership, BranchProtection | Dropping a manifest should not delete something people are using |
+| `Delete` | ActionSecret, ActionVariable, OAuthApplication | A credential should not outlive the declaration that created it |
+
+Two kinds have no policy at all. A **Webhook** is always removed from Forgejo
+with its CR: a delivery target whose declaration is gone is not something to
+keep. A **Forgejo** is a reference to an instance the operator did not create —
+it carries no finalizer, and deleting it takes nothing with it but the binding.
+
+The default is written into the CRD, so `kubectl get <kind> <name> -o yaml`
+always shows which one applies rather than an absent field you have to look up.
+Note that the policy governs the resource in Forgejo, not the Kubernetes Secrets
+the operator made along the way: those carry
+`app.kubernetes.io/managed-by: forge-operator` and go with the CR either way.
+
+---
+
 ## Forgejo
 
 Singleton root configuration (name: `default`). Holds connection details for all integrated services.
@@ -53,7 +76,19 @@ Provisions a user identity in Forgejo.
 | `spec.forgejoToken.secretRef.name` | string | ❌ | Target Secret name (default: `<username>-forgejo-token`) |
 | `spec.forgejoToken.secretRef.key` | string | ❌ | Key within the Secret (default: `token`) |
 | `spec.policy.active` `.prohibitLogin` `.restricted` `.allowCreateOrganization` `.maxRepoCreation` `.visibility` | | ❌ | Account policy. `prohibitLogin` is offboarding without deletion. Forgejo reports none of these, so they cannot be compared before writing — the block is opt-in for that reason |
-| `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | What happens to the Forgejo user on CR deletion |
+| `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | What happens to the Forgejo **account** on CR deletion. Defaults to `Retain` |
+
+Deleting the CR under `Retain` leaves the account and removes what the operator
+owns around it: the SSH keypair, the PAT Secret and a generated credentials
+Secret all go, but only if they carry
+`app.kubernetes.io/managed-by: forge-operator` — a Secret you created by hand
+under the same name is never touched. The PAT itself is **revoked** in Forgejo
+at the same time. `Retain` is a statement about the account, and a token that
+nobody holds a copy of and nobody can rotate is not something to leave running;
+revocation happens before the credentials Secret goes, because Forgejo's token
+endpoint authenticates with the account password and nothing else. If that
+password is not stored, the revocation is skipped with a log line rather than
+holding the finalizer.
 
 Changing `spec.forgejoToken.scopes` on an existing user **rotates the token**: Forgejo offers no
 way to edit a token's scopes, so the operator revokes the old one and issues a replacement, and

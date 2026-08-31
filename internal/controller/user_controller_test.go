@@ -822,3 +822,124 @@ func TestUserPolicyIsOnlyWrittenWhenDeclared(t *testing.T) {
 	}
 	assert.False(t, fg2.Called.SetUserPolicyCalled, "no policy block, no admin edit")
 }
+
+// The token the operator issued goes back when the resource does, whatever the
+// deletion policy says. Retain is about the account; a credential nobody holds
+// and nobody can rotate is not something to leave running.
+//
+// This also pins the order. Revoking needs the password out of the credentials
+// Secret, and that Secret is deleted in the same function — if the deletion ran
+// first, storedPassword would come back empty and no revocation would happen at
+// all. A recorded call is proof that it did not.
+func TestUserReconciler_DeletionRevokesTheManagedPAT(t *testing.T) {
+	user := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace:         testNamespace,
+			Name:              "labs-bot",
+			Finalizers:        []string{userFinalizerName},
+			DeletionTimestamp: &metav1.Time{Time: time.Now()},
+		},
+		Spec: forgev1alpha1.UserSpec{
+			ForgejoRef:     testForgejoRef(),
+			Username:       "labs-bot",
+			Email:          "labs-bot@example.com",
+			ServiceAccount: true,
+			DeletionPolicy: forgev1alpha1.DeletionPolicyRetain,
+			Credentials:    &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+		},
+		Status: forgev1alpha1.UserStatus{
+			ForgejoTokenID:         7,
+			ForgejoTokenSecretName: "labs-bot-token",
+		},
+	}
+	creds := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: testNamespace, Name: "labs-bot-credentials",
+			Labels: map[string]string{"app.kubernetes.io/managed-by": "forge-operator"},
+		},
+		Data: map[string][]byte{"password": []byte("s3cret")},
+	}
+	fakeClient := newUserFakeClient(user, creds)
+	fj := &mocks.ForgejoMock{}
+	s := clients.NewStore()
+	s.SetForTest(testForgejoKey, fj)
+
+	r := &UserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "labs-bot"}})
+	require.NoError(t, err)
+
+	require.Len(t, fj.Called.RevokeUserPATCalled, 1, "the issued token has to be revoked")
+	assert.Equal(t, "labs-bot", fj.Called.RevokeUserPATCalled[0].Username)
+	assert.Equal(t, int64(7), fj.Called.RevokeUserPATCalled[0].ID)
+	// The account itself is untouched: Retain is about the account, and
+	// TestUserReconciler_DeletionPolicyRetain covers that side.
+	var gone forgev1alpha1.User
+	getErr := fakeClient.Get(context.Background(),
+		types.NamespacedName{Namespace: testNamespace, Name: "labs-bot"}, &gone)
+	assert.True(t, apierrors.IsNotFound(getErr), "and the finalizer comes off")
+}
+
+// Without a stored password there is nothing to authenticate the revocation
+// with — Forgejo's token endpoint takes basic auth and nothing else. That must
+// not wedge the finalizer: a resource stuck forever is worse than a token that
+// outlives it, and the reason is logged.
+func TestUserReconciler_DeletionWithoutAPasswordStillCompletes(t *testing.T) {
+	user := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace:         testNamespace,
+			Name:              "orphan-bot",
+			Finalizers:        []string{userFinalizerName},
+			DeletionTimestamp: &metav1.Time{Time: time.Now()},
+		},
+		Spec: forgev1alpha1.UserSpec{
+			ForgejoRef: testForgejoRef(),
+			Username:   "orphan-bot",
+			Email:      "orphan-bot@example.com",
+		},
+		Status: forgev1alpha1.UserStatus{ForgejoTokenID: 9},
+	}
+	fakeClient := newUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	s := clients.NewStore()
+	s.SetForTest(testForgejoKey, fj)
+
+	r := &UserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "orphan-bot"}})
+	require.NoError(t, err)
+	assert.Empty(t, fj.Called.RevokeUserPATCalled)
+
+	var got forgev1alpha1.User
+	getErr := fakeClient.Get(context.Background(),
+		types.NamespacedName{Namespace: testNamespace, Name: "orphan-bot"}, &got)
+	assert.True(t, apierrors.IsNotFound(getErr), "the finalizer has to come off regardless")
+}
+
+// A user that never had a token issued costs no call at all.
+func TestUserReconciler_DeletionWithoutATokenRevokesNothing(t *testing.T) {
+	user := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace:         testNamespace,
+			Name:              "plain-bot",
+			Finalizers:        []string{userFinalizerName},
+			DeletionTimestamp: &metav1.Time{Time: time.Now()},
+		},
+		Spec: forgev1alpha1.UserSpec{
+			ForgejoRef:  testForgejoRef(),
+			Username:    "plain-bot",
+			Email:       "plain-bot@example.com",
+			Credentials: &forgev1alpha1.CredentialsSecretSpec{SecretRef: "plain-bot-credentials"},
+		},
+	}
+	fakeClient := newUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	s := clients.NewStore()
+	s.SetForTest(testForgejoKey, fj)
+
+	r := &UserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: s}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "plain-bot"}})
+	require.NoError(t, err)
+	assert.Empty(t, fj.Called.RevokeUserPATCalled)
+}

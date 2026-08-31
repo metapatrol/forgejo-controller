@@ -28,6 +28,7 @@ type MembershipSpec struct {
 	// DeletionPolicy controls whether the team membership is removed when the CR is deleted.
 	// Defaults to Retain.
 	// +optional
+	// +kubebuilder:default=Retain
 	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
 }
 

@@ -60,6 +60,7 @@ spec:
               member (junction table).
             properties:
               deletionPolicy:
+                default: Retain
                 description: |-
                   DeletionPolicy controls whether the team membership is removed when the CR is deleted.
                   Defaults to Retain.

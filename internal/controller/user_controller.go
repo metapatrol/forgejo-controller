@@ -261,17 +261,34 @@ func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgev1al
 	logger := log.FromContext(ctx)
 
 	if controllerutil.ContainsFinalizer(user, userFinalizerName) {
-		if user.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
-			fc, err := forgeClientFor(ctx, r.Client, r.Clients, user)
-			if err == nil {
-				if delErr := fc.DeleteUser(ctx, user.Spec.Username); delErr != nil {
-					logger.Error(delErr, "failed to delete Forgejo user, continuing with finalizer removal",
-						"username", user.Spec.Username)
-				} else {
-					logger.Info("Forgejo user deleted", "username", user.Spec.Username)
-				}
+		fc, clientErr := forgeClientFor(ctx, r.Client, r.Clients, user)
+		if clientErr != nil {
+			logger.Error(clientErr, "Forgejo client not ready during deletion, continuing with finalizer removal")
+		}
+
+		// The PAT goes back whatever the deletion policy says, and before
+		// anything else does.
+		//
+		// spec.deletionPolicy is about the Forgejo account. A token is not the
+		// account: the operator issued it, the Secret holding it is removed a
+		// few lines below either way, and what would be left is a credential
+		// nobody holds and nobody can rotate — usable by whoever kept a copy,
+		// invisible to everyone else. Rotation already revokes the token it
+		// replaces; this was the one path that left one behind.
+		//
+		// It has to come first because revoking needs the account's password —
+		// Forgejo's token endpoint takes basic auth and nothing else — and that
+		// password lives in a Secret this function is about to delete.
+		if clientErr == nil && user.Status.ForgejoTokenID != 0 {
+			r.revokeManagedPAT(ctx, fc, user)
+		}
+
+		if clientErr == nil && user.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
+			if delErr := fc.DeleteUser(ctx, user.Spec.Username); delErr != nil {
+				logger.Error(delErr, "failed to delete Forgejo user, continuing with finalizer removal",
+					"username", user.Spec.Username)
 			} else {
-				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal")
+				logger.Info("Forgejo user deleted", "username", user.Spec.Username)
 			}
 		}
 
@@ -294,6 +311,45 @@ func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgev1al
 		}
 	}
 	return ctrl.Result{}, nil
+}
+
+// revokeManagedPAT takes back the personal access token the operator issued for
+// this user. Failure is logged and never fatal: a finalizer that cannot be
+// removed because a token would not die leaves the resource stuck forever,
+// which is worse than the token outliving it.
+func (r *UserReconciler) revokeManagedPAT(ctx context.Context, fc forgejoAdapter.Client, user *forgev1alpha1.User) {
+	logger := log.FromContext(ctx)
+
+	password := r.storedPassword(ctx, user)
+	if password == "" {
+		logger.Info("cannot revoke the Forgejo PAT: no stored password to authenticate with",
+			"username", user.Spec.Username, "tokenID", user.Status.ForgejoTokenID)
+		return
+	}
+	if err := fc.RevokeUserPAT(ctx, user.Spec.Username, password, user.Status.ForgejoTokenID); err != nil {
+		logger.Error(err, "revoking the Forgejo PAT failed, continuing with finalizer removal",
+			"username", user.Spec.Username, "tokenID", user.Status.ForgejoTokenID)
+		return
+	}
+	logger.Info("Forgejo PAT revoked", "username", user.Spec.Username, "tokenID", user.Status.ForgejoTokenID)
+}
+
+// storedPassword reads the account password out of the Secret the spec names,
+// and makes nothing.
+//
+// resolvePassword is the wrong tool on the way out: it creates a Secret when it
+// finds none, which would leave a credential behind for a resource that is being
+// deleted — and generate a password that was never the account's anyway.
+func (r *UserReconciler) storedPassword(ctx context.Context, user *forgev1alpha1.User) string {
+	if user.Spec.Credentials == nil || user.Spec.Credentials.SecretRef == "" {
+		return ""
+	}
+	var secret corev1.Secret
+	key := types.NamespacedName{Namespace: user.Namespace, Name: user.Spec.Credentials.SecretRef}
+	if err := r.Get(ctx, key, &secret); err != nil {
+		return ""
+	}
+	return string(secret.Data["password"])
 }
 
 // deleteManagedSecret deletes a K8s Secret in the User's own namespace, but only
