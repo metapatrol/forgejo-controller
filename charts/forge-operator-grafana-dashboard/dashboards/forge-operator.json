@@ -1533,12 +1533,12 @@
           "type": "prometheus",
           "uid": "${datasource}"
         },
-        "definition": "label_values(controller_runtime_reconcile_total, job)",
+        "definition": "label_values(forge_operator_build_info, job)",
         "hide": 0,
         "includeAll": false,
         "name": "job",
         "options": [],
-        "query": "label_values(controller_runtime_reconcile_total, job)",
+        "query": "label_values(forge_operator_build_info, job)",
         "refresh": 2,
         "type": "query",
         "label": "Job"
