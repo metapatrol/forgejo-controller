@@ -1,3 +1,11 @@
+# [0.9.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.8.1...v0.9.0) (2026-08-31)
+
+
+### Features
+
+* give the metrics an address and an optional ServiceMonitor ([e3fd44c](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/e3fd44cb20861b1495a39eaaf3ae284e4b2d9367))
+* measure the Forgejo API, and report which resources actually work ([e6cec87](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/e6cec8766a3383853114a55383a20832d152e592))
+
 ## [0.8.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.8.0...v0.8.1) (2026-08-31)
 
 
