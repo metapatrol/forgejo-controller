@@ -1,3 +1,10 @@
+# [0.8.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.7.1...v0.8.0) (2026-08-31)
+
+
+### Features
+
+* let a repository name the teams that reach it ([c056658](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/c056658bade89649ec1cee7a3adac351ce31404c))
+
 ## [0.7.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.7.0...v0.7.1) (2026-08-30)
 
 
