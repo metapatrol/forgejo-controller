@@ -90,3 +90,13 @@ Image reference.
 {{- end -}}
 {{- printf "%s:%s" .Values.image.repository $tag }}
 {{- end }}
+
+{{/*
+The metrics port, taken from manager.metricsBindAddress so the Service, the
+container port and the flag cannot drift apart. ":8080" and "0.0.0.0:8080" both
+yield 8080.
+*/}}
+{{- define "forge-operator.metricsPort" -}}
+{{- $addr := .Values.manager.metricsBindAddress | toString -}}
+{{- last (splitList ":" $addr) -}}
+{{- end }}

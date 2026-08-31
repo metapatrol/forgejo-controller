@@ -40,6 +40,26 @@ logging:
   # Log format: text (human-readable) or json (structured, recommended for production)
   format: json
 
+# Prometheus scraping of the metrics the manager already serves on
+# manager.metricsBindAddress. The Service is always created; only the
+# ServiceMonitor is optional, because it needs a CRD the cluster may not have.
+serviceMonitor:
+  # Render a ServiceMonitor. Requires the Prometheus operator's CRDs — on a
+  # cluster without them the manifest cannot be applied at all, which is why
+  # this is off by default.
+  enabled: false
+  # Namespace for the ServiceMonitor. Defaults to the release namespace.
+  namespace: ""
+  # Labels the Prometheus instance selects ServiceMonitors by. Most
+  # installations set one (kube-prometheus-stack uses `release: <name>`), and a
+  # ServiceMonitor without it is simply never picked up.
+  additionalLabels: {}
+  interval: 30s
+  scrapeTimeout: ""
+  honorLabels: false
+  relabelings: []
+  metricRelabelings: []
+
 # Env vars (e.g. for secrets passed via envFrom)
 env: []
 
