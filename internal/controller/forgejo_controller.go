@@ -23,7 +23,6 @@ import (
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 const (
@@ -109,7 +108,7 @@ func (r *ForgejoReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 
 	var forgejoList forgev1alpha1.ForgejoList
 	if err := r.List(ctx, &forgejoList); err == nil {
-		operator.SetManagedObjects("Forgejo", len(forgejoList.Items))
+		recordResources("Forgejo", itemPtrs(forgejoList.Items))
 	}
 	return ctrl.Result{}, nil
 }

@@ -174,6 +174,13 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 	if err := r.setWebhookStatus(ctx, &hook, phaseReady, "Webhook synced successfully"); err != nil {
 		return ctrl.Result{}, err
 	}
+
+	// Webhook was the one kind that never reported itself, so it was missing
+	// from the object count and from every dashboard built on it.
+	var hookList forgev1alpha1.WebhookList
+	if err := r.List(ctx, &hookList); err == nil {
+		recordResources("Webhook", itemPtrs(hookList.Items))
+	}
 	return ctrl.Result{}, nil
 }
 

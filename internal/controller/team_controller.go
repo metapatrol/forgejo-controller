@@ -22,7 +22,6 @@ import (
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 const requeueNotReady = 10 * time.Second
@@ -134,7 +133,7 @@ func (r *TeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 
 	var teamList forgev1alpha1.TeamList
 	if err := r.List(ctx, &teamList); err == nil {
-		operator.SetManagedObjects("Team", len(teamList.Items))
+		recordResources("Team", itemPtrs(teamList.Items))
 	}
 	return ctrl.Result{}, nil
 }

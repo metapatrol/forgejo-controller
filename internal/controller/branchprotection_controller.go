@@ -21,7 +21,6 @@ import (
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 const branchProtectionFinalizer = "branchprotection.forge.metapatrol.com/finalizer"
@@ -120,7 +119,7 @@ func (r *BranchProtectionReconciler) Reconcile(ctx context.Context, req ctrl.Req
 
 	var list forgev1alpha1.BranchProtectionList
 	if err := r.List(ctx, &list); err == nil {
-		operator.SetManagedObjects("BranchProtection", len(list.Items))
+		recordResources("BranchProtection", itemPtrs(list.Items))
 	}
 	return ctrl.Result{}, nil
 }

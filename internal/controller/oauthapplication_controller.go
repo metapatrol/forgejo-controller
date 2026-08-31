@@ -25,7 +25,6 @@ import (
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 const (
@@ -246,7 +245,7 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 
 	var appList forgev1alpha1.OAuthApplicationList
 	if err := r.List(ctx, &appList); err == nil {
-		operator.SetManagedObjects("OAuthApplication", len(appList.Items))
+		recordResources("OAuthApplication", itemPtrs(appList.Items))
 	}
 
 	return ctrl.Result{RequeueAfter: oauthAppResyncInterval}, nil

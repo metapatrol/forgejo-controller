@@ -23,7 +23,6 @@ import (
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 const (
@@ -195,7 +194,7 @@ func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 
 	var favList forgev1alpha1.ActionVariableList
 	if err := r.List(ctx, &favList); err == nil {
-		operator.SetManagedObjects("ActionVariable", len(favList.Items))
+		recordResources("ActionVariable", itemPtrs(favList.Items))
 	}
 
 	return ctrl.Result{RequeueAfter: actionVariableResyncInterval}, nil

@@ -21,7 +21,6 @@ import (
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 // RepositoryReconciler reconciles a Repository object.
@@ -233,7 +232,7 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 
 	var repoList forgev1alpha1.RepositoryList
 	if err := r.List(ctx, &repoList); err == nil {
-		operator.SetManagedObjects("Repository", len(repoList.Items))
+		recordResources("Repository", itemPtrs(repoList.Items))
 	}
 	return ctrl.Result{}, nil
 }

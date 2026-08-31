@@ -19,7 +19,6 @@ import (
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 const teamMemberFinalizerName = "forge.metapatrol.com/membership-cleanup"
@@ -142,7 +141,7 @@ func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 
 	var memberList forgev1alpha1.MembershipList
 	if err := r.List(ctx, &memberList); err == nil {
-		operator.SetManagedObjects("Membership", len(memberList.Items))
+		recordResources("Membership", itemPtrs(memberList.Items))
 	}
 	return ctrl.Result{}, nil
 }

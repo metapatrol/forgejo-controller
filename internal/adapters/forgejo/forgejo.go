@@ -328,6 +328,9 @@ func New(cfg Config) (*GiteaClient, error) {
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // internal CA
 		}
 	}
+	// Wrapped last, so it measures what actually goes out — including the
+	// insecure transport above.
+	httpClient.Transport = &meteredTransport{base: httpClient.Transport, host: hostOf(cfg.URL)}
 	opts = append(opts, gitea.SetHTTPClient(httpClient))
 	c, err := gitea.NewClient(cfg.URL, opts...)
 	if err != nil {

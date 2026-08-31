@@ -20,7 +20,6 @@ import (
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 const forgeFinalizerName = "forge.metapatrol.com/forge-cleanup"
@@ -147,7 +146,7 @@ func (r *OrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Request
 
 	var orgList forgev1alpha1.OrganizationList
 	if err := r.List(ctx, &orgList); err == nil {
-		operator.SetManagedObjects("Organization", len(orgList.Items))
+		recordResources("Organization", itemPtrs(orgList.Items))
 	}
 	return ctrl.Result{}, nil
 }

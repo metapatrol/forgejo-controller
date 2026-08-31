@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"sigs.k8s.io/controller-runtime/pkg/metrics"
+
 	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
@@ -103,4 +105,61 @@ func TestSetManagedObjects_NoError(t *testing.T) {
 		operator.SetManagedObjects("Organization", 42)
 		operator.SetManagedObjects("Organization", 0)
 	})
+}
+
+// resourceSeries reads the live forge_operator_resources series off the registry
+// the package actually registers on, keyed "kind|phase". Absence matters here,
+// so this returns what is exported rather than what a lookup would create.
+func resourceSeries(t *testing.T) map[string]float64 {
+	t.Helper()
+	mfs, err := metrics.Registry.Gather()
+	require.NoError(t, err)
+	out := map[string]float64{}
+	for _, mf := range mfs {
+		if mf.GetName() != "forge_operator_resources" {
+			continue
+		}
+		for _, m := range mf.GetMetric() {
+			labels := map[string]string{}
+			for _, lp := range m.GetLabel() {
+				labels[lp.GetName()] = lp.GetValue()
+			}
+			out[labels["kind"]+"|"+labels["phase"]] = m.GetGauge().GetValue()
+		}
+	}
+	return out
+}
+
+// A phase that stops occurring has to report zero rather than keep its last
+// value — otherwise an alert fires forever on a cluster that has recovered.
+func TestSetResourcePhasesZeroesAPhaseNothingIsInAnyMore(t *testing.T) {
+	operator.SetResourcePhases("Repository", map[string]int{operator.PhaseReady: 2, operator.PhaseError: 3})
+	require.Equal(t, 3.0, resourceSeries(t)["Repository|Error"])
+
+	operator.SetResourcePhases("Repository", map[string]int{operator.PhaseReady: 5})
+	got := resourceSeries(t)
+	assert.Equal(t, 5.0, got["Repository|Ready"])
+	assert.Equal(t, 0.0, got["Repository|Error"], "the errors are gone, and the series has to say so")
+}
+
+// A phase outside the two that are always published disappears entirely when
+// nothing is in it. This is what DeletePartialMatch is there for: leaving it
+// standing would report resources that no longer exist.
+func TestSetResourcePhasesDropsAnUnusedPhaseEntirely(t *testing.T) {
+	operator.SetResourcePhases("Team", map[string]int{"": 2})
+	require.Equal(t, 2.0, resourceSeries(t)["Team|Unknown"],
+		"an unreconciled resource is named, not exported with an empty label")
+
+	operator.SetResourcePhases("Team", map[string]int{operator.PhaseReady: 1})
+	_, still := resourceSeries(t)["Team|Unknown"]
+	assert.False(t, still, "the phase is gone, so the series has to be gone")
+}
+
+// One kind's tally must not disturb another's.
+func TestSetResourcePhasesLeavesOtherKindsAlone(t *testing.T) {
+	operator.SetResourcePhases("Organization", map[string]int{operator.PhaseReady: 4})
+	operator.SetResourcePhases("User", map[string]int{operator.PhaseError: 1})
+	got := resourceSeries(t)
+	assert.Equal(t, 4.0, got["Organization|Ready"])
+	assert.Equal(t, 1.0, got["User|Error"])
 }

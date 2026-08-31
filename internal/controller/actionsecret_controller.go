@@ -24,7 +24,6 @@ import (
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 const (
@@ -211,7 +210,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 
 	var fasList forgev1alpha1.ActionSecretList
 	if err := r.List(ctx, &fasList); err == nil {
-		operator.SetManagedObjects("ActionSecret", len(fasList.Items))
+		recordResources("ActionSecret", itemPtrs(fasList.Items))
 	}
 
 	return ctrl.Result{RequeueAfter: actionSecretResyncInterval}, nil

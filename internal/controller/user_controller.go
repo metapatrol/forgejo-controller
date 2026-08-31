@@ -24,7 +24,6 @@ import (
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
 )
 
 const userFinalizerName = "forge.metapatrol.com/user-cleanup"
@@ -165,7 +164,7 @@ func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 
 	var userList forgev1alpha1.UserList
 	if err := r.List(ctx, &userList); err == nil {
-		operator.SetManagedObjects("User", len(userList.Items))
+		recordResources("User", itemPtrs(userList.Items))
 	}
 	return ctrl.Result{}, nil
 }
