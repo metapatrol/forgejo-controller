@@ -1,3 +1,16 @@
+# [0.11.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.10.1...v0.11.0) (2026-09-01)
+
+
+### Bug Fixes
+
+* derive the OIDC endpoints from the binding, not from the spec reference ([e57fbe9](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/e57fbe9b87a1cc9dea49ba9ece22d43a9e535bd0))
+* own an adopted PAT Secret that is never rotated ([ab373f3](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/ab373f319f4de5688c688d6d7ec8e09d2b4103c1))
+
+
+### Features
+
+* let a Forgejo say where a browser reaches it ([f2146df](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/f2146df432f085eb8f8fdd4d51b1ce2624269822))
+
 ## [0.10.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.10.0...v0.10.1) (2026-09-01)
 
 
