@@ -1,3 +1,10 @@
+## [0.9.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.9.0...v0.9.1) (2026-09-01)
+
+
+### Bug Fixes
+
+* **dashboard:** scope the job variable to this operator's own metric ([c8012f8](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/c8012f8f45a54f2c60d1d2893fffa3071d4293f5))
+
 # [0.9.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.8.1...v0.9.0) (2026-08-31)
 
 
