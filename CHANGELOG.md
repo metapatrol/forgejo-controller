@@ -1,3 +1,10 @@
+# [0.10.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.9.1...v0.10.0) (2026-09-01)
+
+
+### Features
+
+* let credentialsSecretRef name the keys it reads ([d6eae27](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/d6eae270a891a5041db7464061ad96687c96dca9))
+
 ## [0.9.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.9.0...v0.9.1) (2026-09-01)
 
 
