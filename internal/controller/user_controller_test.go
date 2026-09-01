@@ -943,3 +943,123 @@ func TestUserReconciler_DeletionWithoutATokenRevokesNothing(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, fj.Called.RevokeUserPATCalled)
 }
+
+// ownedBy reports whether the Secret carries a controller reference to the User.
+func ownedBy(t *testing.T, c client.Client, ns, name, user string) bool {
+	t.Helper()
+	var s corev1.Secret
+	require.NoError(t, c.Get(context.Background(), types.NamespacedName{Namespace: ns, Name: name}, &s))
+	owner := metav1.GetControllerOf(&s)
+	return owner != nil && owner.Kind == "User" && owner.Name == user
+}
+
+// A Secret the operator finds rather than makes gets the same owner reference
+// the creation path sets. Without it the reference reaches only Secrets this
+// operator created itself — and an adopted one is by definition not that.
+func TestUserReconciler_AdoptsAnExistingCredentialsSecret(t *testing.T) {
+	user := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot"},
+		Spec: forgev1alpha1.UserSpec{
+			ForgejoRef: testForgejoRef(), Username: "labs-bot", Email: "labs-bot@example.com",
+			ServiceAccount: true,
+			Credentials:    &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+		},
+	}
+	// From the previous operator: right data, right label, no owner.
+	inherited := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: testNamespace, Name: "labs-bot-credentials",
+			Labels: map[string]string{"app.kubernetes.io/managed-by": "platform-operator"},
+		},
+		Data: map[string][]byte{"username": []byte("labs-bot"), "password": []byte("kept")},
+	}
+	c := newUserFakeClient(user, inherited)
+	fj := &mocks.ForgejoMock{}
+	r := &UserReconciler{Client: c, Scheme: c.Scheme(), Clients: newUserStore(fj)}
+
+	_, err := reconcileUserTwice(t, r, "labs-bot")
+	require.NoError(t, err)
+	assert.True(t, ownedBy(t, c, testNamespace, "labs-bot-credentials", "labs-bot"),
+		"the inherited secret has to end up owned by the User")
+
+	var got corev1.Secret
+	require.NoError(t, c.Get(context.Background(),
+		types.NamespacedName{Namespace: testNamespace, Name: "labs-bot-credentials"}, &got))
+	assert.Equal(t, "kept", string(got.Data["password"]), "and its password is not replaced")
+}
+
+// A Secret some other controller owns is left alone. Taking it would put two
+// controllers on the same object and make its lifetime depend on whichever
+// deleted first.
+func TestUserReconciler_LeavesAForeignlyOwnedSecretAlone(t *testing.T) {
+	user := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot"},
+		Spec: forgev1alpha1.UserSpec{
+			ForgejoRef: testForgejoRef(), Username: "labs-bot", Email: "labs-bot@example.com",
+			ServiceAccount: true,
+			Credentials:    &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+		},
+	}
+	foreign := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: testNamespace, Name: "labs-bot-credentials",
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: "apps/v1", Kind: "Deployment", Name: "somebody-else",
+				UID: "1234", Controller: ptr.To(true),
+			}},
+		},
+		Data: map[string][]byte{"username": []byte("labs-bot"), "password": []byte("kept")},
+	}
+	c := newUserFakeClient(user, foreign)
+	fj := &mocks.ForgejoMock{}
+	r := &UserReconciler{Client: c, Scheme: c.Scheme(), Clients: newUserStore(fj)}
+
+	_, err := reconcileUserTwice(t, r, "labs-bot")
+	require.NoError(t, err)
+
+	var got corev1.Secret
+	require.NoError(t, c.Get(context.Background(),
+		types.NamespacedName{Namespace: testNamespace, Name: "labs-bot-credentials"}, &got))
+	owner := metav1.GetControllerOf(&got)
+	require.NotNil(t, owner)
+	assert.Equal(t, "somebody-else", owner.Name, "the other controller keeps it")
+}
+
+// The site this was reported from: the PAT Secret's update branch copied labels
+// and data onto the existing object and left its ownerReferences untouched, so
+// a Secret inherited from a previous operator kept none.
+func TestUserReconciler_AdoptsAnExistingPATSecret(t *testing.T) {
+	user := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot"},
+		Spec: forgev1alpha1.UserSpec{
+			ForgejoRef: testForgejoRef(), Username: "labs-bot", Email: "labs-bot@example.com",
+			ServiceAccount: true,
+			Credentials:    &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+			ForgejoToken:   &forgev1alpha1.ForgejoTokenSpec{Scopes: []string{"read:user"}},
+		},
+	}
+	creds := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot-credentials"},
+		Data:       map[string][]byte{"username": []byte("labs-bot"), "password": []byte("pw")},
+	}
+	// The inherited PAT Secret: the operator will write the new token into it.
+	inherited := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot-forgejo-token"},
+		Data:       map[string][]byte{"token": []byte("from-the-previous-operator")},
+	}
+	c := newUserFakeClient(user, creds, inherited)
+	fj := &mocks.ForgejoMock{}
+	fj.Called.CreateUserPATResult.Token = "fresh"
+	fj.Called.CreateUserPATResult.ID = 24
+	r := &UserReconciler{Client: c, Scheme: c.Scheme(), Clients: newUserStore(fj)}
+
+	_, err := reconcileUserTwice(t, r, "labs-bot")
+	require.NoError(t, err)
+
+	assert.True(t, ownedBy(t, c, testNamespace, "labs-bot-forgejo-token", "labs-bot"),
+		"the inherited PAT secret has to end up owned by the User")
+	var got corev1.Secret
+	require.NoError(t, c.Get(context.Background(),
+		types.NamespacedName{Namespace: testNamespace, Name: "labs-bot-forgejo-token"}, &got))
+	assert.Equal(t, "fresh", string(got.Data["token"]), "and carry the token just issued")
+}

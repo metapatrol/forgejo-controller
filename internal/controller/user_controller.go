@@ -351,6 +351,62 @@ func (r *UserReconciler) storedPassword(ctx context.Context, user *forgev1alpha1
 	return string(secret.Data["password"])
 }
 
+// ownSecretInPlace puts this User's controller reference on a Secret that is
+// about to be written, and reports whether that changed anything.
+//
+// The reference is what actually collects the Secret when the User goes. The
+// finalizer removes it too, but only while there is a controller left to run
+// the finalizer — an operator that has been uninstalled, or a finalizer
+// stripped by hand, leaves the Secret behind holding a live credential. That is
+// not a hypothetical: it is how the resources this operator adopts arrive.
+//
+// A Secret another controller owns is left as it is. Ownership is housekeeping,
+// and none of it is worth failing a reconcile over, so every outcome here is
+// logged and no outcome is an error.
+func (r *UserReconciler) ownSecretInPlace(ctx context.Context, user *forgev1alpha1.User, secret *corev1.Secret) bool {
+	logger := log.FromContext(ctx)
+
+	if owner := metav1.GetControllerOf(secret); owner != nil {
+		if owner.UID == user.UID {
+			return false
+		}
+		logger.Info("secret already has a controller, leaving its ownership alone",
+			"secret", secret.Name, "owner", owner.Kind+"/"+owner.Name)
+		return false
+	}
+	if err := controllerutil.SetControllerReference(user, secret, r.Scheme); err != nil {
+		logger.Error(err, "could not take ownership of secret", "secret", secret.Name)
+		return false
+	}
+	return true
+}
+
+// adoptSecret takes ownership of a Secret the operator found rather than made.
+//
+// The three places that need it all reached the same end: a Secret from a
+// previous operator kept its data and its label and never got an owner, so the
+// promise made where it is created held only for Secrets this operator created
+// itself.
+func (r *UserReconciler) adoptSecret(ctx context.Context, user *forgev1alpha1.User, name string) {
+	logger := log.FromContext(ctx)
+
+	var secret corev1.Secret
+	if err := r.Get(ctx, types.NamespacedName{Namespace: user.Namespace, Name: name}, &secret); err != nil {
+		if !apierrors.IsNotFound(err) {
+			logger.Error(err, "could not read secret to take ownership of it", "secret", name)
+		}
+		return
+	}
+	if !r.ownSecretInPlace(ctx, user, &secret) {
+		return
+	}
+	if err := r.Update(ctx, &secret); err != nil {
+		logger.Error(err, "could not record ownership of secret", "secret", name)
+		return
+	}
+	logger.Info("adopted an existing secret", "secret", name)
+}
+
 // deleteManagedSecret deletes a K8s Secret in the User's own namespace, but only
 // if it carries the "app.kubernetes.io/managed-by: forge-operator" label.
 // User-provided Secrets that happen to share a name are never touched. Errors are
@@ -417,6 +473,9 @@ func (r *UserReconciler) ensureSSHKeypair(ctx context.Context, user *forgev1alph
 			}
 			user.Status.SSHKeyFingerprint = fingerprint
 			user.Status.SSHSecretName = ref.Name
+			// Returning here skips the creation path below, and with it the
+			// owner reference it sets.
+			r.adoptSecret(ctx, user, ref.Name)
 			logger.Info("using existing SSH keypair", "secret", ref.Name, "fingerprint", fingerprint)
 			return pubKey, nil
 		}
@@ -480,6 +539,9 @@ func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgev1alpha
 	if err == nil {
 		// Secret exists — use the password if present
 		if pw, ok := existing.Data["password"]; ok && len(pw) > 0 {
+			// This is the adopted case, and it returns before the creation
+			// path below that sets the owner reference.
+			r.adoptSecret(ctx, user, secretName)
 			return string(pw), nil
 		}
 	}
@@ -513,8 +575,12 @@ func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgev1alpha
 	if err := controllerutil.SetControllerReference(user, secret, r.Scheme); err != nil {
 		return "", err
 	}
-	if err := r.Create(ctx, secret); err != nil && !apierrors.IsAlreadyExists(err) {
-		return "", fmt.Errorf("creating credentials secret %s: %w", secretName, err)
+	if err := r.Create(ctx, secret); err != nil {
+		if !apierrors.IsAlreadyExists(err) {
+			return "", fmt.Errorf("creating credentials secret %s: %w", secretName, err)
+		}
+		// It was already here, so the reference above went nowhere.
+		r.adoptSecret(ctx, user, secretName)
 	}
 
 	return password, nil
@@ -649,6 +715,10 @@ func (r *UserReconciler) ensureForgejoPAT(
 	} else {
 		existing.Labels = secret.Labels
 		existing.Data = secret.Data
+		// Also for a Secret that was already here. Without this the reference
+		// set above reaches only Secrets this operator created itself, which is
+		// exactly not the adopted case.
+		r.ownSecretInPlace(ctx, user, existing)
 		if updateErr := r.Update(ctx, existing); updateErr != nil {
 			_ = fc.RevokeUserPAT(ctx, user.Spec.Username, password, patID)
 			return fmt.Errorf("updating PAT secret: %w", updateErr)
