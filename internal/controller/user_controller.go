@@ -651,6 +651,15 @@ func (r *UserReconciler) ensureForgejoPAT(
 		default:
 			if _, ok := existing.Data[secretKey]; !ok {
 				reason = "stored token is gone"
+			} else if r.ownSecretInPlace(ctx, user, existing) {
+				// The one path that writes nothing. A token that is still
+				// current and still in scope leaves this function without
+				// touching its Secret, so an adopted Secret would keep no owner
+				// for as long as it is never rotated — which is the normal case
+				// and, for the account this was found on, the permanent one.
+				if err := r.Update(ctx, existing); err != nil {
+					logger.Error(err, "could not record ownership of PAT secret", "secret", secretName)
+				}
 			}
 		}
 		// A pre-existing token from before scopes were tracked adopts the current

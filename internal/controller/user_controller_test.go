@@ -1063,3 +1063,54 @@ func TestUserReconciler_AdoptsAnExistingPATSecret(t *testing.T) {
 		types.NamespacedName{Namespace: testNamespace, Name: "labs-bot-forgejo-token"}, &got))
 	assert.Equal(t, "fresh", string(got.Data["token"]), "and carry the token just issued")
 }
+
+// The path that writes nothing. A token that is current and in scope leaves
+// ensureForgejoPAT without touching its Secret, so the ownership the other
+// branches set never reached an adopted Secret that is never rotated — which is
+// the normal case, and was the live one this was found on.
+func TestUserReconciler_AdoptsThePATSecretWithoutRotating(t *testing.T) {
+	user := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot"},
+		Spec: forgev1alpha1.UserSpec{
+			ForgejoRef: testForgejoRef(), Username: "labs-bot", Email: "labs-bot@example.com",
+			ServiceAccount: true,
+			Credentials:    &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+			ForgejoToken:   &forgev1alpha1.ForgejoTokenSpec{Scopes: []string{"read:user"}},
+		},
+		Status: forgev1alpha1.UserStatus{
+			ForgejoTokenID:         24,
+			ForgejoTokenSecretName: "labs-bot-forgejo-token",
+			ForgejoTokenScopes:     []string{"read:user"},
+		},
+	}
+	creds := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: testNamespace, Name: "labs-bot-credentials",
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: forgev1alpha1.GroupVersion.String(), Kind: "User",
+				Name: "labs-bot", UID: user.UID, Controller: ptr.To(true),
+			}},
+		},
+		Data: map[string][]byte{"username": []byte("labs-bot"), "password": []byte("pw")},
+	}
+	// Adopted, current, and nobody's: the state the live account was in.
+	adopted := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot-forgejo-token"},
+		Data:       map[string][]byte{"token": []byte("still-valid")},
+	}
+	c := newUserFakeClient(user, creds, adopted)
+	fj := &mocks.ForgejoMock{}
+	r := &UserReconciler{Client: c, Scheme: c.Scheme(), Clients: newUserStore(fj)}
+
+	_, err := reconcileUserTwice(t, r, "labs-bot")
+	require.NoError(t, err)
+
+	assert.True(t, ownedBy(t, c, testNamespace, "labs-bot-forgejo-token", "labs-bot"),
+		"the secret has to end up owned even though nothing was rotated")
+	assert.False(t, fj.Called.CreateUserPATCalled, "and no token may be issued to achieve it")
+
+	var got corev1.Secret
+	require.NoError(t, c.Get(context.Background(),
+		types.NamespacedName{Namespace: testNamespace, Name: "labs-bot-forgejo-token"}, &got))
+	assert.Equal(t, "still-valid", string(got.Data["token"]), "the live token stays untouched")
+}
