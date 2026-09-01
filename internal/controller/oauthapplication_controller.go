@@ -125,7 +125,13 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return r.failOAuthApplication(ctx, &app, err.Error())
 	}
 
-	endpoints, err := r.resolveOIDCEndpoints(ctx, boundTo(app.Spec.ForgejoRef, app.Namespace))
+	// The binding forgeClientFor resolved above, not the spec reference. An
+	// application that leaves spec.forgejoRef out and relies on a Forgejo marked
+	// spec.default has a nil ref, and boundTo turns that into the zero key — so
+	// this was the one kind where the default silently did not work, and it
+	// failed with `Forgejo "" not found` while status.forgejoRef sat right
+	// beside it holding the correct answer.
+	endpoints, err := r.resolveOIDCEndpoints(ctx, boundTo(app.Status.ForgejoRef, app.Namespace))
 	if err != nil {
 		return r.failOAuthApplication(ctx, &app, err.Error())
 	}
@@ -652,6 +658,12 @@ type oidcEndpoints struct {
 // assumption sharper than the one in the client store, since it demanded not
 // just one instance but one with a particular name.
 func (r *OAuthApplicationReconciler) resolveOIDCEndpoints(ctx context.Context, key types.NamespacedName) (oidcEndpoints, error) {
+	// Never let a zero key reach the API server: it reads back as
+	// `Forgejo "" not found`, which names neither the resource that is missing
+	// nor the reason it is empty.
+	if key.Name == "" {
+		return oidcEndpoints{}, fmt.Errorf("no Forgejo binding recorded yet, so the OIDC endpoints cannot be derived")
+	}
 	var instance forgev1alpha1.Forgejo
 	if err := r.Get(ctx, key, &instance); err != nil {
 		return oidcEndpoints{}, fmt.Errorf("reading Forgejo %s: %w", key, err)

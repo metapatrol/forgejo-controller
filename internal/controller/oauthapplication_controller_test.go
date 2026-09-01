@@ -46,6 +46,17 @@ func newOAuthAppReconciler(fg *mocks.ForgejoMock, objs ...client.Object) *OAuthA
 	}
 }
 
+// newOAuthAppReconcilerNoSeed builds a reconciler without the implicit test
+// Forgejo, so a test can supply one that carries spec.default itself.
+func newOAuthAppReconcilerNoSeed(fg *mocks.ForgejoMock, objs ...client.Object) *OAuthApplicationReconciler {
+	store := clients.NewStore()
+	store.SetForTest(testForgejoKey, fg)
+	skipForgejoSeed = true
+	defer func() { skipForgejoSeed = false }()
+	c := newOperatorFakeClient(objs...)
+	return &OAuthApplicationReconciler{Client: c, Scheme: c.Scheme(), Clients: store}
+}
+
 func reconcileOAuthApp(t *testing.T, r *OAuthApplicationReconciler, name string) ctrl.Result {
 	t.Helper()
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: name}}
@@ -718,4 +729,43 @@ func TestOAuthApplication_RejectsMissingOwnerUser(t *testing.T) {
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "does not exist")
+}
+
+// An application that leaves spec.forgejoRef out and relies on a Forgejo marked
+// spec.default has to reconcile like every other kind does.
+//
+// It did not: the endpoint lookup took the spec reference rather than the
+// binding, and a nil reference becomes the zero key — so it failed with
+// `Forgejo "" not found` while status.forgejoRef beside it held the right
+// answer, which points the reader away from the cause.
+func TestOAuthApplication_UsesTheDefaultInstanceWhenNoRefIsGiven(t *testing.T) {
+	instance := &forgev1alpha1.Forgejo{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "default"},
+		Spec: forgev1alpha1.ForgejoSpec{
+			URL:     "https://forgejo.example.com",
+			Default: true,
+		},
+	}
+	app := &forgev1alpha1.OAuthApplication{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "grafana"},
+		Spec: forgev1alpha1.OAuthApplicationSpec{
+			// No forgejoRef: the documented, recommended shape.
+			RedirectURIs: []string{"https://grafana.example.com/login/generic_oauth"},
+		},
+	}
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconcilerNoSeed(fg, app, instance)
+
+	reconcileOAuthApp(t, r, "grafana")
+
+	var got forgev1alpha1.OAuthApplication
+	require.NoError(t, r.Get(context.Background(),
+		types.NamespacedName{Namespace: testNamespace, Name: "grafana"}, &got))
+	assert.Equal(t, phaseReady, got.Status.Phase, "lastError: %s", got.Status.LastError)
+	require.NotNil(t, got.Status.ForgejoRef)
+	assert.Equal(t, "default", got.Status.ForgejoRef.Name)
+
+	secret := getOAuthSecret(t, r, "grafana-oauth")
+	assert.Equal(t, "https://forgejo.example.com", string(secret.Data["issuer"]),
+		"the endpoints come off the instance the binding resolved to")
 }
