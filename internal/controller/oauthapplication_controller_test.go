@@ -46,17 +46,6 @@ func newOAuthAppReconciler(fg *mocks.ForgejoMock, objs ...client.Object) *OAuthA
 	}
 }
 
-// newOAuthAppReconcilerNoSeed builds a reconciler without the implicit test
-// Forgejo, so a test can supply one that carries spec.default itself.
-func newOAuthAppReconcilerNoSeed(fg *mocks.ForgejoMock, objs ...client.Object) *OAuthApplicationReconciler {
-	store := clients.NewStore()
-	store.SetForTest(testForgejoKey, fg)
-	skipForgejoSeed = true
-	defer func() { skipForgejoSeed = false }()
-	c := newOperatorFakeClient(objs...)
-	return &OAuthApplicationReconciler{Client: c, Scheme: c.Scheme(), Clients: store}
-}
-
 func reconcileOAuthApp(t *testing.T, r *OAuthApplicationReconciler, name string) ctrl.Result {
 	t.Helper()
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: name}}
@@ -754,7 +743,7 @@ func TestOAuthApplication_UsesTheDefaultInstanceWhenNoRefIsGiven(t *testing.T) {
 		},
 	}
 	fg := &mocks.ForgejoMock{}
-	r := newOAuthAppReconcilerNoSeed(fg, app, instance)
+	r := newOAuthAppReconciler(fg, app, instance)
 
 	reconcileOAuthApp(t, r, "grafana")
 
