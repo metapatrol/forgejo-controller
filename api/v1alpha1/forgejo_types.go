@@ -16,10 +16,10 @@ type ForgejoSpec struct {
 	// +optional
 	TokenSecretRef *corev1.SecretKeySelector `json:"tokenSecretRef,omitempty"`
 
-	// CredentialsSecretRef references a Kubernetes Secret containing username and password
-	// for basic authentication. The secret must have "username" and "password" keys.
+	// CredentialsSecretRef names the Secret holding the account this operator
+	// authenticates as, and the keys the two halves live under.
 	// +optional
-	CredentialsSecretRef *corev1.SecretKeySelector `json:"credentialsSecretRef,omitempty"`
+	CredentialsSecretRef *CredentialsSecretRef `json:"credentialsSecretRef,omitempty"`
 
 	// Insecure skips TLS verification. Only for internal CAs.
 	// +optional
@@ -111,4 +111,55 @@ type ForgejoList struct {
 
 func init() {
 	SchemeBuilder.Register(&Forgejo{}, &ForgejoList{})
+}
+
+// CredentialsSecretRef points at a Secret holding a username and a password.
+//
+// It is not a SecretKeySelector, which this field used to be. That type names
+// exactly one key, and credentials are two — so its required `key` had to be
+// filled in and was then ignored, while the reader looked for "username" and
+// "password" regardless. A Secret that named them otherwise produced an error
+// about a key nobody had written.
+type CredentialsSecretRef struct {
+	// Name of the Secret, resolved in this resource's own namespace.
+	Name string `json:"name"`
+
+	// UsernameKey is the data key holding the account name.
+	// +optional
+	// +kubebuilder:default=username
+	UsernameKey string `json:"usernameKey,omitempty"`
+
+	// PasswordKey is the data key holding the password.
+	// +optional
+	// +kubebuilder:default=password
+	PasswordKey string `json:"passwordKey,omitempty"`
+
+	// Key is what this field was called while it was a SecretKeySelector, kept
+	// because dropping it is not a quiet change: an unknown field is refused
+	// outright, both by kubectl and by the server-side apply Flux uses
+	// (".spec.credentialsSecretRef.key: field not declared in schema"), so every
+	// manifest written against the old shape would stop applying at once.
+	//
+	// It names the password key, which is what it always looked like it did and
+	// never actually did. PasswordKey wins when both are set. Prefer that one;
+	// this exists to keep existing manifests applying, not to be written.
+	// +optional
+	Key string `json:"key,omitempty"`
+}
+
+// Keys returns the two data keys to read, filling in the defaults for an object
+// stored before they existed — a schema default reaches objects the API server
+// serves, not a struct some test built by hand.
+func (r *CredentialsSecretRef) Keys() (username, password string) {
+	username, password = r.UsernameKey, r.PasswordKey
+	if password == "" {
+		password = r.Key
+	}
+	if username == "" {
+		username = "username"
+	}
+	if password == "" {
+		password = "password"
+	}
+	return username, password
 }

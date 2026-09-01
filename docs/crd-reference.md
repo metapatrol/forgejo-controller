@@ -35,10 +35,26 @@ Singleton root configuration (name: `default`). Holds connection details for all
 |---|---|---|---|
 | `spec.url` | string (URI) | ✅ | Base URL of the Forgejo instance |
 | `spec.tokenSecretRef` | *SecretKeySelector | ❌ | K8s Secret with Forgejo admin API token |
-| `spec.credentialsSecretRef` | *SecretKeySelector | ❌ | K8s Secret with `username` + `password` keys (Basic Auth) |
+| `spec.credentialsSecretRef.name` | string | ❌ | K8s Secret holding the account for Basic Auth |
+| `spec.credentialsSecretRef.usernameKey` `.passwordKey` | string | ❌ | The data keys the two halves live under. Default to `username` and `password` |
+| `spec.credentialsSecretRef.key` | string | ❌ | Deprecated alias for `passwordKey`, kept so manifests written against the old shape keep applying |
 | `spec.insecure` | bool | ❌ | Skip TLS verification |
 
 > Forgejo auth: exactly one of `tokenSecretRef` or `credentialsSecretRef` must be set.
+
+`credentialsSecretRef` is not a `SecretKeySelector`, and that is deliberate: that
+type names exactly one key, credentials are two. It used to be one, which meant
+its required `key` had to be filled in and was then ignored — a Secret storing
+the halves under other names failed with an error about a key nobody had
+written. Leave the two key fields out and the defaults apply, which is what
+every existing manifest was already relying on.
+
+The old `key` still applies and now means the password key — which is what it
+always looked like it meant. It is kept because removing it is not a quiet
+change: an undeclared field is refused outright, by kubectl and by the
+server-side apply Flux uses (`.spec.credentialsSecretRef.key: field not declared
+in schema`), so every manifest carrying it would stop applying the moment the
+CRD updated. Write `passwordKey` in new manifests; it wins when both are set.
 
 ### Example
 
@@ -52,6 +68,8 @@ spec:
   insecure: true
   credentialsSecretRef:
     name: forgejo-admin-credentials
+    # usernameKey: username   # the defaults; name them only if the
+    # passwordKey: password   # Secret calls them something else
 ```
 
 ---

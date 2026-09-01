@@ -109,29 +109,36 @@ spec:
                 type: object
               credentialsSecretRef:
                 description: |-
-                  CredentialsSecretRef references a Kubernetes Secret containing username and password
-                  for basic authentication. The secret must have "username" and "password" keys.
+                  CredentialsSecretRef names the Secret holding the account this operator
+                  authenticates as, and the keys the two halves live under.
                 properties:
                   key:
-                    description: The key of the secret to select from.  Must be a
-                      valid secret key.
+                    description: |-
+                      Key is what this field was called while it was a SecretKeySelector, kept
+                      because dropping it is not a quiet change: an unknown field is refused
+                      outright, both by kubectl and by the server-side apply Flux uses
+                      (".spec.credentialsSecretRef.key: field not declared in schema"), so every
+                      manifest written against the old shape would stop applying at once.
+
+                      It names the password key, which is what it always looked like it did and
+                      never actually did. PasswordKey wins when both are set. Prefer that one;
+                      this exists to keep existing manifests applying, not to be written.
                     type: string
                   name:
-                    default: ""
-                    description: |-
-                      Name of the referent.
-                      This field is effectively required, but due to backwards compatibility is
-                      allowed to be empty. Instances of this type with an empty value here are
-                      almost certainly wrong.
-                      More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                    description: Name of the Secret, resolved in this resource's own
+                      namespace.
                     type: string
-                  optional:
-                    description: Specify whether the Secret or its key must be defined
-                    type: boolean
+                  passwordKey:
+                    default: password
+                    description: PasswordKey is the data key holding the password.
+                    type: string
+                  usernameKey:
+                    default: username
+                    description: UsernameKey is the data key holding the account name.
+                    type: string
                 required:
-                - key
+                - name
                 type: object
-                x-kubernetes-map-type: atomic
               default:
                 description: |-
                   Default marks this instance as the one resources bind to when they name

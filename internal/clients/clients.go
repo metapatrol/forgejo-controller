@@ -111,20 +111,25 @@ type credentials struct {
 	password string
 }
 
-// resolveCredentials reads username and password from a Kubernetes Secret.
-// The secret must contain "username" and "password" keys.
-func resolveCredentials(ctx context.Context, k8s client.Client, namespace string, ref corev1.SecretKeySelector) (credentials, error) {
+// resolveCredentials reads the username and password named by the reference.
+//
+// The key names come from the reference now. They used to be hardcoded while
+// the type carried a required key field that nothing read, so a Secret storing
+// the two halves under other names failed with an error naming a key the
+// manifest never mentioned.
+func resolveCredentials(ctx context.Context, k8s client.Client, namespace string, ref forgev1alpha1.CredentialsSecretRef) (credentials, error) {
 	var secret corev1.Secret
 	if err := k8s.Get(ctx, client.ObjectKey{Namespace: namespace, Name: ref.Name}, &secret); err != nil {
 		return credentials{}, fmt.Errorf("getting secret %s/%s: %w", namespace, ref.Name, err)
 	}
-	username, ok := secret.Data["username"]
+	usernameKey, passwordKey := ref.Keys()
+	username, ok := secret.Data[usernameKey]
 	if !ok {
-		return credentials{}, fmt.Errorf("key \"username\" not found in secret %s/%s", namespace, ref.Name)
+		return credentials{}, fmt.Errorf("key %q not found in secret %s/%s", usernameKey, namespace, ref.Name)
 	}
-	password, ok := secret.Data["password"]
+	password, ok := secret.Data[passwordKey]
 	if !ok {
-		return credentials{}, fmt.Errorf("key \"password\" not found in secret %s/%s", namespace, ref.Name)
+		return credentials{}, fmt.Errorf("key %q not found in secret %s/%s", passwordKey, namespace, ref.Name)
 	}
 	return credentials{username: string(username), password: string(password)}, nil
 }

@@ -174,17 +174,11 @@ func (r *ForgejoReconciler) findForgejosForSecret(ctx context.Context, obj clien
 // referencesSecret returns true if the Forgejo references the given secret name
 // in any of its secretRef fields.
 func referencesSecret(instance *forgev1alpha1.Forgejo, secretName string) bool {
-	var refs []corev1.SecretKeySelector
-	if instance.Spec.TokenSecretRef != nil {
-		refs = append(refs, *instance.Spec.TokenSecretRef)
+	if instance.Spec.TokenSecretRef != nil && instance.Spec.TokenSecretRef.Name == secretName {
+		return true
 	}
-	if instance.Spec.CredentialsSecretRef != nil {
-		refs = append(refs, *instance.Spec.CredentialsSecretRef)
-	}
-	for _, ref := range refs {
-		if ref.Name == secretName {
-			return true
-		}
+	if instance.Spec.CredentialsSecretRef != nil && instance.Spec.CredentialsSecretRef.Name == secretName {
+		return true
 	}
 	return false
 }
