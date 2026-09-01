@@ -1,3 +1,10 @@
+## [0.10.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.10.0...v0.10.1) (2026-09-01)
+
+
+### Bug Fixes
+
+* take ownership of the Secrets the operator adopts, not only the ones it makes ([bfc8584](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/bfc8584d033e181158c32cc63610104fba60454f))
+
 # [0.10.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.9.1...v0.10.0) (2026-09-01)
 
 
