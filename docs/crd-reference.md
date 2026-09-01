@@ -40,6 +40,8 @@ Singleton root configuration (name: `default`). Holds connection details for all
 | `spec.credentialsSecretRef.usernameKey` `.passwordKey` | string | ❌ | The data keys the two halves live under. Default to `username` and `password` |
 | `spec.credentialsSecretRef.key` | string | ❌ | Deprecated alias for `passwordKey`, kept so manifests written against the old shape keep applying |
 | `spec.insecure` | bool | ❌ | Skip TLS verification |
+| `spec.default` | bool | ❌ | Marks the instance resources bind to when they name none. At most one may set it |
+| `spec.allowedFrom.namespaceSelector` | *LabelSelector | ❌ | Which namespaces may bind to this instance. Absent means every namespace may |
 
 > Forgejo auth: exactly one of `tokenSecretRef` or `credentialsSecretRef` must be set.
 
@@ -71,6 +73,21 @@ change: an undeclared field is refused outright, by kubectl and by the
 server-side apply Flux uses (`.spec.credentialsSecretRef.key: field not declared
 in schema`), so every manifest carrying it would stop applying the moment the
 CRD updated. Write `passwordKey` in new manifests; it wins when both are set.
+
+`spec.allowedFrom` is the instance's side of the binding. Without it any
+namespace may bind; with it, only namespaces the selector matches, and a
+resource elsewhere goes to `Error` naming the instance that refused it rather
+than failing somewhere in the Forgejo API. Tightening it takes effect
+immediately — the instance's controller wakes everything bound to it, so a
+resource that may no longer bind says so without waiting to be touched.
+
+```yaml
+spec:
+  allowedFrom:
+    namespaceSelector:
+      matchLabels:
+        forge.metapatrol.com/attach: "true"
+```
 
 ### Example
 
@@ -366,13 +383,11 @@ spec:
   topics:
     - golang
     - platform
-  ci:
-    enabled: true
-  # Forgejo Actions unit. Required before a ActionSecret or
-  # ActionVariable can target this repository — Forgejo answers 404 on the
-  # repo's Actions endpoints while the unit is off.
-  actions:
-    enabled: true
+  # Forgejo Actions unit. Required before an ActionSecret or ActionVariable can
+  # target this repository — Forgejo answers 404 on the repo's Actions endpoints
+  # while the unit is off.
+  units:
+    actions: true
   collaborators:
     - userRef: alice
       permission: admin

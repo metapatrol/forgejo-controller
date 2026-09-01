@@ -14,7 +14,7 @@ reconcile them into reality.
 
 ```mermaid
 graph TD
-    Forgejo["🔧 Forgejo CR\n(root config)"]
+    FJ["Forgejo CR\n(instance + binding)"]
 
     subgraph Identity
         PU["User"]
@@ -29,40 +29,47 @@ graph TD
         FAS["ActionSecret"]
         FAV["ActionVariable"]
         FOA["OAuthApplication"]
+        FBP["BranchProtection"]
     end
 
     subgraph "External Systems"
         Forgejo["Forgejo"]
     end
 
-    Forgejo --> PU
-    Forgejo --> FO
+    FJ -.->|"binds"| PU
+    FJ -.->|"binds"| FO
 
     PU -->|"user + SSH key + PAT"| Forgejo
     TM -->|"team membership"| FT
     FO -->|"org"| Forgejo
     FT -->|"team + members"| Forgejo
-    FR -->|"repo + Actions unit"| Forgejo
+    FR -->|"repo, units, mirrors, keys"| Forgejo
+    FBP -->|"branch rule"| Forgejo
     FW -->|"webhook"| Forgejo
     FAS -->|"Actions secrets"| Forgejo
     FAV -->|"Actions variables"| Forgejo
     FOA -->|"OAuth2 app + client secret"| Forgejo
 ```
 
-## CRDs (10)
+## CRDs (11)
 
-| CRD | Scope | Description |
-|---|---|---|
-| **Forgejo** | Cluster | Singleton root config — Forgejo connection details |
-| **User** | Cluster | User identity (Forgejo account, SSH keys, optional auto-provisioned Forgejo PAT) |
-| **Membership** | Cluster | Authoritative association: adds a User to a named Forgejo team (which grants org membership) |
-| **Organization** | Cluster | Forgejo organization |
-| **Team** | Cluster | Team declaration in a Forgejo organization (permission, units, repo access). Membership is owned by Membership CRs. |
-| **Repository** | Cluster | Forgejo repository (org or personal, with the Forgejo Actions unit and collaborators) |
-| **Webhook** | Cluster | Forgejo webhook on a repository or organization |
-| **ActionSecret** | Cluster | Forgejo Actions secrets (`${{ secrets.NAME }}`) at user, organization or repository scope |
-| **ActionVariable** | Cluster | Forgejo Actions variables (`${{ vars.NAME }}`) — the non-secret, readable counterpart |
-| **OAuthApplication** | Cluster | Forgejo OAuth2 application (Forgejo as an OIDC provider); publishes client ID, client secret and the OIDC endpoints as a K8s Secret |
+Every kind is **namespaced**. A resource names the instance it belongs to with
+`spec.forgejoRef`, or leaves it out and binds to the `Forgejo` marked
+`spec.default` — see [Binding](./docs/architecture.md#binding-and-claims).
+
+| CRD | Description |
+|---|---|
+| **Forgejo** | An instance this operator talks to. Several may coexist; `spec.default` picks the one resources bind to when they name none, and `spec.allowedFrom` limits which namespaces may |
+| **User** | User identity (Forgejo account, SSH keys, account policy, optional operator-managed Forgejo PAT) |
+| **Membership** | Authoritative association: adds a User to a named Forgejo team (which grants org membership) |
+| **Organization** | Forgejo organization, including the description, website, location and email it would otherwise only keep |
+| **Team** | Team declaration in a Forgejo organization (permission, units, repo access). Membership is owned by Membership CRs |
+| **Repository** | Forgejo repository — units, merge behaviour, collaborators, teams, push mirrors, deploy keys, and the archived flag |
+| **BranchProtection** | The rule about what may reach a branch: who pushes, who merges, whose approval counts |
+| **Webhook** | Forgejo webhook on a repository or organization, in any of Forgejo's hook flavours |
+| **ActionSecret** | Forgejo Actions secrets (`${{ secrets.NAME }}`) at user, organization or repository scope |
+| **ActionVariable** | Forgejo Actions variables (`${{ vars.NAME }}`) — the non-secret, readable counterpart |
+| **OAuthApplication** | Forgejo OAuth2 application (Forgejo as an OIDC provider); publishes client ID, client secret and the OIDC endpoints as a K8s Secret |
 
 → Full field reference: **[CRD Reference](./docs/crd-reference.md)**
 
@@ -78,6 +85,11 @@ helm install forge-operator oci://zot.metapatrol.local/charts/platform/forge-ope
 # repository.
 ```
 
+Everything below lives in namespaces on purpose. `credentialsSecretRef` and
+every other input reference resolves in the referring object's **own** namespace
+— there is no `namespace` field on one — so the `Forgejo` object and the Secret
+it reads sit together, and what a team owns sits with the team.
+
 ### 2. Create the Forgejo admin credentials
 
 ```yaml
@@ -85,7 +97,7 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: forgejo-admin-credentials
-  namespace: forge-system
+  namespace: forgejo          # beside the instance, not beside the operator
 stringData:
   username: admin
   password: <your-forgejo-admin-password>
@@ -98,9 +110,12 @@ apiVersion: forge.metapatrol.com/v1alpha1
 kind: Forgejo
 metadata:
   name: default
+  namespace: forgejo          # the Secret above is read from here
 spec:
   url: https://forgejo.example.com
   insecure: true
+  # Marks this the instance resources bind to when they name none.
+  default: true
   credentialsSecretRef:
     name: forgejo-admin-credentials
 ```
@@ -167,11 +182,14 @@ spec:
   description: My service
   autoInit: false
   defaultBranch: main
-  ci:
-    enabled: true
+  # Units are opt-in per unit: omit one and it is left as it is, set it to
+  # false and it is actively switched off.
+  units:
+    actions: true
 ```
 
-After reconcile the operator creates these Secrets in the operator namespace:
+After reconcile the operator creates these Secrets **in the User's own
+namespace**, owned by the User so they go when it does:
 
 | Secret | Source | Content |
 |---|---|---|
@@ -222,6 +240,26 @@ credentials of its own and is bound by the caller's RBAC.
 
 → **[kubectl plugin reference](./docs/kubectl-plugin.md)**
 
+## Observability
+
+The manager serves Prometheus metrics on `manager.metricsBindAddress` (`:8080`).
+The chart always creates a Service for it and renders a `ServiceMonitor` when
+`serviceMonitor.enabled` is set — off by default, because it needs the Prometheus
+operator's CRDs and the apply fails outright without them.
+
+| Metric | What it answers |
+|---|---|
+| `forge_operator_resources{kind,phase}` | How many managed objects work. `phase="Error"` reports zero rather than disappearing when a kind recovers, so it can be alerted on |
+| `forge_operator_managed_objects{kind}` | How many there are |
+| `forge_operator_forgejo_requests_total{host,method,operation,code}` | Every call to a Forgejo API. `operation` is the path with owner, repository and name folded into `*`, so the series stay bounded |
+| `forge_operator_forgejo_request_duration_seconds` | How long Forgejo takes to answer |
+| `forge_operator_auth_errors_total{reason}` | 401s and 403s, counted where they happen |
+| `forge_operator_build_info` | Version, commit, build time, Go version |
+
+controller-runtime's own `controller_runtime_*` and `workqueue_*` families come
+with it. A Grafana dashboard built on all of them ships as a second chart,
+`charts/forge-operator-grafana-dashboard`.
+
 ## Service Account Token Provisioning
 
 For service accounts (`spec.serviceAccount: true`) the operator provisions a
@@ -245,8 +283,9 @@ For existing users created without `spec.credentials.secretRef`, migration is a 
 make generate               # deepcopy + API types
 make generate-crds          # CRD manifests → charts/forge-operator/crds/
 make build                  # compile all binaries
-make build-kubectl-forge # the kubectl plugin → bin/kubectl-forge
+make build-kubectl-forge    # the kubectl plugin → bin/kubectl-forge
 make test                   # run all tests
+make cluster-test           # system tests against a live cluster (needs KUBECONFIG)
 make lint                   # golangci-lint
 make helm-docs              # regenerate chart READMEs
 ```

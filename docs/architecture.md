@@ -57,20 +57,47 @@ graph TB
 
 ## Controllers
 
-The operator runs one reconciler per CRD kind. All reconcilers share a single
-`clients.Store` that is initialised (and refreshed) by the `ForgejoReconciler`.
+The operator runs one reconciler per CRD kind. They share a `clients.Store`,
+which holds **one client per `Forgejo` resource**, keyed by its namespace and
+name — not a singleton: a cluster may run several instances, and a resource says
+which one it belongs to. The `ForgejoReconciler` fills and refreshes the store.
 
 | Controller | CRD | External System | Key Operation |
 |---|---|---|---|
 | `ForgejoReconciler` | `Forgejo` | — | Initialises `clients.Store` with the Forgejo client |
 | `UserReconciler` | `User` | Forgejo | `EnsureUser`, `EnsureSSHKey`, **operator-managed Forgejo PAT** (opt-in via `spec.forgejoToken`) |
-| `MembershipReconciler` | `Membership` | Forgejo | `EnsureMembershipship` (authoritative grant of org+team membership) |
+| `MembershipReconciler` | `Membership` | Forgejo | `EnsureTeamMembership` (authoritative grant of org+team membership) |
 | `OrganizationReconciler` | `Organization` | Forgejo | `EnsureOrg` |
 | `TeamReconciler` | `Team` | Forgejo | `EnsureTeam` (team declaration only — no member sync) |
-| `RepositoryReconciler` | `Repository` | Forgejo | `EnsureRepo`, Actions unit, collaborators |
+| `RepositoryReconciler` | `Repository` | Forgejo | `EnsureRepo`, units, merge behaviour, collaborators, teams, push mirrors, deploy keys. Each sub-resource runs regardless of how the ones before it fared, and the failures are reported together |
+| `BranchProtectionReconciler` | `BranchProtection` | Forgejo | `EnsureBranchProtection` — the rule about what may reach a branch |
+| `WebhookReconciler` | `Webhook` | Forgejo | `EnsureRepoWebhook`/`EnsureOrgWebhook`. The hook goes with its CR: there is no deletion policy, because a delivery target whose declaration is gone is not worth keeping |
+| `ActionSecretReconciler` | `ActionSecret` | Forgejo | Writes secrets per scope, comparing a hash per entry because Forgejo never reads one back |
+| `ActionVariableReconciler` | `ActionVariable` | Forgejo | The same for the readable counterpart |
 | `OAuthApplicationReconciler` | `OAuthApplication` | Forgejo | `FindOAuthApp`/`CreateOAuthApp`/`UpdateOAuthApp` — drift-gated, because every update regenerates the client secret |
 
 ---
+
+## Binding and Claims
+
+Two mechanisms decide which Forgejo a resource acts on, and which resource owns
+a Forgejo object. Every kind goes through both.
+
+**Binding** answers *which instance*. A resource names one with
+`spec.forgejoRef`, or names none and binds to the `Forgejo` marked
+`spec.default` — but only while exactly one is; with two, neither serves and
+both are marked in conflict. The answer is recorded in `status.forgejoRef` and
+never decided twice: a default that changes later must not silently move a bound
+resource somewhere else. The instance's own side of it is
+`spec.allowedFrom.namespaceSelector`, which limits the namespaces that may bind
+at all.
+
+**Claims** answer *which resource owns the Forgejo object*. Two manifests naming
+the same organization on the same instance are a conflict, not a race: the older
+resource keeps it and the younger goes to `Error` naming the owner. The loser
+also has its finalizer removed, and that ordering is the whole safety of it — a
+resource that does not own the object must not carry a finalizer, or deleting
+the duplicate manifest would run its deletion path against the real thing.
 
 ## Client Initialisation Flow
 
@@ -139,7 +166,7 @@ The operator ships three validating admission webhooks:
 | Webhook | Resource | Validates |
 |---|---|---|
 | `ForgejoValidator` | `Forgejo` | `spec.url`, `spec.tokenSecretRef.name` |
-| `RepositoryValidator` | `Repository` | `spec.organization`, `metadata.name` |
-| `MembershipValidator` | `Membership` | `spec.userRef`, `spec.organization` |
+| `RepositoryValidator` | `Repository` | `spec.ownerRef.name`, `metadata.name` |
+| `MembershipValidator` | `Membership` | `spec.userRef`, `spec.organizationRef` |
 
 See [docs/sequences/webhooks.md](./sequences/webhooks.md) for validation flow diagrams.

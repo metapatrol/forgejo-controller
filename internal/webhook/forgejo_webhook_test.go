@@ -40,7 +40,7 @@ func TestForgejoValidator_ValidateCreate_MissingURL(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for missing forgejo url, got nil")
 	}
-	if err.Error() != "spec.forgejo.url must not be empty" {
+	if err.Error() != "spec.url must not be empty" {
 		t.Fatalf("unexpected error message: %v", err)
 	}
 }
@@ -53,7 +53,7 @@ func TestForgejoValidator_ValidateCreate_MissingAuth(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for missing auth, got nil")
 	}
-	if err.Error() != "spec.forgejo: either tokenSecretRef or credentialsSecretRef must be set" {
+	if err.Error() != "either spec.tokenSecretRef or spec.credentialsSecretRef must be set" {
 		t.Fatalf("unexpected error message: %v", err)
 	}
 }

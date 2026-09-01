@@ -49,7 +49,7 @@ func TestMembershipValidator_ValidateCreate_MissingOrganization(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for missing organization, got nil")
 	}
-	if err.Error() != "spec.organization must not be empty" {
+	if err.Error() != "spec.organizationRef must not be empty" {
 		t.Fatalf("unexpected error message: %v", err)
 	}
 }

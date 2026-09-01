@@ -50,7 +50,7 @@ func (v *MembershipValidator) validate(m *forgev1alpha1.Membership) error {
 		return fmt.Errorf("spec.userRef must not be empty")
 	}
 	if m.Spec.OrganizationRef == "" {
-		return fmt.Errorf("spec.organization must not be empty")
+		return fmt.Errorf("spec.organizationRef must not be empty")
 	}
 	return nil
 }
