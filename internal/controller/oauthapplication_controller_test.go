@@ -758,3 +758,43 @@ func TestOAuthApplication_UsesTheDefaultInstanceWhenNoRefIsGiven(t *testing.T) {
 	assert.Equal(t, "https://forgejo.example.com", string(secret.Data["issuer"]),
 		"the endpoints come off the instance the binding resolved to")
 }
+
+// The six OIDC values are followed by a browser, so they come from the
+// browser-facing address — which is not the address the operator's own API
+// traffic takes when the instance is reached in-cluster.
+func TestOAuthApplication_EndpointsComeFromThePublicURL(t *testing.T) {
+	instance := &forgev1alpha1.Forgejo{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "default"},
+		Spec: forgev1alpha1.ForgejoSpec{
+			URL:       "http://forgejo-http.forgejo.svc.cluster.local:3000",
+			PublicURL: "https://forgejo.example.com/",
+		},
+	}
+	app := oauthAppCR("grafana", "https://grafana.example.com/login/generic_oauth")
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, instance)
+
+	reconcileOAuthApp(t, r, "grafana")
+
+	secret := getOAuthSecret(t, r, "grafana-oauth")
+	assert.Equal(t, "https://forgejo.example.com", string(secret.Data["issuer"]),
+		"the trailing slash is trimmed, and the Service address is nowhere in it")
+	assert.Equal(t, "https://forgejo.example.com/login/oauth/authorize", string(secret.Data["authorizationURL"]))
+	assert.Equal(t, "https://forgejo.example.com/.well-known/openid-configuration", string(secret.Data["discoveryURL"]))
+	for _, key := range []string{"issuer", "authorizationURL", "tokenURL", "userinfoURL", "jwksURL", "discoveryURL"} {
+		assert.NotContains(t, string(secret.Data[key]), "svc.cluster.local", "key %s", key)
+	}
+}
+
+// Unset means the two addresses are the same, which is the ordinary case and
+// what every existing manifest relies on.
+func TestOAuthApplication_EndpointsFallBackToTheAPIURL(t *testing.T) {
+	app := oauthAppCR("grafana", "https://grafana.example.com/login/generic_oauth")
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestForgejo())
+
+	reconcileOAuthApp(t, r, "grafana")
+
+	secret := getOAuthSecret(t, r, "grafana-oauth")
+	assert.Equal(t, "https://forgejo.example.com", string(secret.Data["issuer"]))
+}

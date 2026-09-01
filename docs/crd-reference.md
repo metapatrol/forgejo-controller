@@ -34,6 +34,7 @@ Singleton root configuration (name: `default`). Holds connection details for all
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `spec.url` | string (URI) | ✅ | Base URL of the Forgejo instance |
+| `spec.publicURL` | string (URI) | ❌ | The address a **browser** reaches the instance at, when that is not `spec.url`. Governs only the OIDC endpoints an `OAuthApplication` writes |
 | `spec.tokenSecretRef` | *SecretKeySelector | ❌ | K8s Secret with Forgejo admin API token |
 | `spec.credentialsSecretRef.name` | string | ❌ | K8s Secret holding the account for Basic Auth |
 | `spec.credentialsSecretRef.usernameKey` `.passwordKey` | string | ❌ | The data keys the two halves live under. Default to `username` and `password` |
@@ -41,6 +42,21 @@ Singleton root configuration (name: `default`). Holds connection details for all
 | `spec.insecure` | bool | ❌ | Skip TLS verification |
 
 > Forgejo auth: exactly one of `tokenSecretRef` or `credentialsSecretRef` must be set.
+
+`spec.url` is the address this operator's own API traffic takes, and in-cluster
+that is best served by the Service: no ingress hairpin, no gateway route
+timeout, no private CA to trust in the operator's namespace. The six OIDC values
+an `OAuthApplication` writes into its Secret — `issuer`, `authorizationURL`,
+`tokenURL`, `userinfoURL`, `jwksURL`, `discoveryURL` — are followed by a user
+agent instead, so they need an address a browser can resolve, and an `issuer`
+that matches what the token carries. `spec.publicURL` is where the two part
+company; leave it out and they are the same address, which is the ordinary case.
+
+```yaml
+spec:
+  url: http://forgejo-http.forgejo.svc.cluster.local:3000   # the operator talks here
+  publicURL: https://forgejo.example.com                    # the browser goes here
+```
 
 `credentialsSecretRef` is not a `SecretKeySelector`, and that is deliberate: that
 type names exactly one key, credentials are two. It used to be one, which meant

@@ -668,7 +668,12 @@ func (r *OAuthApplicationReconciler) resolveOIDCEndpoints(ctx context.Context, k
 	if err := r.Get(ctx, key, &instance); err != nil {
 		return oidcEndpoints{}, fmt.Errorf("reading Forgejo %s: %w", key, err)
 	}
-	base := strings.TrimRight(instance.Spec.URL, "/")
+	// The browser-facing address, which is spec.url unless the instance says
+	// otherwise. These six values are followed by a user agent, not by this
+	// operator: a Forgejo whose spec.url names an in-cluster Service — the right
+	// address for API traffic — would otherwise write endpoints no browser can
+	// resolve, and an issuer no token validates against.
+	base := strings.TrimRight(instance.BrowserURL(), "/")
 	if base == "" {
 		return oidcEndpoints{}, fmt.Errorf("spec.url on Forgejo %s is empty", key)
 	}

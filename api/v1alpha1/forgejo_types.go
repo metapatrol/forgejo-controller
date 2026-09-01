@@ -12,6 +12,21 @@ type ForgejoSpec struct {
 	// +kubebuilder:validation:Format=uri
 	URL string `json:"url"`
 
+	// PublicURL is the address a browser reaches this instance at, when that is
+	// not spec.url.
+	//
+	// It governs one thing: the OIDC endpoints an OAuthApplication writes into
+	// its Secret — issuer, authorization, token, userinfo, jwks and discovery.
+	// A user agent follows those, so they have to be resolvable outside the
+	// cluster, while spec.url is the address the operator's own API traffic
+	// takes and is better off staying internal: no ingress hairpin, no gateway
+	// route timeout, no private CA to trust in the operator's namespace.
+	//
+	// Unset means the two are the same address, which is the ordinary case.
+	// +optional
+	// +kubebuilder:validation:Format=uri
+	PublicURL string `json:"publicURL,omitempty"`
+
 	// TokenSecretRef references a Kubernetes Secret containing the admin API token.
 	// +optional
 	TokenSecretRef *corev1.SecretKeySelector `json:"tokenSecretRef,omitempty"`
@@ -162,4 +177,13 @@ func (r *CredentialsSecretRef) Keys() (username, password string) {
 		password = "password"
 	}
 	return username, password
+}
+
+// BrowserURL is the address to hand to a user agent: spec.publicURL when it is
+// set, spec.url otherwise.
+func (f *Forgejo) BrowserURL() string {
+	if f.Spec.PublicURL != "" {
+		return f.Spec.PublicURL
+	}
+	return f.Spec.URL
 }
