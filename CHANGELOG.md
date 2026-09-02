@@ -1,3 +1,10 @@
+## [0.11.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.11.1...v0.11.2) (2026-09-02)
+
+
+### Bug Fixes
+
+* **ci:** make the develop sync actually fetch the ref it checks ([7e6e118](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/7e6e118bd128eb31cc7fb5565a07d6a9adf7dde6))
+
 ## [0.11.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.11.0...v0.11.1) (2026-09-02)
 
 
