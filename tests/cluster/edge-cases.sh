@@ -67,6 +67,8 @@ require "a Forgejo in $B"                         $K get forgejo default -n "$B"
 if [ "$preflight_failed" = 1 ]; then
   echo
   echo "Set FORGEJO_A / FORGEJO_B if the instances live elsewhere."
+  echo "A cluster with the instances but no Forgejo objects — which is how a fresh"
+  echo "one arrives — is one step away:  make cluster-fixtures"
   exit 2
 fi
 for ns in "$A" "$B"; do
