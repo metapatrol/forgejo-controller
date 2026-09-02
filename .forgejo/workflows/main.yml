@@ -251,6 +251,21 @@ jobs:
       # ancestor and the release commit has to reach it through the normal
       # route; forcing it here would rewrite work nobody asked to be rewritten.
       # Housekeeping either way, so a failure to sync does not fail the release.
+      # semantic-release commits the changelog and the chart versions onto main
+      # and nowhere else. Work is bundled on develop, so without this every
+      # release leaves develop behind and the next release pull request opens
+      # with a conflict in CHANGELOG.md and the two Chart.yaml files.
+      #
+      # Three cases, and the third is the one that showed up in practice: a
+      # Renovate config migration lands on main directly, because Renovate reads
+      # its config from the default branch, while develop already carries work.
+      # A fast-forward is then impossible in either direction, and the first
+      # version of this step simply gave up and left them apart — which is how a
+      # rebase-by-hand and a commit lost to git's fork-point heuristic followed.
+      #
+      # Merging is the only move that keeps both sides and rewrites neither. It
+      # also restores the fast-forward for the next release, because main
+      # becomes an ancestor of develop again.
       - name: Carry the release commit back to develop
         continue-on-error: true
         env:
@@ -261,27 +276,41 @@ jobs:
         run: |
           export GIT_ASKPASS=/tmp/git-askpass.sh
 
-          # Existence is asked of the remote, not of a local ref. The first
-          # attempt at this checked `origin/develop` after `git fetch origin
-          # main develop` and concluded there was no develop branch — there was
-          # one; it simply had no remote-tracking ref, for the reason below.
+          # Existence is asked of the remote. Checking a local origin/develop
+          # here once reported "no develop branch" about a branch that existed.
           if [ -z "$(git ls-remote --heads origin develop)" ]; then
             echo "no develop branch on the remote; nothing to carry"
             exit 0
           fi
 
-          # Explicit refspecs. actions/checkout leaves remote.origin.fetch
+          # Explicit refspecs: actions/checkout leaves remote.origin.fetch
           # single-branch, so `git fetch origin develop` fills FETCH_HEAD and
-          # creates no refs/remotes/origin/develop — which is what made the
-          # first version of this step a silent no-op reporting success.
+          # creates no refs/remotes/origin/develop.
           git fetch origin \
             "+refs/heads/main:refs/remotes/origin/main" \
             "+refs/heads/develop:refs/remotes/origin/develop"
 
+          if git merge-base --is-ancestor origin/main origin/develop; then
+            echo "develop already contains main; nothing to carry"
+            exit 0
+          fi
+
           if git merge-base --is-ancestor origin/develop origin/main; then
             git push origin origin/main:refs/heads/develop
             echo "develop fast-forwarded to $(git rev-parse --short origin/main)"
+            exit 0
+          fi
+
+          echo "develop has commits main does not; merging instead."
+          git checkout -q -B carry-to-develop origin/develop
+          # An explicit message: the default names the throwaway branch this
+          # step works on, and that name would sit in the history for good.
+          if git merge --no-ff -m "chore: carry main into develop after the release" origin/main; then
+            git push origin HEAD:refs/heads/develop
+            echo "develop merged with main at $(git rev-parse --short origin/main)"
           else
-            echo "develop has commits main does not; leaving it alone."
-            echo "Merge the release commit through a pull request instead."
+            git merge --abort
+            echo "the merge conflicts, so nothing was pushed."
+            echo "Open a pull request from main into develop and resolve it there."
+            exit 1
           fi
