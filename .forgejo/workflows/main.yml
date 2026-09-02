@@ -260,11 +260,24 @@ jobs:
           GIT_COMMITTER_EMAIL: automation@forge.metapatrol.com
         run: |
           export GIT_ASKPASS=/tmp/git-askpass.sh
-          git fetch origin main develop
-          if ! git rev-parse --verify origin/develop >/dev/null 2>&1; then
-            echo "no develop branch; nothing to carry"
+
+          # Existence is asked of the remote, not of a local ref. The first
+          # attempt at this checked `origin/develop` after `git fetch origin
+          # main develop` and concluded there was no develop branch — there was
+          # one; it simply had no remote-tracking ref, for the reason below.
+          if [ -z "$(git ls-remote --heads origin develop)" ]; then
+            echo "no develop branch on the remote; nothing to carry"
             exit 0
           fi
+
+          # Explicit refspecs. actions/checkout leaves remote.origin.fetch
+          # single-branch, so `git fetch origin develop` fills FETCH_HEAD and
+          # creates no refs/remotes/origin/develop — which is what made the
+          # first version of this step a silent no-op reporting success.
+          git fetch origin \
+            "+refs/heads/main:refs/remotes/origin/main" \
+            "+refs/heads/develop:refs/remotes/origin/develop"
+
           if git merge-base --is-ancestor origin/develop origin/main; then
             git push origin origin/main:refs/heads/develop
             echo "develop fast-forwarded to $(git rev-parse --short origin/main)"
