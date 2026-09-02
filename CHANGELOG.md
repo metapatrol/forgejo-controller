@@ -1,3 +1,14 @@
+## [0.11.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.11.0...v0.11.1) (2026-09-02)
+
+
+### Bug Fixes
+
+* **dashboard:** keep a series identity across operator restarts ([a9c0429](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/a9c042963f2abd67d9d30cf1aafe4b2d87eb700e))
+* **deps:** update go dependencies ([1ccae98](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/1ccae98c9c9644dc7ab7bc8d3198c5290faf037c))
+* **deps:** update k8s.io/utils digest to cf1189d ([32e4738](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/32e47384cc314a32d352fe659b5989298d61e40b))
+* **deps:** update module golang.org/x/crypto to v0.56.0 ([e3f460b](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/e3f460bd18818dbdfe20176bcfe9aac6b3a1a658))
+* follow controller-runtime's webhook builder to its generic form ([6425d69](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/6425d6928960a6fb26dbf1dbf6222e2579feb819)), closes [#10](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/issues/10)
+
 # [0.11.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.10.1...v0.11.0) (2026-09-01)
 
 
