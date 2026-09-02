@@ -19,7 +19,7 @@ on:
 
 env:
   GIT_SSL_NO_VERIFY: "true"
-  GO_VERSION: "1.25"
+  GO_VERSION: "1.26"
   # From the runner, not hardcoded: the same three workflows are meant to be
   # copied to the other repositories in this org, and a hardcoded name is one
   # more thing to remember to change.

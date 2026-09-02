@@ -2,7 +2,7 @@
 #
 # Jobs run on the runner's default image rather than overriding `container:`,
 # and install what they need. That is the conventional shape and the one every
-# example assumes — the alternative, pinning a tool image like golang:1.25, is
+# example assumes — the alternative, pinning a tool image like golang:1.26, is
 # faster but breaks every JavaScript action, because those images ship no node
 # and `actions/checkout` needs one.
 #
@@ -37,7 +37,7 @@ on:
 env:
   # The instance uses a private CA the runner may not carry.
   GIT_SSL_NO_VERIFY: "true"
-  GO_VERSION: "1.25"
+  GO_VERSION: "1.26"
 
 jobs:
   secret-scan:

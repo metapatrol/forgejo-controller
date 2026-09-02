@@ -40,7 +40,7 @@ env:
   # same name. Requests then go out as the bot: writing to this repository
   # still works, so a release looks fine, while the package upload and the
   # cross-repository docs dispatch quietly do not.
-  GO_VERSION: "1.25"
+  GO_VERSION: "1.26"
   # From the runner, not hardcoded — see main.yml.
   FORGEJO_BASE_URL: ${{ github.server_url }}
   FORGEJO_REPO: ${{ github.repository }}
