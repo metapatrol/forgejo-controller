@@ -29,9 +29,20 @@
 # instance's runners are labelled differently.
 name: ci
 
+# A ref is built once. `push` on every branch plus `pull_request` meant every job
+# ran twice for the same commit, and three times when a pull request was merged
+# fast-forward — the merge carries the same sha, so `push` fired again on
+# `develop` for work that had already passed. Measured across the run history:
+# 89 (commit, job) pairs had run more than once.
+#
+# Branch work is therefore built through its pull request, which is how it gets
+# reviewed anyway. `develop` keeps a push trigger because it also receives direct
+# pushes — the post-release sync in main.yml is one — and those reach no pull
+# request. A branch pushed without opening a pull request gets no run until it
+# has one; that is the trade, and it is the shape this repository works in.
 on:
   push:
-    branches-ignore: [main]
+    branches: [develop]
   pull_request:
 
 env:

@@ -235,3 +235,35 @@ jobs:
           chmod +x /tmp/git-askpass.sh
           export GIT_ASKPASS=/tmp/git-askpass.sh
           npx semantic-release
+
+      # semantic-release commits the changelog and the chart versions onto main
+      # and nowhere else. Work is bundled on develop, so without this every
+      # release leaves develop one commit behind and the next release pull
+      # request opens with a conflict in CHANGELOG.md and the two Chart.yaml
+      # files — in exactly the lines a human has no business resolving.
+      #
+      # Only ever a fast-forward. If develop has moved on, main is not its
+      # ancestor and the release commit has to reach it through the normal
+      # route; forcing it here would rewrite work nobody asked to be rewritten.
+      # Housekeeping either way, so a failure to sync does not fail the release.
+      - name: Carry the release commit back to develop
+        continue-on-error: true
+        env:
+          GIT_AUTHOR_NAME: automation
+          GIT_AUTHOR_EMAIL: automation@forge.metapatrol.com
+          GIT_COMMITTER_NAME: automation
+          GIT_COMMITTER_EMAIL: automation@forge.metapatrol.com
+        run: |
+          export GIT_ASKPASS=/tmp/git-askpass.sh
+          git fetch origin main develop
+          if ! git rev-parse --verify origin/develop >/dev/null 2>&1; then
+            echo "no develop branch; nothing to carry"
+            exit 0
+          fi
+          if git merge-base --is-ancestor origin/develop origin/main; then
+            git push origin origin/main:refs/heads/develop
+            echo "develop fast-forwarded to $(git rev-parse --short origin/main)"
+          else
+            echo "develop has commits main does not; leaving it alone."
+            echo "Merge the release commit through a pull request instead."
+          fi
