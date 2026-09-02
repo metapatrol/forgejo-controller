@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
@@ -16,32 +16,23 @@ type UserValidator struct{}
 
 // SetupWebhookWithManager registers the webhook with the controller manager.
 func (v *UserValidator) SetupWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr).
-		For(&forgev1alpha1.User{}).
+	return builder.WebhookManagedBy(mgr, &forgev1alpha1.User{}).
 		WithValidator(v).
 		Complete()
 }
 
 // ValidateCreate validates a newly created User.
-func (v *UserValidator) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	u, ok := obj.(*forgev1alpha1.User)
-	if !ok {
-		return nil, fmt.Errorf("expected a User object, got %T", obj)
-	}
+func (v *UserValidator) ValidateCreate(_ context.Context, u *forgev1alpha1.User) (admission.Warnings, error) {
 	return nil, v.validate(u)
 }
 
 // ValidateUpdate validates an updated User.
-func (v *UserValidator) ValidateUpdate(_ context.Context, _ runtime.Object, newObj runtime.Object) (admission.Warnings, error) {
-	u, ok := newObj.(*forgev1alpha1.User)
-	if !ok {
-		return nil, fmt.Errorf("expected a User object, got %T", newObj)
-	}
+func (v *UserValidator) ValidateUpdate(_ context.Context, _, u *forgev1alpha1.User) (admission.Warnings, error) {
 	return nil, v.validate(u)
 }
 
 // ValidateDelete allows all deletions.
-func (v *UserValidator) ValidateDelete(_ context.Context, _ runtime.Object) (admission.Warnings, error) {
+func (v *UserValidator) ValidateDelete(_ context.Context, _ *forgev1alpha1.User) (admission.Warnings, error) {
 	return nil, nil
 }
 

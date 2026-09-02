@@ -13,6 +13,13 @@ var (
 	GroupVersion = schema.GroupVersion{Group: "forge.metapatrol.com", Version: "v1alpha1"}
 
 	// SchemeBuilder is used to add functions to this group's scheme.
+	//
+	// Deprecated upstream in favour of building the scheme with apimachinery
+	// alone, so that an api package stays cheap to import. Moving to it means
+	// changing the init() in all eleven types files from SchemeBuilder.Register
+	// to a runtime.SchemeBuilder append — worth doing, and not as a side effect
+	// of a dependency bump.
+	//nolint:staticcheck // SA1019: migration tracked separately
 	SchemeBuilder = &scheme.Builder{GroupVersion: GroupVersion}
 
 	// AddToScheme adds the types in this group-version to the given scheme.
