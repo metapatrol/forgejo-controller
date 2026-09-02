@@ -4,7 +4,9 @@
     "config:recommended",
     ":prImmediately"
   ],
-  "baseBranches": ["develop"],
+  "baseBranchPatterns": [
+    "develop"
+  ],
   "labels": ["dependencies"],
   "github-actions": {
     "enabled": false
