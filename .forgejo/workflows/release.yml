@@ -41,6 +41,8 @@ env:
   # still works, so a release looks fine, while the package upload and the
   # cross-repository docs dispatch quietly do not.
   GO_VERSION: "1.26"
+  # setup-go's cache stays off: GOPROXY points at the in-cluster ci-cache, so
+  # the per-job archive only duplicates it. See ci.yml for the whole reason.
   # From the runner, not hardcoded — see main.yml.
   FORGEJO_BASE_URL: ${{ github.server_url }}
   FORGEJO_REPO: ${{ github.repository }}
@@ -70,6 +72,7 @@ jobs:
       - uses: https://data.forgejo.org/actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
+          cache: false
       - run: go test ./...
 
   image-forge-operator:
@@ -87,6 +90,7 @@ jobs:
       - uses: https://data.forgejo.org/actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
+          cache: false
       - name: Check the secrets this job needs
         run: |
           missing=""
@@ -180,6 +184,7 @@ jobs:
       - uses: https://data.forgejo.org/actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
+          cache: false
       # Everything in one step: the phases are already separate jobs, and a
       # step that ends means the next one has nothing to build on.
       - name: Build, upload and attach
@@ -258,6 +263,7 @@ jobs:
       - uses: https://data.forgejo.org/actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
+          cache: false
       - name: Package, push and attach both charts
         run: |
           set -eux
