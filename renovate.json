@@ -7,6 +7,7 @@
   "baseBranchPatterns": [
     "develop"
   ],
+  "automergeStrategy": "fast-forward",
   "labels": ["dependencies"],
   "github-actions": {
     "enabled": false
