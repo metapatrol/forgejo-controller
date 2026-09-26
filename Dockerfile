@@ -1,8 +1,9 @@
-# The toolchain comes from the internal registry's mirror (see .forgejo/README.md);
-# a build outside the network passes the public one:
+# Public base images, so that `docker build .` works anywhere. A build that
+# should pull through a registry mirror passes its own:
 #
-#   --build-arg GO_IMAGE=docker.io/library/golang:1.26-alpine
-ARG GO_IMAGE=zot.metapatrol.local/library/golang:1.26-alpine
+#   --build-arg GO_IMAGE=registry.example.com/library/golang:1.26-alpine
+ARG GO_IMAGE=docker.io/library/golang:1.26-alpine
+ARG RUNTIME_IMAGE=gcr.io/distroless/static:nonroot
 
 FROM ${GO_IMAGE} AS builder
 
@@ -19,6 +20,6 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
     -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.builtAt=${BUILT_AT}" \
     -o /forge-operator ./cmd/forge-operator
 
-FROM gcr.io/distroless/static:nonroot
+FROM ${RUNTIME_IMAGE}
 COPY --from=builder /forge-operator /forge-operator
 ENTRYPOINT ["/forge-operator"]

@@ -29,7 +29,9 @@ the operator made along the way: those carry
 
 ## Forgejo
 
-Singleton root configuration (name: `default`). Holds connection details for all integrated services.
+An instance this operator talks to: its address and the admin credentials to
+use. Several may coexist, in any namespaces; other resources bind to one — see
+[Binding](./architecture.md#binding-and-claims).
 
 | Field | Type | Required | Description |
 |---|---|---|---|

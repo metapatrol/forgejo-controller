@@ -137,7 +137,7 @@ func TestActionVariable_FansOutAcrossScopes(t *testing.T) {
 			{OrganizationRef: "games"},
 			{UserRef: "someone"},
 		},
-		forgev1alpha1.ActionVariableEntry{Name: "REGISTRY", Value: "zot.metapatrol.local"})
+		forgev1alpha1.ActionVariableEntry{Name: "REGISTRY", Value: "registry.example.com"})
 
 	fg := &mocks.ForgejoMock{}
 	r := &ActionVariableReconciler{

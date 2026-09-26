@@ -3,7 +3,7 @@
 replicaCount: 1
 
 image:
-  repository: zot.metapatrol.local/images/platform/forge-operator
+  repository: ghcr.io/metapatrol/forge-operator
   pullPolicy: IfNotPresent
   tag: ""  # Defaults to .Chart.AppVersion
 

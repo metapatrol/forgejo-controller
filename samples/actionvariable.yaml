@@ -18,7 +18,7 @@ spec:
   variables:
     # Inline is the normal case for a variable.
     - name: REGISTRY
-      value: zot.metapatrol.local
+      value: registry.example.com
     - name: DEFAULT_BRANCH
       value: main
     # From a ConfigMap in the operator namespace.

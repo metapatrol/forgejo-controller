@@ -20,7 +20,7 @@ spec:
   # the handle the operator adopts an existing application by.
   name: Grafana
   redirectURIs:
-    - https://grafana.metapatrol.local/login/generic_oauth
+    - https://grafana.example.com/login/generic_oauth
   # Server-side client that can hold a secret. Set to false for SPAs, CLIs and
   # mobile apps, which authenticate with PKCE instead.
   confidentialClient: true
@@ -65,7 +65,7 @@ spec:
   forgejoRef:
     name: default
   redirectURIs:
-    - https://id.metapatrol.local/platform/oauth2/callback
+    - https://id.example.com/platform/oauth2/callback
   # Bind the application to a service account instead of whichever admin the
   # Forgejo CR authenticates as. Forgejo has no instance-wide application API,
   # so this is as close to "owned by nobody in particular" as it gets. The

@@ -21,7 +21,7 @@ Kubernetes operator for managing Forgejo forge resources.
 | envFrom | list | `[]` |  |
 | fullnameOverride | string | `""` |  |
 | image.pullPolicy | string | `"IfNotPresent"` |  |
-| image.repository | string | `"zot.metapatrol.local/images/platform/forge-operator"` |  |
+| image.repository | string | `"ghcr.io/metapatrol/forge-operator"` |  |
 | image.tag | string | `""` |  |
 | imagePullSecrets | list | `[]` |  |
 | logging.format | string | `"json"` |  |

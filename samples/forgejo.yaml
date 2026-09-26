@@ -6,7 +6,7 @@ spec:
   # Resources that name no forgejoRef bind to this instance. At most one Forgejo
   # in the cluster may set it; with two, none of them serves and both say so.
   default: true
-  url: https://forgejo.metapatrol.local
+  url: https://forgejo.example.com
   insecure: true
   # Option A: Basic auth (username/password from SOPS secret)
   credentialsSecretRef:

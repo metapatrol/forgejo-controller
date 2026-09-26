@@ -4,31 +4,52 @@ Thanks for taking the time.
 
 ## How this repository works
 
-forge-operator is developed in a private Forgejo instance and push-mirrored here.
-Issues and pull requests opened on GitHub are carried into Forgejo by
-[forgejo-github-bridge](https://github.com/metapatrol/forgejo-github-bridge), where the maintainers work, and everything
-they say comes back here. From your side it is an ordinary GitHub project; a
-bot account posts the maintainers' replies, naming who wrote them.
+forge-operator is developed in a private Forgejo instance and push-mirrored
+here. The issues and pull requests you open on GitHub are carried into that
+Forgejo by [forgejo-github-bridge](https://github.com/metapatrol/forgejo-github-bridge),
+where the maintainers work, and everything they say comes back here. From your
+side it is an ordinary GitHub project; a bot account posts the maintainers'
+replies, naming who wrote them.
 
 ## Issues
 
-Open an issue for bugs, questions and ideas. Please include the version, what
-you expected, what happened, and the relevant output — with tokens and keys
-removed.
+Open an issue for bugs, questions and ideas. Please include:
+
+- the operator's version (the `version` in its first log line, or the image
+  tag) and the Forgejo version,
+- the manifest involved, and what `kubectl get <kind> <name> -o yaml` shows
+  under `status`,
+- what you expected, what happened, and the relevant log lines —
+
+with tokens, passwords and private keys removed.
 
 ## Pull requests
 
-- Target **`develop`**. Pull requests against other branches are not picked up.
-- Use [Conventional Commits](https://www.conventionalcommits.org/): `feat:` and
-  `fix:` make a release, `chore:`, `ci:`, `docs:` and `build:` do not.
+- Target **`develop`**. Pull requests against other branches are not picked
+  up; the bot will say so.
+- Use [Conventional Commits](https://www.conventionalcommits.org/): `feat:`
+  and `fix:` make a release, `chore:`, `ci:`, `docs:` and `build:` do not.
   Versions and the changelog are derived from them.
-- Run the checks before pushing: `make test lint`, and `make generate generate-crds
-  helm-docs` when you change the API or a chart — CI fails when generated files
-  are out of date.
-- Explain the why in the commit body when the diff does not.
+- Run the checks before pushing:
+
+  ```bash
+  make test lint secret-scan
+  make generate generate-crds helm-docs   # then commit whatever changed
+  make helm-lint
+  ```
+
+  CI fails a pull request whose generated files — deepcopy, CRDs, chart
+  READMEs — are out of date.
+- A change to an API type changes the CRDs in `charts/forge-operator/crds/`.
+  Mention it in the description: Helm does not upgrade CRDs, so users have to
+  apply them by hand.
+- Keep the comment style of the surrounding code: comments explain *why*.
 - If you change CI configuration (`.forgejo/`, `.github/`), say why in the
-  description. Such pull requests are read with particular care before any
-  workflow of theirs runs.
+  description. Such pull requests are labelled and read with particular care
+  before any workflow of theirs runs.
+
+See [docs/development.md](docs/development.md) for the layout, the tests and
+running the operator locally.
 
 ### What happens after you open one
 
@@ -36,7 +57,24 @@ removed.
    maintainer has read your changes and approved the run.
 2. Review comments appear on your pull request, posted by the bot and
    attributed to the maintainer.
-3. When it is merged, the bot says so; your authorship is kept.
+3. If `develop` moves on while you wait, the bot may ask you to rebase. Once is
+   enough; it updates that one comment instead of adding more.
+4. When it is merged, the bot says so. If your commits were merged as they
+   are, GitHub shows the pull request as merged. If they had to be rebased,
+   the bot closes it with a note naming the commit — your authorship is kept
+   on every commit either way.
 
-The brand assets in `.metapatrol/` are generated: `npx @metapatrol/brand-kit init`
+## Brand assets
+
+The files in `.metapatrol/` are generated: `npx @metapatrol/brand-kit init`
 rewrites them from `metapatrol.json`. Edit `metapatrol.json`, not the files.
+
+## Security
+
+Please do not report security problems in public issues. See
+[SECURITY.md](SECURITY.md).
+
+## License
+
+By contributing you agree that your contributions are licensed under the
+[Apache License 2.0](LICENSE).

@@ -31,9 +31,10 @@ kubectl discovers plugins by filename: an executable called `kubectl-forge`
 anywhere on `PATH` becomes `kubectl forge`.
 
 ```bash
-# From a release, inside the metapatrol network (the forge's package registry)
+# From a release — pick the version on the releases page
+VERSION=v0.12.0
 curl -fsSLo kubectl-forge \
-  https://forgejo.metapatrol.local/api/packages/platform/generic/kubectl-forge/v0.1.0/kubectl-forge-linux-amd64
+  https://github.com/metapatrol/forge-operator/releases/download/$VERSION/kubectl-forge-linux-amd64
 chmod +x kubectl-forge
 sudo mv kubectl-forge /usr/local/bin/
 
@@ -134,7 +135,7 @@ reconstructs that shape. This walks it.
 ```console
 $ kubectl forge tree
 RESOURCE                                    DETAIL                                  PHASE
-Forgejo/default                            https://forgejo.example.com             Ready
+Forgejo/default                            https://forgejo.example.com        Ready
 ├─ User/automation                  automation (service account)            Ready
 │  └─ OAuthApplication/envoy-gateway   92833fcf-ae2d-4b78-b8ea-3858da885201    Ready
 ├─ Organization/games                  public                                  Ready

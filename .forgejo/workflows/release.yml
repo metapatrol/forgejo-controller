@@ -124,6 +124,7 @@ jobs:
           VERSION="${TAG#v}"
           BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           podman --storage-driver=vfs build --tls-verify=false \
+            --build-arg GO_IMAGE="$REGISTRY/library/golang:$GO_VERSION-alpine" \
             --build-arg VERSION="$VERSION" \
             --build-arg COMMIT="$COMMIT" \
             --build-arg BUILT_AT="$BUILD_TIME" \
@@ -293,6 +294,9 @@ jobs:
 
           for CHART_DIR in charts/forge-operator charts/forge-operator-grafana-dashboard; do
             CHART_NAME=$(basename "$CHART_DIR")
+            # The chart defaults to the public image on ghcr.io; the one
+            # released here points at the internal registry's instead.
+            sed -i "s#^  repository: .*forge-operator\$#  repository: $REGISTRY/images/platform/forge-operator#" "$CHART_DIR/values.yaml"
             sed -i "s/^version:.*/version: $VERSION/" "$CHART_DIR/Chart.yaml"
             sed -i "s/^appVersion:.*/appVersion: \"$VERSION\"/" "$CHART_DIR/Chart.yaml"
             helm package "$CHART_DIR" -d /tmp/

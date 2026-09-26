@@ -72,6 +72,11 @@ action: those images ship no node, and `actions/checkout` needs one.
 The jobs assume the default image has `apt-get`. Podman, `jq`, `curl` and `tar`
 are installed that way when they are missing.
 
+**Base images through zot.** The Dockerfile defaults to the public images, so
+that a build anywhere works; the image jobs here pass zot's mirror instead
+(`--build-arg GO_IMAGE=$REGISTRY/library/golang:…`). The rest of this section
+is why that mirror has to be named in full.
+
 **Fully qualified base images.** `FROM golang:1.25-alpine` does not build here.
 podman refuses to resolve a short name unless `/etc/containers/registries.conf`
 declares `unqualified-search-registries`, and this runner does not:
@@ -81,11 +86,11 @@ declares `unqualified-search-registries`, and this runner does not:
 
 Docker guesses Docker Hub; podman will not guess, and under Woodpecker the
 question never arose because the step named an image and the engine resolved
-it. So every `FROM` names its registry, and the toolchain image names zot:
-`zot.metapatrol.local/library/golang:1.26-alpine` (the default of the `GO_IMAGE`
-build argument; a build outside the network passes the public image). That keeps the pull off
-Docker Hub and its rate limit, and zot serves the manifest without a login, so
-nothing has to authenticate before the build starts.
+it. So every base image is named with its registry, and the toolchain image
+the image jobs pass names zot: `$REGISTRY/library/golang:$GO_VERSION-alpine`.
+That keeps the pull off Docker Hub and its rate limit, and zot serves the
+manifest without a login, so nothing has to authenticate before the build
+starts.
 
 The image jobs build with `--tls-verify=false`, as they already push and log in
 with it: pulling the base image from zot is a request to this instance, whose
