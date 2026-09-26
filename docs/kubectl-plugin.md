@@ -78,7 +78,7 @@ What it adds over plain kubectl:
   `oauthapplications` spelled out. Here `oauthapp`, `orgs`, `repos`,
   `teams`, `members`, `users`, `crons` and the rest all resolve.
 - **Several kinds at once** — `kubectl forge get orgs,repos,teams`.
-- **`all` means all ten forge kinds**, which kubectl's own `all` never
+- **`all` means all eleven forge kinds**, which kubectl's own `all` never
   includes. A kind the caller cannot read becomes a warning, not a failure.
 
 Every argument shape kubectl accepts works:
@@ -99,7 +99,7 @@ accepted as an alias for muscle memory, though kubectl itself has no such verb.
 ### `status` — is the forge healthy?
 
 Where `get all` shows each kind with its own columns, `status` flattens all
-ten into one table with the operator's last error inline — the difference
+eleven into one table with the operator's last error inline — the difference
 between "what is there" and "what is broken".
 
 ```console
@@ -120,8 +120,8 @@ OAuthApplication   envoy-gateway           Ready   2d7h
 - `--exit-code` exits 1 when anything is not `Ready`, for use in a health check.
 - `-o json|yaml` for machine consumption.
 
-The ten list calls run concurrently, so a run costs one round trip rather
-than ten — which matters over a high-latency link, and turns a kubeconfig
+The eleven list calls run concurrently, so a run costs one round trip rather
+than eleven — which matters over a high-latency link, and turns a kubeconfig
 pointed at an unreachable cluster into one connect timeout instead of ten.
 Warnings are sorted afterwards, so the output does not shift between runs.
 

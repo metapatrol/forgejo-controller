@@ -1,6 +1,7 @@
 # Hard fork
 
-**Status:** planned, not started. Companion to
+**Status:** done — forge-operator is the result. Kept as the record of the
+naming, versioning and migration decisions. Companion to
 [the namespaced resource model](./namespaced-resource-model.md), which describes
 the API the fork exists to ship.
 

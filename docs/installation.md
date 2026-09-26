@@ -1,0 +1,343 @@
+# Installation
+
+From nothing to a first reconciled resource.
+
+The operator is one Deployment with no storage of its own: everything it knows
+is in its custom resources and in Forgejo. It needs a Kubernetes cluster, a
+Forgejo the cluster can reach over HTTP(S), and an administrator account in
+that Forgejo.
+
+The examples use a Forgejo at `forgejo.example.com`, running in the namespace
+`forgejo` of the same cluster. Nothing requires that — the operator can manage
+a Forgejo anywhere it can reach.
+
+**Contents**
+
+- [1. Install the operator](#1-install-the-operator)
+- [2. The administrator account](#2-the-administrator-account)
+- [3. The Forgejo resource](#3-the-forgejo-resource)
+- [4. Declare resources](#4-declare-resources)
+- [5. Several instances, several namespaces](#5-several-instances-several-namespaces)
+- [6. The kubectl plugin](#6-the-kubectl-plugin)
+- [7. Verify](#7-verify)
+- [Upgrading](#upgrading)
+- [Uninstalling](#uninstalling)
+
+## 1. Install the operator
+
+The chart is published as an OCI artifact on ghcr.io. It installs the CRDs, a
+ServiceAccount with a ClusterRole, the Deployment and a Service for metrics.
+
+```bash
+helm upgrade --install forge-operator \
+  oci://ghcr.io/metapatrol/charts/forge-operator \
+  --namespace forge-system --create-namespace \
+  --version 0.12.0
+```
+
+Pin `--version` to a release from the
+[releases page](https://github.com/metapatrol/forge-operator/releases); the
+chart's version and the image tag it deploys are the same number.
+
+The values most installations touch:
+
+| Value | Default | |
+|---|---|---|
+| `image.repository` | `ghcr.io/metapatrol/forge-operator` | point at a mirror if the cluster cannot pull from ghcr.io |
+| `manager.leaderElect` | `false` | set to `true` before running more than one replica |
+| `logging.format` | `json` | `text` for reading logs by eye |
+| `serviceMonitor.enabled` | `false` | needs the Prometheus operator's CRDs — see [Operations](operations.md#metrics) |
+| `resources` | 50m / 64Mi requested, 500m / 256Mi limit | |
+
+Every value is listed in the [chart's README](../charts/forge-operator/README.md).
+
+With **Flux**, the same chart through an `OCIRepository` and a `HelmRelease`.
+Set `install.crds` and `upgrade.crds` to `CreateReplace`, or Helm installs the
+CRDs once and never updates them:
+
+```yaml
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: forge-operator
+  namespace: forge-system
+spec:
+  interval: 1h
+  url: oci://ghcr.io/metapatrol/charts/forge-operator
+  ref:
+    semver: "0.x"
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forge-operator
+  namespace: forge-system
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: forge-operator
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+```
+
+## 2. The administrator account
+
+The operator acts in Forgejo as an administrator: it creates users and
+organizations, and acts on behalf of users through Forgejo's `Sudo` header.
+Create a dedicated account for it and make it an administrator — in the web UI
+under *Site administration → User accounts*, or with the Forgejo CLI:
+
+```bash
+forgejo admin user create --admin --username forge-operator \
+  --email forge-operator@example.com --random-password
+```
+
+Then give the operator its credentials, in one of two forms:
+
+- **Username and password** (`credentialsSecretRef`) — the form used in
+  production, and the one to prefer. The operator authenticates with Basic
+  Auth, and nothing expires.
+- **An access token** (`tokenSecretRef`) — a token of that account with every
+  write scope; `OAuthApplication` in particular needs `write:user`.
+
+The Secret goes into the namespace of the `Forgejo` resource that reads it,
+not the operator's:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: forgejo-admin
+  namespace: forgejo
+stringData:
+  username: forge-operator
+  password: <password>
+```
+
+Keep it out of Git in plain text — SOPS, Sealed Secrets or External Secrets
+all produce an ordinary Secret the operator can read.
+
+## 3. The Forgejo resource
+
+A `Forgejo` tells the operator where an instance is and how to log in. It
+creates nothing in Forgejo itself.
+
+```yaml
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Forgejo
+metadata:
+  name: default
+  namespace: forgejo
+spec:
+  # The address the operator's own requests take. In the same cluster, the
+  # Service is best: no ingress hairpin, no private CA to trust.
+  url: http://forgejo-http.forgejo.svc.cluster.local:3000
+  # The address a browser uses, when it differs. Only the OIDC endpoints an
+  # OAuthApplication publishes are built from it.
+  publicURL: https://forgejo.example.com
+  # Resources that name no instance bind to this one.
+  default: true
+  credentialsSecretRef:
+    name: forgejo-admin
+```
+
+```bash
+kubectl apply -f forgejo.yaml
+kubectl get forgejo -n forgejo
+```
+
+It turns `Ready` once the operator has logged in. If it goes to `Error`,
+`status.lastError` says why — usually an unreachable URL, a certificate the
+operator does not trust (`spec.insecure: true` skips verification, for a
+private CA while you set it up), or wrong credentials.
+
+## 4. Declare resources
+
+From here on, everything is a resource. A service account with its own token
+and SSH key, an organization it belongs to, and a repository:
+
+```yaml
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Organization
+metadata:
+  name: platform
+  namespace: forgejo
+spec:
+  displayName: Platform
+  visibility: private
+---
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Team
+metadata:
+  name: platform-ci
+  namespace: forgejo
+spec:
+  organizationRef: platform
+  permission: write
+---
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: User
+metadata:
+  name: ci-bot
+  namespace: forgejo
+spec:
+  username: ci-bot
+  email: ci-bot@example.com
+  serviceAccount: true
+  # The account's password, kept so that the operator can issue its token.
+  credentials:
+    secretRef: ci-bot-credentials
+  # An operator-managed personal access token.
+  forgejoToken: {}
+  # An ed25519 key pair, the public half registered with the account.
+  ssh:
+    autoGenerate: true
+    privateKeySecretRef:
+      name: ci-bot-ssh-key
+---
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Membership
+metadata:
+  name: ci-bot-in-platform-ci
+  namespace: forgejo
+spec:
+  userRef: ci-bot
+  organizationRef: platform
+  team: platform-ci          # "Owners" for the built-in admin team
+---
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Repository
+metadata:
+  name: website              # the repository's name in Forgejo
+  namespace: forgejo
+spec:
+  ownerRef:
+    name: platform
+  defaultBranch: main
+  # Units are opt-in: one that is left out is left as it is.
+  units:
+    actions: true
+```
+
+The operator writes these Secrets into the User's namespace, owned by the User
+so that they go when it does:
+
+| Secret | Content |
+|---|---|
+| `ci-bot-credentials` | `username`, `password` — generated unless you created it first |
+| `ci-bot-forgejo-token` | `token` — the personal access token |
+| `ci-bot-ssh-key` | `id_ed25519`, `id_ed25519.pub` |
+
+Every kind, every field and more examples are in the
+[CRD reference](crd-reference.md); [samples/](../samples/) has one file per
+kind.
+
+## 5. Several instances, several namespaces
+
+Every kind is namespaced, and every Secret it reads is read from its own
+namespace. What decides which Forgejo a resource acts on is its **binding**:
+
+- `spec.forgejoRef: {name: …, namespace: …}` names an instance; the namespace
+  defaults to the resource's own.
+- Without it, the resource binds to the `Forgejo` marked `spec.default`. With
+  two defaults, neither serves, and both say so.
+- The binding is recorded in `status.forgejoRef` and never changes afterwards,
+  so moving the default later does not move existing resources with it.
+
+An instance decides who may bind to it with `spec.allowedFrom`. Without it,
+every namespace may. To let only labelled namespaces declare resources:
+
+```yaml
+spec:
+  allowedFrom:
+    namespaceSelector:
+      matchLabels:
+        forge.metapatrol.com/attach: "true"
+```
+
+A resource in another namespace goes to `Error`, naming the instance that
+refused it. Together with Kubernetes RBAC on the forge kinds, this is how a
+team is given its own namespace to declare its repositories and secrets in,
+and nothing else.
+
+Two resources that name the same Forgejo object — the same organization on
+the same instance, say — do not fight over it: the older one keeps it, and the
+younger goes to `Error` naming the owner. See
+[Architecture](architecture.md#binding-and-claims).
+
+## 6. The kubectl plugin
+
+Optional, and worth it: `kubectl forge status` shows the health of every
+resource in one table, `kubectl forge tree` how they relate.
+
+```bash
+VERSION=v0.12.0
+curl -fsSLo kubectl-forge \
+  https://github.com/metapatrol/forge-operator/releases/download/$VERSION/kubectl-forge-linux-amd64
+chmod +x kubectl-forge && sudo mv kubectl-forge /usr/local/bin/
+```
+
+See [kubectl plugin](kubectl-plugin.md).
+
+## 7. Verify
+
+```bash
+kubectl forge status -A
+```
+
+or, without the plugin:
+
+```bash
+kubectl get forgejos,organizations,teams,users,memberships,repositories -A
+```
+
+Every resource should be `Ready`. The other phases:
+
+| Phase | Meaning |
+|---|---|
+| *(empty)* | not reconciled yet |
+| `Waiting` | something it depends on is not there yet — a Membership whose User is being created, a Repository whose owner is not `Ready`. It resolves itself |
+| `Error` | the last attempt failed; `status.lastError` says why, and the operator retries with backoff up to every ten minutes |
+
+[Operations](operations.md#troubleshooting) has the common errors and what to
+do about them.
+
+## Upgrading
+
+```bash
+helm upgrade forge-operator oci://ghcr.io/metapatrol/charts/forge-operator \
+  --namespace forge-system --version <new version>
+```
+
+**Helm does not upgrade CRDs.** It installs `crds/` on the first install and
+leaves them alone afterwards. Apply them yourself before upgrading the chart:
+
+```bash
+helm pull oci://ghcr.io/metapatrol/charts/forge-operator --version <new version> --untar
+kubectl apply --server-side -f forge-operator/crds/
+```
+
+With Flux and `crds: CreateReplace`, as above, this happens by itself. Read the
+[changelog](../CHANGELOG.md) before a minor version: in 0.x, a minor version
+may change the API.
+
+## Uninstalling
+
+```bash
+helm uninstall forge-operator --namespace forge-system
+```
+
+This removes the operator, not the CRDs and not your resources — nothing in
+Forgejo changes.
+
+To remove everything, delete the resources **while the operator still runs**:
+every kind but `Forgejo` carries a finalizer, and the operator applies its
+`deletionPolicy` — `Retain` leaves the object in Forgejo, `Delete` removes it.
+Then uninstall the chart, then delete the CRDs. In the other order, the finalizers have nobody
+left to remove them, and the deletion hangs.

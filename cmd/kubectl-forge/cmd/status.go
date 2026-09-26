@@ -50,7 +50,7 @@ func newStatusCommand(o *options) *cobra.Command {
 		Short: "Health of every forge resource in one table",
 		Long: `Show the reconcile state of every forge-operator resource.
 
-Ten CRDs mean ten "kubectl get" invocations to answer "is the forge
+Eleven CRDs mean eleven "kubectl get" invocations to answer "is the forge
 healthy?". This answers it once, in the order the resources depend on each other,
 with the operator's last error inline.
 

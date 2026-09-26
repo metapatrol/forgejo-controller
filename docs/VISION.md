@@ -9,8 +9,9 @@
 
 ## Core Idea
 
-Modern developer forgejos consist of many interconnected services: a code forge, a CI system,
-team structures, user identities, and secrets. Managing these manually is
+A developer platform built around a self-hosted forge accumulates a lot of state in it:
+organizations and teams, user and service accounts, repositories and their settings, CI
+secrets and variables, webhooks, OAuth clients. Managing these manually is
 error-prone, hard to audit, and impossible to reproduce reliably.
 
 The forge-operator solves this by providing a **declarative, Kubernetes-native API** for
@@ -27,7 +28,7 @@ Think of it as Crossplane or ACK — but purpose-built for your self-hosted deve
 
 ## What's In Scope
 
-The forge-operator manages resources across two external systems:
+The forge-operator manages one external system, Forgejo:
 
 ### Forge — Forgejo
 
@@ -72,8 +73,8 @@ The forge-operator deliberately **does not** manage:
 
 | Concern | Managed by |
 |---|---|
-| Bot / agent management | [OpenClaw](https://github.com/openclaw) |
-| Chat / messaging (Mattermost) | Mattermost operator / Helm chart |
+| Installing and upgrading Forgejo itself | Forgejo's Helm chart |
+| Chat / messaging | its own operator or Helm chart |
 | Application workloads | Application-specific operators / Argo CD / Flux |
 | Kubernetes cluster provisioning | Cluster API / k3s / kubeadm |
 | Observability (metrics, logs, tracing) | Prometheus / Grafana / Loki stack |
@@ -88,11 +89,14 @@ The forge-operator deliberately **does not** manage:
 All controllers run in a single `forge-operator` binary. No separate operator per service. This
 reduces operational complexity and makes deployment straightforward (one Helm chart, one Pod).
 
-### Cluster-Scoped CRDs
+### Namespaced, and Bound to an Instance
 
-Most forge resources are namespaced. Forgejo users, organizations, teams, and
-repositories are not namespace-specific — they represent global platform constructs.
-CI secret CRDs are namespace-scoped to support multi-tenant secret management.
+Every kind is namespaced, and every Secret it reads resolves in its own namespace.
+A resource binds to one `Forgejo` — named in `spec.forgejoRef`, or the one marked
+`spec.default` — and an instance limits which namespaces may bind to it with
+`spec.allowedFrom`. So a team can declare what it owns in its own namespace without
+write access to anyone else's, and several Forgejo instances can be managed side by
+side. See [the namespaced resource model](./design/namespaced-resource-model.md).
 
 ### Idempotent Reconciliation
 
@@ -112,10 +116,14 @@ If an external service is temporarily unavailable, the operator:
 Other controllers are not affected. The Forgejo CR becoming temporarily unreachable does not
 crash the operator — it simply retries.
 
-### DeletionPolicy: Retain by Default
+### DeletionPolicy: Retain What People Use
 
-External resources (Forgejo orgs, users, repos) are **retained** when a CR is deleted unless
-`spec.deletionPolicy: Delete` is explicitly set. This prevents accidental data loss.
+Organizations, users, teams, repositories, memberships and branch protections are
+**retained** when their CR is deleted, unless `spec.deletionPolicy: Delete` is set —
+dropping a manifest should not delete something people are using. Credentials
+(Actions secrets and variables, OAuth applications) default to `Delete`: a credential
+should not outlive the declaration that created it. See
+[Deletion policy](./crd-reference.md#deletion-policy).
 
 ---
 
@@ -123,11 +131,11 @@ External resources (Forgejo orgs, users, repos) are **retained** when a CR is de
 
 | Component | Technology |
 |---|---|
-| Language | Go 1.23+ |
+| Language | Go 1.26 |
 | Controller framework | controller-runtime (Kubebuilder) |
 | CRD API group | `forge.metapatrol.com/v1alpha1` |
 | Forgejo client | `code.gitea.io/sdk/gitea` |
-| Packaging | Helm chart |
+| Packaging | Helm chart, container image on ghcr.io |
 | CI | Forgejo Actions |
 
 ---
@@ -137,5 +145,4 @@ External resources (Forgejo orgs, users, repos) are **retained** when a CR is de
 - Webhook-based instant reconcile (vs. polling)
 - Cross-operator secret rotation coordination
 - `User` OIDC/SSO attribute sync
-- `Repository` topic / branch protection rules
 - Audit log CRD for tracking external changes

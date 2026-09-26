@@ -48,7 +48,7 @@ a Table, which is the same request kubectl makes, so the output matches
 What this adds over plain kubectl is the resource names. The CRDs declare no
 shortNames, so kubectl needs "oauthapplications" spelled out; here "oauthapp"
 or "orgs" works, several kinds can be asked for at once, and "all" means all
-ten forge kinds — which kubectl's own "all" never includes.
+eleven forge kinds — which kubectl's own "all" never includes.
 
   kubectl forge get orgs
   kubectl forge get oauthapp envoy-gateway

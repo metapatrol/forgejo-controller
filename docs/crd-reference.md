@@ -642,7 +642,7 @@ and publishes the resulting credentials as a Kubernetes Secret.
 | `spec.redirectURIs` | []string | ✅ | Allowed OAuth2 callback URLs (min 1, max 32) |
 | `spec.confidentialClient` | bool | ❌ | Default `true`. `false` for public clients (SPA, CLI, mobile) that use PKCE |
 | `spec.secretRef.name` | string | ❌ | Secret holding the credentials. Defaults to `<metadata.name>-oauth` |
-| `spec.secretRef.namespace` | string | ❌ | Namespace to write it to. Defaults to the operator's namespace |
+| `spec.secretRef.namespace` | string | ❌ | Namespace to write it to. Defaults to the OAuthApplication's own namespace |
 | `spec.secretRef.keys.<key>` | string | ❌ | Renames a single data key. Left out keys keep their default name |
 | `spec.deletionPolicy` | Retain \| Delete | ❌ | Default `Delete` |
 
@@ -658,7 +658,7 @@ and publishes the resulting credentials as a Kubernetes Secret.
 
 ### The Generated Secret
 
-The Secret is created in the operator namespace with a fixed set of keys, so a consumer can
+The Secret is created in the OAuthApplication's namespace with a fixed set of keys, so a consumer can
 pick what it needs with a `secretKeyRef` without having to learn the Forgejo URL separately:
 
 | Key | Content |
@@ -700,7 +700,8 @@ under the old one. Adopting the Envoy spelling on a running application therefor
 nothing.
 
 Writing into another namespace is a convenience, not a requirement: Envoy Gateway reads the
-Secret from `forge-system` just as well given a `ReferenceGrant` for SecurityPolicy → Secret.
+Secret from the OAuthApplication's namespace just as well given a `ReferenceGrant` for
+SecurityPolicy → Secret.
 Where the Secret goes, its lifecycle follows — `deletionPolicy: Delete` removes it from the
 target namespace, `Retain` leaves it. The operator deliberately does **not** set an
 `ownerReference` on it: garbage collection would delete the Secret with the CR regardless of

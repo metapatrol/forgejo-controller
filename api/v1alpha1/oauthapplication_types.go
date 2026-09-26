@@ -96,8 +96,9 @@ type OAuthApplicationSecretRef struct {
 	// +kubebuilder:validation:MaxLength=253
 	Name string `json:"name,omitempty"`
 
-	// Namespace the Secret is written to. Defaults to the operator's own
-	// namespace. Point it at the consumer's namespace to save a ReferenceGrant.
+	// Namespace the Secret is written to. Defaults to the OAuthApplication's
+	// own namespace. Point it at the consumer's namespace to save a
+	// ReferenceGrant.
 	//
 	// The Secret carries an owner label rather than an ownerReference, so
 	// deletionPolicy keeps deciding its fate in any namespace: Delete removes it

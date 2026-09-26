@@ -1,6 +1,7 @@
-# Architecture — forge-operator
+# Architecture
 
-This document describes the high-level component architecture of the forge-operator.
+How the operator is put together: the pieces, how a resource finds its Forgejo,
+how failures are retried.
 
 ---
 
@@ -8,49 +9,25 @@ This document describes the high-level component architecture of the forge-opera
 
 ```mermaid
 graph TB
-    subgraph "Kubernetes Cluster"
-        subgraph "forge-system namespace"
-            forge-operator["forge-operator\n(controller-manager)"]
+    subgraph cluster["Kubernetes cluster"]
+        operator["forge-operator<br/>(controller-manager)"]
+
+        subgraph crds["Custom resources — forge.metapatrol.com/v1alpha1, namespaced"]
+            instance["Forgejo<br/>(an instance and its credentials)"]
+            identity["User · Membership"]
+            forge["Organization · Team · Repository · BranchProtection"]
+            hooks["Webhook · ActionSecret · ActionVariable · OAuthApplication"]
         end
 
-        subgraph "CRDs — forge.metapatrol.com/v1alpha1"
-            Forgejo["Forgejo\n(root config)"]
-
-            subgraph "Identity CRDs"
-                User["User"]
-                Membership["Membership"]
-            end
-
-            subgraph "Forge CRDs"
-                ForgeOrg["Organization"]
-                Team["Team"]
-                ForgeRepo["Repository"]
-                Webhook["Webhook"]
-                ForgeOAuthApp["OAuthApplication"]
-            end
-        end
+        secrets[("Secrets<br/>credentials in, tokens and keys out")]
     end
 
-    subgraph "External Systems"
-        Forgejo["Forgejo\n(code forge)"]
-    end
+    fj["Forgejo<br/>(one or several instances)"]
 
-    %% Controller-CRD relationships
-    forge-operator -->|reconciles| Forgejo
-    forge-operator -->|reconciles| User
-    forge-operator -->|reconciles| Membership
-    forge-operator -->|reconciles| ForgeOrg
-    forge-operator -->|reconciles| Team
-    forge-operator -->|reconciles| ForgeRepo
-    forge-operator -->|reconciles| Webhook
-    forge-operator -->|reconciles| ForgeOAuthApp
-
-    %% Forgejo is root config
-    Forgejo -.->|provides clients to| forge-operator
-
-    %% External system calls
-    forge-operator -->|"users, SSH keys"| Forgejo
-    forge-operator -->|"orgs, teams, repos"| Forgejo
+    identity & forge & hooks -. "bind to" .-> instance
+    operator -- "watches, writes status" --> crds
+    operator -- "reads and writes" --> secrets
+    operator -- "admin API" --> fj
 ```
 
 ---
@@ -161,12 +138,20 @@ See [docs/sequences/error-handling.md](./sequences/error-handling.md) for diagra
 
 ## Admission Webhooks
 
-The operator ships three validating admission webhooks:
+The operator carries four validating admission webhooks:
 
 | Webhook | Resource | Validates |
 |---|---|---|
-| `ForgejoValidator` | `Forgejo` | `spec.url`, `spec.tokenSecretRef.name` |
+| `ForgejoValidator` | `Forgejo` | `spec.url`, exactly one of `spec.tokenSecretRef` and `spec.credentialsSecretRef` |
+| `UserValidator` | `User` | `spec.username`, `spec.email`, `spec.forgejoToken` only with `spec.credentials.secretRef` |
 | `RepositoryValidator` | `Repository` | `spec.ownerRef.name`, `metadata.name` |
 | `MembershipValidator` | `Membership` | `spec.userRef`, `spec.organizationRef` |
+
+They are off by default (`webhook.enabled: false` in the chart, which starts the
+manager with `--disable-webhooks`). The chart does not yet provision the serving
+certificate, the webhook Service or the port they need, so turning them on takes
+work outside the chart. Without them a malformed resource is accepted by the API
+server and fails in its controller instead, which reports the reason in
+`status.lastError` — later, but not silently.
 
 See [docs/sequences/webhooks.md](./sequences/webhooks.md) for validation flow diagrams.

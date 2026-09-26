@@ -1,8 +1,10 @@
 # Namespaced resource model
 
-**Status:** design, not implemented. Targets a hard fork with a new name, a new
-API group and new binaries — see [Open questions](#open-questions). Backwards
-compatibility with the `forge.metapatrol.com/v1alpha1` CRDs is explicitly not a goal.
+**Status:** implemented in forge-operator 0.2.0. This is the design record, kept
+for its reasons; the [CRD reference](../crd-reference.md) describes the API as it is.
+It was written for the hard fork from platform-operator, whose cluster-scoped
+`metapatrol.local/v1alpha1` API it replaced; backwards compatibility with that was
+explicitly not a goal.
 
 ## What changes, and why
 
