@@ -26,8 +26,8 @@ func testSnapshot() *snapshot {
 				Status:     forgev1alpha1.UserStatus{Phase: "Ready"},
 			},
 			{
-				ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "denis"},
-				Spec:       forgev1alpha1.UserSpec{Username: "denis"},
+				ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "jdoe"},
+				Spec:       forgev1alpha1.UserSpec{Username: "jdoe"},
 				Status:     forgev1alpha1.UserStatus{Phase: "Ready"},
 			},
 		},
@@ -45,9 +45,9 @@ func testSnapshot() *snapshot {
 			Status: forgev1alpha1.TeamStatus{Phase: "Ready"},
 		}},
 		Members: []forgev1alpha1.Membership{{
-			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "denis-maintainers"},
+			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "jdoe-maintainers"},
 			Spec: forgev1alpha1.MembershipSpec{
-				UserRef:         "denis",
+				UserRef:         "jdoe",
 				OrganizationRef: "platform",
 				Team:            "maintainers",
 			},
@@ -86,7 +86,7 @@ func TestBuildTreeNestsResourcesUnderWhatTheyReference(t *testing.T) {
 	require.NotNil(t, team)
 	assert.Same(t, org, findParent(forest, team), "a team hangs from its organization")
 
-	member := findNode(forest, "Membership", "denis-maintainers")
+	member := findNode(forest, "Membership", "jdoe-maintainers")
 	require.NotNil(t, member)
 	assert.Same(t, team, findParent(forest, member), "a member hangs from its team")
 
@@ -104,17 +104,17 @@ func TestBuildTreeResolvesUserOwnedRepositoriesByUsername(t *testing.T) {
 	snap := testSnapshot()
 	// A repository owned by a user is addressed by the Forgejo username, which
 	// the CR may spell differently from its resource name.
-	snap.Users[1].Spec.Username = "dneuling"
+	snap.Users[1].Spec.Username = "jane.doe"
 	snap.Repos = append(snap.Repos, forgev1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "dotfiles"},
 		Spec: forgev1alpha1.RepositorySpec{
-			OwnerRef: forgev1alpha1.OwnerRef{Name: "denis", Kind: "User"},
+			OwnerRef: forgev1alpha1.OwnerRef{Name: "jdoe", Kind: "User"},
 		},
 	})
 	forest := buildTree(snap)
 	repo := findNode(forest, "Repository", "dotfiles")
 	require.NotNil(t, repo)
-	assert.Equal(t, "User/denis", findParent(forest, repo).ref())
+	assert.Equal(t, "User/jdoe", findParent(forest, repo).ref())
 }
 
 func TestBuildTreeListsUndeclaredReferencesSeparately(t *testing.T) {
@@ -122,29 +122,29 @@ func TestBuildTreeListsUndeclaredReferencesSeparately(t *testing.T) {
 	// The Owners team is built into Forgejo and needs no Team CR, so this
 	// member falls back to the organization rather than becoming an orphan.
 	snap.Members = append(snap.Members, forgev1alpha1.Membership{
-		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "denis-owners"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "jdoe-owners"},
 		Spec: forgev1alpha1.MembershipSpec{
-			UserRef: "denis", OrganizationRef: "platform", Team: "Owners",
+			UserRef: "jdoe", OrganizationRef: "platform", Team: "Owners",
 		},
 	})
 	// This one names an organization no CR declares.
 	snap.Members = append(snap.Members, forgev1alpha1.Membership{
-		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "denis-elsewhere"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "jdoe-elsewhere"},
 		Spec: forgev1alpha1.MembershipSpec{
-			UserRef: "denis", OrganizationRef: "not-declared", Team: "devs",
+			UserRef: "jdoe", OrganizationRef: "not-declared", Team: "devs",
 		},
 	})
 
 	forest := buildTree(snap)
 
-	owners := findNode(forest, "Membership", "denis-owners")
+	owners := findNode(forest, "Membership", "jdoe-owners")
 	require.NotNil(t, owners)
 	assert.Equal(t, "Organization/platform", findParent(forest, owners).ref())
 
 	external := forest[len(forest)-1]
 	assert.Equal(t, "(external)", external.Kind)
 	require.Len(t, external.Children, 1)
-	assert.Equal(t, "Membership/denis-elsewhere", external.Children[0].ref())
+	assert.Equal(t, "Membership/jdoe-elsewhere", external.Children[0].ref())
 }
 
 func TestBuildTreePlacesScopedActionSecretsOncePerScope(t *testing.T) {
@@ -200,7 +200,7 @@ func TestPrintTreeDrawsConnectors(t *testing.T) {
 	assert.Contains(t, out, "│  └─ OAuthApplication/envoy-gateway")
 	assert.Contains(t, out, "└─ Organization/platform")
 	assert.Contains(t, out, "   ├─ Team/maintainers")
-	assert.Contains(t, out, "   │  └─ Membership/denis-maintainers")
+	assert.Contains(t, out, "   │  └─ Membership/jdoe-maintainers")
 }
 
 func TestParseResourceArgAcceptsAliasesAndBothForms(t *testing.T) {

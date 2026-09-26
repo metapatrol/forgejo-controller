@@ -54,14 +54,14 @@ func TestResolveCredentialsHonoursTheDeclaredKeys(t *testing.T) {
 // default reaches what the API server serves; this covers the other path.
 func TestResolveCredentialsFallsBackToTheDefaultKeys(t *testing.T) {
 	c := fakeClientWith(credentialsSecret(map[string][]byte{
-		"username": []byte("denis"),
+		"username": []byte("jdoe"),
 		"password": []byte("hunter2"),
 	}))
 
 	got, err := resolveCredentials(context.Background(), c, "forgejo",
 		forgev1alpha1.CredentialsSecretRef{Name: "creds"})
 	require.NoError(t, err)
-	assert.Equal(t, "denis", got.username)
+	assert.Equal(t, "jdoe", got.username)
 	assert.Equal(t, "hunter2", got.password)
 }
 
@@ -90,7 +90,7 @@ func TestResolveCredentialsReportsAMissingSecret(t *testing.T) {
 // manifest written against the SecretKeySelector shape would stop applying.
 func TestResolveCredentialsAcceptsTheOldKeyField(t *testing.T) {
 	c := fakeClientWith(credentialsSecret(map[string][]byte{
-		"username":   []byte("denis"),
+		"username":   []byte("jdoe"),
 		"admin-pass": []byte("hunter2"),
 	}))
 
@@ -104,7 +104,7 @@ func TestResolveCredentialsAcceptsTheOldKeyField(t *testing.T) {
 // decides.
 func TestResolveCredentialsPrefersPasswordKeyOverKey(t *testing.T) {
 	c := fakeClientWith(credentialsSecret(map[string][]byte{
-		"username": []byte("denis"),
+		"username": []byte("jdoe"),
 		"right":    []byte("correct"),
 		"wrong":    []byte("stale"),
 	}))

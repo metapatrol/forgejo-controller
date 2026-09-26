@@ -84,12 +84,12 @@ func TestRotateExplainsAnAlreadyMissingSecret(t *testing.T) {
 
 func TestRotateForgejoTokenNeedsATokenToRotate(t *testing.T) {
 	user := &forgev1alpha1.User{
-		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "denis"},
-		Spec:       forgev1alpha1.UserSpec{Username: "denis"},
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "jdoe"},
+		Spec:       forgev1alpha1.UserSpec{Username: "jdoe"},
 	}
 
 	o, _ := newTestOptions(user)
-	_, _, err := run(t, newRotateCommand(o), "forgejo-token", "denis", "--yes")
+	_, _, err := run(t, newRotateCommand(o), "forgejo-token", "jdoe", "--yes")
 	assert.ErrorContains(t, err, "spec.forgejoToken is unset")
 }
 
