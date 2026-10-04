@@ -1,6 +1,31 @@
-# forge-operator
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".metapatrol/forge-operator-lockup-dark.png">
+    <img alt="metapatrol / forge-operator" src=".metapatrol/forge-operator-lockup-light.png" width="420">
+  </picture>
+</p>
 
-Kubernetes operator for managing platform-level resources as Kubernetes CRDs.
+<p align="center">
+  <strong>Forgejo as Kubernetes resources: organisations, teams, users, repositories and their secrets, reconciled by an operator.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/metapatrol/forge-operator/tags"><img alt="Version" src="https://img.shields.io/github/v/tag/metapatrol/forge-operator?sort=semver&label=version"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
+  <img alt="Go" src="https://img.shields.io/badge/go-1.26-00add8">
+  <img alt="CRDs" src="https://img.shields.io/badge/CRDs-11-326ce5">
+</p>
+
+<p align="center">
+  <a href="docs/VISION.md">Vision</a> ·
+  <a href="docs/README.md">Documentation</a> ·
+  <a href="docs/crd-reference.md">CRD reference</a> ·
+  <a href="docs/kubectl-plugin.md">kubectl forge</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
+
+---
 
 Declaratively define your entire developer platform — code forge, CI, users, teams,
 service-account tokens, secrets, webhooks, and cron jobs — and have the operator
@@ -77,12 +102,27 @@ Every kind is **namespaced**. A resource names the instance it belongs to with
 
 ### 1. Install the operator
 
+Inside the metapatrol network, the chart and its image come from the
+internal registry:
+
 ```bash
 helm install forge-operator oci://zot.metapatrol.local/charts/platform/forge-operator \
   --namespace forge-system --create-namespace
 # Pin to a specific tag with --version <chart-version>; the chart bakes the
 # matching image tag. The latest released version is shown on the project
 # repository.
+```
+
+Outside it, images and charts are not published yet: build the image from a
+checkout of a release tag and install the chart from it.
+
+```bash
+git clone --branch v0.11.2 https://github.com/metapatrol/forge-operator.git && cd forge-operator
+docker build --build-arg GO_IMAGE=docker.io/library/golang:1.26-alpine \
+  -t <registry>/forge-operator:v0.11.2 . && docker push <registry>/forge-operator:v0.11.2
+helm install forge-operator ./charts/forge-operator \
+  --namespace forge-system --create-namespace \
+  --set image.repository=<registry>/forge-operator --set image.tag=v0.11.2
 ```
 
 Everything below lives in namespaces on purpose. `credentialsSecretRef` and
@@ -290,6 +330,9 @@ make lint                   # golangci-lint
 make helm-docs              # regenerate chart READMEs
 ```
 
+CI fails when generated files — deepcopy, CRDs, chart READMEs — are out of date.
+How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
-Apache License 2.0
+[Apache License 2.0](LICENSE).

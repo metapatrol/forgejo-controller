@@ -617,7 +617,7 @@ spec:
     - organizationRef: games
   variables:
     - name: REGISTRY
-      value: zot.metapatrol.local
+      value: registry.example.com
     - name: REGION
       valueFrom:
         configMapRef:
@@ -795,7 +795,7 @@ metadata:
 spec:
   name: Grafana
   redirectURIs:
-    - https://grafana.metapatrol.local/login/generic_oauth
+    - https://grafana.example.com/login/generic_oauth
   confidentialClient: true
   secretRef:
     name: grafana-oidc
@@ -831,7 +831,7 @@ metadata:
   name: envoy-gateway
 spec:
   redirectURIs:
-    - https://id.metapatrol.local/platform/oauth2/callback
+    - https://id.example.com/platform/oauth2/callback
   secretRef:
     name: envoy-gateway-oidc
     namespace: envoy-gateway-system
@@ -847,7 +847,7 @@ metadata:
 spec:
   oidc:
     provider:
-      issuer: https://forgejo.metapatrol.local
+      issuer: https://forgejo.example.com
     clientIDRef:
       name: envoy-gateway-oidc     # reads key client-id
     clientSecret:

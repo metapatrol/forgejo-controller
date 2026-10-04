@@ -1,134 +1,134 @@
-## [0.11.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.11.1...v0.11.2) (2026-09-02)
+## [0.11.2](https://github.com/metapatrol/forge-operator/compare/v0.11.1...v0.11.2) (2026-09-02)
 
 
 ### Bug Fixes
 
-* **ci:** make the develop sync actually fetch the ref it checks ([7e6e118](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/7e6e118bd128eb31cc7fb5565a07d6a9adf7dde6))
+* **ci:** make the develop sync actually fetch the ref it checks ([7e6e118](https://github.com/metapatrol/forge-operator/commit/7e6e118bd128eb31cc7fb5565a07d6a9adf7dde6))
 
-## [0.11.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.11.0...v0.11.1) (2026-09-02)
-
-
-### Bug Fixes
-
-* **dashboard:** keep a series identity across operator restarts ([a9c0429](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/a9c042963f2abd67d9d30cf1aafe4b2d87eb700e))
-* **deps:** update go dependencies ([1ccae98](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/1ccae98c9c9644dc7ab7bc8d3198c5290faf037c))
-* **deps:** update k8s.io/utils digest to cf1189d ([32e4738](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/32e47384cc314a32d352fe659b5989298d61e40b))
-* **deps:** update module golang.org/x/crypto to v0.56.0 ([e3f460b](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/e3f460bd18818dbdfe20176bcfe9aac6b3a1a658))
-* follow controller-runtime's webhook builder to its generic form ([6425d69](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/6425d6928960a6fb26dbf1dbf6222e2579feb819)), closes [#10](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/issues/10)
-
-# [0.11.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.10.1...v0.11.0) (2026-09-01)
+## [0.11.1](https://github.com/metapatrol/forge-operator/compare/v0.11.0...v0.11.1) (2026-09-02)
 
 
 ### Bug Fixes
 
-* derive the OIDC endpoints from the binding, not from the spec reference ([e57fbe9](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/e57fbe9b87a1cc9dea49ba9ece22d43a9e535bd0))
-* own an adopted PAT Secret that is never rotated ([ab373f3](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/ab373f319f4de5688c688d6d7ec8e09d2b4103c1))
+* **dashboard:** keep a series identity across operator restarts ([a9c0429](https://github.com/metapatrol/forge-operator/commit/a9c042963f2abd67d9d30cf1aafe4b2d87eb700e))
+* **deps:** update go dependencies ([1ccae98](https://github.com/metapatrol/forge-operator/commit/1ccae98c9c9644dc7ab7bc8d3198c5290faf037c))
+* **deps:** update k8s.io/utils digest to cf1189d ([32e4738](https://github.com/metapatrol/forge-operator/commit/32e47384cc314a32d352fe659b5989298d61e40b))
+* **deps:** update module golang.org/x/crypto to v0.56.0 ([e3f460b](https://github.com/metapatrol/forge-operator/commit/e3f460bd18818dbdfe20176bcfe9aac6b3a1a658))
+* follow controller-runtime's webhook builder to its generic form ([6425d69](https://github.com/metapatrol/forge-operator/commit/6425d6928960a6fb26dbf1dbf6222e2579feb819)), closes [#10](https://github.com/metapatrol/forge-operator/issues/10)
+
+# [0.11.0](https://github.com/metapatrol/forge-operator/compare/v0.10.1...v0.11.0) (2026-09-01)
+
+
+### Bug Fixes
+
+* derive the OIDC endpoints from the binding, not from the spec reference ([e57fbe9](https://github.com/metapatrol/forge-operator/commit/e57fbe9b87a1cc9dea49ba9ece22d43a9e535bd0))
+* own an adopted PAT Secret that is never rotated ([ab373f3](https://github.com/metapatrol/forge-operator/commit/ab373f319f4de5688c688d6d7ec8e09d2b4103c1))
 
 
 ### Features
 
-* let a Forgejo say where a browser reaches it ([f2146df](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/f2146df432f085eb8f8fdd4d51b1ce2624269822))
+* let a Forgejo say where a browser reaches it ([f2146df](https://github.com/metapatrol/forge-operator/commit/f2146df432f085eb8f8fdd4d51b1ce2624269822))
 
-## [0.10.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.10.0...v0.10.1) (2026-09-01)
+## [0.10.1](https://github.com/metapatrol/forge-operator/compare/v0.10.0...v0.10.1) (2026-09-01)
 
 
 ### Bug Fixes
 
-* take ownership of the Secrets the operator adopts, not only the ones it makes ([bfc8584](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/bfc8584d033e181158c32cc63610104fba60454f))
+* take ownership of the Secrets the operator adopts, not only the ones it makes ([bfc8584](https://github.com/metapatrol/forge-operator/commit/bfc8584d033e181158c32cc63610104fba60454f))
 
-# [0.10.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.9.1...v0.10.0) (2026-09-01)
+# [0.10.0](https://github.com/metapatrol/forge-operator/compare/v0.9.1...v0.10.0) (2026-09-01)
 
 
 ### Features
 
-* let credentialsSecretRef name the keys it reads ([d6eae27](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/d6eae270a891a5041db7464061ad96687c96dca9))
+* let credentialsSecretRef name the keys it reads ([d6eae27](https://github.com/metapatrol/forge-operator/commit/d6eae270a891a5041db7464061ad96687c96dca9))
 
-## [0.9.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.9.0...v0.9.1) (2026-09-01)
+## [0.9.1](https://github.com/metapatrol/forge-operator/compare/v0.9.0...v0.9.1) (2026-09-01)
 
 
 ### Bug Fixes
 
-* **dashboard:** scope the job variable to this operator's own metric ([c8012f8](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/c8012f8f45a54f2c60d1d2893fffa3071d4293f5))
+* **dashboard:** scope the job variable to this operator's own metric ([c8012f8](https://github.com/metapatrol/forge-operator/commit/c8012f8f45a54f2c60d1d2893fffa3071d4293f5))
 
-# [0.9.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.8.1...v0.9.0) (2026-08-31)
+# [0.9.0](https://github.com/metapatrol/forge-operator/compare/v0.8.1...v0.9.0) (2026-08-31)
 
 
 ### Features
 
-* give the metrics an address and an optional ServiceMonitor ([e3fd44c](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/e3fd44cb20861b1495a39eaaf3ae284e4b2d9367))
-* measure the Forgejo API, and report which resources actually work ([e6cec87](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/e6cec8766a3383853114a55383a20832d152e592))
+* give the metrics an address and an optional ServiceMonitor ([e3fd44c](https://github.com/metapatrol/forge-operator/commit/e3fd44cb20861b1495a39eaaf3ae284e4b2d9367))
+* measure the Forgejo API, and report which resources actually work ([e6cec87](https://github.com/metapatrol/forge-operator/commit/e6cec8766a3383853114a55383a20832d152e592))
 
-## [0.8.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.8.0...v0.8.1) (2026-08-31)
+## [0.8.1](https://github.com/metapatrol/forge-operator/compare/v0.8.0...v0.8.1) (2026-08-31)
 
 
 ### Bug Fixes
 
-* revoke the token the operator issued, and state the deletion default ([32e0d6d](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/32e0d6de9ca6180a0032f61f8d2f8a72807c5583))
+* revoke the token the operator issued, and state the deletion default ([32e0d6d](https://github.com/metapatrol/forge-operator/commit/32e0d6de9ca6180a0032f61f8d2f8a72807c5583))
 
-# [0.8.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.7.1...v0.8.0) (2026-08-31)
+# [0.8.0](https://github.com/metapatrol/forge-operator/compare/v0.7.1...v0.8.0) (2026-08-31)
 
 
 ### Features
 
-* let a repository name the teams that reach it ([c056658](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/c056658bade89649ec1cee7a3adac351ce31404c))
+* let a repository name the teams that reach it ([c056658](https://github.com/metapatrol/forge-operator/commit/c056658bade89649ec1cee7a3adac351ce31404c))
 
-## [0.7.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.7.0...v0.7.1) (2026-08-30)
+## [0.7.1](https://github.com/metapatrol/forge-operator/compare/v0.7.0...v0.7.1) (2026-08-30)
 
 
 ### Bug Fixes
 
-* report a visibility Forgejo refused to apply instead of claiming Ready ([5ca7a46](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/5ca7a462e0122b8780c477a4dc87f3b9a63b105e))
+* report a visibility Forgejo refused to apply instead of claiming Ready ([5ca7a46](https://github.com/metapatrol/forge-operator/commit/5ca7a462e0122b8780c477a4dc87f3b9a63b105e))
 
-# [0.7.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.6.3...v0.7.0) (2026-08-30)
+# [0.7.0](https://github.com/metapatrol/forge-operator/compare/v0.6.3...v0.7.0) (2026-08-30)
 
 
-* fix!: drop Membership.spec.public, which Forgejo will not let the operator set ([f328e23](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/f328e238a124546516f48532ed52f5de3c7999df))
+* fix!: drop Membership.spec.public, which Forgejo will not let the operator set ([f328e23](https://github.com/metapatrol/forge-operator/commit/f328e238a124546516f48532ed52f5de3c7999df))
 
 
 ### BREAKING CHANGES
 
 * Membership.spec.public is removed. It never took effect.
 
-## [0.6.3](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.6.2...v0.6.3) (2026-08-30)
+## [0.6.3](https://github.com/metapatrol/forge-operator/compare/v0.6.2...v0.6.3) (2026-08-30)
 
 
 ### Bug Fixes
 
-* let one failing sub-resource not take the whole repository down ([d7f1098](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/d7f1098e0ccdedb5715042dc6508561bed2a0ff5))
+* let one failing sub-resource not take the whole repository down ([d7f1098](https://github.com/metapatrol/forge-operator/commit/d7f1098e0ccdedb5715042dc6508561bed2a0ff5))
 
-## [0.6.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.6.1...v0.6.2) (2026-08-30)
-
-
-### Bug Fixes
-
-* publish the release commit's image tag too ([024393d](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/024393d5716b43b52d9f327323da3b179155d8d3))
-
-## [0.6.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.6.0...v0.6.1) (2026-08-30)
+## [0.6.2](https://github.com/metapatrol/forge-operator/compare/v0.6.1...v0.6.2) (2026-08-30)
 
 
 ### Bug Fixes
 
-* reach push mirrors and deploy keys without collaborators ([a7973c8](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/a7973c82187d2ff0d662e8acfdd4a44d847b58a0))
+* publish the release commit's image tag too ([024393d](https://github.com/metapatrol/forge-operator/commit/024393d5716b43b52d9f327323da3b179155d8d3))
 
-# [0.6.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.5.2...v0.6.0) (2026-08-30)
-
-
-* feat!: give Repository its units, merge settings, website and archived flag ([dd0c2e0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/dd0c2e02a80a1920d13f2862509e23213d4ede10))
+## [0.6.1](https://github.com/metapatrol/forge-operator/compare/v0.6.0...v0.6.1) (2026-08-30)
 
 
 ### Bug Fixes
 
-* say so when Forgejo refuses the default branch instead of reporting Ready ([e5838a0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/e5838a0d3221db4b0b7fa592f1f7e992e82c941d))
-* stop gitleaks reading a key name as a credential ([67caec3](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/67caec36c1b12855c1922ca14f9aeee020e42e7f))
+* reach push mirrors and deploy keys without collaborators ([a7973c8](https://github.com/metapatrol/forge-operator/commit/a7973c82187d2ff0d662e8acfdd4a44d847b58a0))
+
+# [0.6.0](https://github.com/metapatrol/forge-operator/compare/v0.5.2...v0.6.0) (2026-08-30)
+
+
+* feat!: give Repository its units, merge settings, website and archived flag ([dd0c2e0](https://github.com/metapatrol/forge-operator/commit/dd0c2e02a80a1920d13f2862509e23213d4ede10))
+
+
+### Bug Fixes
+
+* say so when Forgejo refuses the default branch instead of reporting Ready ([e5838a0](https://github.com/metapatrol/forge-operator/commit/e5838a0d3221db4b0b7fa592f1f7e992e82c941d))
+* stop gitleaks reading a key name as a credential ([67caec3](https://github.com/metapatrol/forge-operator/commit/67caec36c1b12855c1922ca14f9aeee020e42e7f))
 
 
 ### Features
 
-* add BranchProtection, the rule about what may reach a branch ([d988e19](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/d988e191d283fb8fc45bad7fff4aa2c0d7e9d282))
-* declare a repository's deploy keys ([0969717](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/0969717e1875bf5d8035a16ff89650ec2b6a0c22))
-* declare a repository's push mirrors ([6e7843c](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/6e7843cee37519067bc338cc7ab5acb481baf1f9))
-* let organizations and teams declare the fields they were only keeping ([087aa84](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/087aa8460323ff7499b0ab6699499ebb5a5165f9))
-* webhook flavour and filtering, membership visibility, account policy ([eb23ab9](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/eb23ab9f20fdc396a9e9315e87ef98c13dc2c598))
+* add BranchProtection, the rule about what may reach a branch ([d988e19](https://github.com/metapatrol/forge-operator/commit/d988e191d283fb8fc45bad7fff4aa2c0d7e9d282))
+* declare a repository's deploy keys ([0969717](https://github.com/metapatrol/forge-operator/commit/0969717e1875bf5d8035a16ff89650ec2b6a0c22))
+* declare a repository's push mirrors ([6e7843c](https://github.com/metapatrol/forge-operator/commit/6e7843cee37519067bc338cc7ab5acb481baf1f9))
+* let organizations and teams declare the fields they were only keeping ([087aa84](https://github.com/metapatrol/forge-operator/commit/087aa8460323ff7499b0ab6699499ebb5a5165f9))
+* webhook flavour and filtering, membership visibility, account policy ([eb23ab9](https://github.com/metapatrol/forge-operator/commit/eb23ab9f20fdc396a9e9315e87ef98c13dc2c598))
 
 
 ### BREAKING CHANGES
@@ -154,77 +154,77 @@ Forgejo refuses other edits on an archived repository, so a combined request
 would fail for everything else too, and once archived the reconciler stops rather
 than collecting a 403 from an edit nobody asked for.
 
-## [0.5.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.5.1...v0.5.2) (2026-08-30)
+## [0.5.2](https://github.com/metapatrol/forge-operator/compare/v0.5.1...v0.5.2) (2026-08-30)
 
 
 ### Bug Fixes
 
-* stop clearing organization fields the operator does not manage ([f07c644](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/f07c6447cce2d4493f11387c85c7b4034beb6b87))
+* stop clearing organization fields the operator does not manage ([f07c644](https://github.com/metapatrol/forge-operator/commit/f07c6447cce2d4493f11387c85c7b4034beb6b87))
 
-## [0.5.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.5.0...v0.5.1) (2026-08-30)
+## [0.5.1](https://github.com/metapatrol/forge-operator/compare/v0.5.0...v0.5.1) (2026-08-30)
 
 
 ### Bug Fixes
 
-* keep status.attached true rather than true once ([e7e7598](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/e7e75988f8e18d79bab8f37a7ff68c2607b161b0))
+* keep status.attached true rather than true once ([e7e7598](https://github.com/metapatrol/forge-operator/commit/e7e75988f8e18d79bab8f37a7ff68c2607b161b0))
 
-# [0.5.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.4.2...v0.5.0) (2026-08-30)
+# [0.5.0](https://github.com/metapatrol/forge-operator/compare/v0.4.2...v0.5.0) (2026-08-30)
 
 
 ### Features
 
-* report how many resources are bound to each Forgejo ([77939ec](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/77939ec3f47b2649484c218bacf53d5137af7d16))
+* report how many resources are bound to each Forgejo ([77939ec](https://github.com/metapatrol/forge-operator/commit/77939ec3f47b2649484c218bacf53d5137af7d16))
 
-## [0.4.2](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.4.1...v0.4.2) (2026-08-30)
-
-
-### Bug Fixes
-
-* wake the resources bound to a Forgejo when it changes ([347b393](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/347b3934c9ffadf878e4a99ebedac73a17e16c4f))
-
-## [0.4.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.4.0...v0.4.1) (2026-08-30)
+## [0.4.2](https://github.com/metapatrol/forge-operator/compare/v0.4.1...v0.4.2) (2026-08-30)
 
 
 ### Bug Fixes
 
-* make spec.forgejoRef genuinely optional, and let instances hear each other ([85bbb67](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/85bbb67eb2c33908b5632b95ee47706781723cd0))
+* wake the resources bound to a Forgejo when it changes ([347b393](https://github.com/metapatrol/forge-operator/commit/347b3934c9ffadf878e4a99ebedac73a17e16c4f))
 
-# [0.4.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.3.1...v0.4.0) (2026-08-30)
+## [0.4.1](https://github.com/metapatrol/forge-operator/compare/v0.4.0...v0.4.1) (2026-08-30)
 
 
 ### Bug Fixes
 
-* own the Secrets the operator generates instead of only labelling them ([82323d9](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/82323d932ddd00d9bbec940c977dd42c7c6939cb))
+* make spec.forgejoRef genuinely optional, and let instances hear each other ([85bbb67](https://github.com/metapatrol/forge-operator/commit/85bbb67eb2c33908b5632b95ee47706781723cd0))
+
+# [0.4.0](https://github.com/metapatrol/forge-operator/compare/v0.3.1...v0.4.0) (2026-08-30)
+
+
+### Bug Fixes
+
+* own the Secrets the operator generates instead of only labelling them ([82323d9](https://github.com/metapatrol/forge-operator/commit/82323d932ddd00d9bbec940c977dd42c7c6939cb))
 
 
 ### Features
 
-* bind to a default Forgejo when a resource names none ([7018712](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/7018712fe037e128c7b7e62e1fdc1c585f9172c8))
-* claim Actions secrets and variables per entry, not per resource ([9ec5e3f](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/9ec5e3fc8a112267f935dc2090108f73f402d3d8))
+* bind to a default Forgejo when a resource names none ([7018712](https://github.com/metapatrol/forge-operator/commit/7018712fe037e128c7b7e62e1fdc1c585f9172c8))
+* claim Actions secrets and variables per entry, not per resource ([9ec5e3f](https://github.com/metapatrol/forge-operator/commit/9ec5e3fc8a112267f935dc2090108f73f402d3d8))
 
-## [0.3.1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.3.0...v0.3.1) (2026-08-30)
+## [0.3.1](https://github.com/metapatrol/forge-operator/compare/v0.3.0...v0.3.1) (2026-08-30)
 
 
 ### Bug Fixes
 
-* make the chart and the running binary come from the same commit ([c215233](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/c2152339e52d22a8d8585d035442a4af382f8678))
+* make the chart and the running binary come from the same commit ([c215233](https://github.com/metapatrol/forge-operator/commit/c2152339e52d22a8d8585d035442a4af382f8678))
 
-# [0.3.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.2.0...v0.3.0) (2026-08-30)
+# [0.3.0](https://github.com/metapatrol/forge-operator/compare/v0.2.0...v0.3.0) (2026-08-30)
 
 
 ### Features
 
-* decide who owns a Forgejo object when two resources claim it ([279a968](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/279a9686117e665165ffcdebdc5fc51c9653eee3))
-* let a Forgejo say which namespaces may bind to it ([ceaef59](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/ceaef5986c49bfa8c9ff09395e1634b8ee00d352))
+* decide who owns a Forgejo object when two resources claim it ([279a968](https://github.com/metapatrol/forge-operator/commit/279a9686117e665165ffcdebdc5fc51c9653eee3))
+* let a Forgejo say which namespaces may bind to it ([ceaef59](https://github.com/metapatrol/forge-operator/commit/ceaef5986c49bfa8c9ff09395e1634b8ee00d352))
 
-# [0.2.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.1.0...v0.2.0) (2026-08-30)
+# [0.2.0](https://github.com/metapatrol/forge-operator/compare/v0.1.0...v0.2.0) (2026-08-30)
 
 
-* chore!: name the binary and the chart forge-operator ([1fd4074](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/1fd407457a07909fdee84a3bb7a71ee18d8affc2))
-* feat!: drop the REST API, forgectl and the self-update server ([bfb0ce1](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/bfb0ce1d4435b8b2837c8c2bc11897891f4fd380))
-* feat!: make every kind namespaced and bind it to a named Forgejo ([de76b83](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/de76b83bbc4e249d8f39765bc11d08996a420446))
-* feat!: move the API group to forge.metapatrol.com ([ffad7f0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/ffad7f0b0cf54adc6932df41afef02d653815222))
-* refactor!: flatten Forgejo.spec.forgejo into Forgejo.spec ([b78107f](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/b78107f7873313ea8d944b7ca154a86b47850db0))
+* chore!: name the binary and the chart forge-operator ([1fd4074](https://github.com/metapatrol/forge-operator/commit/1fd407457a07909fdee84a3bb7a71ee18d8affc2))
+* feat!: drop the REST API, forgectl and the self-update server ([bfb0ce1](https://github.com/metapatrol/forge-operator/commit/bfb0ce1d4435b8b2837c8c2bc11897891f4fd380))
+* feat!: make every kind namespaced and bind it to a named Forgejo ([de76b83](https://github.com/metapatrol/forge-operator/commit/de76b83bbc4e249d8f39765bc11d08996a420446))
+* feat!: move the API group to forge.metapatrol.com ([ffad7f0](https://github.com/metapatrol/forge-operator/commit/ffad7f0b0cf54adc6932df41afef02d653815222))
+* refactor!: flatten Forgejo.spec.forgejo into Forgejo.spec ([b78107f](https://github.com/metapatrol/forge-operator/commit/b78107f7873313ea8d944b7ca154a86b47850db0))
 
 
 ### BREAKING CHANGES
@@ -376,17 +376,17 @@ With this the group and the kind names are final. Only the scope is left before
 the CRDs stop being recreated on every change, which is the condition for
 letting Flux install this rather than a hand-run helm upgrade.
 
-# [0.1.0](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/compare/v0.0.0...v0.1.0) (2026-08-30)
+# [0.1.0](https://github.com/metapatrol/forge-operator/compare/v0.0.0...v0.1.0) (2026-08-30)
 
 
-* chore!: rename the binaries, charts and images onto the `forge` root ([d444846](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/d444846859c689f1335071c497bef3c8182d44bc))
-* chore!: start the version history at 0 ([83dd6db](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/83dd6db19fa245fc28aa9fdeddfe34f76834d670))
-* feat!: rename the kinds onto the forge vocabulary ([ad96d94](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/ad96d94d42eede298d0bd635a81e002f558b9126))
+* chore!: rename the binaries, charts and images onto the `forge` root ([d444846](https://github.com/metapatrol/forge-operator/commit/d444846859c689f1335071c497bef3c8182d44bc))
+* chore!: start the version history at 0 ([83dd6db](https://github.com/metapatrol/forge-operator/commit/83dd6db19fa245fc28aa9fdeddfe34f76834d670))
+* feat!: rename the kinds onto the forge vocabulary ([ad96d94](https://github.com/metapatrol/forge-operator/commit/ad96d94d42eede298d0bd635a81e002f558b9126))
 
 
 ### Bug Fixes
 
-* register the validating webhooks against the group that actually exists ([a48003a](http://forgejo-http.forgejo.svc.cluster.local:3000/platform/forge-operator/commit/a48003abb126ac4b3fc8f8ca5b11546089b0c5f8))
+* register the validating webhooks against the group that actually exists ([a48003a](https://github.com/metapatrol/forge-operator/commit/a48003abb126ac4b3fc8f8ca5b11546089b0c5f8))
 
 
 ### BREAKING CHANGES

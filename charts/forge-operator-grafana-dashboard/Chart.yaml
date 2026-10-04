@@ -9,9 +9,8 @@ keywords:
   - grafana
   - dashboard
   - openclaw
-home: https://forgejo.metapatrol.local/platform/forge-operator
+home: https://github.com/metapatrol/forge-operator
 sources:
-  - https://forgejo.metapatrol.local/platform/forge-operator
+  - https://github.com/metapatrol/forge-operator
 maintainers:
   - name: magnus
-    url: https://forgejo.metapatrol.local/magnus

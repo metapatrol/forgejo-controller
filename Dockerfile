@@ -1,4 +1,10 @@
-FROM zot.metapatrol.local/library/golang:1.26-alpine AS builder
+# The toolchain comes from the internal registry's mirror (see .forgejo/README.md);
+# a build outside the network passes the public one:
+#
+#   --build-arg GO_IMAGE=docker.io/library/golang:1.26-alpine
+ARG GO_IMAGE=zot.metapatrol.local/library/golang:1.26-alpine
+
+FROM ${GO_IMAGE} AS builder
 
 ARG VERSION=dev
 ARG COMMIT=unknown

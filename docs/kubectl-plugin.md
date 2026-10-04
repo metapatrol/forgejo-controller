@@ -31,7 +31,7 @@ kubectl discovers plugins by filename: an executable called `kubectl-forge`
 anywhere on `PATH` becomes `kubectl forge`.
 
 ```bash
-# From a release
+# From a release, inside the metapatrol network (the forge's package registry)
 curl -fsSLo kubectl-forge \
   https://forgejo.metapatrol.local/api/packages/platform/generic/kubectl-forge/v0.1.0/kubectl-forge-linux-amd64
 chmod +x kubectl-forge
@@ -134,7 +134,7 @@ reconstructs that shape. This walks it.
 ```console
 $ kubectl forge tree
 RESOURCE                                    DETAIL                                  PHASE
-Forgejo/default                            https://forgejo.metapatrol.local        Ready
+Forgejo/default                            https://forgejo.example.com             Ready
 ├─ User/automation                  automation (service account)            Ready
 │  └─ OAuthApplication/envoy-gateway   92833fcf-ae2d-4b78-b8ea-3858da885201    Ready
 ├─ Organization/games                  public                                  Ready
@@ -199,8 +199,8 @@ OWNER               automation
 SECRET              envoy-gateway-system/envoy-gateway-oidc
 CLIENT ID           92833fcf-ae2d-4b78-b8ea-3858da885201
 CLIENT SECRET       <redacted — pass --show-secret>
-ISSUER              https://forgejo.metapatrol.local
-AUTHORIZATION URL   https://forgejo.metapatrol.local/login/oauth/authorize
+ISSUER              https://forgejo.example.com
+AUTHORIZATION URL   https://forgejo.example.com/login/oauth/authorize
 ...
 ```
 

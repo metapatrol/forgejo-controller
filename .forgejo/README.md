@@ -82,7 +82,8 @@ declares `unqualified-search-registries`, and this runner does not:
 Docker guesses Docker Hub; podman will not guess, and under Woodpecker the
 question never arose because the step named an image and the engine resolved
 it. So every `FROM` names its registry, and the toolchain image names zot:
-`zot.metapatrol.local/library/golang:1.25-alpine`. That keeps the pull off
+`zot.metapatrol.local/library/golang:1.26-alpine` (the default of the `GO_IMAGE`
+build argument; a build outside the network passes the public image). That keeps the pull off
 Docker Hub and its rate limit, and zot serves the manifest without a login, so
 nothing has to authenticate before the build starts.
 

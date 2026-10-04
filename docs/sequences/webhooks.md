@@ -26,7 +26,7 @@ sequenceDiagram
     Val->>Val: validate(p)<br/>spec.url ✓<br/>spec.tokenSecretRef.name ✓
     Val-->>WH: (nil warnings, nil error)
     WH-->>API: AdmissionResponse{allowed: true}
-    API-->>User: forgejo.metapatrol.local/my-forgejo created
+    API-->>User: forgejo.forge.metapatrol.com/my-forgejo created
 ```
 
 ---
