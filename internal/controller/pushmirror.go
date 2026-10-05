@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -51,14 +52,17 @@ func syncPushMirrors(
 	if err != nil {
 		return nil, err
 	}
+	// Everything is matched by mirrorKey, never by the address as written:
+	// Forgejo stores ssh://git@host/x as ssh://host/x, so the spec, the status
+	// and Forgejo each spell the same mirror differently.
 	byAddress := make(map[string]fjAdapter.PushMirrorState, len(existing))
 	for _, m := range existing {
-		byAddress[m.RemoteAddress] = m
+		byAddress[mirrorKey(m.RemoteAddress)] = m
 	}
 	// The record is per address, because that is what a manifest names.
 	recorded := make(map[string]forgev1alpha1.PushMirrorStatus, len(repo.Status.PushMirrors))
 	for _, m := range repo.Status.PushMirrors {
-		recorded[m.RemoteAddress] = m
+		recorded[mirrorKey(m.RemoteAddress)] = m
 	}
 
 	desired := make(map[string]bool, len(repo.Spec.PushMirrors))
@@ -66,7 +70,8 @@ func syncPushMirrors(
 
 	for i := range repo.Spec.PushMirrors {
 		want := repo.Spec.PushMirrors[i]
-		desired[want.RemoteAddress] = true
+		key := mirrorKey(want.RemoteAddress)
+		desired[key] = true
 
 		var password, hash string
 		if want.SSH {
@@ -83,9 +88,9 @@ func syncPushMirrors(
 			hash = secretHash(want.Username + "\x00" + password)
 		}
 
-		have, present := byAddress[want.RemoteAddress]
+		have, present := byAddress[key]
 		if present {
-			rec, known := recorded[want.RemoteAddress]
+			rec, known := recorded[key]
 			if reason := pushMirrorChange(have, want, rec, known, hash); reason != "" {
 				log.FromContext(ctx).Info("replacing push mirror", "remote", want.RemoteAddress, "reason", reason)
 				// Changed, and there is no edit — so it goes and comes back.
@@ -126,10 +131,10 @@ func syncPushMirrors(
 
 	// What this resource put there, or adopted, and no longer names.
 	for _, m := range existing {
-		if desired[m.RemoteAddress] {
+		if desired[mirrorKey(m.RemoteAddress)] {
 			continue
 		}
-		if _, ours := recorded[m.RemoteAddress]; !ours {
+		if _, ours := recorded[mirrorKey(m.RemoteAddress)]; !ours {
 			continue
 		}
 		if err := forge.DeletePushMirror(ctx, owner, repo.Name, m.RemoteName); err != nil {
@@ -167,6 +172,21 @@ func pushMirrorChange(
 		return "credential"
 	}
 	return ""
+}
+
+// mirrorKey is what identifies a mirror: its address without the user part.
+// Forgejo keeps the user out of the stored address — it goes with the
+// credential — and reports ssh://git@github.com/x as ssh://github.com/x.
+// Matching on the address as written found no existing mirror for a declared
+// SSH address, created a second one beside it, and on the next pass deleted
+// both as unnamed: every reconcile replaced the mirror, and with it its key.
+func mirrorKey(address string) string {
+	u, err := url.Parse(address)
+	if err != nil || u.Host == "" {
+		return address
+	}
+	u.User = nil
+	return u.String()
 }
 
 // sameInterval compares two intervals as durations: Forgejo reports "8h0m0s"

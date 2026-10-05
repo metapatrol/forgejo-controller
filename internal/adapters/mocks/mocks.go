@@ -3,6 +3,7 @@ package mocks
 import (
 	"context"
 	"fmt"
+	"net/url"
 
 	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 )
@@ -456,8 +457,14 @@ func (m *ForgejoMock) CreatePushMirror(_ context.Context, _, _ string, spec forg
 	if m.Called.PushMirrorError != nil {
 		return forgejo.PushMirrorState{}, m.Called.PushMirrorError
 	}
+	// Forgejo stores the address without its user part.
+	address := spec.RemoteAddress
+	if u, err := url.Parse(address); err == nil && u.Host != "" {
+		u.User = nil
+		address = u.String()
+	}
 	state := forgejo.PushMirrorState{
-		RemoteAddress: spec.RemoteAddress,
+		RemoteAddress: address,
 		RemoteName:    "mirror-" + spec.RemoteAddress,
 		Interval:      spec.Interval,
 		SyncOnCommit:  spec.SyncOnCommit,

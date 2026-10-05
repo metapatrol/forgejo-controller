@@ -797,3 +797,44 @@ func TestFailingPushMirrorDoesNotBlockDeployKeys(t *testing.T) {
 	require.NoError(t, c.Get(ctx, types.NamespacedName{
 		Namespace: testNamespace, Name: "partial-deploy-key"}, &sec), "the key material still lands")
 }
+
+// Forgejo stores ssh://git@github.com/x as ssh://github.com/x. Matched on the
+// address as written, a declared SSH mirror was never found: a second one was
+// created beside it, and the next pass deleted both — every reconcile replaced
+// the mirror and its key. Found against Forgejo 16.0.5.
+func TestPushMirrorsMatchTheAddressForgejoStoresWithoutItsUser(t *testing.T) {
+	ctx := context.Background()
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef: testForgejoRef(),
+			PushMirrors: []forgev1alpha1.PushMirror{{
+				RemoteAddress: "ssh://git@github.com/example-org/x.git",
+				Interval:      "8h",
+				SSH:           true,
+			}},
+		},
+	}
+	c := newOperatorFakeClient(repo)
+	fg := &mocks.ForgejoMock{}
+	fg.Called.PushMirrors = []forgejoAdapter.PushMirrorState{{
+		RemoteAddress: "ssh://github.com/example-org/x.git", RemoteName: "by-hand",
+		Interval: "8h0m0s", PublicKey: "ssh-ed25519 AAAA-installed",
+	}}
+
+	for pass := 1; pass <= 2; pass++ {
+		got, err := syncPushMirrors(ctx, c, fg, repo, "org")
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, "by-hand", got[0].RemoteName, "pass %d", pass)
+		repo.Status.PushMirrors = got
+	}
+	assert.Empty(t, fg.Called.PushMirrorsCreated)
+	assert.Empty(t, fg.Called.PushMirrorsDeleted)
+}
+
+func TestMirrorKey(t *testing.T) {
+	assert.Equal(t, "ssh://github.com/o/x.git", mirrorKey("ssh://git@github.com/o/x.git"))
+	assert.Equal(t, "https://example.com/x.git", mirrorKey("https://user:pw@example.com/x.git"))
+	assert.Equal(t, "git@github.com:o/x.git", mirrorKey("git@github.com:o/x.git"), "not a URL: left as written")
+}
