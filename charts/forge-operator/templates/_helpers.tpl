@@ -100,3 +100,23 @@ yield 8080.
 {{- $addr := .Values.manager.metricsBindAddress | toString -}}
 {{- last (splitList ":" $addr) -}}
 {{- end }}
+
+{{/*
+The webhook Service's name. The API server reaches the webhook through it, and
+the serving certificate has to be valid for it.
+*/}}
+{{- define "forge-operator.webhookServiceName" -}}
+{{- printf "%s-webhook-service" (include "forge-operator.fullname" .) -}}
+{{- end }}
+
+{{/*
+The Secret holding the webhook's serving certificate: the one cert-manager
+writes, or the one the values name.
+*/}}
+{{- define "forge-operator.webhookSecretName" -}}
+{{- if .Values.webhook.certManager.enabled -}}
+{{- printf "%s-webhook-tls" (include "forge-operator.fullname" .) -}}
+{{- else -}}
+{{- required "webhook.enabled needs a serving certificate: set webhook.certManager.enabled, or webhook.secretName and webhook.caBundle" .Values.webhook.secretName -}}
+{{- end -}}
+{{- end }}

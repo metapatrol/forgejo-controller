@@ -49,5 +49,9 @@ Kubernetes operator for managing Forgejo forge resources.
 | serviceMonitor.relabelings | list | `[]` |  |
 | serviceMonitor.scrapeTimeout | string | `""` |  |
 | tolerations | list | `[]` |  |
+| webhook.caBundle | string | `""` |  |
 | webhook.certManager.enabled | bool | `false` |  |
+| webhook.certManager.issuerRef | object | `{}` |  |
 | webhook.enabled | bool | `false` |  |
+| webhook.failurePolicy | string | `"Fail"` |  |
+| webhook.secretName | string | `""` |  |

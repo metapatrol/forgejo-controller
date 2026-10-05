@@ -75,12 +75,31 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
-# Validating admission webhooks
-# Requires cert-manager or a manually provisioned TLS certificate for the webhook server.
+# Validating admission webhooks: they refuse a malformed Forgejo, User,
+# Repository or Membership at apply time. Without them the same resource is
+# accepted and fails in its controller, which reports it in status.lastError.
+#
+# The API server only calls a webhook over TLS, so enabling them needs a serving
+# certificate: from cert-manager (certManager.enabled), or a TLS Secret you
+# provide (secretName and caBundle). Enabling them with neither fails the
+# render rather than leaving a Pod that cannot start.
 webhook:
-  # enabled controls whether the ValidatingWebhookConfiguration is deployed.
-  # Set to true only when TLS is properly configured (e.g. via cert-manager).
   enabled: false
+  # Fail refuses an apply of these four kinds while the operator is not
+  # reachable — also for the few seconds of a rollout, which a retry gets past.
+  # Ignore lets it through unchecked instead.
+  failurePolicy: Fail
   certManager:
-    # enabled injects the cert-manager CA annotation on the webhook configuration.
+    # Let cert-manager issue the certificate and inject its CA into the webhook
+    # configuration. Needs cert-manager's CRDs in the cluster.
     enabled: false
+    # An existing Issuer or ClusterIssuer to issue from, e.g.
+    #   {name: my-ca, kind: ClusterIssuer}
+    # Empty means the chart creates a self-signed Issuer for this certificate,
+    # which is all a webhook needs: only the API server has to trust it.
+    issuerRef: {}
+  # Without cert-manager: the name of a kubernetes.io/tls Secret in the release
+  # namespace, valid for <fullname>-webhook-service.<namespace>.svc ...
+  secretName: ""
+  # ... and the base64-encoded PEM of the CA that signed it.
+  caBundle: ""
