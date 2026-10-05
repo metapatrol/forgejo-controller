@@ -380,4 +380,3 @@ func sameUnits(a, b []gitea.RepoUnitType) bool {
 	}
 	return true
 }
-
