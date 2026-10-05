@@ -240,15 +240,28 @@ spec:
                 description: Private controls whether the repository is private.
                 type: boolean
               pushMirrors:
-                description: PushMirrors are the remotes Forgejo pushes this repository
-                  to.
+                description: |-
+                  PushMirrors are the remotes Forgejo pushes this repository to.
+
+                  A mirror that already exists at a declared address is adopted as it is,
+                  credential and key included, unless its settings differ. Removing an entry
+                  removes the mirror; a mirror this resource never declared — one made by
+                  hand, say — is left alone.
                 items:
                   description: PushMirror is one remote Forgejo pushes this repository
                     to.
                   properties:
+                    branchFilter:
+                      description: |-
+                        BranchFilter limits which branches are pushed: a comma-separated list of
+                        branch names or glob patterns, "main, develop". Empty pushes every
+                        branch — which for a mirror to a public remote includes every internal
+                        one.
+                      maxLength: 1024
+                      type: string
                     interval:
                       description: |-
-                        Interval between pushes, as Go parses it — "8h0m0s", "30m". Empty leaves
+                        Interval between pushes, as Go parses it — "8h", "30m". Empty leaves
                         Forgejo's default.
                       type: string
                     passwordSecretRef:
@@ -289,6 +302,18 @@ spec:
                         is what identifies it in a manifest.
                       minLength: 1
                       type: string
+                    ssh:
+                      description: |-
+                        SSH has Forgejo push over SSH, with a key pair it generates for this
+                        mirror. The public half is reported in status.pushMirrors[].publicKey and
+                        has to be accepted by the remote — on GitHub, as a deploy key with write
+                        access. No credential is copied anywhere. remoteAddress is then an SSH
+                        URL, ssh://git@github.com/owner/repo.git, and username and
+                        passwordSecretRef stay empty.
+
+                        The API has no update, so changing any setting of an SSH mirror replaces
+                        it, and the replacement comes with a new key.
+                      type: boolean
                     syncOnCommit:
                       description: SyncOnCommit pushes on every commit rather than
                         only on the interval.
@@ -299,6 +324,11 @@ spec:
                   required:
                   - remoteAddress
                   type: object
+                  x-kubernetes-validations:
+                  - message: an ssh mirror authenticates with the key Forgejo generates;
+                      username and passwordSecretRef must be empty
+                    rule: '!has(self.ssh) || !self.ssh || (!has(self.username) &&
+                      !has(self.passwordSecretRef))'
                 type: array
               teams:
                 description: |-
@@ -516,6 +546,11 @@ spec:
                       type: string
                     lastUpdate:
                       description: LastUpdate is when Forgejo last pushed.
+                      type: string
+                    publicKey:
+                      description: |-
+                        PublicKey is the public half of the key an SSH mirror pushes with — what
+                        the remote has to accept.
                       type: string
                     remoteAddress:
                       description: RemoteAddress the mirror pushes to.

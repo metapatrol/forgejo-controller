@@ -62,6 +62,11 @@ type RepositorySpec struct {
 	Collaborators []RepositoryCollaborator `json:"collaborators,omitempty"`
 
 	// PushMirrors are the remotes Forgejo pushes this repository to.
+	//
+	// A mirror that already exists at a declared address is adopted as it is,
+	// credential and key included, unless its settings differ. Removing an entry
+	// removes the mirror; a mirror this resource never declared — one made by
+	// hand, say — is left alone.
 	// +optional
 	PushMirrors []PushMirror `json:"pushMirrors,omitempty"`
 
@@ -275,6 +280,7 @@ func init() {
 }
 
 // PushMirror is one remote Forgejo pushes this repository to.
+// +kubebuilder:validation:XValidation:rule="!has(self.ssh) || !self.ssh || (!has(self.username) && !has(self.passwordSecretRef))",message="an ssh mirror authenticates with the key Forgejo generates; username and passwordSecretRef must be empty"
 type PushMirror struct {
 	// RemoteAddress is the URL pushed to, and the field a mirror is matched on.
 	// Forgejo names mirrors itself and offers no way to name one, so the address
@@ -282,10 +288,30 @@ type PushMirror struct {
 	// +kubebuilder:validation:MinLength=1
 	RemoteAddress string `json:"remoteAddress"`
 
-	// Interval between pushes, as Go parses it — "8h0m0s", "30m". Empty leaves
+	// Interval between pushes, as Go parses it — "8h", "30m". Empty leaves
 	// Forgejo's default.
 	// +optional
 	Interval string `json:"interval,omitempty"`
+
+	// BranchFilter limits which branches are pushed: a comma-separated list of
+	// branch names or glob patterns, "main, develop". Empty pushes every
+	// branch — which for a mirror to a public remote includes every internal
+	// one.
+	// +optional
+	// +kubebuilder:validation:MaxLength=1024
+	BranchFilter string `json:"branchFilter,omitempty"`
+
+	// SSH has Forgejo push over SSH, with a key pair it generates for this
+	// mirror. The public half is reported in status.pushMirrors[].publicKey and
+	// has to be accepted by the remote — on GitHub, as a deploy key with write
+	// access. No credential is copied anywhere. remoteAddress is then an SSH
+	// URL, ssh://git@github.com/owner/repo.git, and username and
+	// passwordSecretRef stay empty.
+	//
+	// The API has no update, so changing any setting of an SSH mirror replaces
+	// it, and the replacement comes with a new key.
+	// +optional
+	SSH bool `json:"ssh,omitempty"`
 
 	// SyncOnCommit pushes on every commit rather than only on the interval.
 	// +optional
@@ -318,6 +344,11 @@ type PushMirrorStatus struct {
 	// is noticed even though the password cannot be read back.
 	// +optional
 	CredentialHash string `json:"credentialHash,omitempty"`
+
+	// PublicKey is the public half of the key an SSH mirror pushes with — what
+	// the remote has to accept.
+	// +optional
+	PublicKey string `json:"publicKey,omitempty"`
 
 	// LastUpdate is when Forgejo last pushed.
 	// +optional

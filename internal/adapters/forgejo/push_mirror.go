@@ -1,10 +1,13 @@
 package forgejo
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
-
-	"code.gitea.io/sdk/gitea"
+	"net/http"
+	"net/url"
+	"strconv"
 )
 
 // A push mirror makes Forgejo push a repository outwards on a schedule, or on
@@ -23,14 +26,26 @@ import (
 // password, so a caller cannot tell whether the one Forgejo holds still matches
 // the Secret. Comparing a hash the caller keeps is the only way, which is why
 // PushMirrorSpec carries one rather than the operator guessing.
+//
+// Listing and creating go past the gitea SDK. Its CreatePushMirrorOption and
+// PushMirrorResponse stop at the fields Gitea had years ago: no branch_filter,
+// no use_ssh, no public_key — and v0.25.1 is the newest release. Forgejo's API
+// has all three, and an SSH mirror whose key Forgejo generates is the one way
+// to push outwards without handing a write credential to a second database.
 
 // PushMirrorSpec is one desired mirror.
 type PushMirrorSpec struct {
 	RemoteAddress string
 	Interval      string
 	SyncOnCommit  bool
-	Username      string
-	Password      string
+	// BranchFilter limits the branches pushed, as Forgejo takes it: a comma
+	// separated list of names or globs. Empty pushes every branch.
+	BranchFilter string
+	// UseSSH has Forgejo generate a key pair and push over SSH. Username and
+	// Password are then not used.
+	UseSSH   bool
+	Username string
+	Password string
 	// CredentialHash identifies the credential without exposing it. A change
 	// here is what tells the caller to replace a mirror whose password it cannot
 	// read back.
@@ -43,56 +58,109 @@ type PushMirrorState struct {
 	RemoteName    string
 	Interval      string
 	SyncOnCommit  bool
-	LastUpdate    string
-	LastError     string
+	BranchFilter  string
+	// PublicKey is the public half of the key an SSH mirror pushes with, which
+	// the remote has to accept. Empty for a mirror that authenticates with a
+	// username and password.
+	PublicKey  string
+	LastUpdate string
+	LastError  string
+}
+
+// pushMirror is Forgejo's PushMirror, as far as it is read here.
+type pushMirror struct {
+	RemoteName    string `json:"remote_name"`
+	RemoteAddress string `json:"remote_address"`
+	Interval      string `json:"interval"`
+	SyncOnCommit  bool   `json:"sync_on_commit"`
+	BranchFilter  string `json:"branch_filter"`
+	PublicKey     string `json:"public_key"`
+	LastUpdate    string `json:"last_update"`
+	LastError     string `json:"last_error"`
+}
+
+func (m pushMirror) state() PushMirrorState {
+	return PushMirrorState{
+		RemoteAddress: m.RemoteAddress,
+		RemoteName:    m.RemoteName,
+		Interval:      m.Interval,
+		SyncOnCommit:  m.SyncOnCommit,
+		BranchFilter:  m.BranchFilter,
+		PublicKey:     m.PublicKey,
+		LastUpdate:    m.LastUpdate,
+		LastError:     m.LastError,
+	}
+}
+
+// createPushMirrorOption is Forgejo's CreatePushMirrorOption.
+type createPushMirrorOption struct {
+	RemoteAddress  string `json:"remote_address"`
+	RemoteUsername string `json:"remote_username,omitempty"`
+	RemotePassword string `json:"remote_password,omitempty"`
+	Interval       string `json:"interval,omitempty"`
+	SyncOnCommit   bool   `json:"sync_on_commit"`
+	BranchFilter   string `json:"branch_filter,omitempty"`
+	UseSSH         bool   `json:"use_ssh,omitempty"`
+}
+
+func pushMirrorsPath(owner, repo string) string {
+	return "/api/v1/repos/" + url.PathEscape(owner) + "/" + url.PathEscape(repo) + "/push_mirrors"
 }
 
 // ListPushMirrors reports the mirrors configured on a repository.
-func (g *GiteaClient) ListPushMirrors(_ context.Context, owner, repo string) ([]PushMirrorState, error) {
-	mirrors, _, err := g.inner.ListPushMirrors(owner, repo, gitea.ListOptions{PageSize: pushMirrorPageSize})
+func (g *GiteaClient) ListPushMirrors(ctx context.Context, owner, repo string) ([]PushMirrorState, error) {
+	path := pushMirrorsPath(owner, repo) + "?limit=" + strconv.Itoa(pushMirrorPageSize)
+	resp, err := g.doAdminRequest(ctx, http.MethodGet, path, "", nil)
 	if err != nil {
 		return nil, fmt.Errorf("listing push mirrors on %s/%s: %w", owner, repo, err)
 	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("listing push mirrors on %s/%s: HTTP %d: %s", owner, repo, resp.StatusCode, readError(resp.Body))
+	}
+	var mirrors []pushMirror
+	if err := json.NewDecoder(resp.Body).Decode(&mirrors); err != nil {
+		return nil, fmt.Errorf("listing push mirrors on %s/%s: decoding: %w", owner, repo, err)
+	}
 	out := make([]PushMirrorState, 0, len(mirrors))
 	for _, m := range mirrors {
-		if m == nil {
-			continue
-		}
-		out = append(out, PushMirrorState{
-			RemoteAddress: m.RemoteAddress,
-			RemoteName:    m.RemoteName,
-			Interval:      m.Interval,
-			SyncOnCommit:  m.SyncONCommit,
-			LastUpdate:    m.LastUpdate,
-			LastError:     m.LastError,
-		})
+		out = append(out, m.state())
 	}
 	return out, nil
 }
 
-// CreatePushMirror adds one mirror and reports it as Forgejo named it.
-func (g *GiteaClient) CreatePushMirror(_ context.Context, owner, repo string, spec PushMirrorSpec) (PushMirrorState, error) {
-	created, _, err := g.inner.PushMirrors(owner, repo, gitea.CreatePushMirrorOption{
-		Interval:       spec.Interval,
-		RemoteAddress:  spec.RemoteAddress,
-		RemoteUsername: spec.Username,
-		RemotePassword: spec.Password,
-		SyncONCommit:   spec.SyncOnCommit,
-	})
+// CreatePushMirror adds one mirror and reports it as Forgejo named it — for an
+// SSH mirror, with the public key Forgejo generated for it.
+func (g *GiteaClient) CreatePushMirror(ctx context.Context, owner, repo string, spec PushMirrorSpec) (PushMirrorState, error) {
+	opt := createPushMirrorOption{
+		RemoteAddress: spec.RemoteAddress,
+		Interval:      spec.Interval,
+		SyncOnCommit:  spec.SyncOnCommit,
+		BranchFilter:  spec.BranchFilter,
+		UseSSH:        spec.UseSSH,
+	}
+	if !spec.UseSSH {
+		opt.RemoteUsername = spec.Username
+		opt.RemotePassword = spec.Password
+	}
+	body, err := json.Marshal(opt)
 	if err != nil {
 		return PushMirrorState{}, fmt.Errorf("creating push mirror to %s on %s/%s: %w", spec.RemoteAddress, owner, repo, err)
 	}
-	if created == nil {
-		return PushMirrorState{}, fmt.Errorf("creating push mirror to %s on %s/%s: no mirror returned", spec.RemoteAddress, owner, repo)
+	resp, err := g.doAdminRequest(ctx, http.MethodPost, pushMirrorsPath(owner, repo), "", bytes.NewReader(body))
+	if err != nil {
+		return PushMirrorState{}, fmt.Errorf("creating push mirror to %s on %s/%s: %w", spec.RemoteAddress, owner, repo, err)
 	}
-	return PushMirrorState{
-		RemoteAddress: created.RemoteAddress,
-		RemoteName:    created.RemoteName,
-		Interval:      created.Interval,
-		SyncOnCommit:  created.SyncONCommit,
-		LastUpdate:    created.LastUpdate,
-		LastError:     created.LastError,
-	}, nil
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+		return PushMirrorState{}, fmt.Errorf("creating push mirror to %s on %s/%s: HTTP %d: %s",
+			spec.RemoteAddress, owner, repo, resp.StatusCode, readError(resp.Body))
+	}
+	var created pushMirror
+	if err := json.NewDecoder(resp.Body).Decode(&created); err != nil {
+		return PushMirrorState{}, fmt.Errorf("creating push mirror to %s on %s/%s: decoding: %w", spec.RemoteAddress, owner, repo, err)
+	}
+	return created.state(), nil
 }
 
 // DeletePushMirror removes one mirror by the name Forgejo gave it.

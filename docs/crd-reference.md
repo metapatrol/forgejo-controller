@@ -328,8 +328,10 @@ Creates a Forgejo repository under an organization or a user.
 | `spec.website` | *string | ❌ | Repository link. Omit to leave untouched |
 | `spec.archived` | *bool | ❌ | Read-only in Forgejo without deleting. Nothing else can be edited while archived |
 | `spec.pushMirrors[].remoteAddress` | string | ✅ | The URL pushed to, and what a mirror is matched on — Forgejo names mirrors itself |
-| `spec.pushMirrors[].interval` `.syncOnCommit` `.username` | | ❌ | Schedule and remote identity |
-| `spec.pushMirrors[].passwordSecretRef` | *SecretKeySelector | ❌ | Remote credential. Never readable back, so a hash in status decides when to replace the mirror |
+| `spec.pushMirrors[].interval` `.syncOnCommit` | | ❌ | Schedule. The interval is compared as a duration, so `8h` and Forgejo's `8h0m0s` are the same |
+| `spec.pushMirrors[].branchFilter` | string | ❌ | Branches to push, comma-separated names or globs: `main, develop`. Empty pushes every branch — for a public remote, every internal one too |
+| `spec.pushMirrors[].ssh` | bool | ❌ | Push over SSH with a key pair Forgejo generates; the public half appears in `status.pushMirrors[].publicKey`. Excludes `username` and `passwordSecretRef` |
+| `spec.pushMirrors[].username` `.passwordSecretRef` | | ❌ | Remote credential for HTTPS. Never readable back, so a hash in status decides when to replace the mirror |
 | `spec.deployKeys[].title` | string | ✅ | Identifies the key; Forgejo rejects two with the same title |
 | `spec.deployKeys[].publicKey` | string | ❌ | Exactly one of this or `generate` |
 | `spec.deployKeys[].generate.secretName` `.key` | | ❌ | The operator makes an ed25519 pair and owns the Secret |
@@ -339,9 +341,36 @@ Creates a Forgejo repository under an organization or a user.
 | `spec.teams[].teamRef` | string | ❌ | Team CR name; the team has to belong to the owning organization |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete repo in Forgejo on CR deletion |
 
-A push mirror or deploy key that Forgejo has and the manifest does not name is
-removed: the manifest is the list, not a starting set. Neither has an update
-endpoint, so a changed one is deleted and created again.
+A deploy key that Forgejo has and the manifest does not name is removed: the
+manifest is the list, not a starting set. Push mirrors follow the rule teams
+do below: only a mirror this resource created or adopted — one that stands in
+`status.pushMirrors` — is removed when the manifest stops naming it, and a
+mirror made by hand on the same repository is left alone. A mirror that already
+exists at a declared address is adopted as it is, credential and key included;
+from then on its credential is tracked, so rotating the Secret replaces it.
+
+Neither mirrors nor keys have an update endpoint, so a changed one is deleted
+and created again. For an SSH mirror that means a new key, which the remote has
+to be given again — change its settings deliberately.
+
+An SSH mirror to GitHub:
+
+```yaml
+spec:
+  pushMirrors:
+    - remoteAddress: ssh://git@github.com/example-org/website.git
+      ssh: true
+      branchFilter: main, develop
+      syncOnCommit: true
+      interval: 8h
+```
+
+Add the key from `status.pushMirrors[0].publicKey` to the GitHub repository as a
+deploy key with write access:
+
+```bash
+kubectl get repository website -n forgejo -o jsonpath='{.status.pushMirrors[0].publicKey}'
+```
 
 `status.pushMirrors[]` carries `lastUpdate` and `lastError` from Forgejo. A
 mirror that has been failing for days is otherwise invisible — the repository is
@@ -352,7 +381,7 @@ other half of `Team.spec.includesAllRepositories`, which is all of them or none.
 The level is the team's own: Forgejo's endpoint takes a team name and nothing
 else, so set `permission` and `units` on the Team.
 
-Revoking is deliberately narrower than for mirrors and keys. Only a team that
+Revoking is deliberately narrower than for deploy keys. Only a team that
 stands in `status.teams` is ever taken off again — a team that was granted by
 hand or by an older manifest survives adoption, and a team with
 `includesAllRepositories` is recorded but never fought over, because Forgejo will

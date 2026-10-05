@@ -180,8 +180,9 @@ resync (ten hours by default).
 
 A field a resource leaves out is, as a rule, left as Forgejo has it — units,
 an organization's description, a repository's website. Lists a repository
-declares are the exception: a push mirror or deploy key in Forgejo that the
-manifest does not name is removed. The [CRD reference](crd-reference.md) says
+declares are the exception: a deploy key in Forgejo that the manifest does not
+name is removed, and so is a push mirror the resource itself created or
+adopted. The [CRD reference](crd-reference.md) says
 which applies to each field.
 
 ## Replicas and leader election

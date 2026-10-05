@@ -463,10 +463,13 @@ func TestPushMirrorsReplaceRatherThanEdit(t *testing.T) {
 
 // A mirror Forgejo has that the manifest does not name is removed. The manifest
 // is the list, not a starting set.
-func TestPushMirrorsRemoveWhatIsNotDeclared(t *testing.T) {
+func TestPushMirrorsRemoveWhatTheyRecordedAndNoLongerDeclare(t *testing.T) {
 	repo := &forgev1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
 		Spec:       forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef()},
+		Status: forgev1alpha1.RepositoryStatus{PushMirrors: []forgev1alpha1.PushMirrorStatus{
+			{RemoteAddress: "https://stale.invalid/x.git", RemoteName: "stale"},
+		}},
 	}
 	c := newOperatorFakeClient(repo)
 	fg := &mocks.ForgejoMock{}
@@ -477,6 +480,166 @@ func TestPushMirrorsRemoveWhatIsNotDeclared(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, got)
 	assert.Equal(t, []string{"stale"}, fg.Called.PushMirrorsDeleted)
+}
+
+// A Repository declared for any other reason — its collaborators, its units —
+// must not take a hand-made mirror with it (forge-operator#27, #32).
+func TestPushMirrorsLeaveAMirrorTheyNeverRecorded(t *testing.T) {
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
+		Spec:       forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef()},
+	}
+	c := newOperatorFakeClient(repo)
+	fg := &mocks.ForgejoMock{}
+	fg.Called.PushMirrors = []forgejoAdapter.PushMirrorState{
+		{RemoteAddress: "ssh://git@github.com/example-org/x.git", RemoteName: "by-hand", PublicKey: "ssh-ed25519 AAAA-installed"},
+	}
+	got, err := syncPushMirrors(context.Background(), c, fg, repo, "org")
+	require.NoError(t, err)
+	assert.Empty(t, got)
+	assert.Empty(t, fg.Called.PushMirrorsDeleted)
+}
+
+// Declaring a mirror that exists adopts it as it is. Treating the missing
+// record as a changed credential replaced it, and an SSH mirror replaced is one
+// whose key the remote no longer accepts.
+func TestPushMirrorsAdoptAnExistingSSHMirrorWithoutReplacingIt(t *testing.T) {
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef: testForgejoRef(),
+			PushMirrors: []forgev1alpha1.PushMirror{{
+				RemoteAddress: "ssh://git@github.com/example-org/x.git",
+				Interval:      "8h",
+				SyncOnCommit:  true,
+				BranchFilter:  "main,develop",
+				SSH:           true,
+			}},
+		},
+	}
+	c := newOperatorFakeClient(repo)
+	fg := &mocks.ForgejoMock{}
+	fg.Called.PushMirrors = []forgejoAdapter.PushMirrorState{{
+		RemoteAddress: "ssh://git@github.com/example-org/x.git", RemoteName: "remote_mirror_abc",
+		Interval: "8h0m0s", SyncOnCommit: true, BranchFilter: "main, develop",
+		PublicKey: "ssh-ed25519 AAAA-installed",
+	}}
+
+	got, err := syncPushMirrors(context.Background(), c, fg, repo, "org")
+	require.NoError(t, err)
+	assert.Empty(t, fg.Called.PushMirrorsDeleted, "8h is 8h0m0s, and the filters differ only in spacing")
+	assert.Empty(t, fg.Called.PushMirrorsCreated)
+	require.Len(t, got, 1)
+	assert.Equal(t, "remote_mirror_abc", got[0].RemoteName)
+	assert.Equal(t, "ssh-ed25519 AAAA-installed", got[0].PublicKey)
+}
+
+// A password mirror adopted without a record keeps its credential; the record
+// starts with the declared one, so the next rotation of the Secret is noticed.
+func TestPushMirrorsAdoptAPasswordMirrorAndTrackItsCredentialFromThen(t *testing.T) {
+	ctx := context.Background()
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirror-token"},
+		Data:       map[string][]byte{"token": []byte("first")},
+	}
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef: testForgejoRef(),
+			PushMirrors: []forgev1alpha1.PushMirror{{
+				RemoteAddress: "https://example.invalid/x.git",
+				Username:      "git",
+				PasswordSecretRef: &corev1.SecretKeySelector{
+					LocalObjectReference: corev1.LocalObjectReference{Name: "mirror-token"}, Key: "token",
+				},
+			}},
+		},
+	}
+	c := newOperatorFakeClient(repo, secret)
+	fg := &mocks.ForgejoMock{}
+	fg.Called.PushMirrors = []forgejoAdapter.PushMirrorState{
+		{RemoteAddress: "https://example.invalid/x.git", RemoteName: "existing", Interval: "8h0m0s"},
+	}
+
+	got, err := syncPushMirrors(ctx, c, fg, repo, "org")
+	require.NoError(t, err)
+	assert.Empty(t, fg.Called.PushMirrorsDeleted, "adopted, not replaced")
+	require.Len(t, got, 1)
+	require.NotEmpty(t, got[0].CredentialHash)
+
+	repo.Status.PushMirrors = got
+	secret.Data["token"] = []byte("second")
+	require.NoError(t, c.Update(ctx, secret))
+	_, err = syncPushMirrors(ctx, c, fg, repo, "org")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"existing"}, fg.Called.PushMirrorsDeleted, "a rotated Secret replaces it")
+	require.Len(t, fg.Called.PushMirrorsCreated, 1)
+	assert.Equal(t, "second", fg.Called.PushMirrorsCreated[0].Password)
+}
+
+func TestPushMirrorsCreateAnSSHMirrorAndReportItsKey(t *testing.T) {
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef: testForgejoRef(),
+			PushMirrors: []forgev1alpha1.PushMirror{{
+				RemoteAddress: "ssh://git@github.com/example-org/x.git",
+				BranchFilter:  "main, develop",
+				SSH:           true,
+			}},
+		},
+	}
+	c := newOperatorFakeClient(repo)
+	fg := &mocks.ForgejoMock{}
+
+	got, err := syncPushMirrors(context.Background(), c, fg, repo, "org")
+	require.NoError(t, err)
+	require.Len(t, fg.Called.PushMirrorsCreated, 1)
+	created := fg.Called.PushMirrorsCreated[0]
+	assert.True(t, created.UseSSH)
+	assert.Equal(t, "main, develop", created.BranchFilter)
+	assert.Empty(t, created.Password)
+	require.Len(t, got, 1)
+	assert.NotEmpty(t, got[0].PublicKey, "the remote needs it to accept the pushes")
+}
+
+// Settings Forgejo reports are compared; a difference replaces the mirror.
+func TestPushMirrorsReplaceOnAChangedBranchFilterOrKind(t *testing.T) {
+	for name, have := range map[string]forgejoAdapter.PushMirrorState{
+		"branch filter": {RemoteAddress: "ssh://git@github.com/example-org/x.git", RemoteName: "m",
+			BranchFilter: "main", PublicKey: "ssh-ed25519 AAAA"},
+		"password mirror where ssh is declared": {RemoteAddress: "ssh://git@github.com/example-org/x.git", RemoteName: "m",
+			BranchFilter: "main,develop"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := &forgev1alpha1.Repository{
+				ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
+				Spec: forgev1alpha1.RepositorySpec{
+					ForgejoRef: testForgejoRef(),
+					PushMirrors: []forgev1alpha1.PushMirror{{
+						RemoteAddress: "ssh://git@github.com/example-org/x.git",
+						BranchFilter:  "main,develop",
+						SSH:           true,
+					}},
+				},
+			}
+			c := newOperatorFakeClient(repo)
+			fg := &mocks.ForgejoMock{}
+			fg.Called.PushMirrors = []forgejoAdapter.PushMirrorState{have}
+
+			_, err := syncPushMirrors(context.Background(), c, fg, repo, "org")
+			require.NoError(t, err)
+			assert.Equal(t, []string{"m"}, fg.Called.PushMirrorsDeleted)
+			assert.Len(t, fg.Called.PushMirrorsCreated, 1)
+		})
+	}
+}
+
+func TestSameInterval(t *testing.T) {
+	assert.True(t, sameInterval("8h0m0s", "8h"))
+	assert.True(t, sameInterval("8h0m0s", ""), "nothing declared accepts what is there")
+	assert.True(t, sameInterval("30m0s", "30m"))
+	assert.False(t, sameInterval("8h0m0s", "1h"))
 }
 
 // A generated deploy key's private half is owned by the Repository, so it goes

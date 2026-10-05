@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
@@ -17,13 +20,21 @@ import (
 //
 // The API has no update, so a mirror whose settings or credential changed is
 // deleted and recreated. Everything hinges on being able to tell "changed" from
-// "the same": the interval and sync flag come back from Forgejo and can be
-// compared, the credential never does. A hash of the credential is kept in
-// status for exactly that comparison — the same trick the Actions secrets use,
-// and for the same reason.
+// "the same": the interval, sync flag and branch filter come back from Forgejo
+// and can be compared, the credential never does. A hash of the credential is
+// kept in status for exactly that comparison — the same trick the Actions
+// secrets use, and for the same reason.
 //
-// A mirror Forgejo has that the spec does not name is removed. That is the point
-// of declaring them: the manifest is the list, not a starting set.
+// Two rules keep adoption from destroying what it cannot see:
+//
+//   - A mirror at a declared address that this resource has no record of is
+//     adopted with the credential it has. Without a record there is nothing to
+//     compare the credential to, and treating that as a change replaced every
+//     existing mirror on first sight — fatal for an SSH mirror, whose key is
+//     installed on the far end and comes back new.
+//   - Only mirrors this resource recorded are removed when the spec stops
+//     naming them. One made by hand, or by anything else, is not this
+//     resource's to delete, even though the manifest does not name it.
 func syncPushMirrors(
 	ctx context.Context,
 	c client.Client,
@@ -44,10 +55,10 @@ func syncPushMirrors(
 	for _, m := range existing {
 		byAddress[m.RemoteAddress] = m
 	}
-	// The recorded hash is per address, because that is what a manifest names.
-	recordedHash := make(map[string]string, len(repo.Status.PushMirrors))
+	// The record is per address, because that is what a manifest names.
+	recorded := make(map[string]forgev1alpha1.PushMirrorStatus, len(repo.Status.PushMirrors))
 	for _, m := range repo.Status.PushMirrors {
-		recordedHash[m.RemoteAddress] = m.CredentialHash
+		recorded[m.RemoteAddress] = m
 	}
 
 	desired := make(map[string]bool, len(repo.Spec.PushMirrors))
@@ -57,34 +68,43 @@ func syncPushMirrors(
 		want := repo.Spec.PushMirrors[i]
 		desired[want.RemoteAddress] = true
 
-		password, err := resolveMirrorPassword(ctx, c, repo.Namespace, want.PasswordSecretRef)
-		if err != nil {
-			problems = append(problems, err)
-			continue
-		}
-		hash := secretHash(want.Username + "\x00" + password)
-
-		have, present := byAddress[want.RemoteAddress]
-		switch {
-		case !present:
-			// nothing there yet
-		case have.Interval != want.Interval && want.Interval != "",
-			have.SyncOnCommit != want.SyncOnCommit,
-			recordedHash[want.RemoteAddress] != hash:
-			// Changed, and there is no edit — so it goes and comes back.
-			if err := forge.DeletePushMirror(ctx, owner, repo.Name, have.RemoteName); err != nil {
+		var password, hash string
+		if want.SSH {
+			// The key is Forgejo's and never leaves it; there is no credential of
+			// ours to track. The marker still differs from every password hash,
+			// so switching a mirror between the two kinds replaces it.
+			hash = "ssh"
+		} else {
+			password, err = resolveMirrorPassword(ctx, c, repo.Namespace, want.PasswordSecretRef)
+			if err != nil {
 				problems = append(problems, err)
 				continue
 			}
-			present = false
+			hash = secretHash(want.Username + "\x00" + password)
 		}
 
-		state := fjAdapter.PushMirrorState(have)
+		have, present := byAddress[want.RemoteAddress]
+		if present {
+			rec, known := recorded[want.RemoteAddress]
+			if reason := pushMirrorChange(have, want, rec, known, hash); reason != "" {
+				log.FromContext(ctx).Info("replacing push mirror", "remote", want.RemoteAddress, "reason", reason)
+				// Changed, and there is no edit — so it goes and comes back.
+				if err := forge.DeletePushMirror(ctx, owner, repo.Name, have.RemoteName); err != nil {
+					problems = append(problems, err)
+					continue
+				}
+				present = false
+			}
+		}
+
+		state := have
 		if !present {
 			state, err = forge.CreatePushMirror(ctx, owner, repo.Name, fjAdapter.PushMirrorSpec{
 				RemoteAddress:  want.RemoteAddress,
 				Interval:       want.Interval,
 				SyncOnCommit:   want.SyncOnCommit,
+				BranchFilter:   want.BranchFilter,
+				UseSSH:         want.SSH,
 				Username:       want.Username,
 				Password:       password,
 				CredentialHash: hash,
@@ -98,14 +118,18 @@ func syncPushMirrors(
 			RemoteAddress:  state.RemoteAddress,
 			RemoteName:     state.RemoteName,
 			CredentialHash: hash,
+			PublicKey:      state.PublicKey,
 			LastUpdate:     state.LastUpdate,
 			LastError:      state.LastError,
 		})
 	}
 
-	// Anything Forgejo has and the spec does not name.
+	// What this resource put there, or adopted, and no longer names.
 	for _, m := range existing {
 		if desired[m.RemoteAddress] {
+			continue
+		}
+		if _, ours := recorded[m.RemoteAddress]; !ours {
 			continue
 		}
 		if err := forge.DeletePushMirror(ctx, owner, repo.Name, m.RemoteName); err != nil {
@@ -113,6 +137,63 @@ func syncPushMirrors(
 		}
 	}
 	return out, errors.Join(problems...)
+}
+
+// pushMirrorChange names what differs between a mirror Forgejo has and the one
+// declared at its address, or returns "" when it can stay.
+//
+// The credential is compared only against a record: a mirror adopted without
+// one keeps what it has, and its record starts with the declared credential, so
+// the next rotation of the Secret is noticed.
+func pushMirrorChange(
+	have fjAdapter.PushMirrorState,
+	want forgev1alpha1.PushMirror,
+	rec forgev1alpha1.PushMirrorStatus,
+	known bool,
+	hash string,
+) string {
+	switch {
+	case !sameInterval(have.Interval, want.Interval):
+		return "interval"
+	case have.SyncOnCommit != want.SyncOnCommit:
+		return "syncOnCommit"
+	case normalizeBranchFilter(have.BranchFilter) != normalizeBranchFilter(want.BranchFilter):
+		return "branchFilter"
+	case want.SSH != (have.PublicKey != ""):
+		// Forgejo reports a public key for exactly the mirrors that push over
+		// SSH, which is the one way to tell the two kinds apart.
+		return "ssh"
+	case known && rec.CredentialHash != hash:
+		return "credential"
+	}
+	return ""
+}
+
+// sameInterval compares two intervals as durations: Forgejo reports "8h0m0s"
+// for a mirror created with "8h", and comparing the strings replaced such a
+// mirror on every reconcile. An empty declaration accepts whatever Forgejo has.
+func sameInterval(have, want string) bool {
+	if want == "" {
+		return true
+	}
+	h, herr := time.ParseDuration(have)
+	w, werr := time.ParseDuration(want)
+	if herr != nil || werr != nil {
+		return have == want
+	}
+	return h == w
+}
+
+// normalizeBranchFilter makes "main, develop" and "main,develop" the same filter.
+func normalizeBranchFilter(filter string) string {
+	parts := strings.Split(filter, ",")
+	kept := parts[:0]
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			kept = append(kept, p)
+		}
+	}
+	return strings.Join(kept, ",")
 }
 
 // resolveMirrorPassword reads the remote's credential from the referring

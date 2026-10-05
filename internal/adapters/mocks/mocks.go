@@ -456,12 +456,18 @@ func (m *ForgejoMock) CreatePushMirror(_ context.Context, _, _ string, spec forg
 	if m.Called.PushMirrorError != nil {
 		return forgejo.PushMirrorState{}, m.Called.PushMirrorError
 	}
-	return forgejo.PushMirrorState{
+	state := forgejo.PushMirrorState{
 		RemoteAddress: spec.RemoteAddress,
 		RemoteName:    "mirror-" + spec.RemoteAddress,
 		Interval:      spec.Interval,
 		SyncOnCommit:  spec.SyncOnCommit,
-	}, m.Called.Error
+		BranchFilter:  spec.BranchFilter,
+	}
+	if spec.UseSSH {
+		// Forgejo generates the key; each mirror gets its own.
+		state.PublicKey = fmt.Sprintf("ssh-ed25519 AAAA-generated-%d", len(m.Called.PushMirrorsCreated))
+	}
+	return state, m.Called.Error
 }
 
 func (m *ForgejoMock) DeletePushMirror(_ context.Context, _, _, remoteName string) error {
