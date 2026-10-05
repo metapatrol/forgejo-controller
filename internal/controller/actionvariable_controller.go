@@ -78,7 +78,7 @@ func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		if err := r.Update(ctx, &fav); err != nil {
 			return ctrl.Result{}, err
 		}
-		return ctrl.Result{Requeue: true}, nil
+		return requeueNow, nil
 	}
 
 	// Resolve scopes and values up front so a failure cannot leave a fan-out

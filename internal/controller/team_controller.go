@@ -81,7 +81,7 @@ func (r *TeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		if err := r.Update(ctx, &team); err != nil {
 			return ctrl.Result{}, err
 		}
-		return ctrl.Result{Requeue: true}, nil
+		return requeueNow, nil
 	}
 
 	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, &team)

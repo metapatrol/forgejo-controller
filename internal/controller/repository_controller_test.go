@@ -89,7 +89,7 @@ func TestRepositoryReconciler_FinalizerAdded(t *testing.T) {
 		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "my-repo"},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, ctrl.Result{Requeue: true}, result)
+	assert.Equal(t, requeueNow, result)
 	assert.False(t, fj.Called.EnsureRepoCalled, "EnsureRepo should not be called on first reconcile")
 
 	var updated forgev1alpha1.Repository

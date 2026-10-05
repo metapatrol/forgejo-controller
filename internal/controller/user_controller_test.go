@@ -169,7 +169,7 @@ func TestUserReconciler_FinalizerAdded(t *testing.T) {
 	// First call should add the finalizer and return early without calling any adapters
 	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "eve"}})
 	require.NoError(t, err)
-	assert.Equal(t, ctrl.Result{Requeue: true}, result)
+	assert.Equal(t, requeueNow, result)
 	assert.False(t, fj.Called.EnsureUserCalled, "EnsureUser should not be called on first reconcile")
 
 	var updated forgev1alpha1.User

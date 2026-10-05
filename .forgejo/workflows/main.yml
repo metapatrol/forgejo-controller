@@ -19,7 +19,7 @@ on:
 
 env:
   GIT_SSL_NO_VERIFY: "true"
-  GO_VERSION: "1.26"
+  GO_VERSION: "1.27"
   # setup-go's cache stays off: GOPROXY points at the in-cluster ci-cache, so
   # the per-job archive only duplicates it. See ci.yml for the whole reason.
   # From the runner, not hardcoded: the same three workflows are meant to be

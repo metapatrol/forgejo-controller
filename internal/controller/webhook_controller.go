@@ -73,7 +73,7 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		if err := r.Update(ctx, &hook); err != nil {
 			return ctrl.Result{}, err
 		}
-		return ctrl.Result{Requeue: true}, nil
+		return requeueNow, nil
 	}
 
 	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, &hook)

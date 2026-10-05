@@ -7,7 +7,7 @@ CONTROLLER_GEN_VERSION ?= v0.20.1
 # golangci/golangci-lint:v2.11, which Docker resolves to the newest v2.11.x;
 # the install script the workflow uses fetches a GitHub release, and there is
 # no release called v2.11 — only v2.11.0 through v2.11.4.
-GOLANGCI_LINT_VERSION ?= v2.11.4
+GOLANGCI_LINT_VERSION ?= v2.13.2
 GITLEAKS_VERSION ?= v8.30.1
 
 .PHONY: secret-scan secret-scan-history generate generate-crds build test integration-test lint clean build-forge-operator build-kubectl-forge build-all changelog helm-docs helm-lint helm-package install-tools cluster-test cluster-fixtures

@@ -126,7 +126,7 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		if err := r.Update(ctx, &app); err != nil {
 			return ctrl.Result{}, err
 		}
-		return ctrl.Result{Requeue: true}, nil
+		return requeueNow, nil
 	}
 
 	redirectURIs, err := validateRedirectURIs(app.Spec.RedirectURIs)

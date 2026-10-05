@@ -79,7 +79,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		if err := r.Update(ctx, &fas); err != nil {
 			return ctrl.Result{}, err
 		}
-		return ctrl.Result{Requeue: true}, nil
+		return requeueNow, nil
 	}
 
 	// Resolve every scope up front: writing half a fan-out and failing on the

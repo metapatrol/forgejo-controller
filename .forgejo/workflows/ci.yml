@@ -48,7 +48,7 @@ on:
 env:
   # The instance uses a private CA the runner may not carry.
   GIT_SSL_NO_VERIFY: "true"
-  GO_VERSION: "1.26"
+  GO_VERSION: "1.27"
   # setup-go's own cache stays off, here and in the other two workflows. The
   # runner already points GOPROXY at the in-cluster ci-cache, so a module is
   # fetched over the network either way and the archive this action saves and

@@ -13,7 +13,7 @@
   <a href="https://github.com/metapatrol/forge-operator/releases"><img alt="Release" src="https://img.shields.io/github/v/release/metapatrol/forge-operator?sort=semver"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <a href="https://github.com/metapatrol/forge-operator/pkgs/container/forge-operator"><img alt="Container image" src="https://img.shields.io/badge/image-ghcr.io-2496ed"></a>
-  <img alt="Go" src="https://img.shields.io/badge/go-1.26-00add8">
+  <img alt="Go" src="https://img.shields.io/badge/go-1.27-00add8">
 </p>
 
 <p align="center">

@@ -236,7 +236,7 @@ func TestMembershipReconciler_FinalizerAdded(t *testing.T) {
 	r := &MembershipReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: store}
 	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "grace-devs"}})
 	require.NoError(t, err)
-	assert.Equal(t, ctrl.Result{Requeue: true}, result)
+	assert.Equal(t, requeueNow, result)
 	assert.False(t, fj.Called.EnsureTeamMembershipCalled,
 		"adapter must not be touched on the finalizer-add reconcile")
 

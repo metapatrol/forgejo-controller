@@ -78,7 +78,7 @@ func (r *BranchProtectionReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		if err := r.Update(ctx, &bp); err != nil {
 			return ctrl.Result{}, err
 		}
-		return ctrl.Result{Requeue: true}, nil
+		return requeueNow, nil
 	}
 
 	forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, &bp)

@@ -3,6 +3,8 @@ package controller
 import (
 	"math"
 	"time"
+
+	ctrl "sigs.k8s.io/controller-runtime"
 )
 
 const (
@@ -23,3 +25,9 @@ func requeueBackoff(retryCount int) time.Duration {
 	}
 	return time.Duration(d)
 }
+
+// requeueNow asks for another pass straight away — after a finalizer was
+// added, so that the reconcile continues on the object as it is now stored.
+// controller-runtime deprecated Result.Requeue in favour of RequeueAfter; a
+// millisecond is "now" for that purpose.
+var requeueNow = ctrl.Result{RequeueAfter: time.Millisecond}

@@ -39,7 +39,7 @@ with the fake in `internal/adapters/mocks`.
 
 ## Tools
 
-Go 1.26, and for the generators and checks:
+Go 1.27, and for the generators and checks:
 
 ```bash
 make install-tools      # controller-gen and golangci-lint, at the pinned versions

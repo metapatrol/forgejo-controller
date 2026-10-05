@@ -131,7 +131,7 @@ should not outlive the declaration that created it. See
 
 | Component | Technology |
 |---|---|
-| Language | Go 1.26 |
+| Language | Go 1.27 |
 | Controller framework | controller-runtime (Kubebuilder) |
 | CRD API group | `forge.metapatrol.com/v1alpha1` |
 | Forgejo client | `code.gitea.io/sdk/gitea` |

@@ -54,10 +54,8 @@ func reconcileOAuthApp(t *testing.T, r *OAuthApplicationReconciler, name string)
 	// The second pass only happens when the first asked for it — which is the
 	// finalizer being added. Reconciling twice unconditionally is not the same
 	// thing: it costs an extra write, and doubles a backoff a test is asserting
-	// on. Result.Requeue is deprecated upstream and the controllers still
-	// return it; the test follows them when they move.
-	//nolint:staticcheck // SA1019: mirrors what the controllers return
-	if res.Requeue {
+	// on.
+	if res == requeueNow {
 		res, err = r.Reconcile(context.Background(), req)
 		require.NoError(t, err)
 	}

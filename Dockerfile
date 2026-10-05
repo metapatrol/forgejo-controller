@@ -1,8 +1,8 @@
 # Public base images, so that `docker build .` works anywhere. A build that
 # should pull through a registry mirror passes its own:
 #
-#   --build-arg GO_IMAGE=registry.example.com/library/golang:1.26-alpine
-ARG GO_IMAGE=docker.io/library/golang:1.26-alpine
+#   --build-arg GO_IMAGE=registry.example.com/library/golang:1.27-alpine
+ARG GO_IMAGE=docker.io/library/golang:1.27-alpine
 ARG RUNTIME_IMAGE=gcr.io/distroless/static:nonroot
 
 FROM ${GO_IMAGE} AS builder

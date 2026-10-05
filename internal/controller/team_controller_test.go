@@ -102,7 +102,7 @@ func TestTeamReconciler_FinalizerAdded(t *testing.T) {
 		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "test-team"},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, ctrl.Result{Requeue: true}, result)
+	assert.Equal(t, requeueNow, result)
 	assert.False(t, fj.Called.EnsureTeamCalled, "EnsureTeam should not be called on first reconcile")
 
 	var updated forgev1alpha1.Team
