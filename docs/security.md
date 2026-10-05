@@ -93,9 +93,12 @@ deploy keys, an OAuth client's secret — go into Secrets:
 - **with one exception**: an `OAuthApplication` may name another namespace in
   `spec.secretRef.namespace`, so that the credentials land beside their
   consumer (Envoy Gateway's `SecurityPolicy` reads them from its own
-  namespace). The operator writes there with its own rights. Grant `create`
-  on `OAuthApplication` only to whom you would also let write Secrets in
-  other namespaces.
+  namespace). The operator writes there with its own rights, so it writes
+  only a Secret that does not exist yet or that it wrote for this very
+  application — labelled with the application's name and namespace. Any
+  other Secret under that name is refused, and so is deleting it. Whoever
+  may create an `OAuthApplication` can still create new Secrets in other
+  namespaces; grant it accordingly.
 
 Forgejo hands out a token or an OAuth client secret exactly once, so the
 generated Secret is the only copy; deleting it is how a credential is rotated.

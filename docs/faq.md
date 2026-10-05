@@ -12,7 +12,7 @@
 - [Why does a user token need the user's password?](#why-does-a-user-token-need-the-users-password)
 - [Why does changing an OAuth application rotate its secret?](#why-does-changing-an-oauth-application-rotate-its-secret)
 - [What if someone changes something in the web UI?](#what-if-someone-changes-something-in-the-web-ui)
-- [Why are the admission webhooks off?](#why-are-the-admission-webhooks-off)
+- [Why are the admission webhooks off by default?](#why-are-the-admission-webhooks-off-by-default)
 - [Why is there no REST API or CLI?](#why-is-there-no-rest-api-or-cli)
 - [Does it work with Gitea?](#does-it-work-with-gitea)
 - [Is the API stable?](#is-the-api-stable)
@@ -110,12 +110,14 @@ A field a resource declares is set back the next time it is reconciled — on
 any change to the resource, and periodically (see
 [Drift](operations.md#drift)). A field it does not declare is left alone.
 
-## Why are the admission webhooks off?
+## Why are the admission webhooks off by default?
 
-They need a serving certificate, and the chart does not provision one yet.
-Without them a malformed resource is accepted by the API server and fails in
-its controller instead, which reports the reason in `status.lastError` —
-after the apply rather than instead of it.
+They need a serving certificate, and where it comes from is a choice the chart
+cannot make for you: cert-manager, or a certificate you provide. Both are one
+setting away — see [Installation](installation.md#admission-webhooks). Without
+them a malformed resource is accepted by the API server and fails in its
+controller instead, which reports the reason in `status.lastError` — after the
+apply rather than instead of it.
 
 ## Why is there no REST API or CLI?
 

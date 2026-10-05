@@ -20,6 +20,7 @@ a Forgejo anywhere it can reach.
 - [5. Several instances, several namespaces](#5-several-instances-several-namespaces)
 - [6. The kubectl plugin](#6-the-kubectl-plugin)
 - [7. Verify](#7-verify)
+- [Admission webhooks](#admission-webhooks)
 - [Upgrading](#upgrading)
 - [Uninstalling](#uninstalling)
 
@@ -307,6 +308,39 @@ Every resource should be `Ready`. The other phases:
 
 [Operations](operations.md#troubleshooting) has the common errors and what to
 do about them.
+
+## Admission webhooks
+
+Optional. With them, the API server refuses a malformed `Forgejo`, `User`,
+`Repository` or `Membership` at apply time — a `User` asking for a token
+without stored credentials, a `Forgejo` with both a token and a password —
+instead of accepting it and leaving the controller to report the problem.
+
+The API server calls a webhook only over TLS. With
+[cert-manager](https://cert-manager.io) in the cluster, the chart does the rest:
+
+```yaml
+webhook:
+  enabled: true
+  certManager:
+    enabled: true
+    # issuerRef: {name: my-ca, kind: ClusterIssuer}   # default: a self-signed Issuer
+```
+
+Without it, provide a `kubernetes.io/tls` Secret in the release namespace,
+valid for the webhook Service — `forge-operator-webhook-service.forge-system.svc`
+for the release above — and the CA that signed it:
+
+```yaml
+webhook:
+  enabled: true
+  secretName: forge-operator-webhook-tls
+  caBundle: <base64-encoded PEM of the CA>
+```
+
+`webhook.failurePolicy` is `Fail`: while the operator is unreachable — also for
+a few seconds during its own rollout — applies of those four kinds are refused,
+and a retry gets past it. `Ignore` lets them through unchecked instead.
 
 ## Upgrading
 

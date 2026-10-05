@@ -148,10 +148,11 @@ The operator carries four validating admission webhooks:
 | `MembershipValidator` | `Membership` | `spec.userRef`, `spec.organizationRef` |
 
 They are off by default (`webhook.enabled: false` in the chart, which starts the
-manager with `--disable-webhooks`). The chart does not yet provision the serving
-certificate, the webhook Service or the port they need, so turning them on takes
-work outside the chart. Without them a malformed resource is accepted by the API
-server and fails in its controller instead, which reports the reason in
-`status.lastError` — later, but not silently.
+manager with `--disable-webhooks`), because the API server calls a webhook only
+over TLS and that needs a serving certificate. See
+[Installation](installation.md#admission-webhooks) for turning them on. Without
+them a malformed resource is accepted by the API server and fails in its
+controller instead, which reports the reason in `status.lastError` — later, but
+not silently.
 
 See [docs/sequences/webhooks.md](./sequences/webhooks.md) for validation flow diagrams.
