@@ -219,8 +219,10 @@ spec:
                     type: object
                   name:
                     description: |-
-                      Name of the Secret. The operator creates and owns it; an existing Secret of
-                      the same name is overwritten. Defaults to "<metadata.name>-oauth".
+                      Name of the Secret. The operator creates and owns it. An existing Secret
+                      of that name is only rewritten when it was written for this application;
+                      any other is refused, and the application goes to Error. Defaults to
+                      "<metadata.name>-oauth".
                     maxLength: 253
                     type: string
                   namespace:

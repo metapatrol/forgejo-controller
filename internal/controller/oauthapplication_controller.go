@@ -51,6 +51,15 @@ const (
 	oauthKeyDiscoveryURL     = "discoveryURL"
 )
 
+// Labels that tie a credentials Secret to the one OAuthApplication that wrote
+// it. The name alone is not enough: spec.secretRef.namespace may point
+// anywhere, and two namespaces may each hold an application of the same name.
+const (
+	labelManagedBy         = "app.kubernetes.io/managed-by"
+	labelOAuthApp          = "forge.metapatrol.com/oauth-app"
+	labelOAuthAppNamespace = "forge.metapatrol.com/oauth-app-namespace"
+)
+
 // OAuthApplicationReconciler reconciles a OAuthApplication object.
 type OAuthApplicationReconciler struct {
 	client.Client
@@ -172,6 +181,12 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	if err != nil {
 		return r.failOAuthApplication(ctx, &app, err.Error())
 	}
+	// Before anything is written to Forgejo: a target the application may not
+	// write would otherwise read as a lost client secret, and every reconcile
+	// would rotate it for nothing.
+	if err := r.checkSecretTarget(ctx, &app, target); err != nil {
+		return r.failOAuthApplication(ctx, &app, err.Error())
+	}
 	// A retargeted spec.secretRef leaves the previous Secret behind holding a
 	// live client secret, so it is cleaned up rather than orphaned. A pure key
 	// rename stays in place — same Secret, rewritten.
@@ -180,7 +195,7 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 			prevNS = app.Namespace
 		}
 		if prevNS != target.namespace || prevName != target.name {
-			r.deleteCredentialsSecret(ctx, prevNS, prevName)
+			r.deleteCredentialsSecret(ctx, &app, prevNS, prevName)
 		}
 	}
 	var (
@@ -284,7 +299,7 @@ func (r *OAuthApplicationReconciler) handleOAuthApplicationDeletion(
 			}
 		}
 		if app.Status.SecretName != "" {
-			r.deleteCredentialsSecret(ctx, app.Status.SecretNamespace, app.Status.SecretName)
+			r.deleteCredentialsSecret(ctx, app, app.Status.SecretNamespace, app.Status.SecretName)
 		}
 	}
 
@@ -521,8 +536,9 @@ func (r *OAuthApplicationReconciler) ensureCredentialsSecret(
 		target.keys.discoveryURL:     []byte(endpoints.discovery),
 	}
 	labels := map[string]string{
-		"app.kubernetes.io/managed-by":       "forge-operator",
-		"forge.metapatrol.com/oauth-app":     app.Name,
+		labelManagedBy:                       "forge-operator",
+		labelOAuthApp:                        app.Name,
+		labelOAuthAppNamespace:               app.Namespace,
 		"forge.metapatrol.com/oauth-client":  observed.ClientID,
 		"forge.metapatrol.com/secret-origin": "oauthapplication",
 	}
@@ -556,6 +572,11 @@ func (r *OAuthApplicationReconciler) ensureCredentialsSecret(
 		return nil
 	case err != nil:
 		return fmt.Errorf("reading credentials Secret %s: %w", target, err)
+	}
+	// checkSecretTarget ran before Forgejo was touched; this is the same rule
+	// at the write itself, so that no path reaches Update without it.
+	if !secretBelongsTo(existing, app) {
+		return foreignSecretError(target)
 	}
 
 	switch {
@@ -615,9 +636,68 @@ func (r *OAuthApplicationReconciler) credentialsSecretIntact(
 	return string(storedValue(existing, idKeys)) == clientID, nil
 }
 
-// deleteCredentialsSecret removes an operator-owned Secret. A Secret without the
-// managed-by label is left alone: it was put there by someone else.
-func (r *OAuthApplicationReconciler) deleteCredentialsSecret(ctx context.Context, namespace, name string) {
+// checkSecretTarget refuses a credentials Secret that exists and was not
+// written for this application. spec.secretRef.namespace may name any
+// namespace, and the operator writes there with its own, cluster-wide rights:
+// without this, whoever may create an OAuthApplication could overwrite — and,
+// with deletionPolicy Delete, remove — any Secret in the cluster.
+func (r *OAuthApplicationReconciler) checkSecretTarget(
+	ctx context.Context,
+	app *forgev1alpha1.OAuthApplication,
+	target oauthSecretTarget,
+) error {
+	existing := &corev1.Secret{}
+	err := r.Get(ctx, types.NamespacedName{Namespace: target.namespace, Name: target.name}, existing)
+	switch {
+	case apierrors.IsNotFound(err):
+		return nil
+	case err != nil:
+		return fmt.Errorf("reading credentials Secret %s: %w", target, err)
+	}
+	if !secretBelongsTo(existing, app) {
+		return foreignSecretError(target)
+	}
+	return nil
+}
+
+func foreignSecretError(target oauthSecretTarget) error {
+	return fmt.Errorf("credentials Secret %s already exists and was not written for this OAuthApplication; "+
+		"choose another spec.secretRef, or delete that Secret if it is a leftover", target)
+}
+
+// secretBelongsTo reports whether a Secret was written for this application —
+// and so whether the operator may rewrite or delete it on its behalf.
+//
+// The managed-by label alone does not say so: every Secret the operator makes
+// carries it, a User's token as much as another application's credentials.
+// The owning application is named by two labels. Secrets written before the
+// namespace label existed carry only the name, and are accepted when the
+// application's own status already records exactly that Secret: status is
+// written by the operator, so it vouches for what this application wrote
+// before. The next write adds the missing label.
+func secretBelongsTo(secret *corev1.Secret, app *forgev1alpha1.OAuthApplication) bool {
+	labels := secret.Labels
+	if labels[labelManagedBy] != "forge-operator" || labels[labelOAuthApp] != app.Name {
+		return false
+	}
+	if ns, ok := labels[labelOAuthAppNamespace]; ok {
+		return ns == app.Namespace
+	}
+	recordedNS := app.Status.SecretNamespace
+	if recordedNS == "" {
+		recordedNS = app.Namespace
+	}
+	return app.Status.SecretName == secret.Name && recordedNS == secret.Namespace
+}
+
+// deleteCredentialsSecret removes a Secret this application wrote. Anything
+// else under that name is left alone: it was put there by someone else, or by
+// another resource.
+func (r *OAuthApplicationReconciler) deleteCredentialsSecret(
+	ctx context.Context,
+	app *forgev1alpha1.OAuthApplication,
+	namespace, name string,
+) {
 	logger := log.FromContext(ctx)
 	if namespace == "" {
 		return
@@ -630,8 +710,8 @@ func (r *OAuthApplicationReconciler) deleteCredentialsSecret(ctx context.Context
 		}
 		return
 	}
-	if secret.Labels["app.kubernetes.io/managed-by"] != "forge-operator" {
-		logger.Info("credentials Secret is not operator-managed, leaving it in place",
+	if !secretBelongsTo(secret, app) {
+		logger.Info("credentials Secret was not written for this application, leaving it in place",
 			"namespace", namespace, "secret", name)
 		return
 	}

@@ -705,6 +705,15 @@ target namespace, `Retain` leaves it. The operator deliberately does **not** set
 `Retain`, which would strand a client that is still working. Changing `name` or `namespace`
 cleans up the previously written Secret, so no live client secret is orphaned.
 
+**The operator writes only Secrets it wrote for this application.** It writes with its own,
+cluster-wide rights, so a target Secret that already exists is checked first: it must carry
+`forge.metapatrol.com/oauth-app` and `forge.metapatrol.com/oauth-app-namespace` naming this
+application. Anything else — a hand-written Secret, a User's token, another application's
+credentials — is refused, the application goes to `Error`, and Forgejo is not touched, so the
+client secret does not rotate. Deletion follows the same rule. A Secret written before the
+namespace label existed is accepted when the application's own `status.secretName` and
+`status.secretNamespace` already record it, and gets the label on the next write.
+
 ### Client Secret Lifecycle
 
 Forgejo returns the client secret **exactly once**, in the response to the create and update

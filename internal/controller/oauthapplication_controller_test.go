@@ -804,3 +804,128 @@ func TestOAuthApplication_EndpointsFallBackToTheAPIURL(t *testing.T) {
 	secret := getOAuthSecret(t, r, "grafana-oauth")
 	assert.Equal(t, "https://forgejo.example.com", string(secret.Data["issuer"]))
 }
+
+// foreignSecret is a Secret the application under test did not write.
+func foreignSecret(ns, name string, labels map[string]string) *corev1.Secret {
+	return &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, Labels: labels},
+		Data:       map[string][]byte{"tls.key": []byte("do not touch")},
+	}
+}
+
+// assertSecretUntouched fails unless the Secret still holds exactly what
+// foreignSecret put there.
+func assertSecretUntouched(t *testing.T, r *OAuthApplicationReconciler, ns, name string) {
+	t.Helper()
+	secret := getOAuthSecretIn(t, r, ns, name)
+	assert.Equal(t, map[string][]byte{"tls.key": []byte("do not touch")}, secret.Data)
+}
+
+// assertRefusedForeignSecret checks the application went to Error over the
+// target, and that Forgejo was not asked for anything: a refused target must
+// not cost a client secret rotation.
+func assertRefusedForeignSecret(t *testing.T, r *OAuthApplicationReconciler, fg *mocks.ForgejoMock, name string) {
+	t.Helper()
+	var got forgev1alpha1.OAuthApplication
+	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: name}, &got))
+	assert.Equal(t, phaseError, got.Status.Phase)
+	assert.Contains(t, got.Status.LastError, "was not written for this OAuthApplication")
+	assert.Empty(t, fg.Called.CreateOAuthAppCalled)
+	assert.Empty(t, fg.Called.UpdateOAuthAppCalled)
+}
+
+// spec.secretRef.namespace may name any namespace, and the operator writes
+// there with its own rights. A Secret it finds there that it did not write for
+// this application is not its to overwrite.
+func TestOAuthApplication_RefusesToOverwriteAForeignSecret(t *testing.T) {
+	app := oauthAppCR("grafana", "https://grafana.example.com/login/generic_oauth")
+	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "ingress-tls", Namespace: "kube-system"}
+
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("kube-system", "ingress-tls", nil))
+	reconcileOAuthApp(t, r, app.Name)
+
+	assertRefusedForeignSecret(t, r, fg, app.Name)
+	assertSecretUntouched(t, r, "kube-system", "ingress-tls")
+}
+
+// The managed-by label is on every Secret the operator writes — a User's
+// token as much as an application's credentials — so it proves nothing about
+// which resource the Secret belongs to.
+func TestOAuthApplication_RefusesAnotherResourcesManagedSecret(t *testing.T) {
+	app := oauthAppCR("grafana", "https://grafana.example.com/login/generic_oauth")
+	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "automation-forgejo-token", Namespace: "platform"}
+
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("platform", "automation-forgejo-token",
+		map[string]string{labelManagedBy: "forge-operator"}))
+	reconcileOAuthApp(t, r, app.Name)
+
+	assertRefusedForeignSecret(t, r, fg, app.Name)
+	assertSecretUntouched(t, r, "platform", "automation-forgejo-token")
+}
+
+// An application of the same name in another namespace is another
+// application, and its Secret is not this one's.
+func TestOAuthApplication_RefusesTheSecretOfASameNamedApplicationElsewhere(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "envoy-gateway-oidc", Namespace: "envoy-gateway-system"}
+
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("envoy-gateway-system", "envoy-gateway-oidc",
+		map[string]string{
+			labelManagedBy:         "forge-operator",
+			labelOAuthApp:          "envoy-gateway",
+			labelOAuthAppNamespace: "platform",
+		}))
+	reconcileOAuthApp(t, r, app.Name)
+
+	assertRefusedForeignSecret(t, r, fg, app.Name)
+	assertSecretUntouched(t, r, "envoy-gateway-system", "envoy-gateway-oidc")
+}
+
+// Secrets written before the namespace label existed carry only the
+// application's name. The application's own status vouches for them, and the
+// next write adds the label.
+func TestOAuthApplication_AdoptsItsOwnSecretFromBeforeTheNamespaceLabel(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "envoy-gateway-oidc", Namespace: "envoy-gateway-system"}
+	app.Status.SecretName = "envoy-gateway-oidc"
+	app.Status.SecretNamespace = "envoy-gateway-system"
+
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("envoy-gateway-system", "envoy-gateway-oidc",
+		map[string]string{labelManagedBy: "forge-operator", labelOAuthApp: "envoy-gateway"}))
+	reconcileOAuthApp(t, r, app.Name)
+
+	secret := getOAuthSecretIn(t, r, "envoy-gateway-system", "envoy-gateway-oidc")
+	assert.Equal(t, "secret-1", string(secret.Data[oauthKeyClientSecret]))
+	assert.Equal(t, testNamespace, secret.Labels[labelOAuthAppNamespace])
+}
+
+// Without that record a name label is only a claim, and anyone can make a
+// Secret carry it — or name their application after someone else's.
+func TestOAuthApplication_RefusesALegacyLabelledSecretItDidNotRecord(t *testing.T) {
+	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
+	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "envoy-gateway-oidc", Namespace: "envoy-gateway-system"}
+
+	fg := &mocks.ForgejoMock{}
+	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("envoy-gateway-system", "envoy-gateway-oidc",
+		map[string]string{labelManagedBy: "forge-operator", labelOAuthApp: "envoy-gateway"}))
+	reconcileOAuthApp(t, r, app.Name)
+
+	assertRefusedForeignSecret(t, r, fg, app.Name)
+	assertSecretUntouched(t, r, "envoy-gateway-system", "envoy-gateway-oidc")
+}
+
+// Deleting goes by the same rule as writing: a status pointing at a Secret
+// the application did not write does not let it remove that Secret.
+func TestOAuthApplication_DeletionLeavesAForeignSecret(t *testing.T) {
+	app := oauthAppCR("grafana", "https://grafana.example.com/login/generic_oauth")
+	r := newOAuthAppReconciler(&mocks.ForgejoMock{}, app, oauthTestForgejo(),
+		foreignSecret("kube-system", "ingress-tls", map[string]string{labelManagedBy: "forge-operator"}))
+
+	r.deleteCredentialsSecret(context.Background(), app, "kube-system", "ingress-tls")
+
+	assertSecretUntouched(t, r, "kube-system", "ingress-tls")
+}

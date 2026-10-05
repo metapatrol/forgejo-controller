@@ -88,8 +88,10 @@ type OAuthApplicationOwnerRef struct {
 // OAuthApplicationSecretRef names the Kubernetes Secret that receives the
 // client credentials and, optionally, remaps its data keys.
 type OAuthApplicationSecretRef struct {
-	// Name of the Secret. The operator creates and owns it; an existing Secret of
-	// the same name is overwritten. Defaults to "<metadata.name>-oauth".
+	// Name of the Secret. The operator creates and owns it. An existing Secret
+	// of that name is only rewritten when it was written for this application;
+	// any other is refused, and the application goes to Error. Defaults to
+	// "<metadata.name>-oauth".
 	// +optional
 	// +kubebuilder:validation:MaxLength=253
 	Name string `json:"name,omitempty"`
