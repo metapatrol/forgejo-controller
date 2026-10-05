@@ -182,7 +182,7 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// nothing to do with collaborators, and putting them inside it means a
 	// repository with none of those silently gets neither. Each returns what it
 	// did manage alongside its error, so a partial result still reaches status.
-	mirrors, err := syncPushMirrors(ctx, r.Client, forgeClient, &repo, ownerName)
+	mirrors, err := syncPushMirrors(ctx, r.Client, r.Scheme, forgeClient, &repo, ownerName)
 	if err != nil {
 		logger.Error(err, "failed to sync push mirrors", "repo", repo.Name)
 		problems = append(problems, fmt.Sprintf("push mirrors: %v", err))

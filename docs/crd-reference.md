@@ -330,7 +330,8 @@ Creates a Forgejo repository under an organization or a user.
 | `spec.pushMirrors[].remoteAddress` | string | ✅ | The URL pushed to, and what a mirror is matched on — Forgejo names mirrors itself |
 | `spec.pushMirrors[].interval` `.syncOnCommit` | | ❌ | Schedule. The interval is compared as a duration, so `8h` and Forgejo's `8h0m0s` are the same |
 | `spec.pushMirrors[].branchFilter` | string | ❌ | Branches to push, comma-separated names or globs: `main, develop`. Empty pushes every branch — for a public remote, every internal one too |
-| `spec.pushMirrors[].ssh` | bool | ❌ | Push over SSH with a key pair Forgejo generates; the public half appears in `status.pushMirrors[].publicKey`. Excludes `username` and `passwordSecretRef` |
+| `spec.pushMirrors[].ssh` | bool | ❌ | Push over SSH with a key pair Forgejo generates. The public half is written to a Secret and to `status.pushMirrors[].publicKey`. Excludes `username` and `passwordSecretRef` |
+| `spec.pushMirrors[].publicKeySecret.name` `.labels` `.annotations` | | ❌ | The Secret holding an SSH mirror's public key (`publicKey`, `remoteAddress`). Name defaults to `<repository>-push-mirror-<8 hex>`; the name used is in `status.pushMirrors[].publicKeySecretName` |
 | `spec.pushMirrors[].username` `.passwordSecretRef` | | ❌ | Remote credential for HTTPS. Never readable back, so a hash in status decides when to replace the mirror |
 | `spec.deployKeys[].title` | string | ✅ | Identifies the key; Forgejo rejects two with the same title |
 | `spec.deployKeys[].publicKey` | string | ❌ | Exactly one of this or `generate` |
@@ -365,12 +366,28 @@ spec:
       interval: 8h
 ```
 
-Add the key from `status.pushMirrors[0].publicKey` to the GitHub repository as a
-deploy key with write access:
+The public key is written to a Secret in the Repository's namespace — data keys
+`publicKey` and `remoteAddress` — for whatever installs it on the remote as a
+deploy key with write access. Name it, and label it for a tool that selects
+Secrets by label:
+
+```yaml
+      publicKeySecret:
+        name: website-github-deploy-key
+        labels:
+          example.com/install-as: github-deploy-key
+```
 
 ```bash
-kubectl get repository website -n forgejo -o jsonpath='{.status.pushMirrors[0].publicKey}'
+kubectl get secret website-github-deploy-key -n forgejo -o jsonpath='{.data.publicKey}' | base64 -d
 ```
+
+The operator manages that Secret entirely. It is owned by the Repository and
+carries `app.kubernetes.io/managed-by: forge-operator`; it follows the key when
+the mirror is replaced and goes when the mirror does. Its labels and
+annotations are exactly the declared ones plus the operator's own, which win
+on a clash — one removed from the spec is removed from the Secret. A Secret of
+that name the operator did not write is refused, not overwritten.
 
 `status.pushMirrors[]` carries `lastUpdate` and `lastError` from Forgejo. A
 mirror that has been failing for days is otherwise invisible — the repository is

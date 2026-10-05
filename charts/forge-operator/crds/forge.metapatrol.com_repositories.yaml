@@ -295,6 +295,32 @@ spec:
                       - key
                       type: object
                       x-kubernetes-map-type: atomic
+                    publicKeySecret:
+                      description: |-
+                        PublicKeySecret shapes the Secret an ssh mirror's public key is written
+                        to. Every ssh mirror gets one, in this resource's own namespace, holding
+                        "publicKey" and "remoteAddress" — for whatever installs the key on the
+                        remote as a deploy key. Leave it out for the defaults.
+                      properties:
+                        annotations:
+                          additionalProperties:
+                            type: string
+                          description: Annotations to set on the Secret.
+                          type: object
+                        labels:
+                          additionalProperties:
+                            type: string
+                          description: |-
+                            Labels to set on the Secret, e.g. for a tool that selects Secrets by
+                            label to distribute or install them.
+                          type: object
+                        name:
+                          description: |-
+                            Name of the Secret. Defaults to
+                            "<metadata.name>-push-mirror-<8 hex characters of the remote address>".
+                          maxLength: 253
+                          type: string
+                      type: object
                     remoteAddress:
                       description: |-
                         RemoteAddress is the URL pushed to, and the field a mirror is matched on.
@@ -329,6 +355,8 @@ spec:
                       username and passwordSecretRef must be empty
                     rule: '!has(self.ssh) || !self.ssh || (!has(self.username) &&
                       !has(self.passwordSecretRef))'
+                  - message: publicKeySecret is only for an ssh mirror
+                    rule: '!has(self.publicKeySecret) || (has(self.ssh) && self.ssh)'
                 type: array
               teams:
                 description: |-
@@ -551,6 +579,10 @@ spec:
                       description: |-
                         PublicKey is the public half of the key an SSH mirror pushes with — what
                         the remote has to accept.
+                      type: string
+                    publicKeySecretName:
+                      description: PublicKeySecretName is the Secret that public key
+                        was written to.
                       type: string
                     remoteAddress:
                       description: RemoteAddress the mirror pushes to.

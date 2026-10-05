@@ -2,15 +2,22 @@ package controller
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"strings"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
@@ -39,6 +46,7 @@ import (
 func syncPushMirrors(
 	ctx context.Context,
 	c client.Client,
+	scheme *runtime.Scheme,
 	forge fjAdapter.Client,
 	repo *forgev1alpha1.Repository,
 	owner string,
@@ -119,14 +127,38 @@ func syncPushMirrors(
 				continue
 			}
 		}
-		out = append(out, forgev1alpha1.PushMirrorStatus{
+		st := forgev1alpha1.PushMirrorStatus{
 			RemoteAddress:  state.RemoteAddress,
 			RemoteName:     state.RemoteName,
 			CredentialHash: hash,
 			PublicKey:      state.PublicKey,
 			LastUpdate:     state.LastUpdate,
 			LastError:      state.LastError,
-		})
+		}
+		if want.SSH && state.PublicKey != "" {
+			secretName := publicKeySecretName(repo, want)
+			if err := ensurePublicKeySecret(ctx, c, scheme, repo, secretName, want.PublicKeySecret, state); err != nil {
+				// The mirror exists and is recorded; only the copy of its key is
+				// missing, which the next reconcile retries.
+				problems = append(problems, err)
+			} else {
+				st.PublicKeySecretName = secretName
+			}
+		}
+		out = append(out, st)
+	}
+
+	// Public key Secrets of mirrors that went, or moved to another name.
+	kept := make(map[string]bool, len(out))
+	for _, m := range out {
+		kept[m.PublicKeySecretName] = true
+	}
+	for _, m := range repo.Status.PushMirrors {
+		if m.PublicKeySecretName != "" && !kept[m.PublicKeySecretName] {
+			if err := deletePublicKeySecret(ctx, c, repo, m.PublicKeySecretName); err != nil {
+				problems = append(problems, err)
+			}
+		}
 	}
 
 	// What this resource put there, or adopted, and no longer names.
@@ -172,6 +204,119 @@ func pushMirrorChange(
 		return "credential"
 	}
 	return ""
+}
+
+// publicKeySecretName is where an ssh mirror's public key is written: the
+// declared name, or one derived from the repository and the address — stable
+// across reconciles and replacements, so a consumer can be pointed at it once.
+func publicKeySecretName(repo *forgev1alpha1.Repository, want forgev1alpha1.PushMirror) string {
+	if want.PublicKeySecret != nil && want.PublicKeySecret.Name != "" {
+		return want.PublicKeySecret.Name
+	}
+	sum := sha256.Sum256([]byte(mirrorKey(want.RemoteAddress)))
+	return fmt.Sprintf("%s-push-mirror-%s", repo.Name, hex.EncodeToString(sum[:])[:8])
+}
+
+// pushMirrorKeyLabel marks a Secret as holding the public key of one of this
+// Repository's mirrors. The Secret lives in the Repository's namespace, so
+// the name is enough to tie it to the resource.
+const pushMirrorKeyLabel = "forge.metapatrol.com/push-mirror-of"
+
+// ensurePublicKeySecret writes the mirror's public key. A Secret of that name
+// that this Repository did not write is refused rather than overwritten: the
+// name is declarable, and the operator writes with its own rights.
+//
+// Labels and annotations are authoritative, like the data: the Secret is the
+// operator's alone, so whatever the spec no longer declares is taken off.
+func ensurePublicKeySecret(
+	ctx context.Context,
+	c client.Client,
+	scheme *runtime.Scheme,
+	repo *forgev1alpha1.Repository,
+	name string,
+	shape *forgev1alpha1.PushMirrorPublicKeySecret,
+	state fjAdapter.PushMirrorState,
+) error {
+	data := map[string][]byte{
+		"publicKey":     []byte(state.PublicKey),
+		"remoteAddress": []byte(state.RemoteAddress),
+	}
+	labels := map[string]string{}
+	var annotations map[string]string
+	if shape != nil {
+		maps.Copy(labels, shape.Labels)
+		if len(shape.Annotations) > 0 {
+			annotations = maps.Clone(shape.Annotations)
+		}
+	}
+	// The operator's own last, so they win: they are how it recognises the
+	// Secret as its own, and a declared label overriding them would lose it.
+	labels[labelManagedBy] = "forge-operator"
+	labels[pushMirrorKeyLabel] = repo.Name
+
+	key := types.NamespacedName{Namespace: repo.Namespace, Name: name}
+	var existing corev1.Secret
+	switch err := c.Get(ctx, key, &existing); {
+	case apierrors.IsNotFound(err):
+		secret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:        name,
+				Namespace:   repo.Namespace,
+				Labels:      labels,
+				Annotations: annotations,
+			},
+			Data: data,
+		}
+		if err := controllerutil.SetControllerReference(repo, secret, scheme); err != nil {
+			return fmt.Errorf("owning push mirror key secret %s: %w", key, err)
+		}
+		if err := c.Create(ctx, secret); err != nil {
+			return fmt.Errorf("creating push mirror key secret %s: %w", key, err)
+		}
+		return nil
+	case err != nil:
+		return fmt.Errorf("reading push mirror key secret %s: %w", key, err)
+	}
+	if !ownsPublicKeySecret(&existing, repo) {
+		return fmt.Errorf("secret %s already exists and was not written for this Repository's push mirrors; "+
+			"choose another publicKeySecretName", key)
+	}
+	if string(existing.Data["publicKey"]) == state.PublicKey &&
+		string(existing.Data["remoteAddress"]) == state.RemoteAddress &&
+		maps.Equal(existing.Labels, labels) &&
+		maps.Equal(existing.Annotations, annotations) {
+		return nil
+	}
+	existing.Data = data
+	existing.Labels = labels
+	existing.Annotations = annotations
+	if err := c.Update(ctx, &existing); err != nil {
+		return fmt.Errorf("updating push mirror key secret %s: %w", key, err)
+	}
+	return nil
+}
+
+// deletePublicKeySecret removes a key Secret this Repository wrote, and only
+// such a one.
+func deletePublicKeySecret(ctx context.Context, c client.Client, repo *forgev1alpha1.Repository, name string) error {
+	var existing corev1.Secret
+	switch err := c.Get(ctx, types.NamespacedName{Namespace: repo.Namespace, Name: name}, &existing); {
+	case apierrors.IsNotFound(err):
+		return nil
+	case err != nil:
+		return fmt.Errorf("reading push mirror key secret %s/%s: %w", repo.Namespace, name, err)
+	}
+	if !ownsPublicKeySecret(&existing, repo) {
+		return nil
+	}
+	if err := c.Delete(ctx, &existing); err != nil && !apierrors.IsNotFound(err) {
+		return fmt.Errorf("deleting push mirror key secret %s/%s: %w", repo.Namespace, name, err)
+	}
+	return nil
+}
+
+func ownsPublicKeySecret(secret *corev1.Secret, repo *forgev1alpha1.Repository) bool {
+	return secret.Labels[labelManagedBy] == "forge-operator" && secret.Labels[pushMirrorKeyLabel] == repo.Name
 }
 
 // mirrorKey is what identifies a mirror: its address without the user part.

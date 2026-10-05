@@ -281,6 +281,7 @@ func init() {
 
 // PushMirror is one remote Forgejo pushes this repository to.
 // +kubebuilder:validation:XValidation:rule="!has(self.ssh) || !self.ssh || (!has(self.username) && !has(self.passwordSecretRef))",message="an ssh mirror authenticates with the key Forgejo generates; username and passwordSecretRef must be empty"
+// +kubebuilder:validation:XValidation:rule="!has(self.publicKeySecret) || (has(self.ssh) && self.ssh)",message="publicKeySecret is only for an ssh mirror"
 type PushMirror struct {
 	// RemoteAddress is the URL pushed to, and the field a mirror is matched on.
 	// Forgejo names mirrors itself and offers no way to name one, so the address
@@ -313,6 +314,13 @@ type PushMirror struct {
 	// +optional
 	SSH bool `json:"ssh,omitempty"`
 
+	// PublicKeySecret shapes the Secret an ssh mirror's public key is written
+	// to. Every ssh mirror gets one, in this resource's own namespace, holding
+	// "publicKey" and "remoteAddress" — for whatever installs the key on the
+	// remote as a deploy key. Leave it out for the defaults.
+	// +optional
+	PublicKeySecret *PushMirrorPublicKeySecret `json:"publicKeySecret,omitempty"`
+
 	// SyncOnCommit pushes on every commit rather than only on the interval.
 	// +optional
 	SyncOnCommit bool `json:"syncOnCommit,omitempty"`
@@ -332,6 +340,29 @@ type PushMirror struct {
 	PasswordSecretRef *corev1.SecretKeySelector `json:"passwordSecretRef,omitempty"`
 }
 
+// PushMirrorPublicKeySecret is the Secret an ssh mirror's public key is kept in.
+//
+// The operator manages it entirely: it is owned by the Repository, follows the
+// key when the mirror is replaced, and goes when the mirror does. Its labels
+// and annotations are exactly the declared ones plus the operator's own, which
+// win on a clash — one removed here is removed from the Secret.
+type PushMirrorPublicKeySecret struct {
+	// Name of the Secret. Defaults to
+	// "<metadata.name>-push-mirror-<8 hex characters of the remote address>".
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Name string `json:"name,omitempty"`
+
+	// Labels to set on the Secret, e.g. for a tool that selects Secrets by
+	// label to distribute or install them.
+	// +optional
+	Labels map[string]string `json:"labels,omitempty"`
+
+	// Annotations to set on the Secret.
+	// +optional
+	Annotations map[string]string `json:"annotations,omitempty"`
+}
+
 // PushMirrorStatus is one mirror as Forgejo reports it.
 type PushMirrorStatus struct {
 	// RemoteAddress the mirror pushes to.
@@ -349,6 +380,10 @@ type PushMirrorStatus struct {
 	// the remote has to accept.
 	// +optional
 	PublicKey string `json:"publicKey,omitempty"`
+
+	// PublicKeySecretName is the Secret that public key was written to.
+	// +optional
+	PublicKeySecretName string `json:"publicKeySecretName,omitempty"`
 
 	// LastUpdate is when Forgejo last pushed.
 	// +optional
