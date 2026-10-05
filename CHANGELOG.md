@@ -1,3 +1,20 @@
+# [0.12.0](https://github.com/metapatrol/forge-operator/compare/v0.11.2...v0.12.0) (2026-10-05)
+
+
+### Bug Fixes
+
+* **chart:** make the admission webhooks work when enabled ([f8ea8f9](https://github.com/metapatrol/forge-operator/commit/f8ea8f92a9930fd474076474c862b64d00500ebb))
+* **deps:** update go dependencies ([aa992e2](https://github.com/metapatrol/forge-operator/commit/aa992e22c4faa409683572c515867efee10a9477))
+* **deps:** update module sigs.k8s.io/controller-runtime to v0.25.0 ([e3c7775](https://github.com/metapatrol/forge-operator/commit/e3c77750afa0e8bd4a6e5040c31ff1be7899ee2d))
+* match push mirrors by address without the user part ([731e32c](https://github.com/metapatrol/forge-operator/commit/731e32cbd718a792cbdf3d9c2df3cb1816026dc6))
+* write an OAuthApplication's Secret only if it wrote it ([e6bccfa](https://github.com/metapatrol/forge-operator/commit/e6bccfa563303966d61abfbfa5c3480ff63bf24a))
+
+
+### Features
+
+* push mirrors over SSH, with a branch filter, adopted without being replaced ([4d8e5a1](https://github.com/metapatrol/forge-operator/commit/4d8e5a1c52c930319d4c43531e5f0041a6666ffb)), closes [#27](https://github.com/metapatrol/forge-operator/issues/27) [#32](https://github.com/metapatrol/forge-operator/issues/32) [#27](https://github.com/metapatrol/forge-operator/issues/27)
+* write an ssh push mirror's public key to a Secret ([b7b6592](https://github.com/metapatrol/forge-operator/commit/b7b659213efdbaf1dbf6271eb13c1a26b4793b02))
+
 ## [0.11.2](https://github.com/metapatrol/forge-operator/compare/v0.11.1...v0.11.2) (2026-09-02)
 
 
