@@ -10,9 +10,9 @@ spec:
     name: default
   # userRef references a User resource by metadata.name
   userRef: alice
-  # organization references a Organization resource by name
+  # organizationRef references an Organization resource by name
   organizationRef: platform
-  # team is optional — references a Team within the organization
-  # team: dev-team
-  role: member
+  # The team in that organization the user joins — team membership is what
+  # makes someone an organization member. "Owners" is the built-in admin team.
+  team: platform-developers
   deletionPolicy: Retain

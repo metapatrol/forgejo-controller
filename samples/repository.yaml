@@ -17,6 +17,18 @@ spec:
   topics:
     - golang
     - platform
-  # Forgejo Actions unit — omit this block to leave it untouched.
-  actions:
-    enabled: true
+  # Units are opt-in one by one: one left out is left as Forgejo has it,
+  # false switches it off.
+  units:
+    actions: true
+  # Push to GitHub over SSH with a key Forgejo generates. Its public half is
+  # written to the Secret named below and has to be added to the GitHub
+  # repository as a deploy key with write access.
+  pushMirrors:
+    - remoteAddress: ssh://git@github.com/example-org/my-service.git
+      ssh: true
+      branchFilter: main, develop
+      syncOnCommit: true
+      interval: 8h
+      publicKeySecret:
+        name: my-service-github-deploy-key

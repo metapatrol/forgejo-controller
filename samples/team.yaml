@@ -10,6 +10,5 @@ spec:
     name: default
   organizationRef: platform
   permission: write
-  members:
-    - alice
-    - bob
+  # Who is in the team is not declared here: each member is a Membership
+  # naming this team (see membership.yaml).

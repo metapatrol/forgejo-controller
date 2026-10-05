@@ -85,8 +85,10 @@ flowchart LR
 
 **Repositories**
 
-- `Repository` — units, merge behaviour, collaborators, team access, push
-  mirrors, deploy keys (generated or given), the archived flag.
+- `Repository` — units, merge behaviour, collaborators, team access, deploy
+  keys (generated or given), the archived flag, and push mirrors — over SSH
+  with a key Forgejo generates and a Secret to install it from, limited to the
+  branches you name. Mirrors made by hand are adopted, not replaced.
 - `BranchProtection` — who may push and merge, and whose approval counts.
 - `Webhook` — on a repository or an organization, in any of Forgejo's hook
   flavours.

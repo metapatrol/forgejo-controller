@@ -12,6 +12,7 @@
 - [Why does a user token need the user's password?](#why-does-a-user-token-need-the-users-password)
 - [Why does changing an OAuth application rotate its secret?](#why-does-changing-an-oauth-application-rotate-its-secret)
 - [What if someone changes something in the web UI?](#what-if-someone-changes-something-in-the-web-ui)
+- [How do I mirror a repository to GitHub?](#how-do-i-mirror-a-repository-to-github)
 - [Why are the admission webhooks off by default?](#why-are-the-admission-webhooks-off-by-default)
 - [Why is there no REST API or CLI?](#why-is-there-no-rest-api-or-cli)
 - [Does it work with Gitea?](#does-it-work-with-gitea)
@@ -109,6 +110,26 @@ lists every case.
 A field a resource declares is set back the next time it is reconciled — on
 any change to the resource, and periodically (see
 [Drift](operations.md#drift)). A field it does not declare is left alone.
+
+## How do I mirror a repository to GitHub?
+
+With a push mirror on the `Repository`, over SSH:
+
+```yaml
+spec:
+  pushMirrors:
+    - remoteAddress: ssh://git@github.com/example-org/website.git
+      ssh: true
+      branchFilter: main, develop
+      syncOnCommit: true
+```
+
+Forgejo generates the key pair; no credential is copied anywhere. The public
+half lands in a Secret beside the `Repository` — add it to the GitHub
+repository as a deploy key with write access. `branchFilter` matters for a
+public mirror: without it every branch is pushed, internal ones included. A
+mirror you set up by hand at the same address is adopted as it is, key
+included. See [push mirrors](crd-reference.md#repository).
 
 ## Why are the admission webhooks off by default?
 

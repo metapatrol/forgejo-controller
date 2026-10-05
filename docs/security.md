@@ -85,7 +85,8 @@ the operator read another namespace's Secret on its behalf.
 ## What it writes
 
 Credentials the operator generates — a user's password, token and SSH key,
-deploy keys, an OAuth client's secret — go into Secrets:
+deploy keys, an OAuth client's secret — go into Secrets, and so does the public
+key of an SSH push mirror, for whatever installs it on the remote:
 
 - in the resource's own namespace, labelled
   `app.kubernetes.io/managed-by: forge-operator` and owned by the resource, so
