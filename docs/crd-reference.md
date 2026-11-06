@@ -324,7 +324,9 @@ Creates a Forgejo repository under an organization or a user.
 | `spec.topics` | []string | ❌ | Repository topics/labels |
 | `spec.units.actions` | *bool | ❌ | Forgejo Actions unit. Omit to leave it untouched |
 | `spec.units.issues` `.wiki` `.pullRequests` `.projects` `.releases` `.packages` | *bool | ❌ | The other feature units, same rule |
-| `spec.merge.*` | | ❌ | `allowMerge`, `allowRebase`, `allowRebaseMerge`, `allowSquash`, `allowFastForwardOnly`, `defaultStyle`, `deleteBranchAfterMerge`, `ignoreWhitespaceConflicts` |
+| `spec.merge.*` | | ❌ | `allowMerge`, `allowRebase`, `allowRebaseMerge`, `allowSquash`, `allowFastForwardOnly`, `defaultStyle`, `deleteBranchAfterMerge`, `ignoreWhitespaceConflicts`. Each one omitted is left as Forgejo has it |
+| `spec.merge.allowRebaseUpdate` | *bool | ❌ | Allow "Update branch" on a pull request to rebase it onto its base |
+| `spec.merge.defaultUpdateStyle` | `merge` / `rebase` | ❌ | The update offered first when a pull request is behind its base |
 | `spec.website` | *string | ❌ | Repository link. Omit to leave untouched |
 | `spec.archived` | *bool | ❌ | Read-only in Forgejo without deleting. Nothing else can be edited while archived |
 | `spec.pushMirrors[].remoteAddress` | string | ✅ | The URL pushed to, and what a mirror is matched on — Forgejo names mirrors itself |

@@ -277,6 +277,11 @@ type RepoSpec struct {
 	DefaultMergeStyle         string
 	DeleteBranchAfterMerge    *bool
 	IgnoreWhitespaceConflicts *bool
+
+	// How a pull request's branch is updated. The SDK carries neither in an
+	// edit, so they go in a request of their own; same nil rule.
+	AllowRebaseUpdate  *bool
+	DefaultUpdateStyle string
 }
 
 // RepoResult holds the observed state after reconciliation.
@@ -401,7 +406,7 @@ func (g *GiteaClient) EnsureSSHKey(_ context.Context, username, keyTitle, public
 // nothing else, so units, merge behaviour, website and the archived flag are
 // all follow-up edits. Returning after the create left them at Forgejo's
 // defaults until something else reconciled the resource again (#43).
-func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, error) {
+func (g *GiteaClient) EnsureRepo(ctx context.Context, spec RepoSpec) (RepoResult, error) {
 	repo, resp, err := g.inner.GetRepo(spec.Owner, spec.Name)
 	if err != nil && (resp == nil || resp.StatusCode != http.StatusNotFound) {
 		return RepoResult{}, fmt.Errorf("getting repo %s/%s: %w", spec.Owner, spec.Name, err)
@@ -486,6 +491,9 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 			return RepoResult{}, fmt.Errorf("updating repo %s/%s: %w", spec.Owner, spec.Name, err)
 		}
 		repo = updated
+	}
+	if err := g.ensureUpdateSettings(ctx, spec); err != nil {
+		return RepoResult{}, err
 	}
 
 	// Sync topics if specified

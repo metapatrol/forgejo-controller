@@ -375,7 +375,8 @@ func TestRepositoryLeavesUndeclaredUnitsAlone(t *testing.T) {
 			ForgejoRef: testForgejoRef(),
 			OwnerRef:   forgev1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
 			Units:      &forgev1alpha1.RepositoryUnits{Issues: ptr.To(false)},
-			Merge:      &forgev1alpha1.RepositoryMerge{AllowSquash: ptr.To(true), DefaultStyle: "squash"},
+			Merge: &forgev1alpha1.RepositoryMerge{AllowSquash: ptr.To(true), DefaultStyle: "squash",
+				AllowRebaseUpdate: ptr.To(true), DefaultUpdateStyle: "rebase"},
 		},
 	}
 	org := &forgev1alpha1.Organization{
@@ -402,6 +403,9 @@ func TestRepositoryLeavesUndeclaredUnitsAlone(t *testing.T) {
 	require.NotNil(t, got.AllowSquash)
 	assert.True(t, *got.AllowSquash)
 	assert.Equal(t, "squash", got.DefaultMergeStyle)
+	assert.Equal(t, "rebase", got.DefaultUpdateStyle)
+	require.NotNil(t, got.AllowRebaseUpdate)
+	assert.True(t, *got.AllowRebaseUpdate)
 	assert.Nil(t, got.AllowMerge, "an undeclared merge style is not turned off")
 	assert.Nil(t, got.Archived)
 }

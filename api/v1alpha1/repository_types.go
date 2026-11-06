@@ -183,6 +183,17 @@ type RepositoryMerge struct {
 	// +kubebuilder:validation:Enum=merge;rebase;rebase-merge;squash;fast-forward-only
 	DefaultStyle string `json:"defaultStyle,omitempty"`
 
+	// AllowRebaseUpdate permits bringing a pull request's branch up to date by
+	// rebasing it onto its base, besides merging the base in.
+	// +optional
+	AllowRebaseUpdate *bool `json:"allowRebaseUpdate,omitempty"`
+
+	// DefaultUpdateStyle is the update offered first when a pull request's
+	// branch is behind its base.
+	// +optional
+	// +kubebuilder:validation:Enum=merge;rebase
+	DefaultUpdateStyle string `json:"defaultUpdateStyle,omitempty"`
+
 	// DeleteBranchAfterMerge deletes the source branch once a pull request is
 	// merged.
 	// +optional

@@ -1493,6 +1493,11 @@ func (in *RepositoryMerge) DeepCopyInto(out *RepositoryMerge) {
 		*out = new(bool)
 		**out = **in
 	}
+	if in.AllowRebaseUpdate != nil {
+		in, out := &in.AllowRebaseUpdate, &out.AllowRebaseUpdate
+		*out = new(bool)
+		**out = **in
+	}
 	if in.DeleteBranchAfterMerge != nil {
 		in, out := &in.DeleteBranchAfterMerge, &out.DeleteBranchAfterMerge
 		*out = new(bool)

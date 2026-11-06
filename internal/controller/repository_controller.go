@@ -140,6 +140,7 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		spec.AllowRebaseMerge, spec.AllowSquash = m.AllowRebaseMerge, m.AllowSquash
 		spec.AllowFastForwardOnly = m.AllowFastForwardOnly
 		spec.DefaultMergeStyle = m.DefaultStyle
+		spec.AllowRebaseUpdate, spec.DefaultUpdateStyle = m.AllowRebaseUpdate, m.DefaultUpdateStyle
 		spec.DeleteBranchAfterMerge = m.DeleteBranchAfterMerge
 		spec.IgnoreWhitespaceConflicts = m.IgnoreWhitespaceConflicts
 	}

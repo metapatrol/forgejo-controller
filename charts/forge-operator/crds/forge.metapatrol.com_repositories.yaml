@@ -195,6 +195,11 @@ spec:
                   allowRebaseMerge:
                     description: AllowRebaseMerge permits rebasing with a merge commit.
                     type: boolean
+                  allowRebaseUpdate:
+                    description: |-
+                      AllowRebaseUpdate permits bringing a pull request's branch up to date by
+                      rebasing it onto its base, besides merging the base in.
+                    type: boolean
                   allowSquash:
                     description: AllowSquash permits squashing.
                     type: boolean
@@ -206,6 +211,14 @@ spec:
                     - rebase-merge
                     - squash
                     - fast-forward-only
+                    type: string
+                  defaultUpdateStyle:
+                    description: |-
+                      DefaultUpdateStyle is the update offered first when a pull request's
+                      branch is behind its base.
+                    enum:
+                    - merge
+                    - rebase
                     type: string
                   deleteBranchAfterMerge:
                     description: |-

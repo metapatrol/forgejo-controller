@@ -261,3 +261,46 @@ func TestEnsureRepo_NewArchivedRepositoryIsArchivedLast(t *testing.T) {
 	assert.Equal(t, false, repo["allow_squash_merge"])
 	assert.Equal(t, true, repo["archived"])
 }
+
+// The update style travels outside the SDK's edit: it is compared with what
+// Forgejo reports and sent alone, and only what differs (#42).
+func TestEnsureRepo_UpdateStyle(t *testing.T) {
+	stored := existingRepo(true)
+	stored["allow_rebase_update"] = true
+	stored["default_update_style"] = "merge"
+	srv, patches := repoServer(t, stored)
+	defer srv.Close()
+	c, err := New(Config{URL: srv.URL, AdminToken: "t"})
+	require.NoError(t, err)
+
+	yes := true
+	spec := RepoSpec{
+		Owner: "test-org", Name: "my-repo", Description: "A test repo",
+		AllowRebaseUpdate: &yes, DefaultUpdateStyle: "rebase",
+	}
+	_, err = c.EnsureRepo(context.Background(), spec)
+	require.NoError(t, err)
+	require.Len(t, *patches, 1)
+	assert.Equal(t, map[string]any{"default_update_style": "rebase"}, (*patches)[0])
+
+	_, err = c.EnsureRepo(context.Background(), spec)
+	require.NoError(t, err)
+	assert.Len(t, *patches, 1, "no edit once it matches")
+}
+
+func TestEnsureRepo_NewRepositoryGetsItsUpdateStyle(t *testing.T) {
+	srv, writes, stored := createServer(t)
+	defer srv.Close()
+	c, err := New(Config{URL: srv.URL, AdminToken: "t"})
+	require.NoError(t, err)
+
+	no := false
+	_, err = c.EnsureRepo(context.Background(), RepoSpec{
+		Owner: "test-org", Name: "my-repo",
+		AllowSquash: &no, DefaultUpdateStyle: "rebase",
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"create", "edit", "edit"}, *writes)
+	assert.Equal(t, "rebase", stored()["default_update_style"])
+}
