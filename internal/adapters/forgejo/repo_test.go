@@ -142,3 +142,122 @@ func TestEnsureRepo_UnmanagedUnitStaysOutOfTheEdit(t *testing.T) {
 	assert.Equal(t, "A changed description", (*patches)[0]["description"])
 	assert.True(t, res.ActionsEnabled, "observed state is still reported")
 }
+
+// createServer serves a repository that does not exist until it is created,
+// and records every write in order.
+func createServer(t *testing.T) (*httptest.Server, *[]string, func() map[string]any) {
+	t.Helper()
+	var writes []string
+	var repo map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		const path = "/api/v1/repos/test-org/my-repo"
+		switch {
+		case r.URL.Path == "/api/v1/version":
+			_, _ = w.Write([]byte(`{"version":"16.0.5+gitea-1.22.0"}`))
+		case r.URL.Path == path && r.Method == http.MethodGet:
+			if repo == nil {
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"message":"not found"}`))
+				return
+			}
+			_ = json.NewEncoder(w).Encode(repo)
+		case r.URL.Path == "/api/v1/orgs/test-org/repos" && r.Method == http.MethodPost:
+			var body map[string]any
+			raw, _ := io.ReadAll(r.Body)
+			_ = json.Unmarshal(raw, &body)
+			writes = append(writes, "create")
+			// What Forgejo gives a new repository, whatever the spec says.
+			repo = map[string]any{
+				"id": int64(7), "name": "my-repo", "full_name": "test-org/my-repo",
+				"description": body["description"], "private": body["private"],
+				"default_branch": body["default_branch"], "html_url": "https://forgejo/test-org/my-repo",
+				"has_issues": true, "has_wiki": true, "has_pull_requests": true, "has_actions": false,
+				"allow_merge_commits": true, "allow_rebase": true, "allow_rebase_explicit": true,
+				"allow_squash_merge": true, "default_merge_style": "merge",
+				"default_delete_branch_after_merge": false,
+			}
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(repo)
+		case r.URL.Path == path && r.Method == http.MethodPatch:
+			var body map[string]any
+			raw, _ := io.ReadAll(r.Body)
+			_ = json.Unmarshal(raw, &body)
+			if repo["archived"] == true {
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = w.Write([]byte(`{"message":"repo is archived"}`))
+				return
+			}
+			for k, v := range body {
+				repo[k] = v
+			}
+			if body["archived"] == true {
+				writes = append(writes, "archive")
+			} else {
+				writes = append(writes, "edit")
+			}
+			_ = json.NewEncoder(w).Encode(repo)
+		case r.URL.Path == path+"/topics" && r.Method == http.MethodPut:
+			writes = append(writes, "topics")
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	return srv, &writes, func() map[string]any { return repo }
+}
+
+// One reconcile must be enough: a repository created with merge settings and
+// units carries them at once, not after the next resync (#43).
+func TestEnsureRepo_NewRepositoryGetsItsSettings(t *testing.T) {
+	srv, writes, stored := createServer(t)
+	defer srv.Close()
+	c, err := New(Config{URL: srv.URL, AdminToken: "t"})
+	require.NoError(t, err)
+
+	yes, no := true, false
+	website := "https://example.com"
+	res, err := c.EnsureRepo(context.Background(), RepoSpec{
+		Owner: "test-org", Name: "my-repo", Description: "d",
+		Topics:     []string{"go"},
+		HasActions: &yes, HasWiki: &no,
+		AllowMerge: &no, AllowSquash: &no, AllowRebase: &yes,
+		DefaultMergeStyle:      "rebase",
+		DeleteBranchAfterMerge: &yes,
+		Website:                &website,
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"create", "edit", "topics"}, *writes)
+	repo := stored()
+	assert.Equal(t, false, repo["allow_merge_commits"])
+	assert.Equal(t, false, repo["allow_squash_merge"])
+	assert.Equal(t, "rebase", repo["default_merge_style"])
+	assert.Equal(t, true, repo["default_delete_branch_after_merge"])
+	assert.Equal(t, false, repo["has_wiki"])
+	assert.Equal(t, website, repo["website"])
+	assert.True(t, res.ActionsEnabled)
+	assert.Equal(t, int64(7), res.ID)
+}
+
+// A repository declared archived from the start gets its settings first and
+// is archived last — the other way round, Forgejo refuses the edit, and every
+// later reconcile stops at the archived flag.
+func TestEnsureRepo_NewArchivedRepositoryIsArchivedLast(t *testing.T) {
+	srv, writes, stored := createServer(t)
+	defer srv.Close()
+	c, err := New(Config{URL: srv.URL, AdminToken: "t"})
+	require.NoError(t, err)
+
+	yes, no := true, false
+	_, err = c.EnsureRepo(context.Background(), RepoSpec{
+		Owner: "test-org", Name: "my-repo",
+		AllowSquash: &no, Archived: &yes,
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"create", "edit", "archive"}, *writes)
+	repo := stored()
+	assert.Equal(t, false, repo["allow_squash_merge"])
+	assert.Equal(t, true, repo["archived"])
+}

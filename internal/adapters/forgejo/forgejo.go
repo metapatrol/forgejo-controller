@@ -395,51 +395,21 @@ func (g *GiteaClient) EnsureSSHKey(_ context.Context, username, keyTitle, public
 }
 
 // EnsureRepo creates or updates a Forgejo repository to match the desired spec.
+//
+// A repository it has just created goes through the same edit as an existing
+// one: the create endpoints take a name, a description and a branch and
+// nothing else, so units, merge behaviour, website and the archived flag are
+// all follow-up edits. Returning after the create left them at Forgejo's
+// defaults until something else reconciled the resource again (#43).
 func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, error) {
 	repo, resp, err := g.inner.GetRepo(spec.Owner, spec.Name)
 	if err != nil && (resp == nil || resp.StatusCode != http.StatusNotFound) {
 		return RepoResult{}, fmt.Errorf("getting repo %s/%s: %w", spec.Owner, spec.Name, err)
 	}
-
 	if resp != nil && resp.StatusCode == http.StatusNotFound {
-		defaultBranch := spec.DefaultBranch
-		if defaultBranch == "" {
-			defaultBranch = "main"
+		if repo, err = g.createRepo(spec); err != nil {
+			return RepoResult{}, err
 		}
-		var created *gitea.Repository
-		var createErr error
-		createOpt := gitea.CreateRepoOption{
-			Name:          spec.Name,
-			Description:   spec.Description,
-			Private:       spec.Private,
-			AutoInit:      spec.AutoInit,
-			DefaultBranch: defaultBranch,
-		}
-		if spec.IsUserRepo {
-			created, _, createErr = g.inner.AdminCreateRepo(spec.Owner, createOpt)
-		} else {
-			created, _, createErr = g.inner.CreateOrgRepo(spec.Owner, createOpt)
-		}
-		err = createErr
-		if err != nil {
-			return RepoResult{}, fmt.Errorf("creating repo %s/%s: %w", spec.Owner, spec.Name, err)
-		}
-		// Set topics on newly created repo
-		if len(spec.Topics) > 0 {
-			if _, err := g.inner.SetRepoTopics(spec.Owner, spec.Name, spec.Topics); err != nil {
-				return RepoResult{}, fmt.Errorf("setting topics for %s/%s: %w", spec.Owner, spec.Name, err)
-			}
-		}
-		// The create endpoints take no unit flags, so the Actions unit is a
-		// follow-up edit.
-		if spec.HasActions != nil && created.HasActions != *spec.HasActions {
-			updated, _, err := g.inner.EditRepo(spec.Owner, spec.Name, gitea.EditRepoOption{HasActions: spec.HasActions})
-			if err != nil {
-				return RepoResult{}, fmt.Errorf("setting actions unit for %s/%s: %w", spec.Owner, spec.Name, err)
-			}
-			created = updated
-		}
-		return RepoResult{ID: created.ID, HTMLURL: created.HTMLURL, Exists: true, ActionsEnabled: created.HasActions, DefaultBranch: created.DefaultBranch}, nil
 	}
 
 	edit := gitea.EditRepoOption{}
@@ -495,19 +465,20 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 		edit.DefaultMergeStyle = &style
 		needsEdit = true
 	}
-	// Archiving last and on its own: Forgejo rejects other edits on an archived
-	// repository, so a combined request would fail for everything else too.
-	if spec.Archived != nil && repo.Archived != *spec.Archived {
-		if _, _, err := g.inner.EditRepo(spec.Owner, spec.Name, gitea.EditRepoOption{Archived: spec.Archived}); err != nil {
-			return RepoResult{}, fmt.Errorf("setting archived=%t on %s/%s: %w", *spec.Archived, spec.Owner, spec.Name, err)
+	// Forgejo rejects every other edit on an archived repository, so the flag
+	// goes in a request of its own: unarchiving before the rest, archiving
+	// after it. Archiving first would leave a repository created archived
+	// without the settings it declares, for good.
+	if spec.Archived != nil && !*spec.Archived && repo.Archived {
+		if err := g.setArchived(spec, false); err != nil {
+			return RepoResult{}, err
 		}
-		repo.Archived = *spec.Archived
+		repo.Archived = false
 	}
 	if repo.Archived {
 		// Nothing else can be changed while archived, and saying so beats a 403
 		// from an edit nobody asked for.
-		return RepoResult{ID: repo.ID, HTMLURL: repo.HTMLURL, Exists: true,
-			ActionsEnabled: repo.HasActions, DefaultBranch: repo.DefaultBranch}, nil
+		return repoResult(repo), nil
 	}
 	if needsEdit {
 		updated, _, err := g.inner.EditRepo(spec.Owner, spec.Name, edit)
@@ -524,7 +495,51 @@ func (g *GiteaClient) EnsureRepo(_ context.Context, spec RepoSpec) (RepoResult, 
 		}
 	}
 
-	return RepoResult{ID: repo.ID, HTMLURL: repo.HTMLURL, Exists: true, ActionsEnabled: repo.HasActions, DefaultBranch: repo.DefaultBranch}, nil
+	if spec.Archived != nil && *spec.Archived {
+		if err := g.setArchived(spec, true); err != nil {
+			return RepoResult{}, err
+		}
+		repo.Archived = true
+	}
+	return repoResult(repo), nil
+}
+
+// createRepo creates the repository with what the create endpoints accept.
+func (g *GiteaClient) createRepo(spec RepoSpec) (*gitea.Repository, error) {
+	defaultBranch := spec.DefaultBranch
+	if defaultBranch == "" {
+		defaultBranch = "main"
+	}
+	opt := gitea.CreateRepoOption{
+		Name:          spec.Name,
+		Description:   spec.Description,
+		Private:       spec.Private,
+		AutoInit:      spec.AutoInit,
+		DefaultBranch: defaultBranch,
+	}
+	var created *gitea.Repository
+	var err error
+	if spec.IsUserRepo {
+		created, _, err = g.inner.AdminCreateRepo(spec.Owner, opt)
+	} else {
+		created, _, err = g.inner.CreateOrgRepo(spec.Owner, opt)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("creating repo %s/%s: %w", spec.Owner, spec.Name, err)
+	}
+	return created, nil
+}
+
+func (g *GiteaClient) setArchived(spec RepoSpec, archived bool) error {
+	if _, _, err := g.inner.EditRepo(spec.Owner, spec.Name, gitea.EditRepoOption{Archived: &archived}); err != nil {
+		return fmt.Errorf("setting archived=%t on %s/%s: %w", archived, spec.Owner, spec.Name, err)
+	}
+	return nil
+}
+
+func repoResult(repo *gitea.Repository) RepoResult {
+	return RepoResult{ID: repo.ID, HTMLURL: repo.HTMLURL, Exists: true,
+		ActionsEnabled: repo.HasActions, DefaultBranch: repo.DefaultBranch}
 }
 
 // EnsureCollaborator adds or updates a collaborator on a repository.
