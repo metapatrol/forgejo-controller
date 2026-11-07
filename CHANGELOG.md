@@ -1,3 +1,16 @@
+# [0.13.0](https://github.com/metapatrol/forge-operator/compare/v0.12.0...v0.13.0) (2026-11-07)
+
+
+### Bug Fixes
+
+* apply a new repository's settings when it is created ([840801d](https://github.com/metapatrol/forge-operator/commit/840801d37c0a4638065f880c5415a62e359766db)), closes [#43](https://github.com/metapatrol/forge-operator/issues/43)
+* **deps:** update module sigs.k8s.io/controller-runtime to v0.25.2 ([6e1a3b5](https://github.com/metapatrol/forge-operator/commit/6e1a3b5bf8352270d93a9419e7d224a842c6de1d))
+
+
+### Features
+
+* declare how a pull request's branch is updated ([08e11a8](https://github.com/metapatrol/forge-operator/commit/08e11a8579c5c1327a1f919eb0698157ffd42ce0)), closes [#42](https://github.com/metapatrol/forge-operator/issues/42)
+
 # [0.12.0](https://github.com/metapatrol/forge-operator/compare/v0.11.2...v0.12.0) (2026-10-05)
 
 
