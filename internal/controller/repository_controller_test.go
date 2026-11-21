@@ -974,3 +974,83 @@ func TestPushMirrorsWriteNoKeySecretForAPasswordMirror(t *testing.T) {
 	require.NoError(t, c.List(context.Background(), &list))
 	assert.Empty(t, list.Items)
 }
+
+// spec.name is the Forgejo name, for a repository Kubernetes cannot name —
+// ".github" has a leading dot. Every Forgejo call uses it; the Kubernetes side,
+// the Secret an ssh mirror's key goes to among it, keeps metadata.name.
+func TestRepositoryUsesSpecNameOnTheForgejoSide(t *testing.T) {
+	ctx := context.Background()
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: testNamespace, Name: "github-profile", Finalizers: []string{forgeFinalizerName},
+		},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef:  testForgejoRef(),
+			Name:        ".github",
+			OwnerRef:    forgev1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
+			PushMirrors: []forgev1alpha1.PushMirror{{RemoteAddress: "ssh://git@github.com/test-org/.github.git", SSH: true}},
+			DeployKeys: []forgev1alpha1.DeployKey{{
+				Title:    "flux",
+				Generate: &forgev1alpha1.DeployKeyGenerate{SecretName: "github-profile-deploy-key"},
+			}},
+		},
+	}
+	org := &forgev1alpha1.Organization{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
+		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
+	}
+	c := newOperatorFakeClient(repo, org)
+	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
+		EnsureRepoResult: forgejoAdapter.RepoResult{ID: 1, Exists: true},
+	}}
+	store := clients.NewStore()
+	store.SetForTest(testForgejoKey, fg)
+	r := &RepositoryReconciler{Client: c, Scheme: c.Scheme(), Clients: store}
+
+	_, err := r.Reconcile(ctx, ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "github-profile"}})
+	require.NoError(t, err)
+
+	assert.Equal(t, ".github", fg.Called.EnsureRepoSpec.Name, "the repository is created or adopted by spec.name")
+	require.NotEmpty(t, fg.Called.RepoSubresourceCalls)
+	for _, call := range fg.Called.RepoSubresourceCalls {
+		assert.Equal(t, "test-org/.github", call, "every push mirror and deploy key call addresses spec.name")
+	}
+
+	var got forgev1alpha1.Repository
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "github-profile"}, &got))
+	require.Len(t, got.Status.PushMirrors, 1)
+	assert.Regexp(t, `^github-profile-push-mirror-[0-9a-f]{8}$`, got.Status.PushMirrors[0].PublicKeySecretName,
+		"the key Secret is named after the resource, not the Forgejo name")
+	var secret corev1.Secret
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: got.Status.PushMirrors[0].PublicKeySecretName}, &secret))
+	assert.Equal(t, "github-profile", secret.Labels[pushMirrorKeyLabel], "a label value cannot start with a dot")
+}
+
+func TestRepositoryDeletesBySpecName(t *testing.T) {
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace:         testNamespace,
+			Name:              "github-profile",
+			Finalizers:        []string{forgeFinalizerName},
+			DeletionTimestamp: &metav1.Time{Time: time.Now()},
+		},
+		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+			Name:           ".github",
+			OwnerRef:       forgev1alpha1.OwnerRef{Name: "test-org"},
+			DeletionPolicy: forgev1alpha1.DeletionPolicyDelete,
+		},
+	}
+	fakeClient := newFakeClient(repo,
+		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
+	)
+	fj := &mocks.ForgejoMock{}
+	r := &RepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newStore(fj)}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "github-profile"},
+	})
+	require.NoError(t, err)
+
+	require.Len(t, fj.Called.DeleteRepoCalled, 1)
+	assert.Equal(t, ".github", fj.Called.DeleteRepoCalled[0].Repo)
+}

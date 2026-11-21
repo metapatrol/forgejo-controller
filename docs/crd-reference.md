@@ -315,6 +315,7 @@ Creates a Forgejo repository under an organization or a user.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
+| `spec.name` | string | ❌ | The repository's name in Forgejo (default: `metadata.name`). For a name Kubernetes cannot hold, like `.github`. Immutable |
 | `spec.ownerRef.name` | string | ✅ | Name of Organization or User CR |
 | `spec.ownerRef.kind` | `Organization` / `User` | ❌ | If omitted, auto-lookup (org first, then user) |
 | `spec.description` | string | ❌ | Repository description |
@@ -343,6 +344,30 @@ Creates a Forgejo repository under an organization or a user.
 | `spec.collaborators[].permission` | `read` / `write` / `admin` | ❌ | Access level |
 | `spec.teams[].teamRef` | string | ❌ | Team CR name; the team has to belong to the owning organization |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete repo in Forgejo on CR deletion |
+
+The repository is created, or an existing one adopted, by its Forgejo name:
+`spec.name`, or `metadata.name` when that is not set. Set `spec.name` when the
+Forgejo name is not a valid Kubernetes name — a leading dot, uppercase letters,
+underscores:
+
+```yaml
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Repository
+metadata:
+  name: github-profile
+spec:
+  name: .github
+  ownerRef:
+    name: example-org
+```
+
+The name cannot change afterwards — a different name is a different
+repository, and the operator does not rename. Setting `spec.name` later to the
+name already in effect is allowed, so an existing resource can spell it out.
+Everything on the Kubernetes side keeps `metadata.name`: the default name of an
+SSH mirror's key Secret, and the labels the operator sets on it. A
+BranchProtection, Webhook, ActionSecret or ActionVariable names the repository
+as Forgejo does, `example-org/.github`.
 
 A deploy key that Forgejo has and the manifest does not name is removed: the
 manifest is the list, not a starting set. Push mirrors follow the rule teams

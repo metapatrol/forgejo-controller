@@ -144,7 +144,7 @@ The operator carries four validating admission webhooks:
 |---|---|---|
 | `ForgejoValidator` | `Forgejo` | `spec.url`, exactly one of `spec.tokenSecretRef` and `spec.credentialsSecretRef` |
 | `UserValidator` | `User` | `spec.username`, `spec.email`, `spec.forgejoToken` only with `spec.credentials.secretRef` |
-| `RepositoryValidator` | `Repository` | `spec.ownerRef.name`, `metadata.name` |
+| `RepositoryValidator` | `Repository` | `spec.ownerRef.name`, `metadata.name`, names Forgejo reserves in `spec.name` |
 | `MembershipValidator` | `Membership` | `spec.userRef`, `spec.organizationRef` |
 
 They are off by default (`webhook.enabled: false` in the chart, which starts the

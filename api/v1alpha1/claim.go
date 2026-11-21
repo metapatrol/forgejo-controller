@@ -44,9 +44,10 @@ func (m *Membership) ClaimKey() string {
 	return fmt.Sprintf("membership/%s/%s/%s", m.Spec.OrganizationRef, m.Spec.Team, m.Spec.UserRef)
 }
 
-// A repository is named by owner and name.
+// A repository is named by owner and its Forgejo name, which spec.name may set
+// apart from the resource name.
 func (r *Repository) ClaimKey() string {
-	return fmt.Sprintf("repository/%s/%s", r.Spec.OwnerRef.Name, r.Name)
+	return fmt.Sprintf("repository/%s/%s", r.Spec.OwnerRef.Name, r.ForgejoName())
 }
 
 // A webhook has no unique key in Forgejo — several may share a URL on one

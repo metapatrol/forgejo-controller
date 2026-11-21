@@ -45,7 +45,7 @@ func syncDeployKeys(
 	// reason to leave the others unmade.
 	var problems []error
 
-	existing, err := forge.ListDeployKeys(ctx, owner, repo.Name)
+	existing, err := forge.ListDeployKeys(ctx, owner, repo.ForgejoName())
 	if err != nil {
 		return nil, err
 	}
@@ -83,14 +83,14 @@ func syncDeployKeys(
 
 		have, present := byTitle[want.Title]
 		if present && (have.PublicKey != publicKey || have.ReadOnly != readOnly) {
-			if err := forge.DeleteDeployKey(ctx, owner, repo.Name, have.ID); err != nil {
+			if err := forge.DeleteDeployKey(ctx, owner, repo.ForgejoName(), have.ID); err != nil {
 				problems = append(problems, err)
 				continue
 			}
 			present = false
 		}
 		if !present {
-			have, err = forge.CreateDeployKey(ctx, owner, repo.Name, fjAdapter.DeployKeySpec{
+			have, err = forge.CreateDeployKey(ctx, owner, repo.ForgejoName(), fjAdapter.DeployKeySpec{
 				Title: want.Title, PublicKey: publicKey, ReadOnly: readOnly,
 			})
 			if err != nil {
@@ -108,7 +108,7 @@ func syncDeployKeys(
 		if desired[k.Title] {
 			continue
 		}
-		if err := forge.DeleteDeployKey(ctx, owner, repo.Name, k.ID); err != nil {
+		if err := forge.DeleteDeployKey(ctx, owner, repo.ForgejoName(), k.ID); err != nil {
 			problems = append(problems, err)
 		}
 	}

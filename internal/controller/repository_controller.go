@@ -120,7 +120,7 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// in Forgejo, which is what makes adoption non-destructive.
 	spec := forgejoAdapter.RepoSpec{
 		Owner:         ownerName,
-		Name:          repo.Name,
+		Name:          repo.ForgejoName(),
 		Description:   repo.Spec.Description,
 		Private:       repo.Spec.Private,
 		DefaultBranch: repo.Spec.DefaultBranch,
@@ -148,7 +148,7 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// Ensure the repository exists in Forgejo.
 	result, err := forgeClient.EnsureRepo(ctx, spec)
 	if err != nil {
-		logger.Error(err, "failed to ensure Repository", "repo", repo.Name, "org", ownerName)
+		logger.Error(err, "failed to ensure Repository", "repo", repo.ForgejoName(), "org", ownerName)
 		repo.Status.RetryCount++
 		repo.Status.LastError = err.Error()
 		if statusErr := r.setRepoStatus(ctx, &repo, phaseError, fmt.Sprintf("EnsureRepo failed: %v", err), 0, ""); statusErr != nil {
@@ -185,28 +185,28 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// did manage alongside its error, so a partial result still reaches status.
 	mirrors, err := syncPushMirrors(ctx, r.Client, r.Scheme, forgeClient, &repo, ownerName)
 	if err != nil {
-		logger.Error(err, "failed to sync push mirrors", "repo", repo.Name)
+		logger.Error(err, "failed to sync push mirrors", "repo", repo.ForgejoName())
 		problems = append(problems, fmt.Sprintf("push mirrors: %v", err))
 	}
 	repo.Status.PushMirrors = mirrors
 
 	keys, err := syncDeployKeys(ctx, r.Client, r.Scheme, forgeClient, &repo, ownerName)
 	if err != nil {
-		logger.Error(err, "failed to sync deploy keys", "repo", repo.Name)
+		logger.Error(err, "failed to sync deploy keys", "repo", repo.ForgejoName())
 		problems = append(problems, fmt.Sprintf("deploy keys: %v", err))
 	}
 	repo.Status.DeployKeys = keys
 
 	teams, err := syncRepoTeams(ctx, r.Client, forgeClient, &repo, ownerName, isUserRepo)
 	if err != nil {
-		logger.Error(err, "failed to sync repository teams", "repo", repo.Name)
+		logger.Error(err, "failed to sync repository teams", "repo", repo.ForgejoName())
 		problems = append(problems, fmt.Sprintf("teams: %v", err))
 	}
 	repo.Status.Teams = teams
 
 	if len(repo.Spec.Collaborators) > 0 {
 		if err := r.syncCollaborators(ctx, &repo, forgeClient); err != nil {
-			logger.Error(err, "failed to sync collaborators", "repo", repo.Name)
+			logger.Error(err, "failed to sync collaborators", "repo", repo.ForgejoName())
 			problems = append(problems, fmt.Sprintf("collaborators: %v", err))
 		}
 	}
@@ -221,7 +221,7 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
 	}
 
-	logger.Info("Repository synced", "name", repo.Name, "org", ownerName, "htmlURL", result.HTMLURL)
+	logger.Info("Repository synced", "name", repo.ForgejoName(), "org", ownerName, "htmlURL", result.HTMLURL)
 
 	// Single status update at the end — avoids intermediate "Syncing" update
 	// that would change resourceVersion and cause conflict loops.
@@ -245,11 +245,11 @@ func (r *RepositoryReconciler) handleRepoDeletion(ctx context.Context, repo *for
 		if repo.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
 			fc, err := forgeClientFor(ctx, r.Client, r.Clients, repo)
 			if err == nil {
-				if delErr := fc.DeleteRepo(ctx, repo.Spec.OwnerRef.Name, repo.Name); delErr != nil {
-					logger.Error(delErr, "failed to delete Forgejo repository, continuing with finalizer removal", "repo", repo.Name, "org", repo.Spec.OwnerRef.Name)
+				if delErr := fc.DeleteRepo(ctx, repo.Spec.OwnerRef.Name, repo.ForgejoName()); delErr != nil {
+					logger.Error(delErr, "failed to delete Forgejo repository, continuing with finalizer removal", "repo", repo.ForgejoName(), "org", repo.Spec.OwnerRef.Name)
 				}
 			} else {
-				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal", "repo", repo.Name)
+				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal", "repo", repo.ForgejoName())
 			}
 		}
 		controllerutil.RemoveFinalizer(repo, forgeFinalizerName)
@@ -364,20 +364,20 @@ func (r *RepositoryReconciler) syncCollaborators(ctx context.Context, repo *forg
 
 	// Ensure desired collaborators
 	for username, permission := range desired {
-		if err := forgeClient.EnsureCollaborator(ctx, owner, repo.Name, username, permission); err != nil {
+		if err := forgeClient.EnsureCollaborator(ctx, owner, repo.ForgejoName(), username, permission); err != nil {
 			return fmt.Errorf("ensuring collaborator %q: %w", username, err)
 		}
-		logger.Info("collaborator synced", "repo", repo.Name, "user", username, "permission", permission)
+		logger.Info("collaborator synced", "repo", repo.ForgejoName(), "user", username, "permission", permission)
 	}
 
 	// Remove stale collaborators
-	current, err := forgeClient.ListCollaborators(ctx, owner, repo.Name)
+	current, err := forgeClient.ListCollaborators(ctx, owner, repo.ForgejoName())
 	if err != nil {
 		return fmt.Errorf("listing collaborators: %w", err)
 	}
 	for _, username := range current {
 		if _, ok := desired[username]; !ok {
-			if err := forgeClient.RemoveCollaborator(ctx, owner, repo.Name, username); err != nil {
+			if err := forgeClient.RemoveCollaborator(ctx, owner, repo.ForgejoName(), username); err != nil {
 				logger.Error(err, "failed to remove stale collaborator", "user", username)
 			}
 		}

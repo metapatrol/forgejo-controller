@@ -257,8 +257,11 @@ func (b *treeBuilder) addRepositories() {
 		if repo.Spec.Private {
 			detail = "private"
 		}
+		if fn := repo.ForgejoName(); fn != repo.Name {
+			detail = fmt.Sprintf("%s, Forgejo name %q", detail, fn)
+		}
 		n := b.node("Repository", repo.Name, detail)
-		b.repos[owner+"/"+repo.Name] = n
+		b.repos[owner+"/"+repo.ForgejoName()] = n
 		if parent == nil {
 			n.Detail = fmt.Sprintf("%s — owner %q", detail, repo.Spec.OwnerRef.Name)
 			b.external = append(b.external, n)

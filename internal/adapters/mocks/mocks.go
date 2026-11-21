@@ -19,9 +19,13 @@ type ForgejoCalled struct {
 	EnsureOrgSpec   forgejo.OrgSpec
 	// EnsureOrgResult is what EnsureOrg reports back. The zero value means "the
 	// visibility the spec asked for", so tests that do not care are unaffected.
-	EnsureOrgResult            forgejo.OrgResult
-	EnsureTeamCalled           bool
-	EnsureTeamName             string
+	EnsureOrgResult  forgejo.OrgResult
+	EnsureTeamCalled bool
+	EnsureTeamName   string
+	// RepoSubresourceCalls records the owner/repo every push mirror, deploy
+	// key, repository team and collaborator call addressed, so a test can
+	// tell which Forgejo name those calls used.
+	RepoSubresourceCalls       []string
 	PushMirrors                []forgejo.PushMirrorState
 	PushMirrorsCreated         []forgejo.PushMirrorSpec
 	PushMirrorsDeleted         []string
@@ -310,7 +314,8 @@ func (m *ForgejoMock) RemoveCollaborator(_ context.Context, _, _, _ string) erro
 	return nil
 }
 
-func (m *ForgejoMock) ListCollaborators(_ context.Context, _, _ string) ([]string, error) {
+func (m *ForgejoMock) ListCollaborators(_ context.Context, owner, repo string) ([]string, error) {
+	m.Called.RepoSubresourceCalls = append(m.Called.RepoSubresourceCalls, owner+"/"+repo)
 	return nil, nil
 }
 
@@ -448,11 +453,13 @@ func (m *ForgejoMock) SetUserPolicy(_ context.Context, user forgejo.UserAccount,
 	return m.Called.Error
 }
 
-func (m *ForgejoMock) ListPushMirrors(_ context.Context, _, _ string) ([]forgejo.PushMirrorState, error) {
+func (m *ForgejoMock) ListPushMirrors(_ context.Context, owner, repo string) ([]forgejo.PushMirrorState, error) {
+	m.Called.RepoSubresourceCalls = append(m.Called.RepoSubresourceCalls, owner+"/"+repo)
 	return m.Called.PushMirrors, m.Called.Error
 }
 
-func (m *ForgejoMock) CreatePushMirror(_ context.Context, _, _ string, spec forgejo.PushMirrorSpec) (forgejo.PushMirrorState, error) {
+func (m *ForgejoMock) CreatePushMirror(_ context.Context, owner, repo string, spec forgejo.PushMirrorSpec) (forgejo.PushMirrorState, error) {
+	m.Called.RepoSubresourceCalls = append(m.Called.RepoSubresourceCalls, owner+"/"+repo)
 	m.Called.PushMirrorsCreated = append(m.Called.PushMirrorsCreated, spec)
 	if m.Called.PushMirrorError != nil {
 		return forgejo.PushMirrorState{}, m.Called.PushMirrorError
@@ -482,11 +489,13 @@ func (m *ForgejoMock) DeletePushMirror(_ context.Context, _, _, remoteName strin
 	return m.Called.Error
 }
 
-func (m *ForgejoMock) ListDeployKeys(_ context.Context, _, _ string) ([]forgejo.DeployKeyState, error) {
+func (m *ForgejoMock) ListDeployKeys(_ context.Context, owner, repo string) ([]forgejo.DeployKeyState, error) {
+	m.Called.RepoSubresourceCalls = append(m.Called.RepoSubresourceCalls, owner+"/"+repo)
 	return m.Called.DeployKeys, m.Called.Error
 }
 
-func (m *ForgejoMock) CreateDeployKey(_ context.Context, _, _ string, spec forgejo.DeployKeySpec) (forgejo.DeployKeyState, error) {
+func (m *ForgejoMock) CreateDeployKey(_ context.Context, owner, repo string, spec forgejo.DeployKeySpec) (forgejo.DeployKeyState, error) {
+	m.Called.RepoSubresourceCalls = append(m.Called.RepoSubresourceCalls, owner+"/"+repo)
 	m.Called.DeployKeysCreated = append(m.Called.DeployKeysCreated, spec)
 	return forgejo.DeployKeyState{
 		ID: int64(len(m.Called.DeployKeysCreated)), Title: spec.Title,
@@ -499,7 +508,8 @@ func (m *ForgejoMock) DeleteDeployKey(_ context.Context, _, _ string, id int64) 
 	return m.Called.Error
 }
 
-func (m *ForgejoMock) ListRepoTeams(_ context.Context, _, _ string) ([]forgejo.RepoTeamState, error) {
+func (m *ForgejoMock) ListRepoTeams(_ context.Context, owner, repo string) ([]forgejo.RepoTeamState, error) {
+	m.Called.RepoSubresourceCalls = append(m.Called.RepoSubresourceCalls, owner+"/"+repo)
 	return m.Called.RepoTeams, m.Called.Error
 }
 

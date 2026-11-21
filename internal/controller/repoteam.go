@@ -61,7 +61,7 @@ func syncRepoTeams(
 	// The previous status is handed back with the error rather than dropped. It
 	// is the record of what this resource granted, and losing it to one failed
 	// call would leave those grants unrevokable for good.
-	current, err := forge.ListRepoTeams(ctx, owner, repo.Name)
+	current, err := forge.ListRepoTeams(ctx, owner, repo.ForgejoName())
 	if err != nil {
 		return repo.Status.Teams, err
 	}
@@ -115,7 +115,7 @@ func syncRepoTeams(
 	for name, ref := range desired {
 		state, present := have[name]
 		if !present {
-			if err := forge.AddRepoTeam(ctx, owner, repo.Name, name); err != nil {
+			if err := forge.AddRepoTeam(ctx, owner, repo.ForgejoName(), name); err != nil {
 				problems = append(problems, err)
 				continue
 			}
@@ -143,7 +143,7 @@ func syncRepoTeams(
 		if state.IncludesAllRepositories {
 			continue
 		}
-		if err := forge.RemoveRepoTeam(ctx, owner, repo.Name, granted.Name); err != nil {
+		if err := forge.RemoveRepoTeam(ctx, owner, repo.ForgejoName(), granted.Name); err != nil {
 			problems = append(problems, err)
 		}
 	}

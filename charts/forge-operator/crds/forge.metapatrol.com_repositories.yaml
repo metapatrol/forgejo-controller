@@ -230,6 +230,20 @@ spec:
                       conflicts as resolvable.
                     type: boolean
                 type: object
+              name:
+                description: |-
+                  Name is the repository's name in Forgejo. Defaults to metadata.name.
+
+                  Set it when the Forgejo name is not a valid Kubernetes name — one with a
+                  leading dot such as ".github", or with uppercase letters or underscores.
+                  The name is what an existing repository is adopted by, and it cannot be
+                  changed afterwards: a different name is a different repository, and the
+                  operator does not rename. Setting it later to the name already in effect
+                  is allowed.
+                maxLength: 100
+                minLength: 1
+                pattern: ^[A-Za-z0-9_.-]+$
+                type: string
               ownerRef:
                 description: |-
                   OwnerRef identifies the owner of this repository — either a Organization or User.
@@ -637,6 +651,11 @@ spec:
                 type: array
             type: object
         type: object
+        x-kubernetes-validations:
+        - message: 'spec.name is immutable: the repository''s Forgejo name cannot
+            change'
+          rule: '(has(self.spec.name) ? self.spec.name : self.metadata.name) == (has(oldSelf.spec.name)
+            ? oldSelf.spec.name : oldSelf.metadata.name)'
     served: true
     storage: true
     subresources:

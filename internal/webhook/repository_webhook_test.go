@@ -65,3 +65,31 @@ func TestRepositoryValidator_ValidateDelete_AlwaysNil(t *testing.T) {
 		t.Fatalf("expected nil error on delete, got: %v", err)
 	}
 }
+
+func TestRepositoryValidator_SpecName(t *testing.T) {
+	v := &webhook.RepositoryValidator{}
+	for name, wantErr := range map[string]bool{
+		".github":      false,
+		"Mixed_Case":   false,
+		".":            true,
+		"..":           true,
+		"-":            true,
+		"profile.git":  true,
+		"docs.WIKI":    true,
+		"feed.rss":     true,
+		"feed.atom":    true,
+		"not.a.suffix": false,
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := validRepository()
+			r.Spec.Name = name
+			_, err := v.ValidateCreate(context.Background(), r)
+			if wantErr && err == nil {
+				t.Fatalf("expected %q to be refused", name)
+			}
+			if !wantErr && err != nil {
+				t.Fatalf("expected %q to be accepted, got: %v", name, err)
+			}
+		})
+	}
+}

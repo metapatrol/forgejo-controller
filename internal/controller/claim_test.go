@@ -95,6 +95,14 @@ func TestClaimKeysDistinguishWhatForgejoDistinguishes(t *testing.T) {
 	team.Spec.Name = "Maintainers"
 	assert.Equal(t, "team/games/Maintainers", team.ClaimKey())
 
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{Name: "github-profile"},
+		Spec:       forgev1alpha1.RepositorySpec{OwnerRef: forgev1alpha1.OwnerRef{Name: "games"}},
+	}
+	assert.Equal(t, "repository/games/github-profile", repo.ClaimKey(), "spec.name falls back to the resource name")
+	repo.Spec.Name = ".github"
+	assert.Equal(t, "repository/games/.github", repo.ClaimKey())
+
 	hook := &forgev1alpha1.Webhook{Spec: forgev1alpha1.WebhookSpec{
 		RepositoryRef: "games/apex", URL: "https://ci.example.com/hook",
 	}}

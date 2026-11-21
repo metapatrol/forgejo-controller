@@ -3,6 +3,7 @@ package webhook
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -39,9 +40,30 @@ func (v *RepositoryValidator) validate(r *forgev1alpha1.Repository) error {
 	if r.Spec.OwnerRef.Name == "" {
 		return fmt.Errorf("spec.ownerRef.name must not be empty")
 	}
-	// Repository name is derived from metadata.name; validate it is set.
+	// The Forgejo name defaults to metadata.name; validate it is set.
 	if r.Name == "" {
 		return fmt.Errorf("metadata.name must not be empty")
+	}
+	if r.Spec.Name != "" {
+		if err := validateForgejoRepoName(r.Spec.Name); err != nil {
+			return fmt.Errorf("spec.name: %w", err)
+		}
+	}
+	return nil
+}
+
+// validateForgejoRepoName refuses the names Forgejo reserves, which the CRD's
+// character pattern lets through: Forgejo would refuse them on create, and the
+// resource would sit in Error instead of being turned away here.
+func validateForgejoRepoName(name string) error {
+	switch name {
+	case ".", "..", "-":
+		return fmt.Errorf("%q is reserved by Forgejo", name)
+	}
+	for _, suffix := range []string{".git", ".wiki", ".rss", ".atom"} {
+		if strings.HasSuffix(strings.ToLower(name), suffix) {
+			return fmt.Errorf("%q ends in %q, which Forgejo reserves", name, suffix)
+		}
 	}
 	return nil
 }

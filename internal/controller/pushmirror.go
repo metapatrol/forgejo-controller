@@ -56,7 +56,7 @@ func syncPushMirrors(
 	// configured: they are independent, and failing all of them because one
 	// failed loses work for no reason.
 	var problems []error
-	existing, err := forge.ListPushMirrors(ctx, owner, repo.Name)
+	existing, err := forge.ListPushMirrors(ctx, owner, repo.ForgejoName())
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func syncPushMirrors(
 			if reason := pushMirrorChange(have, want, rec, known, hash); reason != "" {
 				log.FromContext(ctx).Info("replacing push mirror", "remote", want.RemoteAddress, "reason", reason)
 				// Changed, and there is no edit — so it goes and comes back.
-				if err := forge.DeletePushMirror(ctx, owner, repo.Name, have.RemoteName); err != nil {
+				if err := forge.DeletePushMirror(ctx, owner, repo.ForgejoName(), have.RemoteName); err != nil {
 					problems = append(problems, err)
 					continue
 				}
@@ -112,7 +112,7 @@ func syncPushMirrors(
 
 		state := have
 		if !present {
-			state, err = forge.CreatePushMirror(ctx, owner, repo.Name, fjAdapter.PushMirrorSpec{
+			state, err = forge.CreatePushMirror(ctx, owner, repo.ForgejoName(), fjAdapter.PushMirrorSpec{
 				RemoteAddress:  want.RemoteAddress,
 				Interval:       want.Interval,
 				SyncOnCommit:   want.SyncOnCommit,
@@ -169,7 +169,7 @@ func syncPushMirrors(
 		if _, ours := recorded[mirrorKey(m.RemoteAddress)]; !ours {
 			continue
 		}
-		if err := forge.DeletePushMirror(ctx, owner, repo.Name, m.RemoteName); err != nil {
+		if err := forge.DeletePushMirror(ctx, owner, repo.ForgejoName(), m.RemoteName); err != nil {
 			problems = append(problems, err)
 		}
 	}

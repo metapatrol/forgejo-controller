@@ -13,6 +13,20 @@ type RepositorySpec struct {
 	// +optional
 	ForgejoRef *ForgejoRef `json:"forgejoRef,omitempty"`
 
+	// Name is the repository's name in Forgejo. Defaults to metadata.name.
+	//
+	// Set it when the Forgejo name is not a valid Kubernetes name — one with a
+	// leading dot such as ".github", or with uppercase letters or underscores.
+	// The name is what an existing repository is adopted by, and it cannot be
+	// changed afterwards: a different name is a different repository, and the
+	// operator does not rename. Setting it later to the name already in effect
+	// is allowed.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=100
+	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9_.-]+$`
+	Name string `json:"name,omitempty"`
+
 	// OwnerRef identifies the owner of this repository — either a Organization or User.
 	// If Kind is omitted, the controller looks up Organization first, then User.
 	OwnerRef OwnerRef `json:"ownerRef"`
@@ -269,12 +283,24 @@ type RepositoryStatus struct {
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // Repository is the Schema for the repositories API.
+// +kubebuilder:validation:XValidation:rule="(has(self.spec.name) ? self.spec.name : self.metadata.name) == (has(oldSelf.spec.name) ? oldSelf.spec.name : oldSelf.metadata.name)",message="spec.name is immutable: the repository's Forgejo name cannot change"
 type Repository struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
 
 	Spec   RepositorySpec   `json:"spec,omitempty"`
 	Status RepositoryStatus `json:"status,omitempty"`
+}
+
+// ForgejoName is the repository's name in Forgejo: spec.name, or metadata.name
+// when that is not set. Everything addressed on the Forgejo side uses it;
+// everything on the Kubernetes side — Secret names, label values — keeps
+// metadata.name, which a Forgejo name like ".github" would not be valid as.
+func (r *Repository) ForgejoName() string {
+	if r.Spec.Name != "" {
+		return r.Spec.Name
+	}
+	return r.Name
 }
 
 // +kubebuilder:object:root=true
