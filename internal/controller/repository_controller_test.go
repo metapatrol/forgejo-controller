@@ -1054,3 +1054,124 @@ func TestRepositoryDeletesBySpecName(t *testing.T) {
 	require.Len(t, fj.Called.DeleteRepoCalled, 1)
 	assert.Equal(t, ".github", fj.Called.DeleteRepoCalled[0].Repo)
 }
+
+// A User's Forgejo name is spec.username, not the resource name. Everything
+// addressed under the owner has to use the former — collaborators included,
+// which used to go to "<resource name>/<repo>" — and status.owner records it
+// for deletion.
+func TestUserOwnedRepositoryUsesTheUsersForgejoName(t *testing.T) {
+	ctx := context.Background()
+	repo := &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: testNamespace, Name: "dotfiles", Finalizers: []string{forgeFinalizerName},
+		},
+		Spec: forgev1alpha1.RepositorySpec{
+			ForgejoRef:    testForgejoRef(),
+			OwnerRef:      forgev1alpha1.OwnerRef{Kind: "User", Name: "alice-account"},
+			Collaborators: []forgev1alpha1.RepositoryCollaborator{{UserRef: "bob-account", Permission: "write"}},
+			PushMirrors:   []forgev1alpha1.PushMirror{{RemoteAddress: "https://elsewhere.invalid/dotfiles.git"}},
+		},
+	}
+	alice := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "alice-account"},
+		Spec:       forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "alice"},
+	}
+	bob := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "bob-account"},
+		Spec:       forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "bob"},
+	}
+	c := newOperatorFakeClient(repo, alice, bob)
+	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
+		EnsureRepoResult: forgejoAdapter.RepoResult{ID: 1, Exists: true},
+	}}
+	store := clients.NewStore()
+	store.SetForTest(testForgejoKey, fg)
+	r := &RepositoryReconciler{Client: c, Scheme: c.Scheme(), Clients: store}
+
+	_, err := r.Reconcile(ctx, ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "dotfiles"}})
+	require.NoError(t, err)
+
+	assert.Equal(t, "alice", fg.Called.EnsureRepoSpec.Owner)
+	require.NotEmpty(t, fg.Called.RepoSubresourceCalls)
+	for _, call := range fg.Called.RepoSubresourceCalls {
+		assert.Equal(t, "alice/dotfiles", call, "mirrors and collaborators go to the user's Forgejo name")
+	}
+
+	var got forgev1alpha1.Repository
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "dotfiles"}, &got))
+	assert.Equal(t, "alice", got.Status.Owner)
+}
+
+func deletingUserRepo(status forgev1alpha1.RepositoryStatus) *forgev1alpha1.Repository {
+	return &forgev1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace:         testNamespace,
+			Name:              "dotfiles",
+			Finalizers:        []string{forgeFinalizerName},
+			DeletionTimestamp: &metav1.Time{Time: time.Now()},
+		},
+		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+			OwnerRef:       forgev1alpha1.OwnerRef{Kind: "User", Name: "alice-account"},
+			DeletionPolicy: forgev1alpha1.DeletionPolicyDelete,
+		},
+		Status: status,
+	}
+}
+
+// Deletion goes by the recorded owner, so it still works once the owner
+// resource is gone — and goes to the account, not to the resource name.
+func TestRepositoryDeletesUnderTheRecordedOwner(t *testing.T) {
+	repo := deletingUserRepo(forgev1alpha1.RepositoryStatus{Owner: "alice"})
+	fakeClient := newFakeClient(repo) // the User resource is already gone
+	fj := &mocks.ForgejoMock{}
+	r := &RepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newStore(fj)}
+
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "dotfiles"}})
+	require.NoError(t, err)
+
+	require.Len(t, fj.Called.DeleteRepoCalled, 1)
+	assert.Equal(t, "alice", fj.Called.DeleteRepoCalled[0].Org)
+	assert.Equal(t, "dotfiles", fj.Called.DeleteRepoCalled[0].Repo)
+}
+
+// Without a recorded owner, deletion resolves the owner now — the User's
+// spec.username — for a resource last synced before status.owner existed.
+func TestRepositoryDeletionResolvesAnUnrecordedOwner(t *testing.T) {
+	repo := deletingUserRepo(forgev1alpha1.RepositoryStatus{})
+	alice := &forgev1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "alice-account"},
+		Spec:       forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "alice"},
+	}
+	fakeClient := newFakeClient(repo, alice)
+	fj := &mocks.ForgejoMock{}
+	r := &RepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newStore(fj)}
+
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "dotfiles"}})
+	require.NoError(t, err)
+
+	require.Len(t, fj.Called.DeleteRepoCalled, 1)
+	assert.Equal(t, "alice", fj.Called.DeleteRepoCalled[0].Org, "the account, not the resource name alice-account")
+}
+
+// With neither, the operator does not guess: spec.ownerRef.name could be some
+// other account that has a repository of the same name. The repository is left
+// in Forgejo, and the resource still goes.
+func TestRepositoryDeletionDoesNotGuessAnUnknownOwner(t *testing.T) {
+	repo := deletingUserRepo(forgev1alpha1.RepositoryStatus{})
+	fakeClient := newFakeClient(repo)
+	fj := &mocks.ForgejoMock{}
+	r := &RepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newStore(fj)}
+
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "dotfiles"}})
+	require.NoError(t, err)
+
+	assert.Empty(t, fj.Called.DeleteRepoCalled, "nothing is deleted under a guessed owner")
+	var updated forgev1alpha1.Repository
+	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "dotfiles"}, &updated)
+	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
+		"the finalizer is still removed")
+}

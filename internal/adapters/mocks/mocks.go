@@ -306,11 +306,13 @@ func (m *ForgejoMock) DeleteRepo(_ context.Context, orgName, repoName string) er
 	return m.Called.Error
 }
 
-func (m *ForgejoMock) EnsureCollaborator(_ context.Context, _, _, _, _ string) error {
+func (m *ForgejoMock) EnsureCollaborator(_ context.Context, owner, repo, _, _ string) error {
+	m.Called.RepoSubresourceCalls = append(m.Called.RepoSubresourceCalls, owner+"/"+repo)
 	return nil
 }
 
-func (m *ForgejoMock) RemoveCollaborator(_ context.Context, _, _, _ string) error {
+func (m *ForgejoMock) RemoveCollaborator(_ context.Context, owner, repo, _ string) error {
+	m.Called.RepoSubresourceCalls = append(m.Called.RepoSubresourceCalls, owner+"/"+repo)
 	return nil
 }
 

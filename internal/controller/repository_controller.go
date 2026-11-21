@@ -157,6 +157,11 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{RequeueAfter: requeueBackoff(repo.Status.RetryCount)}, nil
 	}
 
+	// The repository now exists under this owner. Deletion goes by what is
+	// recorded here rather than by spec.ownerRef.name, which is the owner's
+	// resource name and, for a User, not its Forgejo name.
+	repo.Status.Owner = ownerName
+
 	// Record the observed state of the Actions unit, whether or not this CR
 	// manages it — it decides whether repository-scoped Actions secrets and
 	// variables can work at all.
@@ -205,7 +210,7 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	repo.Status.Teams = teams
 
 	if len(repo.Spec.Collaborators) > 0 {
-		if err := r.syncCollaborators(ctx, &repo, forgeClient); err != nil {
+		if err := r.syncCollaborators(ctx, &repo, forgeClient, ownerName); err != nil {
 			logger.Error(err, "failed to sync collaborators", "repo", repo.ForgejoName())
 			problems = append(problems, fmt.Sprintf("collaborators: %v", err))
 		}
@@ -244,12 +249,18 @@ func (r *RepositoryReconciler) handleRepoDeletion(ctx context.Context, repo *for
 	if controllerutil.ContainsFinalizer(repo, forgeFinalizerName) {
 		if repo.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
 			fc, err := forgeClientFor(ctx, r.Client, r.Clients, repo)
-			if err == nil {
-				if delErr := fc.DeleteRepo(ctx, repo.Spec.OwnerRef.Name, repo.ForgejoName()); delErr != nil {
-					logger.Error(delErr, "failed to delete Forgejo repository, continuing with finalizer removal", "repo", repo.ForgejoName(), "org", repo.Spec.OwnerRef.Name)
-				}
-			} else {
+			switch owner, ownerErr := r.forgejoOwnerForDeletion(ctx, repo); {
+			case err != nil:
 				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal", "repo", repo.ForgejoName())
+			case ownerErr != nil:
+				// Guessing the owner from spec.ownerRef.name could name a
+				// different account's repository, and the operator's token is
+				// an admin's. Leaving the repository behind is the safe miss.
+				logger.Error(ownerErr, "not deleting the Forgejo repository: its owner is not known, continuing with finalizer removal", "repo", repo.ForgejoName(), "ownerRef", repo.Spec.OwnerRef.Name)
+			default:
+				if delErr := fc.DeleteRepo(ctx, owner, repo.ForgejoName()); delErr != nil {
+					logger.Error(delErr, "failed to delete Forgejo repository, continuing with finalizer removal", "repo", repo.ForgejoName(), "owner", owner)
+				}
 			}
 		}
 		controllerutil.RemoveFinalizer(repo, forgeFinalizerName)
@@ -258,6 +269,21 @@ func (r *RepositoryReconciler) handleRepoDeletion(ctx context.Context, repo *for
 		}
 	}
 	return ctrl.Result{}, nil
+}
+
+// forgejoOwnerForDeletion is the Forgejo owner to delete the repository under:
+// the one recorded when it was synced, or — for a resource synced before that
+// was recorded — the owner resolved now. It never falls back to
+// spec.ownerRef.name, which for a User is a resource name, not an account.
+func (r *RepositoryReconciler) forgejoOwnerForDeletion(ctx context.Context, repo *forgev1alpha1.Repository) (string, error) {
+	if repo.Status.Owner != "" {
+		return repo.Status.Owner, nil
+	}
+	owner, _, err := r.resolveOwnerRef(ctx, repo)
+	if err != nil {
+		return "", fmt.Errorf("no status.owner recorded and spec.ownerRef %q does not resolve: %w", repo.Spec.OwnerRef.Name, err)
+	}
+	return owner, nil
 }
 
 func (r *RepositoryReconciler) setRepoStatus(
@@ -339,9 +365,9 @@ func (r *RepositoryReconciler) resolveOwnerRef(ctx context.Context, repo *forgev
 	return user.Spec.Username, true, nil
 }
 
-func (r *RepositoryReconciler) syncCollaborators(ctx context.Context, repo *forgev1alpha1.Repository, forgeClient forgejoAdapter.Client) error {
+// owner is the resolved Forgejo owner, not spec.ownerRef.name.
+func (r *RepositoryReconciler) syncCollaborators(ctx context.Context, repo *forgev1alpha1.Repository, forgeClient forgejoAdapter.Client, owner string) error {
 	logger := log.FromContext(ctx)
-	owner := repo.Spec.OwnerRef.Name
 
 	// Build desired map
 	desired := make(map[string]string, len(repo.Spec.Collaborators))

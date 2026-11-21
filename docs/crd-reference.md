@@ -345,6 +345,14 @@ Creates a Forgejo repository under an organization or a user.
 | `spec.teams[].teamRef` | string | ❌ | Team CR name; the team has to belong to the owning organization |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | Delete repo in Forgejo on CR deletion |
 
+A Repository with `deletionPolicy: Delete` is deleted under the owner recorded
+in `status.owner` — the Forgejo account it was synced under, which for a User
+is its `spec.username` rather than the resource name. Deleting the owner
+resource first therefore does not stop the repository from being deleted. A
+resource with no recorded owner resolves it at deletion time; if that fails
+too, the repository is left in Forgejo rather than deleted under a guessed
+name, and the operator logs it.
+
 The repository is created, or an existing one adopted, by its Forgejo name:
 `spec.name`, or `metadata.name` when that is not set. Set `spec.name` when the
 Forgejo name is not a valid Kubernetes name — a leading dot, uppercase letters,

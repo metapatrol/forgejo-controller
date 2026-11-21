@@ -581,6 +581,13 @@ spec:
                   sync.
                 format: date-time
                 type: string
+              owner:
+                description: |-
+                  Owner is the Forgejo account the repository lives under, as resolved from
+                  spec.ownerRef — for a User that is its spec.username, not the resource
+                  name. It is recorded once the repository exists, so deleting it does not
+                  depend on the owner resource still being there.
+                type: string
               phase:
                 description: Phase is the current lifecycle phase of the resource.
                 type: string

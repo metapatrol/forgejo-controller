@@ -251,6 +251,13 @@ type RepositoryStatus struct {
 	// +optional
 	LastSyncedAt *metav1.Time `json:"lastSyncedAt,omitempty"`
 
+	// Owner is the Forgejo account the repository lives under, as resolved from
+	// spec.ownerRef — for a User that is its spec.username, not the resource
+	// name. It is recorded once the repository exists, so deleting it does not
+	// depend on the owner resource still being there.
+	// +optional
+	Owner string `json:"owner,omitempty"`
+
 	// ForgeRepoID is the numeric Forgejo repository ID.
 	// +optional
 	ForgeRepoID int64 `json:"forgeRepoID,omitempty"`
