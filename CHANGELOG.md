@@ -1,3 +1,16 @@
+# [0.14.0](https://github.com/metapatrol/forge-operator/compare/v0.13.0...v0.14.0) (2026-11-21)
+
+
+### Bug Fixes
+
+* address a user-owned repository by the user's Forgejo name ([59f59af](https://github.com/metapatrol/forge-operator/commit/59f59af712ee0416644155f60342ed188579389f)), closes [#49](https://github.com/metapatrol/forge-operator/issues/49)
+* **deps:** update go dependencies ([7552480](https://github.com/metapatrol/forge-operator/commit/75524801ae5668fa88cc11dfdcaae161db787ddc))
+
+
+### Features
+
+* name a repository in Forgejo apart from its resource (spec.name) ([5d2eeef](https://github.com/metapatrol/forge-operator/commit/5d2eeef89b58150ee4d514ff7478b78b8010b5db)), closes [#47](https://github.com/metapatrol/forge-operator/issues/47)
+
 # [0.13.0](https://github.com/metapatrol/forge-operator/compare/v0.12.0...v0.13.0) (2026-11-07)
 
 
