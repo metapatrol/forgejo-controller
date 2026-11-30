@@ -29,6 +29,15 @@ Kubernetes operator for managing Forgejo forge resources.
 | manager.leaderElect | bool | `false` |  |
 | manager.metricsBindAddress | string | `":8080"` |  |
 | nameOverride | string | `""` |  |
+| networkPolicy.egress.apiServer.cidrs | list | `[]` |  |
+| networkPolicy.egress.apiServer.ports[0] | int | `6443` |  |
+| networkPolicy.egress.apiServer.ports[1] | int | `443` |  |
+| networkPolicy.egress.dns.namespaceSelector.matchLabels."kubernetes.io/metadata.name" | string | `"kube-system"` |  |
+| networkPolicy.egress.dns.podSelector.matchLabels.k8s-app | string | `"kube-dns"` |  |
+| networkPolicy.egress.enabled | bool | `false` |  |
+| networkPolicy.egress.to | list | `[]` |  |
+| networkPolicy.enabled | bool | `false` |  |
+| networkPolicy.metrics.from | list | `[]` |  |
 | nodeSelector | object | `{}` |  |
 | podAnnotations | object | `{}` |  |
 | rbac.create | bool | `true` |  |

@@ -103,3 +103,48 @@ webhook:
   secretName: ""
   # ... and the base64-encoded PEM of the CA that signed it.
   caBundle: ""
+
+# A NetworkPolicy for the operator Pod. Off by default: what it has to reach
+# depends on the cluster, and a policy that is too tight leaves an operator
+# that cannot reach the API server or Forgejo.
+networkPolicy:
+  enabled: false
+  # Ingress is always restricted once the policy is enabled. It admits only the
+  # Pod's own ports: health (the kubelet's probes), metrics, and the webhook
+  # when webhook.enabled. The webhook port is open to any source, because the
+  # API server calls it from an address that depends on the distribution.
+  metrics:
+    # Peers allowed to scrape metrics, as NetworkPolicyPeers, e.g.
+    #   - namespaceSelector:
+    #       matchLabels: {kubernetes.io/metadata.name: monitoring}
+    # Empty admits any source.
+    from: []
+  # Egress is restricted only when this is enabled. It then admits DNS, the API
+  # server, and whatever `to` adds. Everything else, Forgejo included, has to
+  # be named there.
+  egress:
+    enabled: false
+    dns:
+      # Where the cluster DNS runs. The defaults match CoreDNS on most
+      # distributions, k3s included.
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    apiServer:
+      # The API server's own addresses as CIDRs, e.g. ["10.0.0.10/32"].
+      # Required with egress.enabled: the `kubernetes` Service address is
+      # rewritten to these before the policy is applied, so a rule for the
+      # Service IP alone does not let the operator through.
+      cidrs: []
+      ports: [6443, 443]
+    # Further egress rules, as NetworkPolicyEgressRules. Forgejo is the one
+    # every installation needs, e.g. one in the cluster:
+    #   - to:
+    #       - namespaceSelector:
+    #           matchLabels: {kubernetes.io/metadata.name: forgejo}
+    #     ports:
+    #       - {port: 3000, protocol: TCP}
+    to: []

@@ -48,6 +48,7 @@ The values most installations touch:
 | `manager.leaderElect` | `false` | set to `true` before running more than one replica |
 | `logging.format` | `json` | `text` for reading logs by eye |
 | `serviceMonitor.enabled` | `false` | needs the Prometheus operator's CRDs — see [Operations](operations.md#metrics) |
+| `networkPolicy.enabled` | `false` | restricts who reaches the Pod; `networkPolicy.egress` also what it reaches — see [Operations](operations.md#network-policy) |
 | `resources` | 50m / 64Mi requested, 500m / 256Mi limit | |
 
 Every value is listed in the [chart's README](../charts/forge-operator/README.md).

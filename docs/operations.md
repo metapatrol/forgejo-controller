@@ -185,6 +185,41 @@ name is removed, and so is a push mirror the resource itself created or
 adopted. The [CRD reference](crd-reference.md) says
 which applies to each field.
 
+## Network policy
+
+`networkPolicy.enabled` renders a NetworkPolicy for the operator Pod. On its own
+it restricts **ingress** to the Pod's ports: `health` for the kubelet's probes,
+`metrics` (from any source, or from `networkPolicy.metrics.from`), and
+`webhook` when the admission webhooks are on. The webhook port admits any
+source, because the API server calls it from an address that depends on the
+distribution.
+
+**Egress** is restricted only with `networkPolicy.egress.enabled`, and then
+needs to know what the operator talks to:
+
+```yaml
+networkPolicy:
+  enabled: true
+  egress:
+    enabled: true
+    apiServer:
+      cidrs: ["10.0.0.10/32"]   # the API server's own addresses
+    to:
+      - to:
+          - namespaceSelector:
+              matchLabels: {kubernetes.io/metadata.name: forgejo}
+        ports:
+          - {port: 3000, protocol: TCP}
+```
+
+DNS to CoreDNS in `kube-system` is admitted by default. The API server has to be
+named by its own addresses: the `kubernetes` Service address is rewritten to
+them before the policy is applied, so allowing the Service IP alone does not
+let the operator through. The chart refuses to render egress without them.
+Every Forgejo the operator manages has to be added under `to`, including one
+outside the cluster. An operator that cannot reach a Forgejo shows it as
+`Waiting` on that Forgejo resource and in its log.
+
 ## Replicas and leader election
 
 One replica is enough: reconciles are short and the operator holds no state
