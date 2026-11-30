@@ -1,3 +1,10 @@
+# [0.16.0](https://github.com/metapatrol/forge-operator/compare/v0.15.0...v0.16.0) (2026-11-30)
+
+
+### Features
+
+* instance-wide (system) webhooks, and "*" for every event ([7c4a8cd](https://github.com/metapatrol/forge-operator/commit/7c4a8cd78f07e374e86b4654898746c1b6e0f7a9)), closes [#58](https://github.com/metapatrol/forge-operator/issues/58)
+
 # [0.15.0](https://github.com/metapatrol/forge-operator/compare/v0.14.0...v0.15.0) (2026-11-30)
 
 
