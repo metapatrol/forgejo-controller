@@ -303,6 +303,14 @@ func (b *treeBuilder) addWebhooks() {
 		w := &b.snap.Webhooks[i]
 		n := b.node("Webhook", w.Name, w.Spec.URL)
 		switch {
+		case w.Spec.System:
+			// It belongs to the instance, so it hangs from the Forgejo itself.
+			n.Detail = fmt.Sprintf("%s — system, every repository", w.Spec.URL)
+			instance := ""
+			if w.Spec.ForgejoRef != nil {
+				instance = w.Spec.ForgejoRef.Name
+			}
+			b.attach(b.forgejoNode(instance), n)
 		case w.Spec.RepositoryRef != "":
 			if repo, ok := b.repos[w.Spec.RepositoryRef]; ok {
 				b.attach(repo, n)

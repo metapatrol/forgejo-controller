@@ -100,7 +100,9 @@ spec:
               events:
                 description: |-
                   Events is the list of Forgejo events that trigger this webhook.
-                  If empty, defaults to push.
+                  If empty, defaults to push. ["*"] is every event the operator knows,
+                  listed out for Forgejo — which itself has no "all" through its API and
+                  would read "*" as no event at all.
                 items:
                   type: string
                 type: array
@@ -170,6 +172,17 @@ spec:
                 - key
                 type: object
                 x-kubernetes-map-type: atomic
+              system:
+                description: |-
+                  System makes this an instance-wide hook: it fires for every repository
+                  on the Forgejo, those owned by users included, and for repositories
+                  created later. It excludes ownerRef and repositoryRef, and needs the
+                  operator's token to be an administrator's.
+
+                  Forgejo also has "default" hooks, which are copied into each repository
+                  created after them and never reach the existing ones. This is not one of
+                  those.
+                type: boolean
               type:
                 description: |-
                   Type is the hook flavour. "forgejo" and "gitea" post Forgejo's own payload;
@@ -194,6 +207,13 @@ spec:
             required:
             - url
             type: object
+            x-kubernetes-validations:
+            - message: system excludes ownerRef and repositoryRef
+              rule: '!has(self.system) || !self.system || (!has(self.ownerRef) &&
+                (!has(self.repositoryRef) || size(self.repositoryRef) == 0))'
+            - message: '"*" stands for every event and cannot be combined with others'
+              rule: '!has(self.events) || !self.events.exists(e, e == ''*'') || size(self.events)
+                == 1'
           status:
             description: WebhookStatus defines the observed state of Webhook.
             properties:

@@ -120,8 +120,12 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 	}
 
 	events := hook.Spec.Events
-	if len(events) == 0 {
+	switch {
+	case len(events) == 0:
 		events = []string{"push"}
+	case len(events) == 1 && events[0] == "*":
+		// Forgejo reads "*" as no event at all, so it is spelled out here.
+		events = forgejoAdapter.AllWebhookEvents
 	}
 
 	contentType := hook.Spec.ContentType
@@ -143,7 +147,10 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 
 	var hookID int64
 
-	if hook.Spec.RepositoryRef != "" {
+	if hook.Spec.System {
+		// Instance-wide: every repository, those of users included.
+		hookID, err = forgeClient.EnsureSystemWebhook(ctx, webhookSpec)
+	} else if hook.Spec.RepositoryRef != "" {
 		// Repo-level webhook
 		parts := strings.SplitN(hook.Spec.RepositoryRef, "/", 2)
 		if len(parts) != 2 {
@@ -155,7 +162,7 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		// Org-level webhook
 		hookID, err = forgeClient.EnsureOrgWebhook(ctx, hook.Spec.OwnerRef.Name, webhookSpec)
 	} else {
-		_ = r.setWebhookStatus(ctx, &hook, phaseError, "either ownerRef or repositoryRef must be set")
+		_ = r.setWebhookStatus(ctx, &hook, phaseError, "one of system, ownerRef or repositoryRef must be set")
 		return ctrl.Result{}, nil
 	}
 
@@ -191,7 +198,11 @@ func (r *WebhookReconciler) handleDeletion(ctx context.Context, hook *forgev1alp
 		if hook.Status.HookID != 0 {
 			fc, err := forgeClientFor(ctx, r.Client, r.Clients, hook)
 			if err == nil {
-				if hook.Spec.RepositoryRef != "" {
+				if hook.Spec.System {
+					if delErr := fc.DeleteSystemWebhook(ctx, hook.Status.HookID); delErr != nil {
+						logger.Error(delErr, "failed to delete system webhook, continuing")
+					}
+				} else if hook.Spec.RepositoryRef != "" {
 					parts := strings.SplitN(hook.Spec.RepositoryRef, "/", 2)
 					if len(parts) == 2 {
 						if delErr := fc.DeleteRepoWebhook(ctx, parts[0], parts[1], hook.Status.HookID); delErr != nil {

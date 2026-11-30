@@ -206,6 +206,10 @@ type Client interface {
 	EnsureOrgWebhook(ctx context.Context, org string, opts WebhookSpec) (int64, error)
 	DeleteRepoWebhook(ctx context.Context, owner, repo string, hookID int64) error
 	DeleteOrgWebhook(ctx context.Context, org string, hookID int64) error
+	// EnsureSystemWebhook creates or updates an instance-wide hook. It needs an
+	// administrator's token.
+	EnsureSystemWebhook(ctx context.Context, opts WebhookSpec) (int64, error)
+	DeleteSystemWebhook(ctx context.Context, hookID int64) error
 
 	// --- Deletion ---
 

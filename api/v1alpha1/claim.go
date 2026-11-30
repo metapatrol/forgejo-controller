@@ -59,6 +59,11 @@ func (w *Webhook) ClaimKey() string {
 	if target == "" && w.Spec.OwnerRef != nil {
 		target = w.Spec.OwnerRef.Name
 	}
+	// A system hook belongs to the instance. "/" cannot be an owner name, so it
+	// cannot collide with one.
+	if w.Spec.System {
+		target = "/system"
+	}
 	return fmt.Sprintf("webhook/%s/%s", target, w.Spec.URL)
 }
 

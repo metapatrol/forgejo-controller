@@ -488,27 +488,73 @@ off. `status.actionsEnabled` always reports the observed state, managed or not.
 
 ## Webhook
 
-Creates a Forgejo webhook on a repository or organization.
+Creates a Forgejo webhook on a repository, an organization, or the whole instance.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
+| `spec.system` | bool | ❌ | Instance-wide: fires for every repository, user-owned ones and later ones included |
 | `spec.ownerRef.name` | string | ❌ | Org name (for org-level webhooks) |
 | `spec.ownerRef.kind` | string | ❌ | Owner kind |
 | `spec.repositoryRef` | string | ❌ | Full repo name `owner/repo` (for repo-level webhooks) |
 | `spec.url` | string (URI) | ✅ | Webhook target URL |
 | `spec.contentType` | `json` / `form` | ❌ | Payload format (default: `json`) |
-| `spec.events` | []string | ❌ | Forgejo events (default: `["push"]`) |
+| `spec.events` | []string | ❌ | Forgejo events (default: `["push"]`); `["*"]` is every event below |
 | `spec.active` | bool | ❌ | Enabled (default: `true`) |
 | `spec.type` | string | ❌ | Hook flavour: gitea (default), forgejo, slack, matrix, discord, … |
 | `spec.branchFilter` | string | ❌ | Glob limiting which branches fire it |
 | `spec.authorizationHeaderRef` | *SecretKeySelector | ❌ | Value sent as the Authorization header, from a Secret in this namespace |
 | `spec.secretRef` | *SecretKeySelector | ❌ | K8s Secret with webhook token |
 
-> Exactly one of `ownerRef` or `repositoryRef` must be set.
+> Exactly one of `system`, `ownerRef` or `repositoryRef` must be set.
 
 ### Supported Events
 
-`create`, `delete`, `fork`, `push`, `issues`, `issue_assign`, `issue_label`, `issue_milestone`, `issue_comment`, `pull_request`, `pull_request_assign`, `pull_request_label`, `pull_request_milestone`, `pull_request_comment`, `pull_request_review`, `pull_request_sync`, `repository`, `release`, `package`, `wiki`
+As Forgejo 17 accepts them through its API:
+
+`create` (branches and tags), `delete`, `fork`, `push`, `issues`, `issue_assign`, `issue_label`, `issue_milestone`, `issue_comment`, `pull_request`, `pull_request_assign`, `pull_request_label`, `pull_request_milestone`, `pull_request_comment`, `pull_request_review_approved`, `pull_request_review_rejected`, `pull_request_review_comment`, `pull_request_sync`, `pull_request_review_request`, `wiki`, `repository`, `release`, `package`, `action_run_failure`, `action_run_success`, `workflow_run_blocked`, `workflow_run_cancelled`, `workflow_run_failure`, `workflow_run_running`, `workflow_run_skipped`, `workflow_run_success`, `workflow_run_waiting`, `workflow_job_blocked`, `workflow_job_cancelled`, `workflow_job_failure`, `workflow_job_running`, `workflow_job_skipped`, `workflow_job_success`, `workflow_job_waiting`
+
+`issues` and `pull_request` also switch on their sub-events. Forgejo
+**silently ignores** a name it does not know. A hook whose events are all
+unknown fires on nothing, and nothing reports it.
+
+`["*"]` stands for the whole list above. The operator writes it out, because
+Forgejo has no "all events" through its API and reads `*` as no event at all.
+It stands alone: `["*", "push"]` is refused. An event that a newer Forgejo
+adds reaches a `*` hook only once the operator's list includes it.
+
+### System webhooks
+
+`spec.system: true` makes the hook instance-wide. It is what a service needs
+that has to hear about every repository, such as an inventory or a search
+index. One hook per organization would miss user-owned repositories and would
+need a new hook for each new organization.
+
+```yaml
+apiVersion: forge.metapatrol.com/v1alpha1
+kind: Webhook
+metadata:
+  name: inventory-all-events
+spec:
+  system: true
+  url: http://inventory.inventory.svc.cluster.local:8080/hooks/forgejo
+  type: forgejo
+  events: ["*"]
+  secretRef:
+    name: inventory-forgejo-webhook
+    key: secret
+```
+
+It is managed through Forgejo's admin API, so the operator's credentials for
+the instance have to be an administrator's. They usually are already, because
+the operator manages users. The hook is matched by URL among the instance's
+system hooks.
+
+Forgejo also has *default* hooks, which the same admin endpoint creates unless
+told otherwise. A default hook is copied into each repository created after it
+and never fires for the existing ones. The operator always asks for a system
+hook and checks that it got one. An instance that answers with a default hook
+anyway, such as one older than Forgejo 1.21.4, gets that hook removed again,
+and the Webhook goes to `Error` and says why.
 
 ### Example
 
@@ -525,7 +571,7 @@ spec:
   events:
     - push
     - pull_request
-    - tag
+    - create
   secretRef:
     name: webhook-secret
     key: token

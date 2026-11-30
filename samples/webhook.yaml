@@ -16,7 +16,7 @@ spec:
   events:
     - push
     - pull_request
-    - tag
+    - create   # branches and tags; Forgejo has no "tag" event and ignores unknown names
   active: true
   secretRef:
     name: webhook-secret

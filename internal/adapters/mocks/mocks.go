@@ -14,6 +14,10 @@ type ForgejoCalled struct {
 	// check that a credential resolved from a Secret actually reaches Forgejo —
 	// Forgejo never reads one back, so nothing else can show it.
 	WebhookSpecs []forgejo.WebhookSpec
+	// SystemWebhooks counts the instance-wide hooks ensured, and
+	// SystemWebhooksDeleted the IDs of those deleted.
+	SystemWebhooks        int
+	SystemWebhooksDeleted []int64
 
 	EnsureOrgCalled bool
 	EnsureOrgSpec   forgejo.OrgSpec
@@ -340,6 +344,17 @@ func (m *ForgejoMock) DeleteRepoWebhook(_ context.Context, _, _ string, _ int64)
 }
 
 func (m *ForgejoMock) DeleteOrgWebhook(_ context.Context, _ string, _ int64) error {
+	return nil
+}
+
+func (m *ForgejoMock) EnsureSystemWebhook(_ context.Context, spec forgejo.WebhookSpec) (int64, error) {
+	m.Called.WebhookSpecs = append(m.Called.WebhookSpecs, spec)
+	m.Called.SystemWebhooks++
+	return 7, nil
+}
+
+func (m *ForgejoMock) DeleteSystemWebhook(_ context.Context, hookID int64) error {
+	m.Called.SystemWebhooksDeleted = append(m.Called.SystemWebhooksDeleted, hookID)
 	return nil
 }
 

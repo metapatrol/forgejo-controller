@@ -226,3 +226,15 @@ func TestParseResourceArgAcceptsAliasesAndBothForms(t *testing.T) {
 	_, _, err = parseResourceArg([]string{"forgejo"})
 	assert.ErrorContains(t, err, "expected kind/name")
 }
+
+func TestBuildTreeHangsASystemWebhookFromItsForgejo(t *testing.T) {
+	snap := testSnapshot()
+	snap.Webhooks = append(snap.Webhooks, forgev1alpha1.Webhook{
+		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "atlas-all-events"},
+		Spec:       forgev1alpha1.WebhookSpec{System: true, URL: "http://atlas.invalid/hooks"},
+	})
+	forest := buildTree(snap)
+	hook := findNode(forest, "Webhook", "atlas-all-events")
+	require.NotNil(t, hook)
+	assert.Equal(t, "Forgejo/default", findParent(forest, hook).ref())
+}

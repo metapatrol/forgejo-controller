@@ -6,6 +6,8 @@ import (
 )
 
 // WebhookSpec defines the desired state of a Forgejo webhook.
+// +kubebuilder:validation:XValidation:rule="!has(self.system) || !self.system || (!has(self.ownerRef) && (!has(self.repositoryRef) || size(self.repositoryRef) == 0))",message="system excludes ownerRef and repositoryRef"
+// +kubebuilder:validation:XValidation:rule="!has(self.events) || !self.events.exists(e, e == '*') || size(self.events) == 1",message="\"*\" stands for every event and cannot be combined with others"
 type WebhookSpec struct {
 	// ForgejoRef names the instance this resource belongs to. Leave it out and
 	// the Forgejo marked spec.default is used — but only when exactly one is,
@@ -23,6 +25,17 @@ type WebhookSpec struct {
 	// +optional
 	RepositoryRef string `json:"repositoryRef,omitempty"`
 
+	// System makes this an instance-wide hook: it fires for every repository
+	// on the Forgejo, those owned by users included, and for repositories
+	// created later. It excludes ownerRef and repositoryRef, and needs the
+	// operator's token to be an administrator's.
+	//
+	// Forgejo also has "default" hooks, which are copied into each repository
+	// created after them and never reach the existing ones. This is not one of
+	// those.
+	// +optional
+	System bool `json:"system,omitempty"`
+
 	// URL is the webhook target URL.
 	URL string `json:"url"`
 
@@ -33,7 +46,9 @@ type WebhookSpec struct {
 	ContentType string `json:"contentType,omitempty"`
 
 	// Events is the list of Forgejo events that trigger this webhook.
-	// If empty, defaults to push.
+	// If empty, defaults to push. ["*"] is every event the operator knows,
+	// listed out for Forgejo — which itself has no "all" through its API and
+	// would read "*" as no event at all.
 	// +optional
 	Events []string `json:"events,omitempty"`
 

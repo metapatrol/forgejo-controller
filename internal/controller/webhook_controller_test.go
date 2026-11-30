@@ -12,6 +12,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 
 	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgejoAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
 	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
 )
@@ -92,4 +93,57 @@ func TestWebhookMissingAuthorizationSecretIsReported(t *testing.T) {
 	var got forgev1alpha1.Webhook
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "hook"}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
+}
+
+func reconcileSystemHook(t *testing.T, spec forgev1alpha1.WebhookSpec, deleting bool) (*mocks.ForgejoMock, *forgev1alpha1.Webhook, error) {
+	t.Helper()
+	spec.ForgejoRef = testForgejoRef()
+	hook := &forgev1alpha1.Webhook{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: testNamespace, Name: "atlas-all-events", Finalizers: []string{forgeWebhookFinalizer},
+		},
+		Spec: spec,
+	}
+	if deleting {
+		now := metav1.Now()
+		hook.DeletionTimestamp = &now
+		hook.Status.HookID = 7
+	}
+	c := newOperatorFakeClient(hook)
+	fg := &mocks.ForgejoMock{}
+	store := clients.NewStore()
+	store.SetForTest(testForgejoKey, fg)
+	r := &WebhookReconciler{Client: c, Scheme: c.Scheme(), Clients: store}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{
+		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "atlas-all-events"}})
+	var got forgev1alpha1.Webhook
+	_ = c.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "atlas-all-events"}, &got)
+	return fg, &got, err
+}
+
+// A system hook goes to the instance, and "*" is spelled out: Forgejo would
+// read it as no event at all.
+func TestSystemWebhookIsInstanceWideWithEveryEvent(t *testing.T) {
+	fg, got, err := reconcileSystemHook(t, forgev1alpha1.WebhookSpec{
+		System: true,
+		URL:    "http://atlas.invalid/v1/hooks/forgejo",
+		Type:   "forgejo",
+		Events: []string{"*"},
+		Active: true,
+	}, false)
+	require.NoError(t, err)
+
+	assert.Equal(t, 1, fg.Called.SystemWebhooks)
+	require.Len(t, fg.Called.WebhookSpecs, 1)
+	assert.Equal(t, forgejoAdapter.AllWebhookEvents, fg.Called.WebhookSpecs[0].Events)
+	assert.Equal(t, int64(7), got.Status.HookID)
+	assert.Equal(t, phaseReady, got.Status.Phase)
+}
+
+func TestSystemWebhookIsDeletedFromTheInstance(t *testing.T) {
+	fg, _, err := reconcileSystemHook(t, forgev1alpha1.WebhookSpec{
+		System: true, URL: "http://atlas.invalid/v1/hooks/forgejo", Active: true,
+	}, true)
+	require.NoError(t, err)
+	assert.Equal(t, []int64{7}, fg.Called.SystemWebhooksDeleted)
 }

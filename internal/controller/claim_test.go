@@ -107,6 +107,8 @@ func TestClaimKeysDistinguishWhatForgejoDistinguishes(t *testing.T) {
 		RepositoryRef: "games/apex", URL: "https://ci.example.com/hook",
 	}}
 	assert.Equal(t, "webhook/games/apex/https://ci.example.com/hook", hook.ClaimKey())
+	system := &forgev1alpha1.Webhook{Spec: forgev1alpha1.WebhookSpec{System: true, URL: "https://ci.example.com/hook"}}
+	assert.Equal(t, "webhook//system/https://ci.example.com/hook", system.ClaimKey(), "the instance, which no owner can be named")
 
 	user := &forgev1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Name: "some-cr-name"},
