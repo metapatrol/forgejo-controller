@@ -1,0 +1,3 @@
+# GitHub reads this one before the CODEOWNERS at the root, which names the
+# Forgejo account. The same owner, under the GitHub login.
+* @denisneuling
