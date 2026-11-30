@@ -1,3 +1,15 @@
+# [0.15.0](https://github.com/metapatrol/forge-operator/compare/v0.14.0...v0.15.0) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** update go dependencies to v0.37.3 ([3afde2e](https://github.com/metapatrol/forge-operator/commit/3afde2eb4b2366f0be519fe48957dbd31a1ba062))
+
+
+### Features
+
+* an optional NetworkPolicy for the operator Pod ([fb6530e](https://github.com/metapatrol/forge-operator/commit/fb6530ed107aa2a7e05aaf8dac7ae0ba76d4c4dd)), closes [#54](https://github.com/metapatrol/forge-operator/issues/54)
+
 # [0.14.0](https://github.com/metapatrol/forge-operator/compare/v0.13.0...v0.14.0) (2026-11-21)
 
 
