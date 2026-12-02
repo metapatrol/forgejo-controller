@@ -1,3 +1,10 @@
+## [0.16.1](https://github.com/metapatrol/forge-operator/compare/v0.16.0...v0.16.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **chart:** take the image tag from appVersion, not the chart version's suffix ([a6de5dd](https://github.com/metapatrol/forge-operator/commit/a6de5ddaa5d95182b9a1d871eeab86b23fa26f29))
+
 # [0.16.0](https://github.com/metapatrol/forge-operator/compare/v0.15.0...v0.16.0) (2026-11-30)
 
 
