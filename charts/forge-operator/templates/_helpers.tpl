@@ -63,26 +63,26 @@ ServiceAccount name.
 Image reference.
 */}}
 {{- /*
-  The image tag, in three steps.
+  The image tag. An explicit .Values.image.tag always wins; otherwise it is
+  appVersion, the image released together with this chart.
 
-  An explicit .Values.image.tag always wins. Otherwise the chart version decides,
-  and it decides differently depending on where the chart came from:
+  The build metadata of the chart version is not a reliable source for it.
+  Flux appends a twelve-character suffix in two cases that look alike:
 
-    0.3.0                 a released chart -> appVersion, the released image
-    0.3.0+ab12cd34ef56    a Git source     -> that commit's image
+    GitRepository, reconcileStrategy: Revision   0.3.0+<commit>      an image exists
+    OCIRepository (chartRef)                     0.3.0+<oci digest>  no such image
 
-  Flux appends the commit to the chart version when a HelmRelease reads a chart
-  from a GitRepository with `reconcileStrategy: Revision`. Without this branch
-  such a release tracks the chart on every commit while pinning the image to the
-  last cut release — templates and CRDs move, the operator does not, and the
-  cluster runs code nobody pushed there on purpose. CI pushes an image under that
-  same twelve-character tag so this resolves.
+  Reading the suffix by default broke the second case, which is how the
+  platform consumes released charts: the Pod asked for an image named after
+  the chart's digest. A cluster that tracks a branch from Git opts in with
+  image.tagFromChartVersion, and CI pushes every commit on main under that
+  twelve-character tag so the reference resolves.
 */ -}}
 {{- define "forge-operator.image" -}}
 {{- $tag := .Values.image.tag -}}
 {{- if not $tag -}}
   {{- $parts := splitList "+" .Chart.Version -}}
-  {{- if gt (len $parts) 1 -}}
+  {{- if and .Values.image.tagFromChartVersion (gt (len $parts) 1) -}}
     {{- $tag = last $parts -}}
   {{- else -}}
     {{- $tag = .Chart.AppVersion -}}

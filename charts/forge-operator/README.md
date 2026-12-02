@@ -23,6 +23,7 @@ Kubernetes operator for managing Forgejo forge resources.
 | image.pullPolicy | string | `"IfNotPresent"` |  |
 | image.repository | string | `"ghcr.io/metapatrol/forge-operator"` |  |
 | image.tag | string | `""` |  |
+| image.tagFromChartVersion | bool | `false` | Take the image tag from the chart version's build metadata (`0.3.0+ab12cd34ef56` -> `ab12cd34ef56`) instead of appVersion. Only for a chart read from a GitRepository with `reconcileStrategy: Revision`, where that suffix is a commit CI has built. Leave it off for a released chart: Flux appends the OCI digest there, and no image carries that tag. |
 | imagePullSecrets | list | `[]` |  |
 | logging.format | string | `"json"` |  |
 | manager.healthProbeBindAddress | string | `":8081"` |  |

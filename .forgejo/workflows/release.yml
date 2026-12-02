@@ -115,8 +115,9 @@ jobs:
           REGISTRY=$(echo "$ZOT_URL" | sed 's|https://||')
           COMMIT=$(echo "$COMMIT_SHA" | cut -c1-7)
           # The release commit's own twelve-character tag. A HelmRelease reading
-          # the chart from Git with reconcileStrategy: Revision derives the image
-          # tag from the chart version's build metadata, which on this commit is
+          # the chart from Git with reconcileStrategy: Revision and
+          # image.tagFromChartVersion derives the image tag from the chart
+          # version's build metadata, which on this commit is
           # this SHA — and main.yml deliberately skips release commits, so this
           # is the only job that can publish it. Without it the cluster asks for
           # an image that will never exist and stays on the previous one.

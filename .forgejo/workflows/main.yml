@@ -170,10 +170,10 @@ jobs:
           COMMIT=$(echo "$COMMIT_SHA" | cut -c1-7)
           # Twelve characters, because that is what Flux writes into a chart
           # version's build metadata when a HelmRelease reads the chart from a
-          # GitRepository (0.3.0+ab12cd34ef56). The chart derives the image tag
-          # from it, so a cluster tracking a branch runs the commit it tracks
-          # rather than the last cut release. Change one and the other stops
-          # resolving.
+          # GitRepository (0.3.0+ab12cd34ef56). With image.tagFromChartVersion
+          # the chart derives the image tag from it, so a cluster tracking a
+          # branch runs the commit it tracks rather than the last cut release.
+          # Change one and the other stops resolving.
           SHORT_SHA=$(echo "$COMMIT_SHA" | cut -c1-12)
           BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           podman --storage-driver=vfs build --tls-verify=false \
