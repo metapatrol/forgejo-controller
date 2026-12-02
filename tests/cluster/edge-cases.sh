@@ -8,7 +8,7 @@
 # it. Both were invisible without an API server enforcing a schema and a manager
 # running real watches.
 #
-# Needs: KUBECONFIG pointing at a cluster running forge-operator, with a Forgejo
+# Needs: KUBECONFIG pointing at a cluster running forgejo-controller, with a Forgejo
 # in each of the namespaces below, already Ready.
 #
 #   FORGEJO_A=forgejo-a FORGEJO_B=forgejo-b ./tests/cluster/edge-cases.sh

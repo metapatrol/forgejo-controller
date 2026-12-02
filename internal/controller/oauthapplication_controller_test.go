@@ -13,10 +13,10 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
 func oauthTestForgejo() *forgev1alpha1.Forgejo {
@@ -102,7 +102,7 @@ func TestOAuthApplication_CreatesApplicationAndSecret(t *testing.T) {
 	assert.Equal(t, "https://forgejo.example.com/login/oauth/userinfo", string(secret.Data[oauthKeyUserinfoURL]))
 	assert.Equal(t, "https://forgejo.example.com/login/oauth/keys", string(secret.Data[oauthKeyJWKSURL]))
 	assert.Equal(t, "https://forgejo.example.com/.well-known/openid-configuration", string(secret.Data[oauthKeyDiscoveryURL]))
-	assert.Equal(t, "forge-operator", secret.Labels["app.kubernetes.io/managed-by"])
+	assert.Equal(t, "forgejo-controller", secret.Labels["app.kubernetes.io/managed-by"])
 }
 
 func TestOAuthApplication_SteadyStateDoesNotRotate(t *testing.T) {
@@ -856,7 +856,7 @@ func TestOAuthApplication_RefusesAnotherResourcesManagedSecret(t *testing.T) {
 
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("platform", "automation-forgejo-token",
-		map[string]string{labelManagedBy: "forge-operator"}))
+		map[string]string{labelManagedBy: "forgejo-controller"}))
 	reconcileOAuthApp(t, r, app.Name)
 
 	assertRefusedForeignSecret(t, r, fg, app.Name)
@@ -872,7 +872,7 @@ func TestOAuthApplication_RefusesTheSecretOfASameNamedApplicationElsewhere(t *te
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("envoy-gateway-system", "envoy-gateway-oidc",
 		map[string]string{
-			labelManagedBy:         "forge-operator",
+			labelManagedBy:         "forgejo-controller",
 			labelOAuthApp:          "envoy-gateway",
 			labelOAuthAppNamespace: "platform",
 		}))
@@ -893,7 +893,7 @@ func TestOAuthApplication_AdoptsItsOwnSecretFromBeforeTheNamespaceLabel(t *testi
 
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("envoy-gateway-system", "envoy-gateway-oidc",
-		map[string]string{labelManagedBy: "forge-operator", labelOAuthApp: "envoy-gateway"}))
+		map[string]string{labelManagedBy: "forgejo-controller", labelOAuthApp: "envoy-gateway"}))
 	reconcileOAuthApp(t, r, app.Name)
 
 	secret := getOAuthSecretIn(t, r, "envoy-gateway-system", "envoy-gateway-oidc")
@@ -909,7 +909,7 @@ func TestOAuthApplication_RefusesALegacyLabelledSecretItDidNotRecord(t *testing.
 
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("envoy-gateway-system", "envoy-gateway-oidc",
-		map[string]string{labelManagedBy: "forge-operator", labelOAuthApp: "envoy-gateway"}))
+		map[string]string{labelManagedBy: "forgejo-controller", labelOAuthApp: "envoy-gateway"}))
 	reconcileOAuthApp(t, r, app.Name)
 
 	assertRefusedForeignSecret(t, r, fg, app.Name)
@@ -921,7 +921,7 @@ func TestOAuthApplication_RefusesALegacyLabelledSecretItDidNotRecord(t *testing.
 func TestOAuthApplication_DeletionLeavesAForeignSecret(t *testing.T) {
 	app := oauthAppCR("grafana", "https://grafana.example.com/login/generic_oauth")
 	r := newOAuthAppReconciler(&mocks.ForgejoMock{}, app, oauthTestForgejo(),
-		foreignSecret("kube-system", "ingress-tls", map[string]string{labelManagedBy: "forge-operator"}))
+		foreignSecret("kube-system", "ingress-tls", map[string]string{labelManagedBy: "forgejo-controller"}))
 
 	r.deleteCredentialsSecret(context.Background(), app, "kube-system", "ingress-tls")
 

@@ -1,0 +1,23 @@
+{{- if .Values.webhook.enabled }}
+{{/*
+  What the ValidatingWebhookConfiguration calls. The API server speaks to a
+  webhook only through a Service, on 443, and checks the serving certificate
+  against this Service's DNS name.
+*/}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "forgejo-controller.webhookServiceName" . }}
+  labels:
+    {{- include "forgejo-controller.labels" . | nindent 4 }}
+    app.kubernetes.io/component: webhook
+spec:
+  type: ClusterIP
+  ports:
+    - name: webhook
+      port: 443
+      targetPort: webhook
+      protocol: TCP
+  selector:
+    {{- include "forgejo-controller.selectorLabels" . | nindent 4 }}
+{{- end }}

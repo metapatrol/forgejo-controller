@@ -1,5 +1,5 @@
 {
-  "name": "forge-operator",
+  "name": "forgejo-controller",
   "purpose": "Forgejo as Kubernetes resources: organisations, teams, users, repositories and their secrets, reconciled by an operator.",
   "atlas": {
     "disable": [

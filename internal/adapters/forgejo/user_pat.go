@@ -136,7 +136,7 @@ func (g *GiteaClient) rawHTTPClient() *http.Client {
 	}
 	// Measured like the SDK's client. These are the token endpoints, so they
 	// are also the calls where a 401 means the stored password is wrong — the
-	// one thing forge_operator_auth_errors_total exists to show.
+	// one thing forgejo_controller_auth_errors_total exists to show.
 	c.Transport = &meteredTransport{base: c.Transport, host: hostOf(g.baseURL)}
 	return c
 }

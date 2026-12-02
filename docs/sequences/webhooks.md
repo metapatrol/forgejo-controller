@@ -1,7 +1,7 @@
 # Admission Webhook Validation — Sequence Diagrams
 
 This document illustrates the admission webhook validation flows for the
-`forge-operator`. All webhooks are registered via
+`forgejo-controller`. All webhooks are registered via
 `SetupWebhookWithManager` and handled by the controller-runtime webhook
 server.
 

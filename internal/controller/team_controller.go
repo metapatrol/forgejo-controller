@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -20,8 +20,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
 const requeueNotReady = 10 * time.Second

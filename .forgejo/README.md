@@ -19,10 +19,10 @@ the expensive one.
     ci.yml       secret-scan ─┐
                  lint ────────┴─> test, generated, helm
 
-    main.yml     config, secret-scan, lint ─> verify ─┬─> image-forge-operator
+    main.yml     config, secret-scan, lint ─> verify ─┬─> image-forgejo-controller
                                                      └─> semantic-release
 
-    release.yml  validate ─> test ─> image-forge-operator ─> notes ─┬─> binaries ─┬─> docs
+    release.yml  validate ─> test ─> image-forgejo-controller ─> notes ─┬─> binaries ─┬─> docs
                                                             └─> chart ────┘
 
 `test`, `generated` and `helm` each `go install` a toolchain before they do
@@ -232,5 +232,5 @@ against the pinned v0.20.1 — so the flag went with it.
 This instance's API has no endpoint for job logs, so a job's own output is only
 reachable in the browser. The API answers other questions:
 
-    GET /api/v1/repos/platform/forge-operator/actions/runs      # runs and status
-    GET /api/v1/repos/platform/forge-operator/actions/tasks     # tasks per run
+    GET /api/v1/repos/platform/forgejo-controller/actions/runs      # runs and status
+    GET /api/v1/repos/platform/forgejo-controller/actions/tasks     # tasks per run

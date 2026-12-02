@@ -1,6 +1,6 @@
 # Operations
 
-Running forge-operator day to day: how to tell it is healthy, what it
+Running forgejo-controller day to day: how to tell it is healthy, what it
 measures, what to do when something is stuck, and how to rotate what it
 issued.
 
@@ -48,12 +48,12 @@ Prometheus installations select ServiceMonitors by a label; set it in
 
 | Metric | What it answers |
 |---|---|
-| `forge_operator_resources{kind,phase}` | How many managed objects work. `phase="Error"` reports zero rather than disappearing when a kind recovers, so it can be alerted on |
-| `forge_operator_managed_objects{kind}` | How many there are |
-| `forge_operator_forgejo_requests_total{host,method,operation,code}` | Every call to a Forgejo API. `operation` is the path with owner, repository and name folded into `*`, so the series stay bounded |
-| `forge_operator_forgejo_request_duration_seconds` | How long Forgejo takes to answer |
-| `forge_operator_auth_errors_total{reason}` | 401s and 403s, counted where they happen |
-| `forge_operator_build_info` | Version, commit, build time, Go version |
+| `forgejo_controller_resources{kind,phase}` | How many managed objects work. `phase="Error"` reports zero rather than disappearing when a kind recovers, so it can be alerted on |
+| `forgejo_controller_managed_objects{kind}` | How many there are |
+| `forgejo_controller_forgejo_requests_total{host,method,operation,code}` | Every call to a Forgejo API. `operation` is the path with owner, repository and name folded into `*`, so the series stay bounded |
+| `forgejo_controller_forgejo_request_duration_seconds` | How long Forgejo takes to answer |
+| `forgejo_controller_auth_errors_total{reason}` | 401s and 403s, counted where they happen |
+| `forgejo_controller_build_info` | Version, commit, build time, Go version |
 
 controller-runtime's own `controller_runtime_*` and `workqueue_*` families come
 with it.
@@ -64,40 +64,40 @@ A second chart ships a dashboard built on these metrics as a ConfigMap for
 Grafana's dashboard sidecar:
 
 ```bash
-helm upgrade --install forge-operator-grafana-dashboard \
-  oci://ghcr.io/metapatrol/charts/forge-operator-grafana-dashboard \
+helm upgrade --install forgejo-controller-grafana-dashboard \
+  oci://ghcr.io/metapatrol/charts/forgejo-controller-grafana-dashboard \
   --namespace monitoring
 ```
 
 It shows reconcile rate, errors and latency per controller, the work queues,
 the Kubernetes and Forgejo API traffic, authentication errors, and resources by
 phase. The labels the sidecar selects on are values of the chart — see its
-[README](../charts/forge-operator-grafana-dashboard/README.md).
+[README](../charts/forgejo-controller-grafana-dashboard/README.md).
 
 ## Alerts
 
 Two cover most of what goes wrong:
 
 ```yaml
-- alert: ForgeOperatorResourcesInError
-  expr: sum by (kind) (forge_operator_resources{phase="Error"}) > 0
+- alert: ForgejoControllerResourcesInError
+  expr: sum by (kind) (forgejo_controller_resources{phase="Error"}) > 0
   for: 15m
   annotations:
     summary: "{{ $value }} {{ $labels.kind }} resources in Error"
     description: "kubectl forge status -A --problems shows which, and why."
 
-- alert: ForgeOperatorForgejoAuthErrors
-  expr: sum(increase(forge_operator_auth_errors_total[15m])) > 0
+- alert: ForgejoControllerForgejoAuthErrors
+  expr: sum(increase(forgejo_controller_auth_errors_total[15m])) > 0
   for: 15m
   annotations:
-    summary: "forge-operator is being refused by Forgejo"
+    summary: "forgejo-controller is being refused by Forgejo"
     description: "The admin credentials, or a user's stored password, no longer work."
 ```
 
 ## Logs
 
 ```bash
-kubectl logs -n forge-system deploy/forge-operator -f
+kubectl logs -n forge-system deploy/forgejo-controller -f
 ```
 
 Logs are JSON by default (`logging.format: text` for reading by eye). The

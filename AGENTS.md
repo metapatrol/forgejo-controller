@@ -59,5 +59,5 @@ Work in this repository only. Deploying the operator, and the resources it
 manages in the platform, belong to the homelab repository and its own agent.
 Hand such changes over rather than making them there.
 
-The GitHub copy (`metapatrol/forge-operator`) is a push mirror and is private.
+The GitHub copy (`metapatrol/forgejo-controller`) is a push mirror and is private.
 Do not change its visibility.

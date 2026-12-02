@@ -1,6 +1,6 @@
 {
-  "name": "metapatrol / forge-operator",
-  "short_name": "forge-operator",
+  "name": "metapatrol / forgejo-controller",
+  "short_name": "forgejo-controller",
   "icons": [
     {
       "src": "icon-192.png",

@@ -1,4 +1,4 @@
-# CRD Reference — forge-operator
+# CRD Reference — forgejo-controller
 
 All CRDs belong to the API group `forge.metapatrol.com/v1alpha1`. All are namespaced.
 
@@ -23,7 +23,7 @@ The default is written into the CRD, so `kubectl get <kind> <name> -o yaml`
 always shows which one applies rather than an absent field you have to look up.
 Note that the policy governs the resource in Forgejo, not the Kubernetes Secrets
 the operator made along the way: those carry
-`app.kubernetes.io/managed-by: forge-operator` and go with the CR either way.
+`app.kubernetes.io/managed-by: forgejo-controller` and go with the CR either way.
 
 ---
 
@@ -134,7 +134,7 @@ Provisions a user identity in Forgejo.
 Deleting the CR under `Retain` leaves the account and removes what the operator
 owns around it: the SSH keypair, the PAT Secret and a generated credentials
 Secret all go, but only if they carry
-`app.kubernetes.io/managed-by: forge-operator` — a Secret you created by hand
+`app.kubernetes.io/managed-by: forgejo-controller` — a Secret you created by hand
 under the same name is never touched. The PAT itself is **revoked** in Forgejo
 at the same time. `Retain` is a statement about the account, and a token that
 nobody holds a copy of and nobody can rotate is not something to leave running;
@@ -218,7 +218,7 @@ spec:
 ```
 
 After reconcile the operator creates (or updates) these Secrets in the operator
-namespace, all labelled `app.kubernetes.io/managed-by=forge-operator`:
+namespace, all labelled `app.kubernetes.io/managed-by=forgejo-controller`:
 
 - `bot-ci-credentials` — `username`, `password` (auto-generated if not pre-populated)
 - `bot-ci-forgejo-token` — `token` (Forgejo PAT)
@@ -418,7 +418,7 @@ kubectl get secret website-github-deploy-key -n forgejo -o jsonpath='{.data.publ
 ```
 
 The operator manages that Secret entirely. It is owned by the Repository and
-carries `app.kubernetes.io/managed-by: forge-operator`; it follows the key when
+carries `app.kubernetes.io/managed-by: forgejo-controller`; it follows the key when
 the mirror is replaced and goes when the mirror does. Its labels and
 annotations are exactly the declared ones plus the operator's own, which win
 on a clash — one removed from the spec is removed from the Secret. A Secret of

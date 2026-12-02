@@ -18,8 +18,8 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
     -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.builtAt=${BUILT_AT}" \
-    -o /forge-operator ./cmd/forge-operator
+    -o /forgejo-controller ./cmd/forgejo-controller
 
 FROM ${RUNTIME_IMAGE}
-COPY --from=builder /forge-operator /forge-operator
-ENTRYPOINT ["/forge-operator"]
+COPY --from=builder /forgejo-controller /forgejo-controller
+ENTRYPOINT ["/forgejo-controller"]

@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".metapatrol/forge-operator-lockup-dark.png">
-    <img alt="metapatrol / forge-operator" src=".metapatrol/forge-operator-lockup-light.png" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset=".metapatrol/forgejo-controller-lockup-dark.png">
+    <img alt="metapatrol / forgejo-controller" src=".metapatrol/forgejo-controller-lockup-light.png" width="420">
   </picture>
 </p>
 
@@ -10,7 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/metapatrol/forge-operator/releases"><img alt="Release" src="https://img.shields.io/github/v/release/metapatrol/forge-operator?sort=semver"></a>
+  <a href="https://github.com/metapatrol/forgejo-controller/releases"><img alt="Release" src="https://img.shields.io/github/v/release/metapatrol/forgejo-controller?sort=semver"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
 </p>
 
 <p align="center">

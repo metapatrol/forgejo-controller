@@ -8,7 +8,7 @@ import (
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 )
 
 // ActionSecret and ActionVariable do not claim one Forgejo object; they claim

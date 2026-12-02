@@ -43,7 +43,7 @@ func TestCRDScopes(t *testing.T) {
 		"forge.metapatrol.com_branchprotections": "Namespaced",
 	}
 
-	crdDir := filepath.Join("..", "..", "charts", "forge-operator", "crds")
+	crdDir := filepath.Join("..", "..", "charts", "forgejo-controller", "crds")
 	entries, err := os.ReadDir(crdDir)
 	require.NoError(t, err, "CRD directory must exist: %s", crdDir)
 

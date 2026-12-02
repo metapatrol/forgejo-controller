@@ -6,8 +6,8 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/webhook"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/webhook"
 )
 
 func validMembership() *forgev1alpha1.Membership {

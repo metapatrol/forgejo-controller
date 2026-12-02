@@ -1,6 +1,6 @@
 # Namespaced resource model
 
-**Status:** implemented in forge-operator 0.2.0. This is the design record, kept
+**Status:** implemented in forge-operator (now forgejo-controller) 0.2.0. This is the design record, kept
 for its reasons; the [CRD reference](../crd-reference.md) describes the API as it is.
 It was written for the hard fork from platform-operator, whose cluster-scoped
 `metapatrol.local/v1alpha1` API it replaced; backwards compatibility with that was

@@ -10,8 +10,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 )
 
 // Store holds one adapter client per Forgejo resource, keyed by its namespace

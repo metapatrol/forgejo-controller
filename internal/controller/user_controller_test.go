@@ -17,10 +17,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	forgejoAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejoAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
@@ -260,7 +260,7 @@ func TestUserReconciler_DeletionCleansManagedSecrets(t *testing.T) {
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      name,
 				Namespace: ns,
-				Labels:    map[string]string{"app.kubernetes.io/managed-by": "forge-operator"},
+				Labels:    map[string]string{"app.kubernetes.io/managed-by": "forgejo-controller"},
 			},
 		}
 	}
@@ -376,7 +376,7 @@ func TestUserReconciler_ForgejoTokenProvisioned(t *testing.T) {
 	require.NoError(t, fakeClient.Get(context.Background(),
 		types.NamespacedName{Namespace: ns, Name: "pat-bot-forgejo-token"}, &patSecret))
 	assert.Equal(t, "f82510abcdef", string(patSecret.Data["token"]))
-	assert.Equal(t, "forge-operator", patSecret.Labels["app.kubernetes.io/managed-by"])
+	assert.Equal(t, "forgejo-controller", patSecret.Labels["app.kubernetes.io/managed-by"])
 
 	// Status reflects the provisioning.
 	var updatedUser forgev1alpha1.User
@@ -397,7 +397,7 @@ func TestUserReconciler_ForgejoTokenIdempotent(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "pat-bot-forgejo-token",
 			Namespace: ns,
-			Labels:    map[string]string{"app.kubernetes.io/managed-by": "forge-operator"},
+			Labels:    map[string]string{"app.kubernetes.io/managed-by": "forgejo-controller"},
 		},
 		Data: map[string][]byte{"token": []byte("existing-pat")},
 	}
@@ -635,7 +635,7 @@ func patScopeFixture(recorded []string, spec []string) (*forgev1alpha1.User, *co
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "scope-bot-forgejo-token",
 			Namespace: ns,
-			Labels:    map[string]string{"app.kubernetes.io/managed-by": "forge-operator"},
+			Labels:    map[string]string{"app.kubernetes.io/managed-by": "forgejo-controller"},
 		},
 		Data: map[string][]byte{"token": []byte("existing-pat")},
 	}
@@ -769,7 +769,7 @@ func TestGeneratedSecretsAreOwnedByTheUser(t *testing.T) {
 
 	generated := 0
 	for _, s := range secrets.Items {
-		if s.Labels["app.kubernetes.io/managed-by"] != "forge-operator" {
+		if s.Labels["app.kubernetes.io/managed-by"] != "forgejo-controller" {
 			continue
 		}
 		generated++
@@ -855,7 +855,7 @@ func TestUserReconciler_DeletionRevokesTheManagedPAT(t *testing.T) {
 	creds := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "labs-bot-credentials",
-			Labels: map[string]string{"app.kubernetes.io/managed-by": "forge-operator"},
+			Labels: map[string]string{"app.kubernetes.io/managed-by": "forgejo-controller"},
 		},
 		Data: map[string][]byte{"password": []byte("s3cret")},
 	}

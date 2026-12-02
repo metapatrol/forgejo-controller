@@ -30,28 +30,28 @@ The chart is published as an OCI artifact on ghcr.io. It installs the CRDs, a
 ServiceAccount with a ClusterRole, the Deployment and a Service for metrics.
 
 ```bash
-helm upgrade --install forge-operator \
-  oci://ghcr.io/metapatrol/charts/forge-operator \
+helm upgrade --install forgejo-controller \
+  oci://ghcr.io/metapatrol/charts/forgejo-controller \
   --namespace forge-system --create-namespace \
   --version 0.12.0
 ```
 
 Pin `--version` to a release from the
-[releases page](https://github.com/metapatrol/forge-operator/releases); the
+[releases page](https://github.com/metapatrol/forgejo-controller/releases); the
 chart's version and the image tag it deploys are the same number.
 
 The values most installations touch:
 
 | Value | Default | |
 |---|---|---|
-| `image.repository` | `ghcr.io/metapatrol/forge-operator` | point at a mirror if the cluster cannot pull from ghcr.io |
+| `image.repository` | `ghcr.io/metapatrol/forgejo-controller` | point at a mirror if the cluster cannot pull from ghcr.io |
 | `manager.leaderElect` | `false` | set to `true` before running more than one replica |
 | `logging.format` | `json` | `text` for reading logs by eye |
 | `serviceMonitor.enabled` | `false` | needs the Prometheus operator's CRDs — see [Operations](operations.md#metrics) |
 | `networkPolicy.enabled` | `false` | restricts who reaches the Pod; `networkPolicy.egress` also what it reaches — see [Operations](operations.md#network-policy) |
 | `resources` | 50m / 64Mi requested, 500m / 256Mi limit | |
 
-Every value is listed in the [chart's README](../charts/forge-operator/README.md).
+Every value is listed in the [chart's README](../charts/forgejo-controller/README.md).
 
 With **Flux**, the same chart through an `OCIRepository` and a `HelmRelease`.
 Set `install.crds` and `upgrade.crds` to `CreateReplace`, or Helm installs the
@@ -61,11 +61,11 @@ CRDs once and never updates them:
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
-  name: forge-operator
+  name: forgejo-controller
   namespace: forge-system
 spec:
   interval: 1h
-  url: oci://ghcr.io/metapatrol/charts/forge-operator
+  url: oci://ghcr.io/metapatrol/charts/forgejo-controller
   ref:
     semver: "0.x"
   layerSelector:
@@ -75,13 +75,13 @@ spec:
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: forge-operator
+  name: forgejo-controller
   namespace: forge-system
 spec:
   interval: 1h
   chartRef:
     kind: OCIRepository
-    name: forge-operator
+    name: forgejo-controller
   install:
     crds: CreateReplace
   upgrade:
@@ -96,8 +96,8 @@ Create a dedicated account for it and make it an administrator — in the web UI
 under *Site administration → User accounts*, or with the Forgejo CLI:
 
 ```bash
-forgejo admin user create --admin --username forge-operator \
-  --email forge-operator@example.com --random-password
+forgejo admin user create --admin --username forgejo-controller \
+  --email forgejo-controller@example.com --random-password
 ```
 
 Then give the operator its credentials, in one of two forms:
@@ -118,7 +118,7 @@ metadata:
   name: forgejo-admin
   namespace: forgejo
 stringData:
-  username: forge-operator
+  username: forgejo-controller
   password: <password>
 ```
 
@@ -281,7 +281,7 @@ resource in one table, `kubectl forge tree` how they relate.
 ```bash
 VERSION=v0.12.0
 curl -fsSLo kubectl-forge \
-  https://github.com/metapatrol/forge-operator/releases/download/$VERSION/kubectl-forge-linux-amd64
+  https://github.com/metapatrol/forgejo-controller/releases/download/$VERSION/kubectl-forge-linux-amd64
 chmod +x kubectl-forge && sudo mv kubectl-forge /usr/local/bin/
 ```
 
@@ -329,13 +329,13 @@ webhook:
 ```
 
 Without it, provide a `kubernetes.io/tls` Secret in the release namespace,
-valid for the webhook Service — `forge-operator-webhook-service.forge-system.svc`
+valid for the webhook Service — `forgejo-controller-webhook-service.forge-system.svc`
 for the release above — and the CA that signed it:
 
 ```yaml
 webhook:
   enabled: true
-  secretName: forge-operator-webhook-tls
+  secretName: forgejo-controller-webhook-tls
   caBundle: <base64-encoded PEM of the CA>
 ```
 
@@ -346,7 +346,7 @@ and a retry gets past it. `Ignore` lets them through unchecked instead.
 ## Upgrading
 
 ```bash
-helm upgrade forge-operator oci://ghcr.io/metapatrol/charts/forge-operator \
+helm upgrade forgejo-controller oci://ghcr.io/metapatrol/charts/forgejo-controller \
   --namespace forge-system --version <new version>
 ```
 
@@ -354,18 +354,54 @@ helm upgrade forge-operator oci://ghcr.io/metapatrol/charts/forge-operator \
 leaves them alone afterwards. Apply them yourself before upgrading the chart:
 
 ```bash
-helm pull oci://ghcr.io/metapatrol/charts/forge-operator --version <new version> --untar
-kubectl apply --server-side -f forge-operator/crds/
+helm pull oci://ghcr.io/metapatrol/charts/forgejo-controller --version <new version> --untar
+kubectl apply --server-side -f forgejo-controller/crds/
 ```
 
 With Flux and `crds: CreateReplace`, as above, this happens by itself. Read the
 [changelog](../CHANGELOG.md) before a minor version: in 0.x, a minor version
 may change the API.
 
+### From forge-operator (0.16 and older)
+
+The project was called forge-operator until 0.16. The API group
+`forge.metapatrol.com`, the kinds and the finalizers are unchanged, so your
+resources stay as they are. These names changed:
+
+| | Before | Now |
+|---|---|---|
+| Image, charts, binary | `forge-operator` | `forgejo-controller` |
+| Metrics | `forge_operator_*` | `forgejo_controller_*` |
+| Label on Secrets the controller owns | `app.kubernetes.io/managed-by: forge-operator` | `app.kubernetes.io/managed-by: forgejo-controller` |
+| Leader election Lease | `forge-operator.metapatrol.com` | `forgejo-controller.metapatrol.com` |
+
+The controller recognises its Secrets by the new label value only. A Secret
+that still carries the old one is not its own: an OAuthApplication or a push
+mirror that writes to it reports an error, and a User's Secrets are not deleted
+with it. Relabel them, with nothing running:
+
+1. Stop the old operator. The Lease has a new name, so the two would not
+   exclude each other.
+
+   ```bash
+   kubectl -n forge-system scale deployment forge-operator --replicas=0
+   ```
+
+2. Relabel the Secrets.
+
+   ```bash
+   kubectl label secrets --all-namespaces --overwrite \
+     -l app.kubernetes.io/managed-by=forge-operator \
+     app.kubernetes.io/managed-by=forgejo-controller
+   ```
+
+3. Uninstall the old release and install `forgejo-controller`. Do not delete
+   the CRDs: that would delete every resource of these kinds.
+
 ## Uninstalling
 
 ```bash
-helm uninstall forge-operator --namespace forge-system
+helm uninstall forgejo-controller --namespace forge-system
 ```
 
 This removes the operator, not the CRDs and not your resources — nothing in

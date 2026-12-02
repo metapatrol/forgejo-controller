@@ -1,0 +1,22 @@
+forgejo-controller {{ .Chart.AppVersion }} is deployed in {{ .Release.Namespace }} as {{ .Release.Name }}.
+
+It reconciles Forgejo through the Kubernetes API alone — there is no REST API and
+no separate CLI. Everything is a custom resource:
+
+  kubectl get forgejos,organizations,teams,memberships
+  kubectl get repositories,webhooks,actionsecrets,actionvariables
+  kubectl get users,oauthapplications
+
+Nothing happens until a Forgejo names the instance to reconcile against:
+
+  kubectl explain forgejo.spec
+
+Status and logs:
+
+  kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "forgejo-controller.name" . }}
+  kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "forgejo-controller.name" . }} -f
+
+The kubectl plugin renders the same resources as a tree and a status summary:
+
+  kubectl forge status
+  kubectl forge tree

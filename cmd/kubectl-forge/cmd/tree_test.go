@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -54,7 +54,7 @@ func testSnapshot() *snapshot {
 			Status: forgev1alpha1.MembershipStatus{Phase: "Ready"},
 		}},
 		Repos: []forgev1alpha1.Repository{{
-			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "forge-operator"},
+			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "forgejo-controller"},
 			Spec: forgev1alpha1.RepositorySpec{
 				OwnerRef: forgev1alpha1.OwnerRef{Name: "platform"},
 				Private:  true,
@@ -90,7 +90,7 @@ func TestBuildTreeNestsResourcesUnderWhatTheyReference(t *testing.T) {
 	require.NotNil(t, member)
 	assert.Same(t, team, findParent(forest, member), "a member hangs from its team")
 
-	repo := findNode(forest, "Repository", "forge-operator")
+	repo := findNode(forest, "Repository", "forgejo-controller")
 	require.NotNil(t, repo)
 	assert.Same(t, org, findParent(forest, repo))
 
@@ -154,7 +154,7 @@ func TestBuildTreePlacesScopedActionSecretsOncePerScope(t *testing.T) {
 		Spec: forgev1alpha1.ActionSecretSpec{
 			Scopes: []forgev1alpha1.ActionScope{
 				{OrganizationRef: "platform"},
-				{RepositoryRef: "platform/forge-operator"},
+				{RepositoryRef: "platform/forgejo-controller"},
 			},
 			Secrets: []forgev1alpha1.ActionSecretEntry{{Name: "ZOT_TOKEN", Value: "x"}},
 		},
@@ -162,7 +162,7 @@ func TestBuildTreePlacesScopedActionSecretsOncePerScope(t *testing.T) {
 
 	forest := buildTree(snap)
 	org := findNode(forest, "Organization", "platform")
-	repo := findNode(forest, "Repository", "forge-operator")
+	repo := findNode(forest, "Repository", "forgejo-controller")
 
 	var underOrg, underRepo int
 	for _, c := range org.Children {

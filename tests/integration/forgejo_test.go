@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 )
 
 // TestForgejoEnsureOrg creates an organization via the real Forgejo adapter,

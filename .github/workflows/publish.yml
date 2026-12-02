@@ -9,10 +9,10 @@
 #
 # Forgejo reads .forgejo/workflows and ignores this directory.
 #
-#   ghcr.io/metapatrol/forge-operator
+#   ghcr.io/metapatrol/forgejo-controller
 #     :0.12.0 :0.12 :latest from a release tag
 #     :main :<short sha>    from main
-#   oci://ghcr.io/metapatrol/charts/forge-operator{,-grafana-dashboard}
+#   oci://ghcr.io/metapatrol/charts/forgejo-controller{,-grafana-dashboard}
 #     :0.12.0               from a release tag
 #   a GitHub release with the operator and kubectl-forge binaries and both
 #     charts, from a release tag
@@ -99,7 +99,7 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           # ghcr.io wants the owner in lower case.
-          images: ghcr.io/${{ github.repository_owner }}/forge-operator
+          images: ghcr.io/${{ github.repository_owner }}/forgejo-controller
           flavor: latest=false
           tags: |
             type=semver,pattern={{version}},value=${{ needs.meta.outputs.tag }},enable=${{ needs.meta.outputs.tag != '' }}
@@ -108,7 +108,7 @@ jobs:
             type=ref,event=branch,enable=${{ inputs.tag == '' }}
             type=raw,value=${{ needs.meta.outputs.commit }}
           labels: |
-            org.opencontainers.image.title=forge-operator
+            org.opencontainers.image.title=forgejo-controller
             org.opencontainers.image.licenses=Apache-2.0
             org.opencontainers.image.revision=${{ needs.meta.outputs.revision }}
             org.opencontainers.image.version=${{ needs.meta.outputs.version }}
@@ -154,7 +154,7 @@ jobs:
           BUILT_AT: ${{ needs.meta.outputs.built_at }}
         run: |
           mkdir -p dist
-          for bin in forge-operator kubectl-forge; do
+          for bin in forgejo-controller kubectl-forge; do
             GOOS=linux GOARCH=amd64 go build -trimpath \
               -ldflags "-s -w -X main.version=$VERSION -X main.commit=$COMMIT -X main.builtAt=$BUILT_AT" \
               -o "dist/$bin-linux-amd64" "./cmd/$bin"
@@ -165,9 +165,9 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
-          for chart in charts/forge-operator charts/forge-operator-grafana-dashboard; do
+          for chart in charts/forgejo-controller charts/forgejo-controller-grafana-dashboard; do
             # The released chart points at the public image by default.
-            sed -i "s#^  repository: .*forge-operator\$#  repository: ghcr.io/${OWNER,,}/forge-operator#" "$chart/values.yaml"
+            sed -i "s#^  repository: .*forgejo-controller\$#  repository: ghcr.io/${OWNER,,}/forgejo-controller#" "$chart/values.yaml"
             helm package "$chart" --version "$VERSION" --app-version "$VERSION" -d dist
           done
           for tgz in dist/*.tgz; do

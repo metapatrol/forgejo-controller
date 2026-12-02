@@ -1,6 +1,6 @@
 # Documentation
 
-forge-operator manages what is in a Forgejo — accounts, organizations,
+forgejo-controller manages what is in a Forgejo — accounts, organizations,
 teams, repositories, CI secrets, webhooks, OAuth clients — as Kubernetes
 resources.
 
@@ -18,7 +18,7 @@ resources.
 |---|---|
 | [kubectl plugin](kubectl-plugin.md) | `kubectl forge get · status · tree · describe · oidc · rotate` |
 | [Operations](operations.md) | health, metrics and alerts, logs, troubleshooting, rotating credentials, drift, upgrades |
-| [Grafana dashboard](../charts/forge-operator-grafana-dashboard/README.md) | the dashboard chart |
+| [Grafana dashboard](../charts/forgejo-controller-grafana-dashboard/README.md) | the dashboard chart |
 | [Samples](../samples/) | one manifest per kind |
 
 ## Understanding it
@@ -37,5 +37,5 @@ resources.
 | | |
 |---|---|
 | [Development](development.md) | layout, tools, tests, running it locally, changing the API, releases |
-| [Chart values](../charts/forge-operator/README.md) | the Helm chart's values, generated |
+| [Chart values](../charts/forgejo-controller/README.md) | the Helm chart's values, generated |
 | [CI](../.forgejo/README.md) | what the workflows do and what they need |

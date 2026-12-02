@@ -11,7 +11,7 @@ import (
 
 	"sigs.k8s.io/controller-runtime/pkg/metrics"
 
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/operator"
 )
 
 // gatherGauge collects the first metric from a GaugeVec using the given registry.
@@ -35,7 +35,7 @@ func TestSetBuildInfo(t *testing.T) {
 	buildInfo := prometheus.NewGaugeVec(
 		prometheus.GaugeOpts{
 			Name: "test_build_info",
-			Help: "Build information for forge-operator.",
+			Help: "Build information for forgejo-controller.",
 		},
 		[]string{"version", "commit", "built_at", "go_version"},
 	)
@@ -107,7 +107,7 @@ func TestSetManagedObjects_NoError(t *testing.T) {
 	})
 }
 
-// resourceSeries reads the live forge_operator_resources series off the registry
+// resourceSeries reads the live forgejo_controller_resources series off the registry
 // the package actually registers on, keyed "kind|phase". Absence matters here,
 // so this returns what is exported rather than what a lookup would create.
 func resourceSeries(t *testing.T) map[string]float64 {
@@ -116,7 +116,7 @@ func resourceSeries(t *testing.T) map[string]float64 {
 	require.NoError(t, err)
 	out := map[string]float64{}
 	for _, mf := range mfs {
-		if mf.GetName() != "forge_operator_resources" {
+		if mf.GetName() != "forgejo_controller_resources" {
 			continue
 		}
 		for _, m := range mf.GetMetric() {

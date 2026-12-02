@@ -21,9 +21,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	forgejoAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejoAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
 const userFinalizerName = "forge.metapatrol.com/user-cleanup"
@@ -408,7 +408,7 @@ func (r *UserReconciler) adoptSecret(ctx context.Context, user *forgev1alpha1.Us
 }
 
 // deleteManagedSecret deletes a K8s Secret in the User's own namespace, but only
-// if it carries the "app.kubernetes.io/managed-by: forge-operator" label.
+// if it carries the "app.kubernetes.io/managed-by: forgejo-controller" label.
 // User-provided Secrets that happen to share a name are never touched. Errors are
 // logged but non-fatal.
 func (r *UserReconciler) deleteManagedSecret(ctx context.Context, ns, name, kind string) {
@@ -421,8 +421,8 @@ func (r *UserReconciler) deleteManagedSecret(ctx context.Context, ns, name, kind
 		logger.Error(err, "failed to get secret for deletion (continuing)", "kind", kind, "secret", name)
 		return
 	}
-	if secret.Labels["app.kubernetes.io/managed-by"] != "forge-operator" &&
-		secret.Labels["forge.metapatrol.com/managed-by"] != "forge-operator" {
+	if secret.Labels["app.kubernetes.io/managed-by"] != "forgejo-controller" &&
+		secret.Labels["forge.metapatrol.com/managed-by"] != "forgejo-controller" {
 		logger.Info("skipping deletion of unmanaged secret", "kind", kind, "secret", name)
 		return
 	}
@@ -496,7 +496,7 @@ func (r *UserReconciler) ensureSSHKeypair(ctx context.Context, user *forgev1alph
 			Name:      ref.Name,
 			Namespace: user.Namespace,
 			Labels: map[string]string{
-				"app.kubernetes.io/managed-by": "forge-operator",
+				"app.kubernetes.io/managed-by": "forgejo-controller",
 				"forge.metapatrol.com/user":    user.Spec.Username,
 			},
 		},
@@ -560,7 +560,7 @@ func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgev1alpha
 			Name:      secretName,
 			Namespace: ns,
 			Labels: map[string]string{
-				"app.kubernetes.io/managed-by": "forge-operator",
+				"app.kubernetes.io/managed-by": "forgejo-controller",
 				"forge.metapatrol.com/user":    user.Spec.Username,
 			},
 		},
@@ -698,7 +698,7 @@ func (r *UserReconciler) ensureForgejoPAT(
 			Name:      secretName,
 			Namespace: ns,
 			Labels: map[string]string{
-				"app.kubernetes.io/managed-by": "forge-operator",
+				"app.kubernetes.io/managed-by": "forgejo-controller",
 				"forge.metapatrol.com/user":    user.Spec.Username,
 			},
 		},

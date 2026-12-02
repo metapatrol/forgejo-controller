@@ -1,0 +1,72 @@
+{{- if .Values.rbac.create -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "forgejo-controller.fullname" . }}
+  labels:
+    {{- include "forgejo-controller.labels" . | nindent 4 }}
+rules:
+  # Core CRDs
+  - apiGroups: ["forge.metapatrol.com"]
+    resources:
+      - forgejos
+      - users
+      - organizations
+      - repositories
+      - teams
+      - memberships
+      - webhooks
+      - actionsecrets
+      - actionvariables
+      - oauthapplications
+      - branchprotections
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["forge.metapatrol.com"]
+    resources:
+      - forgejos/status
+      - users/status
+      - organizations/status
+      - repositories/status
+      - teams/status
+      - memberships/status
+      - webhooks/status
+      - actionsecrets/status
+      - actionvariables/status
+      - oauthapplications/status
+      - branchprotections/status
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["forge.metapatrol.com"]
+    resources:
+      - forgejos/finalizers
+      - users/finalizers
+      - organizations/finalizers
+      - repositories/finalizers
+      - teams/finalizers
+      - memberships/finalizers
+      - webhooks/finalizers
+      - actionsecrets/finalizers
+      - actionvariables/finalizers
+      - oauthapplications/finalizers
+      - branchprotections/finalizers
+    verbs: ["update"]
+  # Secrets (token resolution, generated credentials, Actions secret values)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+  # ConfigMaps (for Actions variable values)
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
+  # Namespaces, to evaluate a Forgejo's spec.allowedFrom selector
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch"]
+  # Events
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+  # Leader election
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+{{- end }}

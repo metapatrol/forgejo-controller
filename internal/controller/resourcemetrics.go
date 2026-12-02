@@ -1,7 +1,7 @@
 package controller
 
 import (
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/operator"
 )
 
 // phased is a resource that records a lifecycle phase.

@@ -11,10 +11,10 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	forgejoAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejoAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
 // Forgejo never reads an Authorization header back — it is redacted from every

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"forgejo.metapatrol.local/platform/forge-operator/cmd/kubectl-forge/formatter"
+	"forgejo.metapatrol.local/platform/forgejo-controller/cmd/kubectl-forge/formatter"
 	"github.com/stretchr/testify/assert"
 )
 

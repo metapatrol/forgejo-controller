@@ -1,6 +1,6 @@
 # Development
 
-Building, testing and changing forge-operator. How contributions reach the
+Building, testing and changing forgejo-controller. How contributions reach the
 maintainers is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 **Contents**
@@ -17,7 +17,7 @@ maintainers is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ```
 api/v1alpha1/             the custom resource types; CRDs are generated from them
-cmd/forge-operator/       the operator: flags, manager, controller registration
+cmd/forgejo-controller/       the operator: flags, manager, controller registration
 cmd/kubectl-forge/        the kubectl plugin
 internal/controller/      one reconciler per kind, plus binding, claims and backoff
 internal/adapters/forgejo the Forgejo API client the reconcilers talk to
@@ -25,7 +25,7 @@ internal/adapters/mocks   a fake of it, for the tests
 internal/clients/         the per-instance client store and credential resolution
 internal/webhook/         the validating admission webhooks
 internal/operator/        the operator's own Prometheus metrics
-charts/forge-operator/    the Helm chart; crds/ is generated
+charts/forgejo-controller/    the Helm chart; crds/ is generated
 charts/…-grafana-dashboard  the dashboard chart
 samples/                  one example manifest per kind
 tests/integration/        tests against a real Forgejo
@@ -53,7 +53,7 @@ too, so a local run and CI cannot drift apart.
 
 ```bash
 make build                  # compile everything
-make build-forge-operator   # the operator → bin/forge-operator
+make build-forgejo-controller   # the operator → bin/forgejo-controller
 make build-kubectl-forge    # the kubectl plugin → bin/kubectl-forge
 docker build .              # the image
 ```
@@ -97,8 +97,8 @@ Against a cluster from your kubeconfig, without the admission webhooks (they
 need a serving certificate):
 
 ```bash
-kubectl apply --server-side -f charts/forge-operator/crds/
-go run ./cmd/forge-operator --disable-webhooks --log-format text
+kubectl apply --server-side -f charts/forgejo-controller/crds/
+go run ./cmd/forgejo-controller --disable-webhooks --log-format text
 ```
 
 Make sure no other instance of the operator reconciles the same resources at
@@ -111,7 +111,7 @@ After changing a type in `api/v1alpha1`:
 
 ```bash
 make generate        # zz_generated.deepcopy.go
-make generate-crds   # charts/forge-operator/crds/
+make generate-crds   # charts/forgejo-controller/crds/
 ```
 
 and commit what changed. CI fails when either is out of date, and the same

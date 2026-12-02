@@ -13,7 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 )
 
 func credentialsSecret(data map[string][]byte) *corev1.Secret {
@@ -39,14 +39,14 @@ func fakeClientWith(objs ...*corev1.Secret) client.Client {
 // "username" and "password" whatever the manifest said.
 func TestResolveCredentialsHonoursTheDeclaredKeys(t *testing.T) {
 	c := fakeClientWith(credentialsSecret(map[string][]byte{
-		"admin-user": []byte("forge-operator"),
+		"admin-user": []byte("forgejo-controller"),
 		"admin-pass": []byte("s3cret"),
 	}))
 
 	got, err := resolveCredentials(context.Background(), c, "forgejo",
 		forgev1alpha1.CredentialsSecretRef{Name: "creds", UsernameKey: "admin-user", PasswordKey: "admin-pass"})
 	require.NoError(t, err)
-	assert.Equal(t, "forge-operator", got.username)
+	assert.Equal(t, "forgejo-controller", got.username)
 	assert.Equal(t, "s3cret", got.password)
 }
 

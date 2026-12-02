@@ -34,7 +34,7 @@ anywhere on `PATH` becomes `kubectl forge`.
 # From a release — pick the version on the releases page
 VERSION=v0.12.0
 curl -fsSLo kubectl-forge \
-  https://github.com/metapatrol/forge-operator/releases/download/$VERSION/kubectl-forge-linux-amd64
+  https://github.com/metapatrol/forgejo-controller/releases/download/$VERSION/kubectl-forge-linux-amd64
 chmod +x kubectl-forge
 sudo mv kubectl-forge /usr/local/bin/
 
@@ -86,7 +86,7 @@ Every argument shape kubectl accepts works:
 ```bash
 kubectl forge get orgs
 kubectl forge get oauthapp envoy-gateway
-kubectl forge get repository/forge-operator -o yaml
+kubectl forge get repository/forgejo-controller -o yaml
 kubectl forge get all
 kubectl forge get users -l app.kubernetes.io/part-of=platform
 ```
@@ -240,7 +240,7 @@ kubectl forge rotate forgejo-token automation
 ```
 
 Both prompt for confirmation (`-y` skips it) and both **refuse to touch a Secret
-that is not labelled `app.kubernetes.io/managed-by: forge-operator`**, so a
+that is not labelled `app.kubernetes.io/managed-by: forgejo-controller`**, so a
 typo cannot destroy a hand-written one. Rotation is immediate and one-way: the
 previous credential stops working the moment the operator writes the new one, so
 every consumer has to be restarted or reloaded afterwards.
@@ -252,7 +252,7 @@ every consumer has to be restarted or reloaded afterwards.
 Every forge CRD is namespaced, so the kubeconfig's current namespace says
 nothing about where the operator runs — and is deliberately ignored. Secrets that
 carry no namespace of their own are looked up in the namespace of the operator's
-own Deployment (found by its `app.kubernetes.io/name: forge-operator` label), falling
+own Deployment (found by its `app.kubernetes.io/name: forgejo-controller` label), falling
 back to `forge-system`. `-n` overrides both.
 
 ## RBAC

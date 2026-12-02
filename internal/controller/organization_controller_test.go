@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -19,9 +19,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
 func newFakeClient(objs ...client.Object) client.Client {

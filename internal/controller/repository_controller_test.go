@@ -17,10 +17,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	forgejoAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/mocks"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejoAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
 // reconcileRepoTwice calls Reconcile twice: first to add the finalizer, then to do real work.
@@ -488,7 +488,7 @@ func TestPushMirrorsRemoveWhatTheyRecordedAndNoLongerDeclare(t *testing.T) {
 }
 
 // A Repository declared for any other reason — its collaborators, its units —
-// must not take a hand-made mirror with it (forge-operator#27, #32).
+// must not take a hand-made mirror with it (forgejo-controller#27, #32).
 func TestPushMirrorsLeaveAMirrorTheyNeverRecorded(t *testing.T) {
 	repo := &forgev1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
@@ -882,7 +882,7 @@ func TestPushMirrorsWriteTheSSHPublicKeyToASecret(t *testing.T) {
 	secret := getSecret(t, c, name)
 	assert.Equal(t, got[0].PublicKey, string(secret.Data["publicKey"]))
 	assert.Equal(t, "ssh://github.com/example-org/x.git", string(secret.Data["remoteAddress"]))
-	assert.Equal(t, "forge-operator", secret.Labels[labelManagedBy])
+	assert.Equal(t, "forgejo-controller", secret.Labels[labelManagedBy])
 	assert.Equal(t, "mirrored", secret.Labels[pushMirrorKeyLabel])
 	require.Len(t, secret.OwnerReferences, 1)
 	assert.Equal(t, "Repository", secret.OwnerReferences[0].Kind)

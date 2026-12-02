@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/url"
 
-	"forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 )
 
 // ForgejoCalled tracks which methods were called.

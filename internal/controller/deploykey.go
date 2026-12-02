@@ -13,8 +13,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 )
 
 // defaultDeployKeyName is the data key a generated private key is stored under,
@@ -155,7 +155,7 @@ func ensureDeployKeySecret(
 			Name:      name.Name,
 			Namespace: name.Namespace,
 			Labels: map[string]string{
-				"app.kubernetes.io/managed-by":    "forge-operator",
+				"app.kubernetes.io/managed-by":    "forgejo-controller",
 				"forge.metapatrol.com/repository": repo.Name,
 			},
 		},

@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".metapatrol/forge-operator-lockup-dark.png">
-    <img alt="metapatrol / forge-operator" src=".metapatrol/forge-operator-lockup-light.png" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset=".metapatrol/forgejo-controller-lockup-dark.png">
+    <img alt="metapatrol / forgejo-controller" src=".metapatrol/forgejo-controller-lockup-light.png" width="420">
   </picture>
 </p>
 
@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/metapatrol/forge-operator/releases"><img alt="Release" src="https://img.shields.io/github/v/release/metapatrol/forge-operator?sort=semver"></a>
+  <a href="https://github.com/metapatrol/forgejo-controller/releases"><img alt="Release" src="https://img.shields.io/github/v/release/metapatrol/forgejo-controller?sort=semver"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <a href="https://github.com/metapatrol/forge-operator/pkgs/container/forge-operator"><img alt="Container image" src="https://img.shields.io/badge/image-ghcr.io-2496ed"></a>
+  <a href="https://github.com/metapatrol/forgejo-controller/pkgs/container/forgejo-controller"><img alt="Container image" src="https://img.shields.io/badge/image-ghcr.io-2496ed"></a>
   <img alt="Go" src="https://img.shields.io/badge/go-1.27-00add8">
 </p>
 
@@ -35,7 +35,7 @@ repositories and their settings, branch protection, CI secrets, webhooks, the
 OAuth clients that let other services log in with Forgejo. It is set up by
 hand in the web UI, drifts, and cannot be rebuilt from anything.
 
-forge-operator turns that state into Kubernetes resources. You declare it in
+forgejo-controller turns that state into Kubernetes resources. You declare it in
 YAML next to the rest of your platform, review it in pull requests, roll it
 out with Flux or Argo CD — and the operator makes Forgejo match, and keeps it
 matching. Credentials it creates on the way, such as a service account's
@@ -50,7 +50,7 @@ flowchart LR
 
   subgraph cluster["Kubernetes cluster"]
     crs["Custom resources<br/>Organization · Team · Repository<br/>User · ActionSecret · …"]
-    operator["forge-operator"]
+    operator["forgejo-controller"]
     secrets[("Secrets<br/>tokens · keys · OAuth clients")]
     apps(["Workloads"])
   end
@@ -123,8 +123,8 @@ reach, with an administrator account for the operator.
 1. **Install the operator:**
 
    ```bash
-   helm upgrade --install forge-operator \
-     oci://ghcr.io/metapatrol/charts/forge-operator \
+   helm upgrade --install forgejo-controller \
+     oci://ghcr.io/metapatrol/charts/forgejo-controller \
      --namespace forge-system --create-namespace
    ```
 
@@ -202,7 +202,7 @@ when a resource does not become `Ready`.
 
 ## Status
 
-forge-operator is in the 0.x series, and its API is `v1alpha1`: fields may
+forgejo-controller is in the 0.x series, and its API is `v1alpha1`: fields may
 still change between minor versions, and the changelog says when. It runs in
 production against Forgejo 16 — it has run against 15 as well — and manages
 the Forgejo it is itself developed in.

@@ -22,9 +22,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
-	"forgejo.metapatrol.local/platform/forge-operator/internal/clients"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
 const (
@@ -536,7 +536,7 @@ func (r *OAuthApplicationReconciler) ensureCredentialsSecret(
 		target.keys.discoveryURL:     []byte(endpoints.discovery),
 	}
 	labels := map[string]string{
-		labelManagedBy:                       "forge-operator",
+		labelManagedBy:                       "forgejo-controller",
 		labelOAuthApp:                        app.Name,
 		labelOAuthAppNamespace:               app.Namespace,
 		"forge.metapatrol.com/oauth-client":  observed.ClientID,
@@ -677,7 +677,7 @@ func foreignSecretError(target oauthSecretTarget) error {
 // before. The next write adds the missing label.
 func secretBelongsTo(secret *corev1.Secret, app *forgev1alpha1.OAuthApplication) bool {
 	labels := secret.Labels
-	if labels[labelManagedBy] != "forge-operator" || labels[labelOAuthApp] != app.Name {
+	if labels[labelManagedBy] != "forgejo-controller" || labels[labelOAuthApp] != app.Name {
 		return false
 	}
 	if ns, ok := labels[labelOAuthAppNamespace]; ok {

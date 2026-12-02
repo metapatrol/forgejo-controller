@@ -1,6 +1,6 @@
-# Vision — forge-operator
+# Vision — forgejo-controller
 
-> **The forge-operator is the glue layer** for all platform-relevant components and user
+> **The forgejo-controller is the glue layer** for all platform-relevant components and user
 > enablement. It lets you define your entire developer platform — forge, CI, users,
 > teams, and secrets — as Kubernetes custom resources and have the operator reconcile them into
 > reality.
@@ -14,12 +14,12 @@ organizations and teams, user and service accounts, repositories and their setti
 secrets and variables, webhooks, OAuth clients. Managing these manually is
 error-prone, hard to audit, and impossible to reproduce reliably.
 
-The forge-operator solves this by providing a **declarative, Kubernetes-native API** for
+The forgejo-controller solves this by providing a **declarative, Kubernetes-native API** for
 the entire forge. You describe the desired state of your platform in YAML; the operator
 continuously reconciles that state across all integrated systems.
 
 ```
-Desired State (CRDs in K8s)  ──►  forge-operator  ──►  Actual State (Forgejo)
+Desired State (CRDs in K8s)  ──►  forgejo-controller  ──►  Actual State (Forgejo)
 ```
 
 Think of it as Crossplane or ACK — but purpose-built for your self-hosted developer platform.
@@ -28,7 +28,7 @@ Think of it as Crossplane or ACK — but purpose-built for your self-hosted deve
 
 ## What's In Scope
 
-The forge-operator manages one external system, Forgejo:
+The forgejo-controller manages one external system, Forgejo:
 
 ### Forge — Forgejo
 
@@ -69,7 +69,7 @@ The forge-operator manages one external system, Forgejo:
 
 ## What's Out of Scope
 
-The forge-operator deliberately **does not** manage:
+The forgejo-controller deliberately **does not** manage:
 
 | Concern | Managed by |
 |---|---|
@@ -86,7 +86,7 @@ The forge-operator deliberately **does not** manage:
 
 ### One Operator, One Binary
 
-All controllers run in a single `forge-operator` binary. No separate operator per service. This
+All controllers run in a single `forgejo-controller` binary. No separate operator per service. This
 reduces operational complexity and makes deployment straightforward (one Helm chart, one Pod).
 
 ### Namespaced, and Bound to an Instance

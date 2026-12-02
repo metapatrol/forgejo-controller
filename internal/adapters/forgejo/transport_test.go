@@ -46,9 +46,9 @@ func TestHostOfReducesToTheHost(t *testing.T) {
 }
 
 // A 401 is what a wrong stored password looks like from here, and it is the
-// reason forge_operator_auth_errors_total exists.
+// reason forgejo_controller_auth_errors_total exists.
 func TestMeteredTransportCountsAnAuthFailure(t *testing.T) {
-	before := counterValue(t, "forge_operator_auth_errors_total", "reason", "unauthorized")
+	before := counterValue(t, "forgejo_controller_auth_errors_total", "reason", "unauthorized")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -60,8 +60,8 @@ func TestMeteredTransportCountsAnAuthFailure(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())
 
-	assert.Equal(t, before+1, counterValue(t, "forge_operator_auth_errors_total", "reason", "unauthorized"))
-	assert.Equal(t, 1.0, counterValue(t, "forge_operator_forgejo_requests_total", "code", "401"),
+	assert.Equal(t, before+1, counterValue(t, "forgejo_controller_auth_errors_total", "reason", "unauthorized"))
+	assert.Equal(t, 1.0, counterValue(t, "forgejo_controller_forgejo_requests_total", "code", "401"),
 		"and the call itself is counted under the status it got")
 }
 

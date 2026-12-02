@@ -20,8 +20,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
-	fjAdapter "forgejo.metapatrol.local/platform/forge-operator/internal/adapters/forgejo"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 )
 
 // syncPushMirrors brings a repository's push mirrors in line with its spec.
@@ -251,7 +251,7 @@ func ensurePublicKeySecret(
 	}
 	// The operator's own last, so they win: they are how it recognises the
 	// Secret as its own, and a declared label overriding them would lose it.
-	labels[labelManagedBy] = "forge-operator"
+	labels[labelManagedBy] = "forgejo-controller"
 	labels[pushMirrorKeyLabel] = repo.Name
 
 	key := types.NamespacedName{Namespace: repo.Namespace, Name: name}
@@ -316,7 +316,7 @@ func deletePublicKeySecret(ctx context.Context, c client.Client, repo *forgev1al
 }
 
 func ownsPublicKeySecret(secret *corev1.Secret, repo *forgev1alpha1.Repository) bool {
-	return secret.Labels[labelManagedBy] == "forge-operator" && secret.Labels[pushMirrorKeyLabel] == repo.Name
+	return secret.Labels[labelManagedBy] == "forgejo-controller" && secret.Labels[pushMirrorKeyLabel] == repo.Name
 }
 
 // mirrorKey is what identifies a mirror: its address without the user part.

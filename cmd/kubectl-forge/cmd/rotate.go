@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"github.com/spf13/cobra"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -21,7 +21,7 @@ import (
 // destroying a hand-written one.
 const (
 	managedByLabel = "app.kubernetes.io/managed-by"
-	managedByValue = "forge-operator"
+	managedByValue = "forgejo-controller"
 )
 
 func newRotateCommand(o *options) *cobra.Command {

@@ -1,6 +1,6 @@
 # Error Handling & Exponential Backoff – Sequence Diagrams
 
-This document illustrates how the forge-operator handles reconciliation failures using
+This document illustrates how the forgejo-controller handles reconciliation failures using
 exponential backoff, how it recovers when external services become available again, and how
 the "client not ready" case is treated differently from genuine errors.
 

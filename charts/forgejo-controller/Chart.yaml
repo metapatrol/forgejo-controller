@@ -1,0 +1,16 @@
+apiVersion: v2
+name: forgejo-controller
+description: Kubernetes operator for managing Forgejo forge resources.
+type: application
+version: 0.16.1
+appVersion: "0.16.1"
+keywords:
+  - kubernetes
+  - operator
+  - forgejo
+home: https://github.com/metapatrol/forgejo-controller
+sources:
+  - https://github.com/metapatrol/forgejo-controller
+maintainers:
+  - name: Denis Neuling
+    url: https://github.com/denisneuling

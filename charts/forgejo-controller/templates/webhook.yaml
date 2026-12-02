@@ -1,0 +1,49 @@
+{{- if .Values.webhook.enabled }}
+{{- if not (or .Values.webhook.certManager.enabled .Values.webhook.secretName) }}
+{{- fail "webhook.enabled needs a serving certificate: set webhook.certManager.enabled, or webhook.secretName and webhook.caBundle" }}
+{{- end }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: {{ include "forgejo-controller.fullname" . }}
+  labels:
+    {{- include "forgejo-controller.labels" . | nindent 4 }}
+  annotations:
+    {{- if .Values.webhook.certManager.enabled }}
+    cert-manager.io/inject-ca-from: {{ .Release.Namespace }}/{{ include "forgejo-controller.fullname" . }}-serving-cert
+    {{- end }}
+webhooks:
+{{- /*
+  One entry per validator registered in cmd/forgejo-controller/main.go — keep the two in
+  step, a validator with no entry here is simply never called.
+
+  Neither the group nor the path is free-form. The rule matches on the CRDs'
+  actual API group, and controller-runtime derives the path from the GVK as
+  /validate-<group, dots replaced by dashes>-<version>-<lowercase kind>. Spell
+  either differently and the API server calls a path the webhook server does not
+  serve, or matches no resource at all — silently, because a rule that matches
+  nothing never fires and failurePolicy never applies.
+*/}}
+{{- $group := "forge.metapatrol.com" }}
+{{- $version := "v1alpha1" }}
+{{- $kinds := dict "forgejo" "forgejos" "user" "users" "repository" "repositories" "membership" "memberships" }}
+{{- range $kind, $resource := $kinds }}
+  - name: v{{ $kind }}.kb.io
+    admissionReviewVersions: ["v1"]
+    clientConfig:
+      service:
+        name: {{ include "forgejo-controller.webhookServiceName" $ }}
+        namespace: {{ $.Release.Namespace }}
+        path: /validate-{{ replace "." "-" $group }}-{{ $version }}-{{ $kind }}
+      {{- if not $.Values.webhook.certManager.enabled }}
+      caBundle: {{ required "webhook.caBundle: the CA that signed webhook.secretName, base64-encoded PEM" $.Values.webhook.caBundle }}
+      {{- end }}
+    failurePolicy: {{ $.Values.webhook.failurePolicy }}
+    rules:
+      - apiGroups: [{{ $group | quote }}]
+        apiVersions: [{{ $version | quote }}]
+        operations: ["CREATE", "UPDATE"]
+        resources: [{{ $resource | quote }}]
+    sideEffects: None
+{{- end }}
+{{- end }}

@@ -1,6 +1,6 @@
 // Package cmd implements the kubectl-forge plugin.
 //
-// Every command here talks to the Kubernetes API, never to forge-operator's REST
+// Every command here talks to the Kubernetes API, never to forgejo-controller's REST
 // API: the kubeconfig already carries the caller's identity, and the operator's
 // CRDs already carry the answer. That keeps authentication, authorization and
 // audit exactly where the cluster puts them, and means a command can never show
@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"github.com/spf13/cobra"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
@@ -56,8 +56,8 @@ func NewRootCommand() *cobra.Command {
 	name, viaKubectl := invocation()
 	root := &cobra.Command{
 		Use:   name,
-		Short: "Inspect forge-operator resources through the Kubernetes API",
-		Long: `Inspect the forge-operator's resources through the Kubernetes API.
+		Short: "Inspect forgejo-controller resources through the Kubernetes API",
+		Long: `Inspect the forgejo-controller's resources through the Kubernetes API.
 
 Authentication comes from the kubeconfig, exactly as for kubectl, so this plugin
 holds no credentials of its own and can never read more than its caller may.

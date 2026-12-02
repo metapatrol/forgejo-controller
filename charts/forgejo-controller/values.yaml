@@ -1,0 +1,156 @@
+# Default values for forgejo-controller.
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/metapatrol/forgejo-controller
+  pullPolicy: IfNotPresent
+  tag: ""  # Defaults to .Chart.AppVersion
+  # -- Take the image tag from the chart version's build metadata
+  # (`0.3.0+ab12cd34ef56` -> `ab12cd34ef56`) instead of appVersion. Only for a
+  # chart read from a GitRepository with `reconcileStrategy: Revision`, where
+  # that suffix is a commit CI has built. Leave it off for a released chart:
+  # Flux appends the OCI digest there, and no image carries that tag.
+  tagFromChartVersion: false
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+# RBAC: ClusterRole + ClusterRoleBinding for CRD access
+rbac:
+  create: true
+
+# Resource requests and limits
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+# Controller manager settings
+manager:
+  metricsBindAddress: ":8080"
+  healthProbeBindAddress: ":8081"
+  leaderElect: false
+
+# Logging configuration
+logging:
+  # Log format: text (human-readable) or json (structured, recommended for production)
+  format: json
+
+# Prometheus scraping of the metrics the manager already serves on
+# manager.metricsBindAddress. The Service is always created; only the
+# ServiceMonitor is optional, because it needs a CRD the cluster may not have.
+serviceMonitor:
+  # Render a ServiceMonitor. Requires the Prometheus operator's CRDs — on a
+  # cluster without them the manifest cannot be applied at all, which is why
+  # this is off by default.
+  enabled: false
+  # Namespace for the ServiceMonitor. Defaults to the release namespace.
+  namespace: ""
+  # Labels the Prometheus instance selects ServiceMonitors by. Most
+  # installations set one (kube-prometheus-stack uses `release: <name>`), and a
+  # ServiceMonitor without it is simply never picked up.
+  additionalLabels: {}
+  interval: 30s
+  scrapeTimeout: ""
+  honorLabels: false
+  relabelings: []
+  metricRelabelings: []
+
+# Env vars (e.g. for secrets passed via envFrom)
+env: []
+
+envFrom: []
+# - secretRef:
+#     name: forgejo-controller-secrets
+
+# podAnnotations are added to the operator Pod. The chart always adds
+# forge.metapatrol.com/chart-version itself.
+podAnnotations: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Validating admission webhooks: they refuse a malformed Forgejo, User,
+# Repository or Membership at apply time. Without them the same resource is
+# accepted and fails in its controller, which reports it in status.lastError.
+#
+# The API server only calls a webhook over TLS, so enabling them needs a serving
+# certificate: from cert-manager (certManager.enabled), or a TLS Secret you
+# provide (secretName and caBundle). Enabling them with neither fails the
+# render rather than leaving a Pod that cannot start.
+webhook:
+  enabled: false
+  # Fail refuses an apply of these four kinds while the operator is not
+  # reachable — also for the few seconds of a rollout, which a retry gets past.
+  # Ignore lets it through unchecked instead.
+  failurePolicy: Fail
+  certManager:
+    # Let cert-manager issue the certificate and inject its CA into the webhook
+    # configuration. Needs cert-manager's CRDs in the cluster.
+    enabled: false
+    # An existing Issuer or ClusterIssuer to issue from, e.g.
+    #   {name: my-ca, kind: ClusterIssuer}
+    # Empty means the chart creates a self-signed Issuer for this certificate,
+    # which is all a webhook needs: only the API server has to trust it.
+    issuerRef: {}
+  # Without cert-manager: the name of a kubernetes.io/tls Secret in the release
+  # namespace, valid for <fullname>-webhook-service.<namespace>.svc ...
+  secretName: ""
+  # ... and the base64-encoded PEM of the CA that signed it.
+  caBundle: ""
+
+# A NetworkPolicy for the operator Pod. Off by default: what it has to reach
+# depends on the cluster, and a policy that is too tight leaves an operator
+# that cannot reach the API server or Forgejo.
+networkPolicy:
+  enabled: false
+  # Ingress is always restricted once the policy is enabled. It admits only the
+  # Pod's own ports: health (the kubelet's probes), metrics, and the webhook
+  # when webhook.enabled. The webhook port is open to any source, because the
+  # API server calls it from an address that depends on the distribution.
+  metrics:
+    # Peers allowed to scrape metrics, as NetworkPolicyPeers, e.g.
+    #   - namespaceSelector:
+    #       matchLabels: {kubernetes.io/metadata.name: monitoring}
+    # Empty admits any source.
+    from: []
+  # Egress is restricted only when this is enabled. It then admits DNS, the API
+  # server, and whatever `to` adds. Everything else, Forgejo included, has to
+  # be named there.
+  egress:
+    enabled: false
+    dns:
+      # Where the cluster DNS runs. The defaults match CoreDNS on most
+      # distributions, k3s included.
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    apiServer:
+      # The API server's own addresses as CIDRs, e.g. ["10.0.0.10/32"].
+      # Required with egress.enabled: the `kubernetes` Service address is
+      # rewritten to these before the policy is applied, so a rule for the
+      # Service IP alone does not let the operator through.
+      cidrs: []
+      ports: [6443, 443]
+    # Further egress rules, as NetworkPolicyEgressRules. Forgejo is the one
+    # every installation needs, e.g. one in the cluster:
+    #   - to:
+    #       - namespaceSelector:
+    #           matchLabels: {kubernetes.io/metadata.name: forgejo}
+    #     ports:
+    #       - {port: 3000, protocol: TCP}
+    to: []

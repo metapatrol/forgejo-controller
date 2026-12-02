@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"forgejo.metapatrol.local/platform/forge-operator/internal/operator"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/operator"
 )
 
 // meteredTransport records every request the adapter makes to a Forgejo API.

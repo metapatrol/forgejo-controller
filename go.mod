@@ -1,4 +1,4 @@
-module forgejo.metapatrol.local/platform/forge-operator
+module forgejo.metapatrol.local/platform/forgejo-controller
 
 go 1.26.0
 

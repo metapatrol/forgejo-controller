@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forge-operator/api/v1alpha1"
+	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"github.com/spf13/cobra"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
@@ -52,7 +52,7 @@ eleven forge kinds — which kubectl's own "all" never includes.
 
   kubectl forge get orgs
   kubectl forge get oauthapp envoy-gateway
-  kubectl forge get repository/forge-operator -o yaml
+  kubectl forge get repository/forgejo-controller -o yaml
   kubectl forge get orgs,repos,teams
   kubectl forge get all
   kubectl forge get users -l app.kubernetes.io/part-of=forgejo`,

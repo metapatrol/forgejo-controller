@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"forgejo.metapatrol.local/platform/forge-operator/cmd/kubectl-forge/formatter"
+	"forgejo.metapatrol.local/platform/forgejo-controller/cmd/kubectl-forge/formatter"
 	"github.com/spf13/cobra"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -48,7 +48,7 @@ func newStatusCommand(o *options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "status",
 		Short: "Health of every forge resource in one table",
-		Long: `Show the reconcile state of every forge-operator resource.
+		Long: `Show the reconcile state of every forgejo-controller resource.
 
 Eleven CRDs mean eleven "kubectl get" invocations to answer "is the forge
 healthy?". This answers it once, in the order the resources depend on each other,

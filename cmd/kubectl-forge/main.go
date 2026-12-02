@@ -1,4 +1,4 @@
-// kubectl-forge is a kubectl plugin for the forge-operator's CRDs.
+// kubectl-forge is a kubectl plugin for the forgejo-controller's CRDs.
 //
 // Installed as "kubectl-forge" on PATH, kubectl exposes it as
 // "kubectl forge <command>". It authenticates the same way kubectl does —
@@ -12,7 +12,7 @@ package main
 import (
 	"os"
 
-	"forgejo.metapatrol.local/platform/forge-operator/cmd/kubectl-forge/cmd"
+	"forgejo.metapatrol.local/platform/forgejo-controller/cmd/kubectl-forge/cmd"
 )
 
 // Populated at build time via -ldflags "-X main.version=... -X main.commit=...".

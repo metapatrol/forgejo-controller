@@ -1,4 +1,4 @@
-// Package operator provides Prometheus metrics for the forge-operator process.
+// Package operator provides Prometheus metrics for the forgejo-controller process.
 package operator
 
 import (
@@ -13,8 +13,8 @@ var (
 	// Labels carry the static build-time metadata.
 	BuildInfo = prometheus.NewGaugeVec(
 		prometheus.GaugeOpts{
-			Name: "forge_operator_build_info",
-			Help: "Build information for forge-operator.",
+			Name: "forgejo_controller_build_info",
+			Help: "Build information for forgejo-controller.",
 		},
 		[]string{"version", "commit", "built_at", "go_version"},
 	)
@@ -22,7 +22,7 @@ var (
 	// ManagedObjects tracks the number of managed Kubernetes objects per CRD kind.
 	ManagedObjects = prometheus.NewGaugeVec(
 		prometheus.GaugeOpts{
-			Name: "forge_operator_managed_objects",
+			Name: "forgejo_controller_managed_objects",
 			Help: "Number of managed Kubernetes objects by CRD kind.",
 		},
 		[]string{"kind"},
@@ -33,7 +33,7 @@ var (
 	// alert rule can be written against.
 	Resources = prometheus.NewGaugeVec(
 		prometheus.GaugeOpts{
-			Name: "forge_operator_resources",
+			Name: "forgejo_controller_resources",
 			Help: "Managed Kubernetes objects by CRD kind and phase.",
 		},
 		[]string{"kind", "phase"},
@@ -47,7 +47,7 @@ var (
 	// errors with no cause attached.
 	ForgejoRequests = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "forge_operator_forgejo_requests_total",
+			Name: "forgejo_controller_forgejo_requests_total",
 			Help: "Total number of Forgejo API requests by host, method, operation and status code.",
 		},
 		[]string{"host", "method", "operation", "code"},
@@ -56,7 +56,7 @@ var (
 	// ForgejoRequestDuration measures how long Forgejo takes to answer.
 	ForgejoRequestDuration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name: "forge_operator_forgejo_request_duration_seconds",
+			Name: "forgejo_controller_forgejo_request_duration_seconds",
 			Help: "Duration of Forgejo API requests by host, method and operation.",
 			// Reaches to 30s on purpose: the adapter's own timeout is what
 			// bounds these, and a bucket set that tops out at one second would
@@ -69,7 +69,7 @@ var (
 	// AuthErrors counts authentication errors by reason.
 	AuthErrors = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "forge_operator_auth_errors_total",
+			Name: "forgejo_controller_auth_errors_total",
 			Help: "Total number of authentication errors.",
 		},
 		[]string{"reason"},

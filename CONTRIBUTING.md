@@ -4,7 +4,7 @@ Thanks for taking the time.
 
 ## How this repository works
 
-forge-operator is developed in a private Forgejo instance and push-mirrored
+forgejo-controller is developed in a private Forgejo instance and push-mirrored
 here. The issues and pull requests you open on GitHub are carried into that
 Forgejo by [forgejo-github-bridge](https://github.com/metapatrol/forgejo-github-bridge),
 where the maintainers work, and everything they say comes back here. From your
@@ -40,7 +40,7 @@ with tokens, passwords and private keys removed.
 
   CI fails a pull request whose generated files — deepcopy, CRDs, chart
   READMEs — are out of date.
-- A change to an API type changes the CRDs in `charts/forge-operator/crds/`.
+- A change to an API type changes the CRDs in `charts/forgejo-controller/crds/`.
   Mention it in the description: Helm does not upgrade CRDs, so users have to
   apply them by hand.
 - Keep the comment style of the surrounding code: comments explain *why*.

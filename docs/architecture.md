@@ -10,7 +10,7 @@ how failures are retried.
 ```mermaid
 graph TB
     subgraph cluster["Kubernetes cluster"]
-        operator["forge-operator<br/>(controller-manager)"]
+        operator["forgejo-controller<br/>(controller-manager)"]
 
         subgraph crds["Custom resources — forge.metapatrol.com/v1alpha1, namespaced"]
             instance["Forgejo<br/>(an instance and its credentials)"]

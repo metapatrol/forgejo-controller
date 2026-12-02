@@ -28,7 +28,7 @@ flowchart LR
     admin[("admin credentials")]
   end
 
-  op["forge-operator<br/>ClusterRole: all Secrets"]
+  op["forgejo-controller<br/>ClusterRole: all Secrets"]
   fj["Forgejo<br/>as administrator"]
 
   cr --> op
@@ -89,7 +89,7 @@ deploy keys, an OAuth client's secret — go into Secrets, and so does the publi
 key of an SSH push mirror, for whatever installs it on the remote:
 
 - in the resource's own namespace, labelled
-  `app.kubernetes.io/managed-by: forge-operator` and owned by the resource, so
+  `app.kubernetes.io/managed-by: forgejo-controller` and owned by the resource, so
   they are garbage-collected with it;
 - **with one exception**: an `OAuthApplication` may name another namespace in
   `spec.secretRef.namespace`, so that the credentials land beside their
@@ -128,5 +128,5 @@ organizations, teams, repositories, memberships, branch protection — and to
 - Set `spec.allowedFrom` on every instance in a cluster with more than one
   team, and grant the forge kinds through RBAC like Forgejo administrator
   rights.
-- Watch `forge_operator_auth_errors_total`: a rise means credentials stopped
+- Watch `forgejo_controller_auth_errors_total`: a rise means credentials stopped
   working, or something is trying ones that never did.

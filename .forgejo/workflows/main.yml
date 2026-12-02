@@ -124,7 +124,7 @@ jobs:
           cache: false
       - run: go test -v -count=1 ./...
 
-  image-forge-operator:
+  image-forgejo-controller:
     needs: [verify, config]
     if: needs.config.outputs.publish == 'true'
     runs-on: docker
@@ -181,14 +181,14 @@ jobs:
             --build-arg VERSION="$COMMIT" \
             --build-arg COMMIT="$COMMIT" \
             --build-arg BUILT_AT="$BUILD_TIME" \
-            -t "$REGISTRY/images/platform/forge-operator:latest" \
-            -t "$REGISTRY/images/platform/forge-operator:$COMMIT_SHA" \
-            -t "$REGISTRY/images/platform/forge-operator:$SHORT_SHA" \
+            -t "$REGISTRY/images/platform/forgejo-controller:latest" \
+            -t "$REGISTRY/images/platform/forgejo-controller:$COMMIT_SHA" \
+            -t "$REGISTRY/images/platform/forgejo-controller:$SHORT_SHA" \
             -f Dockerfile .
           podman login --username "$ZOT_USERNAME" --password "$ZOT_TOKEN" --tls-verify=false "$REGISTRY"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forge-operator:latest"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forge-operator:$COMMIT_SHA"
-          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forge-operator:$SHORT_SHA"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forgejo-controller:latest"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forgejo-controller:$COMMIT_SHA"
+          podman --storage-driver=vfs push --tls-verify=false "$REGISTRY/images/platform/forgejo-controller:$SHORT_SHA"
 
   semantic-release:
     needs: [verify, config]
