@@ -112,7 +112,7 @@ flowchart LR
 - Conflicts are refused, not raced: two resources claiming the same Forgejo
   object leave the older one in charge and the younger in `Error`.
 - Prometheus metrics, a ready-made Grafana dashboard, and
-  [`kubectl forge`](docs/kubectl-plugin.md) — a kubectl plugin for status,
+  [`kubectl forgejo`](docs/kubectl-plugin.md) — a kubectl plugin for status,
   the resource tree and ready-to-paste OIDC client configuration.
 
 ## Quick start
@@ -141,7 +141,7 @@ reach, with an administrator account for the operator.
      username: admin
      password: <password>
    ---
-   apiVersion: forge.metapatrol.com/v1alpha1
+   apiVersion: forgejo.metapatrol.com/v1alpha1
    kind: Forgejo
    metadata:
      name: default
@@ -156,7 +156,7 @@ reach, with an administrator account for the operator.
 3. **Declare something:**
 
    ```yaml
-   apiVersion: forge.metapatrol.com/v1alpha1
+   apiVersion: forgejo.metapatrol.com/v1alpha1
    kind: Organization
    metadata:
      name: platform
@@ -165,7 +165,7 @@ reach, with an administrator account for the operator.
      displayName: Platform
      visibility: public
    ---
-   apiVersion: forge.metapatrol.com/v1alpha1
+   apiVersion: forgejo.metapatrol.com/v1alpha1
    kind: Repository
    metadata:
      name: website          # the repository's name in Forgejo
@@ -192,7 +192,7 @@ when a resource does not become `Ready`.
 |---|---|
 | [Installation](docs/installation.md) | from nothing to a first reconciled resource, step by step |
 | [CRD reference](docs/crd-reference.md) | every kind and every field, with examples |
-| [kubectl plugin](docs/kubectl-plugin.md) | `kubectl forge get · status · tree · describe · oidc · rotate` |
+| [kubectl plugin](docs/kubectl-plugin.md) | `kubectl forgejo get · status · tree · describe · oidc · rotate` |
 | [Operations](docs/operations.md) | status, metrics, the dashboard, troubleshooting, upgrades |
 | [Architecture](docs/architecture.md) | controllers, binding and claims, backoff |
 | [Security](docs/security.md) | what the operator holds, what it writes, and who may use it |

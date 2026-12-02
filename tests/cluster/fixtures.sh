@@ -40,7 +40,7 @@ for ns in "$A" "$B"; do
     continue
   fi
   cat <<EOF | $K apply -f - >/dev/null
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Forgejo
 metadata:
   name: default

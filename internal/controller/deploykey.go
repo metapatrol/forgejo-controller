@@ -13,7 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 )
 
@@ -38,9 +38,9 @@ func syncDeployKeys(
 	c client.Client,
 	scheme *runtime.Scheme,
 	forge fjAdapter.Client,
-	repo *forgev1alpha1.Repository,
+	repo *forgejov1alpha1.Repository,
 	owner string,
-) ([]forgev1alpha1.DeployKeyStatus, error) {
+) ([]forgejov1alpha1.DeployKeyStatus, error) {
 	// Collected, not returned at the first: one key that cannot be made is no
 	// reason to leave the others unmade.
 	var problems []error
@@ -55,7 +55,7 @@ func syncDeployKeys(
 	}
 
 	desired := make(map[string]bool, len(repo.Spec.DeployKeys))
-	out := make([]forgev1alpha1.DeployKeyStatus, 0, len(repo.Spec.DeployKeys))
+	out := make([]forgejov1alpha1.DeployKeyStatus, 0, len(repo.Spec.DeployKeys))
 
 	for i := range repo.Spec.DeployKeys {
 		want := repo.Spec.DeployKeys[i]
@@ -98,7 +98,7 @@ func syncDeployKeys(
 				continue
 			}
 		}
-		out = append(out, forgev1alpha1.DeployKeyStatus{
+		out = append(out, forgejov1alpha1.DeployKeyStatus{
 			Title: have.Title, ID: have.ID, ReadOnly: have.ReadOnly,
 			Fingerprint: fingerprint, SecretName: secretName,
 		})
@@ -125,8 +125,8 @@ func ensureDeployKeySecret(
 	ctx context.Context,
 	c client.Client,
 	scheme *runtime.Scheme,
-	repo *forgev1alpha1.Repository,
-	want forgev1alpha1.DeployKey,
+	repo *forgejov1alpha1.Repository,
+	want forgejov1alpha1.DeployKey,
 ) (publicKey, fingerprint string, err error) {
 	key := want.Generate.Key
 	if key == "" {
@@ -155,8 +155,8 @@ func ensureDeployKeySecret(
 			Name:      name.Name,
 			Namespace: name.Namespace,
 			Labels: map[string]string{
-				"app.kubernetes.io/managed-by":    "forgejo-controller",
-				"forge.metapatrol.com/repository": repo.Name,
+				"app.kubernetes.io/managed-by":      "forgejo-controller",
+				"forgejo.metapatrol.com/repository": repo.Name,
 			},
 		},
 		Data: map[string][]byte{key: priv, key + ".pub": []byte(pub)},

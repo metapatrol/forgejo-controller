@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -23,7 +23,7 @@ import (
 
 func newMembershipFakeClient(objs ...client.Object) client.Client {
 	scheme := runtime.NewScheme()
-	_ = forgev1alpha1.AddToScheme(scheme)
+	_ = forgejov1alpha1.AddToScheme(scheme)
 	_ = clientgoscheme.AddToScheme(scheme)
 	return newOperatorFakeClient(objs...)
 }
@@ -35,14 +35,14 @@ func newMembershipStore(fg *mocks.ForgejoMock) *clients.Store {
 }
 
 // makeReadyUser creates a User with Ready status for test fixtures.
-func makeReadyUser(name, username, email string) *forgev1alpha1.User {
-	return &forgev1alpha1.User{
+func makeReadyUser(name, username, email string) *forgejov1alpha1.User {
+	return &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username: username,
 			Email:    email,
 		},
-		Status: forgev1alpha1.UserStatus{
+		Status: forgejov1alpha1.UserStatus{
 			Phase:            phaseReady,
 			ForgeUserCreated: true,
 		},
@@ -63,9 +63,9 @@ func reconcileMemberTwice(t *testing.T, r *MembershipReconciler, name string) (c
 // User's Forgejo username resolved from the userRef.
 func TestMembershipReconciler_AddsToNamedTeam(t *testing.T) {
 	user := makeReadyUser("alice", "alice-fj", "alice@example.com")
-	member := &forgev1alpha1.Membership{
+	member := &forgejov1alpha1.Membership{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "alice-devs"},
-		Spec: forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
 			UserRef:         "alice",
 			OrganizationRef: "platform",
 			Team:            "devs",
@@ -86,7 +86,7 @@ func TestMembershipReconciler_AddsToNamedTeam(t *testing.T) {
 	assert.Equal(t, "alice-fj", fj.Called.EnsureTeamMembershipArgs.Username,
 		"must use spec.username from the resolved User, not CR name")
 
-	var updated forgev1alpha1.Membership
+	var updated forgejov1alpha1.Membership
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "alice-devs"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, teamMemberFinalizerName))
@@ -96,9 +96,9 @@ func TestMembershipReconciler_AddsToNamedTeam(t *testing.T) {
 // "Owners" team (the way to grant org-admin) is just the same code path.
 func TestMembershipReconciler_OwnersTeamRoute(t *testing.T) {
 	user := makeReadyUser("admin", "admin-fj", "admin@example.com")
-	member := &forgev1alpha1.Membership{
+	member := &forgejov1alpha1.Membership{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "admin-owners"},
-		Spec: forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
 			UserRef:         "admin",
 			OrganizationRef: "platform",
 			Team:            "Owners",
@@ -117,9 +117,9 @@ func TestMembershipReconciler_OwnersTeamRoute(t *testing.T) {
 }
 
 func TestMembershipReconciler_UserNotFound(t *testing.T) {
-	member := &forgev1alpha1.Membership{
+	member := &forgejov1alpha1.Membership{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "carol-forgejo"},
-		Spec: forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
 			UserRef:         "carol",
 			OrganizationRef: "platform",
 			Team:            "devs",
@@ -141,14 +141,14 @@ func TestMembershipReconciler_UserNotFound(t *testing.T) {
 }
 
 func TestMembershipReconciler_UserNotReady(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "dave"},
-		Spec:       forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "dave", Email: "dave@example.com"},
-		Status:     forgev1alpha1.UserStatus{Phase: "Pending"},
+		Spec:       forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "dave", Email: "dave@example.com"},
+		Status:     forgejov1alpha1.UserStatus{Phase: "Pending"},
 	}
-	member := &forgev1alpha1.Membership{
+	member := &forgejov1alpha1.Membership{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "dave-devs"},
-		Spec: forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
 			UserRef:         "dave",
 			OrganizationRef: "platform",
 			Team:            "devs",
@@ -170,9 +170,9 @@ func TestMembershipReconciler_UserNotReady(t *testing.T) {
 
 func TestMembershipReconciler_ForgeError(t *testing.T) {
 	user := makeReadyUser("eve", "eve", "eve@example.com")
-	member := &forgev1alpha1.Membership{
+	member := &forgejov1alpha1.Membership{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "eve-devs"},
-		Spec: forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
 			UserRef:         "eve",
 			OrganizationRef: "platform",
 			Team:            "devs",
@@ -190,7 +190,7 @@ func TestMembershipReconciler_ForgeError(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Greater(t, result.RequeueAfter, requeueNotReady)
 
-	var updated forgev1alpha1.Membership
+	var updated forgejov1alpha1.Membership
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "eve-devs"}, &updated))
 	assert.Equal(t, phaseError, updated.Status.Phase)
 	assert.Greater(t, updated.Status.RetryCount, 0)
@@ -199,9 +199,9 @@ func TestMembershipReconciler_ForgeError(t *testing.T) {
 
 func TestMembershipReconciler_ClientsNotReady(t *testing.T) {
 	user := makeReadyUser("frank", "frank", "frank@example.com")
-	member := &forgev1alpha1.Membership{
+	member := &forgejov1alpha1.Membership{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "frank-devs"},
-		Spec: forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
 			UserRef:         "frank",
 			OrganizationRef: "platform",
 			Team:            "devs",
@@ -221,9 +221,9 @@ func TestMembershipReconciler_ClientsNotReady(t *testing.T) {
 
 func TestMembershipReconciler_FinalizerAdded(t *testing.T) {
 	user := makeReadyUser("grace", "grace", "grace@example.com")
-	member := &forgev1alpha1.Membership{
+	member := &forgejov1alpha1.Membership{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "grace-devs"},
-		Spec: forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
 			UserRef:         "grace",
 			OrganizationRef: "platform",
 			Team:            "devs",
@@ -240,7 +240,7 @@ func TestMembershipReconciler_FinalizerAdded(t *testing.T) {
 	assert.False(t, fj.Called.EnsureTeamMembershipCalled,
 		"adapter must not be touched on the finalizer-add reconcile")
 
-	var updated forgev1alpha1.Membership
+	var updated forgejov1alpha1.Membership
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "grace-devs"}, &updated))
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, teamMemberFinalizerName))
 }
@@ -250,18 +250,18 @@ func TestMembershipReconciler_FinalizerAdded(t *testing.T) {
 // referencing the same user but a different team remain intact.
 func TestMembershipReconciler_DeletionPolicyDelete(t *testing.T) {
 	user := makeReadyUser("henry", "henry-fj", "henry@example.com")
-	member := &forgev1alpha1.Membership{
+	member := &forgejov1alpha1.Membership{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:         testNamespace,
 			Name:              "henry-devs",
 			Finalizers:        []string{teamMemberFinalizerName},
 			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
-		Spec: forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
 			UserRef:         "henry",
 			OrganizationRef: "platform",
 			Team:            "devs",
-			DeletionPolicy:  forgev1alpha1.DeletionPolicyDelete,
+			DeletionPolicy:  forgejov1alpha1.DeletionPolicyDelete,
 		},
 	}
 	fakeClient := newMembershipFakeClient(user, member)
@@ -277,7 +277,7 @@ func TestMembershipReconciler_DeletionPolicyDelete(t *testing.T) {
 	assert.Equal(t, "devs", fj.Called.RemoveTeamMembershipCalled[0].Team)
 	assert.Equal(t, "henry-fj", fj.Called.RemoveTeamMembershipCalled[0].Username)
 
-	var updated forgev1alpha1.Membership
+	var updated forgejov1alpha1.Membership
 	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "henry-devs"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, teamMemberFinalizerName),
 		"finalizer should be removed after deletion")
@@ -285,18 +285,18 @@ func TestMembershipReconciler_DeletionPolicyDelete(t *testing.T) {
 
 func TestMembershipReconciler_DeletionPolicyRetain(t *testing.T) {
 	user := makeReadyUser("iris", "iris", "iris@example.com")
-	member := &forgev1alpha1.Membership{
+	member := &forgejov1alpha1.Membership{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:         testNamespace,
 			Name:              "iris-devs",
 			Finalizers:        []string{teamMemberFinalizerName},
 			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
-		Spec: forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(),
 			UserRef:         "iris",
 			OrganizationRef: "platform",
 			Team:            "devs",
-			DeletionPolicy:  forgev1alpha1.DeletionPolicyRetain,
+			DeletionPolicy:  forgejov1alpha1.DeletionPolicyRetain,
 		},
 	}
 	fakeClient := newMembershipFakeClient(user, member)
@@ -310,7 +310,7 @@ func TestMembershipReconciler_DeletionPolicyRetain(t *testing.T) {
 	assert.Empty(t, fj.Called.RemoveTeamMembershipCalled,
 		"RemoveTeamMembership must not be called when DeletionPolicy=Retain")
 
-	var updated forgev1alpha1.Membership
+	var updated forgejov1alpha1.Membership
 	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "iris-devs"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, teamMemberFinalizerName),
 		"finalizer should be removed after deletion")
@@ -321,23 +321,23 @@ func TestMembershipReconciler_DeletionPolicyRetain(t *testing.T) {
 // not by Forgejo username, not unrelated members.
 func TestMembershipReconciler_FindMembersForUser(t *testing.T) {
 	members := []client.Object{
-		&forgev1alpha1.Membership{
+		&forgejov1alpha1.Membership{
 			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "alice-devs"},
-			Spec:       forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(), UserRef: "alice", OrganizationRef: "org-a", Team: "devs"},
+			Spec:       forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(), UserRef: "alice", OrganizationRef: "org-a", Team: "devs"},
 		},
-		&forgev1alpha1.Membership{
+		&forgejov1alpha1.Membership{
 			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "alice-qa"},
-			Spec:       forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(), UserRef: "alice", OrganizationRef: "org-a", Team: "qa"},
+			Spec:       forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(), UserRef: "alice", OrganizationRef: "org-a", Team: "qa"},
 		},
-		&forgev1alpha1.Membership{
+		&forgejov1alpha1.Membership{
 			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "bob-devs"},
-			Spec:       forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(), UserRef: "bob", OrganizationRef: "org-a", Team: "devs"},
+			Spec:       forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(), UserRef: "bob", OrganizationRef: "org-a", Team: "devs"},
 		},
 	}
 	fakeClient := newMembershipFakeClient(members...)
 	r := &MembershipReconciler{Client: fakeClient, Scheme: fakeClient.Scheme()}
 
-	requests := r.findMembersForUser(context.Background(), &forgev1alpha1.User{
+	requests := r.findMembersForUser(context.Background(), &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "alice"},
 	})
 	got := namesOf(requests)
@@ -351,25 +351,25 @@ func TestMembershipReconciler_FindMembersForUser(t *testing.T) {
 func TestMembershipReconciler_FindMembersForTeam(t *testing.T) {
 	// Team with metadata.name=bots-team but spec.name="Bots" — Memberships
 	// must reference the Forgejo-side name, not the CR name.
-	team := &forgev1alpha1.Team{
+	team := &forgejov1alpha1.Team{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "bots-team"},
-		Spec:       forgev1alpha1.TeamSpec{ForgejoRef: testForgejoRef(), Name: "Bots", OrganizationRef: "bots", Permission: "admin"},
+		Spec:       forgejov1alpha1.TeamSpec{ForgejoRef: testForgejoRef(), Name: "Bots", OrganizationRef: "bots", Permission: "admin"},
 	}
 	members := []client.Object{
 		// Match: same org + same effective team name.
-		&forgev1alpha1.Membership{
+		&forgejov1alpha1.Membership{
 			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "ci-bots"},
-			Spec:       forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(), UserRef: "ci", OrganizationRef: "bots", Team: "Bots"},
+			Spec:       forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(), UserRef: "ci", OrganizationRef: "bots", Team: "Bots"},
 		},
 		// Same team name but different org → must NOT match.
-		&forgev1alpha1.Membership{
+		&forgejov1alpha1.Membership{
 			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "ci-other-bots"},
-			Spec:       forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(), UserRef: "ci", OrganizationRef: "other-org", Team: "Bots"},
+			Spec:       forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(), UserRef: "ci", OrganizationRef: "other-org", Team: "Bots"},
 		},
 		// Same org but team name uses metadata.name → must NOT match.
-		&forgev1alpha1.Membership{
+		&forgejov1alpha1.Membership{
 			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "ci-bots-team"},
-			Spec:       forgev1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(), UserRef: "ci", OrganizationRef: "bots", Team: "bots-team"},
+			Spec:       forgejov1alpha1.MembershipSpec{ForgejoRef: testForgejoRef(), UserRef: "ci", OrganizationRef: "bots", Team: "bots-team"},
 		},
 	}
 	fakeClient := newMembershipFakeClient(members...)

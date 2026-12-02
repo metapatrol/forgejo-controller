@@ -38,7 +38,7 @@ sequenceDiagram
     K8s->>R: Reconcile(Membership)
     R->>K8s: Get(Membership)
     K8s-->>R: object (no DeletionTimestamp, no finalizer)
-    R->>K8s: Update(Membership) — add finalizer "forge.metapatrol.com/membership-cleanup"
+    R->>K8s: Update(Membership) — add finalizer "forgejo.metapatrol.com/membership-cleanup"
     K8s-->>R: ok
     R-->>K8s: Result{} (requeue)
 
@@ -106,7 +106,7 @@ sequenceDiagram
     K8s-->>R: object (DeletionTimestamp set, finalizer present)
 
     Note over R: DeletionPolicy=Retain — skip external cleanup
-    R->>K8s: Update(Membership) — remove finalizer "forge.metapatrol.com/membership-cleanup"
+    R->>K8s: Update(Membership) — remove finalizer "forgejo.metapatrol.com/membership-cleanup"
     K8s-->>R: ok
     R-->>K8s: Result{}
 ```

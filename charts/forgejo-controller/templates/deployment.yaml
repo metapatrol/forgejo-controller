@@ -17,7 +17,7 @@ spec:
         chart it was installed from.
       */}}
       annotations:
-        forge.metapatrol.com/chart-version: {{ .Chart.Version | quote }}
+        forgejo.metapatrol.com/chart-version: {{ .Chart.Version | quote }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

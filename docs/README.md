@@ -16,7 +16,7 @@ resources.
 
 | | |
 |---|---|
-| [kubectl plugin](kubectl-plugin.md) | `kubectl forge get · status · tree · describe · oidc · rotate` |
+| [kubectl plugin](kubectl-plugin.md) | `kubectl forgejo get · status · tree · describe · oidc · rotate` |
 | [Operations](operations.md) | health, metrics and alerts, logs, troubleshooting, rotating credentials, drift, upgrades |
 | [Grafana dashboard](../charts/forgejo-controller-grafana-dashboard/README.md) | the dashboard chart |
 | [Samples](../samples/) | one manifest per kind |

@@ -9,7 +9,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 )
 
 // testNamespace is where the fixtures live. Secrets resolve here because the
@@ -23,8 +23,8 @@ var testForgejoKey = types.NamespacedName{Namespace: testNamespace, Name: "defau
 
 // testForgejoRef is the ref that resolves to testForgejoKey from a fixture in
 // testNamespace.
-func testForgejoRef() *forgev1alpha1.ForgejoRef {
-	return &forgev1alpha1.ForgejoRef{Name: "default"}
+func testForgejoRef() *forgejov1alpha1.ForgejoRef {
+	return &forgejov1alpha1.ForgejoRef{Name: "default"}
 }
 
 // newOperatorFakeClient builds an API client that knows the operator's CRDs and
@@ -35,12 +35,12 @@ func testForgejoRef() *forgev1alpha1.ForgejoRef {
 // so a client without one answers NotFound for every reconcile.
 func newOperatorFakeClient(objs ...client.Object) client.Client {
 	scheme := runtime.NewScheme()
-	_ = forgev1alpha1.AddToScheme(scheme)
+	_ = forgejov1alpha1.AddToScheme(scheme)
 	_ = clientgoscheme.AddToScheme(scheme)
 
 	hasForgejo := false
 	for _, o := range objs {
-		if _, ok := o.(*forgev1alpha1.Forgejo); ok {
+		if _, ok := o.(*forgejov1alpha1.Forgejo); ok {
 			hasForgejo = true
 			break
 		}
@@ -52,10 +52,10 @@ func newOperatorFakeClient(objs ...client.Object) client.Client {
 }
 
 // testForgejo is the instance testForgejoRef points at.
-func testForgejo() *forgev1alpha1.Forgejo {
-	return &forgev1alpha1.Forgejo{
+func testForgejo() *forgejov1alpha1.Forgejo {
+	return &forgejov1alpha1.Forgejo{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "default"},
-		Spec:       forgev1alpha1.ForgejoSpec{URL: "https://forgejo.example.com"},
+		Spec:       forgejov1alpha1.ForgejoSpec{URL: "https://forgejo.example.com"},
 	}
 }
 

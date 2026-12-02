@@ -17,7 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
@@ -33,16 +33,16 @@ func reconcileRepoTwice(t *testing.T, r *RepositoryReconciler, name string) (ctr
 }
 
 func TestRepositoryReconciler_NoCIHappy(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "my-repo"},
-		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
-			OwnerRef:    forgev1alpha1.OwnerRef{Name: "test-org"},
+		Spec: forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+			OwnerRef:    forgejov1alpha1.OwnerRef{Name: "test-org"},
 			Description: "A test repo",
 			Private:     false,
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
+		&forgejov1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{
@@ -61,21 +61,21 @@ func TestRepositoryReconciler_NoCIHappy(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
 	assert.True(t, fj.Called.EnsureRepoCalled)
-	var updated forgev1alpha1.Repository
+	var updated forgejov1alpha1.Repository
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
 }
 
 func TestRepositoryReconciler_FinalizerAdded(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "my-repo"},
-		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
-			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
+		Spec: forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+			OwnerRef: forgejov1alpha1.OwnerRef{Name: "test-org"},
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
+		&forgejov1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{}
 	store := newStore(fj)
@@ -92,13 +92,13 @@ func TestRepositoryReconciler_FinalizerAdded(t *testing.T) {
 	assert.Equal(t, requeueNow, result)
 	assert.False(t, fj.Called.EnsureRepoCalled, "EnsureRepo should not be called on first reconcile")
 
-	var updated forgev1alpha1.Repository
+	var updated forgejov1alpha1.Repository
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated))
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, forgeFinalizerName))
 }
 
 func TestRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:  testNamespace,
 			Name:       "my-repo",
@@ -107,13 +107,13 @@ func TestRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
 				Time: time.Now(),
 			},
 		},
-		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
-			OwnerRef:       forgev1alpha1.OwnerRef{Name: "test-org"},
-			DeletionPolicy: forgev1alpha1.DeletionPolicyDelete,
+		Spec: forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+			OwnerRef:       forgejov1alpha1.OwnerRef{Name: "test-org"},
+			DeletionPolicy: forgejov1alpha1.DeletionPolicyDelete,
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
+		&forgejov1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{}
 	store := newStore(fj)
@@ -132,14 +132,14 @@ func TestRepositoryReconciler_DeletionPolicyDelete(t *testing.T) {
 	assert.Equal(t, "test-org", fj.Called.DeleteRepoCalled[0].Org)
 	assert.Equal(t, "my-repo", fj.Called.DeleteRepoCalled[0].Repo)
 
-	var updated forgev1alpha1.Repository
+	var updated forgejov1alpha1.Repository
 	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
 		"finalizer should be removed after deletion")
 }
 
 func TestRepositoryReconciler_DeletionPolicyRetain(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:  testNamespace,
 			Name:       "my-repo",
@@ -148,13 +148,13 @@ func TestRepositoryReconciler_DeletionPolicyRetain(t *testing.T) {
 				Time: time.Now(),
 			},
 		},
-		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
-			OwnerRef:       forgev1alpha1.OwnerRef{Name: "test-org"},
-			DeletionPolicy: forgev1alpha1.DeletionPolicyRetain,
+		Spec: forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+			OwnerRef:       forgejov1alpha1.OwnerRef{Name: "test-org"},
+			DeletionPolicy: forgejov1alpha1.DeletionPolicyRetain,
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
+		&forgejov1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{}
 	store := newStore(fj)
@@ -171,21 +171,21 @@ func TestRepositoryReconciler_DeletionPolicyRetain(t *testing.T) {
 
 	assert.Empty(t, fj.Called.DeleteRepoCalled, "DeleteRepo should not be called when DeletionPolicy=Retain")
 
-	var updated forgev1alpha1.Repository
+	var updated forgejov1alpha1.Repository
 	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
 		"finalizer should be removed after deletion")
 }
 
 func TestRepositoryReconciler_ForgejoError(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "err-repo"},
-		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
-			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
+		Spec: forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+			OwnerRef: forgejov1alpha1.OwnerRef{Name: "test-org"},
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
+		&forgejov1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{Error: errors.New("forgejo error")},
@@ -202,7 +202,7 @@ func TestRepositoryReconciler_ForgejoError(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Greater(t, result.RequeueAfter, requeueNotReady, "backoff should be > requeueNotReady")
 
-	var updated forgev1alpha1.Repository
+	var updated forgejov1alpha1.Repository
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "err-repo"}, &updated))
 	assert.Equal(t, phaseError, updated.Status.Phase)
 	assert.Greater(t, updated.Status.RetryCount, 0, "RetryCount should be incremented on error")
@@ -210,14 +210,14 @@ func TestRepositoryReconciler_ForgejoError(t *testing.T) {
 }
 
 func TestRepositoryReconciler_ClientsNotReady(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "pending-repo"},
-		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
-			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
+		Spec: forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+			OwnerRef: forgejov1alpha1.OwnerRef{Name: "test-org"},
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
+		&forgejov1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	store := clients.NewStore()
 
@@ -235,14 +235,14 @@ func TestRepositoryReconciler_ClientsNotReady(t *testing.T) {
 // spec.actions is opt-in: without it the operator must not touch the unit, so a
 // repository switched on by hand in the web UI keeps working.
 func TestRepositoryReconciler_ActionsUnsetLeavesUnitAlone(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "my-repo"},
-		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
-			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
+		Spec: forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+			OwnerRef: forgejov1alpha1.OwnerRef{Name: "test-org"},
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
+		&forgejov1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{
@@ -258,21 +258,21 @@ func TestRepositoryReconciler_ActionsUnsetLeavesUnitAlone(t *testing.T) {
 
 	assert.Nil(t, fj.Called.EnsureRepoSpec.HasActions, "unmanaged unit must be passed as nil")
 
-	var updated forgev1alpha1.Repository
+	var updated forgejov1alpha1.Repository
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated))
 	assert.True(t, updated.Status.ActionsEnabled, "observed unit state is reported even when unmanaged")
 }
 
 func TestRepositoryReconciler_ActionsEnabled(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "my-repo"},
-		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
-			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
-			Units:    &forgev1alpha1.RepositoryUnits{Actions: ptr.To(true)},
+		Spec: forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+			OwnerRef: forgejov1alpha1.OwnerRef{Name: "test-org"},
+			Units:    &forgejov1alpha1.RepositoryUnits{Actions: ptr.To(true)},
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
+		&forgejov1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{
@@ -288,22 +288,22 @@ func TestRepositoryReconciler_ActionsEnabled(t *testing.T) {
 	require.NotNil(t, fj.Called.EnsureRepoSpec.HasActions)
 	assert.True(t, *fj.Called.EnsureRepoSpec.HasActions)
 
-	var updated forgev1alpha1.Repository
+	var updated forgejov1alpha1.Repository
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated))
 	assert.True(t, updated.Status.ActionsEnabled)
 }
 
 // Enabled: false is an instruction to switch the unit off, not to stop managing it.
 func TestRepositoryReconciler_ActionsDisabled(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "my-repo"},
-		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
-			OwnerRef: forgev1alpha1.OwnerRef{Name: "test-org"},
-			Units:    &forgev1alpha1.RepositoryUnits{Actions: ptr.To(false)},
+		Spec: forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+			OwnerRef: forgejov1alpha1.OwnerRef{Name: "test-org"},
+			Units:    &forgejov1alpha1.RepositoryUnits{Actions: ptr.To(false)},
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
+		&forgejov1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{
@@ -319,7 +319,7 @@ func TestRepositoryReconciler_ActionsDisabled(t *testing.T) {
 	require.NotNil(t, fj.Called.EnsureRepoSpec.HasActions)
 	assert.False(t, *fj.Called.EnsureRepoSpec.HasActions)
 
-	var updated forgev1alpha1.Repository
+	var updated forgejov1alpha1.Repository
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "my-repo"}, &updated))
 	assert.False(t, updated.Status.ActionsEnabled)
 }
@@ -328,20 +328,20 @@ func TestRepositoryReconciler_ActionsDisabled(t *testing.T) {
 // default at a branch that does not exist is silently refused. Reporting Ready
 // there would claim the spec was met.
 func TestRepositoryReportsADefaultBranchThatDidNotTake(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "handmade",
 			Finalizers: []string{forgeFinalizerName},
 		},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef:    testForgejoRef(),
-			OwnerRef:      forgev1alpha1.OwnerRef{Kind: "Organization", Name: "legacy"},
+			OwnerRef:      forgejov1alpha1.OwnerRef{Kind: "Organization", Name: "legacy"},
 			DefaultBranch: "main",
 		},
 	}
-	org := &forgev1alpha1.Organization{
+	org := &forgejov1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "legacy"},
-		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
+		Spec:       forgejov1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
 	}
 	c := newOperatorFakeClient(repo, org)
 	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
@@ -357,7 +357,7 @@ func TestRepositoryReportsADefaultBranchThatDidNotTake(t *testing.T) {
 		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "handmade"}})
 	require.NoError(t, err)
 
-	var got forgev1alpha1.Repository
+	var got forgejov1alpha1.Repository
 	require.NoError(t, c.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "handmade"}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, `spec.defaultBranch is "main"`)
@@ -367,21 +367,21 @@ func TestRepositoryReportsADefaultBranchThatDidNotTake(t *testing.T) {
 // Every unit and merge setting is opt-in. A manifest that says nothing about the
 // wiki must not switch it off — that is what makes adopting a repository safe.
 func TestRepositoryLeavesUndeclaredUnitsAlone(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "quiet", Finalizers: []string{forgeFinalizerName},
 		},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef: testForgejoRef(),
-			OwnerRef:   forgev1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
-			Units:      &forgev1alpha1.RepositoryUnits{Issues: ptr.To(false)},
-			Merge: &forgev1alpha1.RepositoryMerge{AllowSquash: ptr.To(true), DefaultStyle: "squash",
+			OwnerRef:   forgejov1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
+			Units:      &forgejov1alpha1.RepositoryUnits{Issues: ptr.To(false)},
+			Merge: &forgejov1alpha1.RepositoryMerge{AllowSquash: ptr.To(true), DefaultStyle: "squash",
 				AllowRebaseUpdate: ptr.To(true), DefaultUpdateStyle: "rebase"},
 		},
 	}
-	org := &forgev1alpha1.Organization{
+	org := &forgejov1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
-		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
+		Spec:       forgejov1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
 	}
 	c := newOperatorFakeClient(repo, org)
 	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
@@ -419,11 +419,11 @@ func TestPushMirrorsReplaceRatherThanEdit(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirror-token"},
 		Data:       map[string][]byte{"token": []byte("first")},
 	}
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef: testForgejoRef(),
-			PushMirrors: []forgev1alpha1.PushMirror{{
+			PushMirrors: []forgejov1alpha1.PushMirror{{
 				RemoteAddress: "https://example.invalid/x.git",
 				Interval:      "8h0m0s",
 				Username:      "git",
@@ -469,10 +469,10 @@ func TestPushMirrorsReplaceRatherThanEdit(t *testing.T) {
 // A mirror Forgejo has that the manifest does not name is removed. The manifest
 // is the list, not a starting set.
 func TestPushMirrorsRemoveWhatTheyRecordedAndNoLongerDeclare(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
-		Spec:       forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef()},
-		Status: forgev1alpha1.RepositoryStatus{PushMirrors: []forgev1alpha1.PushMirrorStatus{
+		Spec:       forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef()},
+		Status: forgejov1alpha1.RepositoryStatus{PushMirrors: []forgejov1alpha1.PushMirrorStatus{
 			{RemoteAddress: "https://stale.invalid/x.git", RemoteName: "stale"},
 		}},
 	}
@@ -490,9 +490,9 @@ func TestPushMirrorsRemoveWhatTheyRecordedAndNoLongerDeclare(t *testing.T) {
 // A Repository declared for any other reason — its collaborators, its units —
 // must not take a hand-made mirror with it (forgejo-controller#27, #32).
 func TestPushMirrorsLeaveAMirrorTheyNeverRecorded(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
-		Spec:       forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef()},
+		Spec:       forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef()},
 	}
 	c := newOperatorFakeClient(repo)
 	fg := &mocks.ForgejoMock{}
@@ -509,11 +509,11 @@ func TestPushMirrorsLeaveAMirrorTheyNeverRecorded(t *testing.T) {
 // record as a changed credential replaced it, and an SSH mirror replaced is one
 // whose key the remote no longer accepts.
 func TestPushMirrorsAdoptAnExistingSSHMirrorWithoutReplacingIt(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef: testForgejoRef(),
-			PushMirrors: []forgev1alpha1.PushMirror{{
+			PushMirrors: []forgejov1alpha1.PushMirror{{
 				RemoteAddress: "ssh://git@github.com/example-org/x.git",
 				Interval:      "8h",
 				SyncOnCommit:  true,
@@ -547,11 +547,11 @@ func TestPushMirrorsAdoptAPasswordMirrorAndTrackItsCredentialFromThen(t *testing
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirror-token"},
 		Data:       map[string][]byte{"token": []byte("first")},
 	}
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef: testForgejoRef(),
-			PushMirrors: []forgev1alpha1.PushMirror{{
+			PushMirrors: []forgejov1alpha1.PushMirror{{
 				RemoteAddress: "https://example.invalid/x.git",
 				Username:      "git",
 				PasswordSecretRef: &corev1.SecretKeySelector{
@@ -583,11 +583,11 @@ func TestPushMirrorsAdoptAPasswordMirrorAndTrackItsCredentialFromThen(t *testing
 }
 
 func TestPushMirrorsCreateAnSSHMirrorAndReportItsKey(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef: testForgejoRef(),
-			PushMirrors: []forgev1alpha1.PushMirror{{
+			PushMirrors: []forgejov1alpha1.PushMirror{{
 				RemoteAddress: "ssh://git@github.com/example-org/x.git",
 				BranchFilter:  "main, develop",
 				SSH:           true,
@@ -617,11 +617,11 @@ func TestPushMirrorsReplaceOnAChangedBranchFilterOrKind(t *testing.T) {
 			BranchFilter: "main,develop"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			repo := &forgev1alpha1.Repository{
+			repo := &forgejov1alpha1.Repository{
 				ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
-				Spec: forgev1alpha1.RepositorySpec{
+				Spec: forgejov1alpha1.RepositorySpec{
 					ForgejoRef: testForgejoRef(),
-					PushMirrors: []forgev1alpha1.PushMirror{{
+					PushMirrors: []forgejov1alpha1.PushMirror{{
 						RemoteAddress: "ssh://git@github.com/example-org/x.git",
 						BranchFilter:  "main,develop",
 						SSH:           true,
@@ -652,13 +652,13 @@ func TestSameInterval(t *testing.T) {
 // exists is the orphan class a managed-by label alone allowed.
 func TestGeneratedDeployKeyIsOwnedAndReused(t *testing.T) {
 	ctx := context.Background()
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "payload"},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef: testForgejoRef(),
-			DeployKeys: []forgev1alpha1.DeployKey{{
+			DeployKeys: []forgejov1alpha1.DeployKey{{
 				Title:    "flux",
-				Generate: &forgev1alpha1.DeployKeyGenerate{SecretName: "payload-deploy-key"},
+				Generate: &forgejov1alpha1.DeployKeyGenerate{SecretName: "payload-deploy-key"},
 				ReadOnly: ptr.To(true),
 			}},
 		},
@@ -692,11 +692,11 @@ func TestGeneratedDeployKeyIsOwnedAndReused(t *testing.T) {
 }
 
 func TestDeployKeyNeedsExactlyOneSource(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "payload"},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef: testForgejoRef(),
-			DeployKeys: []forgev1alpha1.DeployKey{{Title: "neither"}},
+			DeployKeys: []forgejov1alpha1.DeployKey{{Title: "neither"}},
 		},
 	}
 	c := newOperatorFakeClient(repo)
@@ -712,24 +712,24 @@ func TestDeployKeyNeedsExactlyOneSource(t *testing.T) {
 // neither. A live cluster found that; this test would have.
 func TestReconcileReachesMirrorsAndKeysWithoutCollaborators(t *testing.T) {
 	ctx := context.Background()
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "lonely", Finalizers: []string{forgeFinalizerName},
 		},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef: testForgejoRef(),
-			OwnerRef:   forgev1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
+			OwnerRef:   forgejov1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
 			// No collaborators at all.
-			PushMirrors: []forgev1alpha1.PushMirror{{RemoteAddress: "https://elsewhere.invalid/x.git"}},
-			DeployKeys: []forgev1alpha1.DeployKey{{
+			PushMirrors: []forgejov1alpha1.PushMirror{{RemoteAddress: "https://elsewhere.invalid/x.git"}},
+			DeployKeys: []forgejov1alpha1.DeployKey{{
 				Title:    "flux",
-				Generate: &forgev1alpha1.DeployKeyGenerate{SecretName: "lonely-deploy-key"},
+				Generate: &forgejov1alpha1.DeployKeyGenerate{SecretName: "lonely-deploy-key"},
 			}},
 		},
 	}
-	org := &forgev1alpha1.Organization{
+	org := &forgejov1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
-		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
+		Spec:       forgejov1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
 	}
 	c := newOperatorFakeClient(repo, org)
 	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
@@ -746,7 +746,7 @@ func TestReconcileReachesMirrorsAndKeysWithoutCollaborators(t *testing.T) {
 	assert.Len(t, fg.Called.PushMirrorsCreated, 1, "the mirror is created")
 	assert.Len(t, fg.Called.DeployKeysCreated, 1, "and so is the key")
 
-	var got forgev1alpha1.Repository
+	var got forgejov1alpha1.Repository
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "lonely"}, &got))
 	assert.Len(t, got.Status.PushMirrors, 1, "and both are recorded in status")
 	assert.Len(t, got.Status.DeployKeys, 1)
@@ -758,23 +758,23 @@ func TestReconcileReachesMirrorsAndKeysWithoutCollaborators(t *testing.T) {
 // nothing after it in the reconcile ran.
 func TestFailingPushMirrorDoesNotBlockDeployKeys(t *testing.T) {
 	ctx := context.Background()
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "partial", Finalizers: []string{forgeFinalizerName},
 		},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef:  testForgejoRef(),
-			OwnerRef:    forgev1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
-			PushMirrors: []forgev1alpha1.PushMirror{{RemoteAddress: "https://refused.invalid/x.git"}},
-			DeployKeys: []forgev1alpha1.DeployKey{{
+			OwnerRef:    forgejov1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
+			PushMirrors: []forgejov1alpha1.PushMirror{{RemoteAddress: "https://refused.invalid/x.git"}},
+			DeployKeys: []forgejov1alpha1.DeployKey{{
 				Title:    "flux",
-				Generate: &forgev1alpha1.DeployKeyGenerate{SecretName: "partial-deploy-key"},
+				Generate: &forgejov1alpha1.DeployKeyGenerate{SecretName: "partial-deploy-key"},
 			}},
 		},
 	}
-	org := &forgev1alpha1.Organization{
+	org := &forgejov1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
-		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
+		Spec:       forgejov1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
 	}
 	c := newOperatorFakeClient(repo, org)
 	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
@@ -791,7 +791,7 @@ func TestFailingPushMirrorDoesNotBlockDeployKeys(t *testing.T) {
 
 	assert.Len(t, fg.Called.DeployKeysCreated, 1, "the key is created even though the mirror failed")
 
-	var got forgev1alpha1.Repository
+	var got forgejov1alpha1.Repository
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "partial"}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase, "and the failure is still reported")
 	assert.Contains(t, got.Status.LastError, "Permission denied")
@@ -809,11 +809,11 @@ func TestFailingPushMirrorDoesNotBlockDeployKeys(t *testing.T) {
 // the mirror and its key. Found against Forgejo 16.0.5.
 func TestPushMirrorsMatchTheAddressForgejoStoresWithoutItsUser(t *testing.T) {
 	ctx := context.Background()
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef: testForgejoRef(),
-			PushMirrors: []forgev1alpha1.PushMirror{{
+			PushMirrors: []forgejov1alpha1.PushMirror{{
 				RemoteAddress: "ssh://git@github.com/example-org/x.git",
 				Interval:      "8h",
 				SSH:           true,
@@ -844,12 +844,12 @@ func TestMirrorKey(t *testing.T) {
 	assert.Equal(t, "git@github.com:o/x.git", mirrorKey("git@github.com:o/x.git"), "not a URL: left as written")
 }
 
-func sshMirrorRepo(shape *forgev1alpha1.PushMirrorPublicKeySecret) *forgev1alpha1.Repository {
-	return &forgev1alpha1.Repository{
+func sshMirrorRepo(shape *forgejov1alpha1.PushMirrorPublicKeySecret) *forgejov1alpha1.Repository {
+	return &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored", UID: "repo-uid"},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef: testForgejoRef(),
-			PushMirrors: []forgev1alpha1.PushMirror{{
+			PushMirrors: []forgejov1alpha1.PushMirror{{
 				RemoteAddress:   "ssh://git@github.com/example-org/x.git",
 				SSH:             true,
 				PublicKeySecret: shape,
@@ -911,7 +911,7 @@ func TestPushMirrorsWriteTheSSHPublicKeyToASecret(t *testing.T) {
 // declared ones plus its own, and its own win a clash.
 func TestPushMirrorsShapeTheKeySecretsLabelsAndAnnotations(t *testing.T) {
 	ctx := context.Background()
-	repo := sshMirrorRepo(&forgev1alpha1.PushMirrorPublicKeySecret{
+	repo := sshMirrorRepo(&forgejov1alpha1.PushMirrorPublicKeySecret{
 		Name:        "github-deploy-key",
 		Labels:      map[string]string{"team": "platform", pushMirrorKeyLabel: "someone-else"},
 		Annotations: map[string]string{"reflector/allowed": "true", "note": "x"},
@@ -943,7 +943,7 @@ func TestPushMirrorsShapeTheKeySecretsLabelsAndAnnotations(t *testing.T) {
 // The name is declarable and the operator writes with its own rights, so a
 // Secret it did not write under that name is refused, not overwritten.
 func TestPushMirrorsRefuseToOverwriteAForeignKeySecret(t *testing.T) {
-	repo := sshMirrorRepo(&forgev1alpha1.PushMirrorPublicKeySecret{Name: "ingress-tls"})
+	repo := sshMirrorRepo(&forgejov1alpha1.PushMirrorPublicKeySecret{Name: "ingress-tls"})
 	foreign := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "ingress-tls"},
 		Data:       map[string][]byte{"tls.key": []byte("do not touch")},
@@ -959,11 +959,11 @@ func TestPushMirrorsRefuseToOverwriteAForeignKeySecret(t *testing.T) {
 }
 
 func TestPushMirrorsWriteNoKeySecretForAPasswordMirror(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "mirrored"},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef:  testForgejoRef(),
-			PushMirrors: []forgev1alpha1.PushMirror{{RemoteAddress: "https://example.invalid/x.git"}},
+			PushMirrors: []forgejov1alpha1.PushMirror{{RemoteAddress: "https://example.invalid/x.git"}},
 		},
 	}
 	c := newOperatorFakeClient(repo)
@@ -980,24 +980,24 @@ func TestPushMirrorsWriteNoKeySecretForAPasswordMirror(t *testing.T) {
 // the Secret an ssh mirror's key goes to among it, keeps metadata.name.
 func TestRepositoryUsesSpecNameOnTheForgejoSide(t *testing.T) {
 	ctx := context.Background()
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "github-profile", Finalizers: []string{forgeFinalizerName},
 		},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef:  testForgejoRef(),
 			Name:        ".github",
-			OwnerRef:    forgev1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
-			PushMirrors: []forgev1alpha1.PushMirror{{RemoteAddress: "ssh://git@github.com/test-org/.github.git", SSH: true}},
-			DeployKeys: []forgev1alpha1.DeployKey{{
+			OwnerRef:    forgejov1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
+			PushMirrors: []forgejov1alpha1.PushMirror{{RemoteAddress: "ssh://git@github.com/test-org/.github.git", SSH: true}},
+			DeployKeys: []forgejov1alpha1.DeployKey{{
 				Title:    "flux",
-				Generate: &forgev1alpha1.DeployKeyGenerate{SecretName: "github-profile-deploy-key"},
+				Generate: &forgejov1alpha1.DeployKeyGenerate{SecretName: "github-profile-deploy-key"},
 			}},
 		},
 	}
-	org := &forgev1alpha1.Organization{
+	org := &forgejov1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
-		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
+		Spec:       forgejov1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
 	}
 	c := newOperatorFakeClient(repo, org)
 	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
@@ -1017,7 +1017,7 @@ func TestRepositoryUsesSpecNameOnTheForgejoSide(t *testing.T) {
 		assert.Equal(t, "test-org/.github", call, "every push mirror and deploy key call addresses spec.name")
 	}
 
-	var got forgev1alpha1.Repository
+	var got forgejov1alpha1.Repository
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "github-profile"}, &got))
 	require.Len(t, got.Status.PushMirrors, 1)
 	assert.Regexp(t, `^github-profile-push-mirror-[0-9a-f]{8}$`, got.Status.PushMirrors[0].PublicKeySecretName,
@@ -1028,21 +1028,21 @@ func TestRepositoryUsesSpecNameOnTheForgejoSide(t *testing.T) {
 }
 
 func TestRepositoryDeletesBySpecName(t *testing.T) {
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:         testNamespace,
 			Name:              "github-profile",
 			Finalizers:        []string{forgeFinalizerName},
 			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
-		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
 			Name:           ".github",
-			OwnerRef:       forgev1alpha1.OwnerRef{Name: "test-org"},
-			DeletionPolicy: forgev1alpha1.DeletionPolicyDelete,
+			OwnerRef:       forgejov1alpha1.OwnerRef{Name: "test-org"},
+			DeletionPolicy: forgejov1alpha1.DeletionPolicyDelete,
 		},
 	}
 	fakeClient := newFakeClient(repo,
-		&forgev1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
+		&forgejov1alpha1.Organization{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"}},
 	)
 	fj := &mocks.ForgejoMock{}
 	r := &RepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newStore(fj)}
@@ -1061,24 +1061,24 @@ func TestRepositoryDeletesBySpecName(t *testing.T) {
 // for deletion.
 func TestUserOwnedRepositoryUsesTheUsersForgejoName(t *testing.T) {
 	ctx := context.Background()
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "dotfiles", Finalizers: []string{forgeFinalizerName},
 		},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef:    testForgejoRef(),
-			OwnerRef:      forgev1alpha1.OwnerRef{Kind: "User", Name: "alice-account"},
-			Collaborators: []forgev1alpha1.RepositoryCollaborator{{UserRef: "bob-account", Permission: "write"}},
-			PushMirrors:   []forgev1alpha1.PushMirror{{RemoteAddress: "https://elsewhere.invalid/dotfiles.git"}},
+			OwnerRef:      forgejov1alpha1.OwnerRef{Kind: "User", Name: "alice-account"},
+			Collaborators: []forgejov1alpha1.RepositoryCollaborator{{UserRef: "bob-account", Permission: "write"}},
+			PushMirrors:   []forgejov1alpha1.PushMirror{{RemoteAddress: "https://elsewhere.invalid/dotfiles.git"}},
 		},
 	}
-	alice := &forgev1alpha1.User{
+	alice := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "alice-account"},
-		Spec:       forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "alice"},
+		Spec:       forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "alice"},
 	}
-	bob := &forgev1alpha1.User{
+	bob := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "bob-account"},
-		Spec:       forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "bob"},
+		Spec:       forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "bob"},
 	}
 	c := newOperatorFakeClient(repo, alice, bob)
 	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
@@ -1098,22 +1098,22 @@ func TestUserOwnedRepositoryUsesTheUsersForgejoName(t *testing.T) {
 		assert.Equal(t, "alice/dotfiles", call, "mirrors and collaborators go to the user's Forgejo name")
 	}
 
-	var got forgev1alpha1.Repository
+	var got forgejov1alpha1.Repository
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "dotfiles"}, &got))
 	assert.Equal(t, "alice", got.Status.Owner)
 }
 
-func deletingUserRepo(status forgev1alpha1.RepositoryStatus) *forgev1alpha1.Repository {
-	return &forgev1alpha1.Repository{
+func deletingUserRepo(status forgejov1alpha1.RepositoryStatus) *forgejov1alpha1.Repository {
+	return &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:         testNamespace,
 			Name:              "dotfiles",
 			Finalizers:        []string{forgeFinalizerName},
 			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
-		Spec: forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
-			OwnerRef:       forgev1alpha1.OwnerRef{Kind: "User", Name: "alice-account"},
-			DeletionPolicy: forgev1alpha1.DeletionPolicyDelete,
+		Spec: forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef(),
+			OwnerRef:       forgejov1alpha1.OwnerRef{Kind: "User", Name: "alice-account"},
+			DeletionPolicy: forgejov1alpha1.DeletionPolicyDelete,
 		},
 		Status: status,
 	}
@@ -1122,7 +1122,7 @@ func deletingUserRepo(status forgev1alpha1.RepositoryStatus) *forgev1alpha1.Repo
 // Deletion goes by the recorded owner, so it still works once the owner
 // resource is gone — and goes to the account, not to the resource name.
 func TestRepositoryDeletesUnderTheRecordedOwner(t *testing.T) {
-	repo := deletingUserRepo(forgev1alpha1.RepositoryStatus{Owner: "alice"})
+	repo := deletingUserRepo(forgejov1alpha1.RepositoryStatus{Owner: "alice"})
 	fakeClient := newFakeClient(repo) // the User resource is already gone
 	fj := &mocks.ForgejoMock{}
 	r := &RepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newStore(fj)}
@@ -1139,10 +1139,10 @@ func TestRepositoryDeletesUnderTheRecordedOwner(t *testing.T) {
 // Without a recorded owner, deletion resolves the owner now — the User's
 // spec.username — for a resource last synced before status.owner existed.
 func TestRepositoryDeletionResolvesAnUnrecordedOwner(t *testing.T) {
-	repo := deletingUserRepo(forgev1alpha1.RepositoryStatus{})
-	alice := &forgev1alpha1.User{
+	repo := deletingUserRepo(forgejov1alpha1.RepositoryStatus{})
+	alice := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "alice-account"},
-		Spec:       forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "alice"},
+		Spec:       forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "alice"},
 	}
 	fakeClient := newFakeClient(repo, alice)
 	fj := &mocks.ForgejoMock{}
@@ -1160,7 +1160,7 @@ func TestRepositoryDeletionResolvesAnUnrecordedOwner(t *testing.T) {
 // other account that has a repository of the same name. The repository is left
 // in Forgejo, and the resource still goes.
 func TestRepositoryDeletionDoesNotGuessAnUnknownOwner(t *testing.T) {
-	repo := deletingUserRepo(forgev1alpha1.RepositoryStatus{})
+	repo := deletingUserRepo(forgejov1alpha1.RepositoryStatus{})
 	fakeClient := newFakeClient(repo)
 	fj := &mocks.ForgejoMock{}
 	r := &RepositoryReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newStore(fj)}
@@ -1170,7 +1170,7 @@ func TestRepositoryDeletionDoesNotGuessAnUnknownOwner(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Empty(t, fj.Called.DeleteRepoCalled, "nothing is deleted under a guessed owner")
-	var updated forgev1alpha1.Repository
+	var updated forgejov1alpha1.Repository
 	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "dotfiles"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, forgeFinalizerName),
 		"the finalizer is still removed")

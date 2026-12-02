@@ -1,4 +1,4 @@
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Forgejo
 metadata:
   name: default
@@ -21,4 +21,4 @@ spec:
   # allowedFrom:
   #   namespaceSelector:
   #     matchLabels:
-  #       forge.metapatrol.com/attach: "true"
+  #       forgejo.metapatrol.com/attach: "true"

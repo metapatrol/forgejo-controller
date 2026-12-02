@@ -133,7 +133,7 @@ should not outlive the declaration that created it. See
 |---|---|
 | Language | Go 1.27 |
 | Controller framework | controller-runtime (Kubebuilder) |
-| CRD API group | `forge.metapatrol.com/v1alpha1` |
+| CRD API group | `forgejo.metapatrol.com/v1alpha1` |
 | Forgejo client | `code.gitea.io/sdk/gitea` |
 | Packaging | Helm chart, container image on ghcr.io |
 | CI | Forgejo Actions |

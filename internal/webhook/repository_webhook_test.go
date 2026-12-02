@@ -6,15 +6,15 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/webhook"
 )
 
-func validRepository() *forgev1alpha1.Repository {
-	return &forgev1alpha1.Repository{
+func validRepository() *forgejov1alpha1.Repository {
+	return &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-repo"},
-		Spec: forgev1alpha1.RepositorySpec{
-			OwnerRef: forgev1alpha1.OwnerRef{Name: "my-org"},
+		Spec: forgejov1alpha1.RepositorySpec{
+			OwnerRef: forgejov1alpha1.OwnerRef{Name: "my-org"},
 		},
 	}
 }

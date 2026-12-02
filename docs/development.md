@@ -18,7 +18,7 @@ maintainers is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 ```
 api/v1alpha1/             the custom resource types; CRDs are generated from them
 cmd/forgejo-controller/       the operator: flags, manager, controller registration
-cmd/kubectl-forge/        the kubectl plugin
+cmd/kubectl-forgejo/        the kubectl plugin
 internal/controller/      one reconciler per kind, plus binding, claims and backoff
 internal/adapters/forgejo the Forgejo API client the reconcilers talk to
 internal/adapters/mocks   a fake of it, for the tests
@@ -54,7 +54,7 @@ too, so a local run and CI cannot drift apart.
 ```bash
 make build                  # compile everything
 make build-forgejo-controller   # the operator → bin/forgejo-controller
-make build-kubectl-forge    # the kubectl plugin → bin/kubectl-forge
+make build-kubectl-forgejo    # the kubectl plugin → bin/kubectl-forgejo
 docker build .              # the image
 ```
 

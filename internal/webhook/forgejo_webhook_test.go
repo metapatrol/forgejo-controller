@@ -7,14 +7,14 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/webhook"
 )
 
-func validForgejo() *forgev1alpha1.Forgejo {
-	return &forgev1alpha1.Forgejo{
+func validForgejo() *forgejov1alpha1.Forgejo {
+	return &forgejov1alpha1.Forgejo{
 		ObjectMeta: metav1.ObjectMeta{Name: "default"},
-		Spec: forgev1alpha1.ForgejoSpec{
+		Spec: forgejov1alpha1.ForgejoSpec{
 			URL: "https://forgejo.example.com",
 			TokenSecretRef: &corev1.SecretKeySelector{
 				LocalObjectReference: corev1.LocalObjectReference{Name: "forgejo-token"},

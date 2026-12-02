@@ -17,12 +17,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
-const forgeFinalizerName = "forge.metapatrol.com/forge-cleanup"
+const forgeFinalizerName = "forgejo.metapatrol.com/forge-cleanup"
 
 // OrganizationReconciler reconciles a Organization object.
 type OrganizationReconciler struct {
@@ -31,14 +31,14 @@ type OrganizationReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=organizations,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=organizations/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=organizations/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=organizations,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=organizations/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=organizations/finalizers,verbs=update
 
 func (r *OrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	var org forgev1alpha1.Organization
+	var org forgejov1alpha1.Organization
 	if err := r.Get(ctx, req.NamespacedName, &org); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -55,7 +55,7 @@ func (r *OrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	// of this: a resource that loses must not carry one. If it did, removing the
 	// duplicate manifest would run its deletion path and delete the real Forgejo
 	// object — which belongs to the winner, not to it.
-	var contenders forgev1alpha1.OrganizationList
+	var contenders forgejov1alpha1.OrganizationList
 	if err := r.List(ctx, &contenders); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -144,18 +144,18 @@ func (r *OrganizationReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return ctrl.Result{}, err
 	}
 
-	var orgList forgev1alpha1.OrganizationList
+	var orgList forgejov1alpha1.OrganizationList
 	if err := r.List(ctx, &orgList); err == nil {
 		recordResources("Organization", itemPtrs(orgList.Items))
 	}
 	return ctrl.Result{}, nil
 }
 
-func (r *OrganizationReconciler) handleOrgDeletion(ctx context.Context, org *forgev1alpha1.Organization) (ctrl.Result, error) {
+func (r *OrganizationReconciler) handleOrgDeletion(ctx context.Context, org *forgejov1alpha1.Organization) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	if controllerutil.ContainsFinalizer(org, forgeFinalizerName) {
-		if org.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
+		if org.Spec.DeletionPolicy == forgejov1alpha1.DeletionPolicyDelete {
 			fc, err := forgeClientFor(ctx, r.Client, r.Clients, org)
 			if err == nil {
 				if delErr := fc.DeleteOrg(ctx, org.Name); delErr != nil {
@@ -173,7 +173,7 @@ func (r *OrganizationReconciler) handleOrgDeletion(ctx context.Context, org *for
 	return ctrl.Result{}, nil
 }
 
-func (r *OrganizationReconciler) setOrgStatus(ctx context.Context, org *forgev1alpha1.Organization, phase, message string) error {
+func (r *OrganizationReconciler) setOrgStatus(ctx context.Context, org *forgejov1alpha1.Organization, phase, message string) error {
 	now := metav1.Now()
 	org.Status.Phase = phase
 	org.Status.LastSyncedAt = &now
@@ -195,7 +195,7 @@ func (r *OrganizationReconciler) setOrgStatus(ctx context.Context, org *forgev1a
 	}
 	meta.SetStatusCondition(&org.Status.Conditions, condition)
 
-	var latest forgev1alpha1.Organization
+	var latest forgejov1alpha1.Organization
 	if err := r.Get(ctx, client.ObjectKeyFromObject(org), &latest); err != nil {
 		return client.IgnoreNotFound(err)
 	}
@@ -206,14 +206,14 @@ func (r *OrganizationReconciler) setOrgStatus(ctx context.Context, org *forgev1a
 
 func (r *OrganizationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&forgev1alpha1.Organization{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&forgejov1alpha1.Organization{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		// A change to the instance has to reach what is bound to it. Without this
 		// a tightened spec.allowedFrom, a rotated credential or a moved URL
 		// takes effect only on resources that happen to change afterwards.
 		// Filtered on generation, so the instance's own status writes — one per
 		// reconcile — do not wake everything.
 		Watches(
-			&forgev1alpha1.Forgejo{},
+			&forgejov1alpha1.Forgejo{},
 			handler.EnqueueRequestsFromMapFunc(r.organizationsForForgejo),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
@@ -223,7 +223,7 @@ func (r *OrganizationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 // organizationsForForgejo enqueues the Organizations bound to a changed Forgejo.
 func (r *OrganizationReconciler) organizationsForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
-	var list forgev1alpha1.OrganizationList
+	var list forgejov1alpha1.OrganizationList
 	if err := r.List(ctx, &list); err != nil {
 		return nil
 	}

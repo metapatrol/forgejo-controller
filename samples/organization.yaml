@@ -1,4 +1,4 @@
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Organization
 metadata:
   name: platform

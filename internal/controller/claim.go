@@ -5,16 +5,16 @@ import (
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 )
 
 // claimable is what the claim machinery needs of a resource: its identity in
 // Kubernetes, the Forgejo object it manages, and the instance it manages it on.
 type claimable interface {
 	client.Object
-	forgev1alpha1.Claimant
-	GetForgejoRef() *forgev1alpha1.ForgejoRef
-	GetStatusForgejoRef() *forgev1alpha1.ForgejoRef
+	forgejov1alpha1.Claimant
+	GetForgejoRef() *forgejov1alpha1.ForgejoRef
+	GetStatusForgejoRef() *forgejov1alpha1.ForgejoRef
 }
 
 // claimHolder names the resource that owns a claim.
@@ -75,7 +75,7 @@ func contendersFor[T claimable](self T, all []T) []T {
 			// everyone, so it still contends.
 			return "default|" + o.ClaimKey()
 		}
-		return forgev1alpha1.ScopedClaimKey(*ref, o.GetNamespace(), o.ClaimKey())
+		return forgejov1alpha1.ScopedClaimKey(*ref, o.GetNamespace(), o.ClaimKey())
 	}
 	want := key(self)
 	out := make([]T, 0, len(all))

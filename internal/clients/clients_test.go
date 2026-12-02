@@ -13,7 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 )
 
 func credentialsSecret(data map[string][]byte) *corev1.Secret {
@@ -26,7 +26,7 @@ func credentialsSecret(data map[string][]byte) *corev1.Secret {
 func fakeClientWith(objs ...*corev1.Secret) client.Client {
 	scheme := runtime.NewScheme()
 	_ = clientgoscheme.AddToScheme(scheme)
-	_ = forgev1alpha1.AddToScheme(scheme)
+	_ = forgejov1alpha1.AddToScheme(scheme)
 	b := fake.NewClientBuilder().WithScheme(scheme)
 	for _, o := range objs {
 		b = b.WithObjects(o)
@@ -44,7 +44,7 @@ func TestResolveCredentialsHonoursTheDeclaredKeys(t *testing.T) {
 	}))
 
 	got, err := resolveCredentials(context.Background(), c, "forgejo",
-		forgev1alpha1.CredentialsSecretRef{Name: "creds", UsernameKey: "admin-user", PasswordKey: "admin-pass"})
+		forgejov1alpha1.CredentialsSecretRef{Name: "creds", UsernameKey: "admin-user", PasswordKey: "admin-pass"})
 	require.NoError(t, err)
 	assert.Equal(t, "forgejo-controller", got.username)
 	assert.Equal(t, "s3cret", got.password)
@@ -59,7 +59,7 @@ func TestResolveCredentialsFallsBackToTheDefaultKeys(t *testing.T) {
 	}))
 
 	got, err := resolveCredentials(context.Background(), c, "forgejo",
-		forgev1alpha1.CredentialsSecretRef{Name: "creds"})
+		forgejov1alpha1.CredentialsSecretRef{Name: "creds"})
 	require.NoError(t, err)
 	assert.Equal(t, "jdoe", got.username)
 	assert.Equal(t, "hunter2", got.password)
@@ -71,7 +71,7 @@ func TestResolveCredentialsNamesTheKeyItLookedFor(t *testing.T) {
 	c := fakeClientWith(credentialsSecret(map[string][]byte{"admin-user": []byte("x")}))
 
 	_, err := resolveCredentials(context.Background(), c, "forgejo",
-		forgev1alpha1.CredentialsSecretRef{Name: "creds", UsernameKey: "admin-user", PasswordKey: "admin-pass"})
+		forgejov1alpha1.CredentialsSecretRef{Name: "creds", UsernameKey: "admin-user", PasswordKey: "admin-pass"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `"admin-pass"`)
 	assert.NotContains(t, err.Error(), `"password"`)
@@ -79,7 +79,7 @@ func TestResolveCredentialsNamesTheKeyItLookedFor(t *testing.T) {
 
 func TestResolveCredentialsReportsAMissingSecret(t *testing.T) {
 	_, err := resolveCredentials(context.Background(), fakeClientWith(), "forgejo",
-		forgev1alpha1.CredentialsSecretRef{Name: "creds"})
+		forgejov1alpha1.CredentialsSecretRef{Name: "creds"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "forgejo/creds")
 }
@@ -95,7 +95,7 @@ func TestResolveCredentialsAcceptsTheOldKeyField(t *testing.T) {
 	}))
 
 	got, err := resolveCredentials(context.Background(), c, "forgejo",
-		forgev1alpha1.CredentialsSecretRef{Name: "creds", Key: "admin-pass"})
+		forgejov1alpha1.CredentialsSecretRef{Name: "creds", Key: "admin-pass"})
 	require.NoError(t, err)
 	assert.Equal(t, "hunter2", got.password)
 }
@@ -110,7 +110,7 @@ func TestResolveCredentialsPrefersPasswordKeyOverKey(t *testing.T) {
 	}))
 
 	got, err := resolveCredentials(context.Background(), c, "forgejo",
-		forgev1alpha1.CredentialsSecretRef{Name: "creds", PasswordKey: "right", Key: "wrong"})
+		forgejov1alpha1.CredentialsSecretRef{Name: "creds", PasswordKey: "right", Key: "wrong"})
 	require.NoError(t, err)
 	assert.Equal(t, "correct", got.password)
 }

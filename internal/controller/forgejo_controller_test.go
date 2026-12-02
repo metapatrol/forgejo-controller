@@ -9,14 +9,14 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 )
 
 // newForgejoWithSecrets returns a Forgejo CR referencing the given secret names.
-func newForgejoWithSecrets(forgejoSecret string) *forgev1alpha1.Forgejo {
-	return &forgev1alpha1.Forgejo{
+func newForgejoWithSecrets(forgejoSecret string) *forgejov1alpha1.Forgejo {
+	return &forgejov1alpha1.Forgejo{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "default"},
-		Spec: forgev1alpha1.ForgejoSpec{
+		Spec: forgejov1alpha1.ForgejoSpec{
 			URL: "https://instance.example.com",
 			TokenSecretRef: &corev1.SecretKeySelector{
 				LocalObjectReference: corev1.LocalObjectReference{Name: forgejoSecret},

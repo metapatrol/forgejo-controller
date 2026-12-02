@@ -17,7 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
@@ -26,7 +26,7 @@ import (
 
 func newUserFakeClient(objs ...client.Object) client.Client {
 	scheme := runtime.NewScheme()
-	_ = forgev1alpha1.AddToScheme(scheme)
+	_ = forgejov1alpha1.AddToScheme(scheme)
 	_ = clientgoscheme.AddToScheme(scheme)
 	return newOperatorFakeClient(objs...)
 }
@@ -49,9 +49,9 @@ func reconcileUserTwice(t *testing.T, r *UserReconciler, name string) (ctrl.Resu
 }
 
 func TestUserReconciler_Happy(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "alice"},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username: "alice",
 			Email:    "alice@example.com",
 			FullName: "Alice Smith",
@@ -69,16 +69,16 @@ func TestUserReconciler_Happy(t *testing.T) {
 	assert.True(t, fj.Called.EnsureUserCalled)
 	assert.False(t, fj.Called.EnsureSSHKeyCalled, "should not call EnsureSSHKey without SSHPublicKey")
 
-	var updated forgev1alpha1.User
+	var updated forgejov1alpha1.User
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "alice"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, userFinalizerName))
 }
 
 func TestUserReconciler_WithSSHKey(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "bob"},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username:     "bob",
 			Email:        "bob@example.com",
 			SSHPublicKey: "ssh-ed25519 AAAA...",
@@ -96,15 +96,15 @@ func TestUserReconciler_WithSSHKey(t *testing.T) {
 	assert.True(t, fj.Called.EnsureUserCalled)
 	assert.True(t, fj.Called.EnsureSSHKeyCalled, "should call EnsureSSHKey when SSHPublicKey is set")
 
-	var updated forgev1alpha1.User
+	var updated forgejov1alpha1.User
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "bob"}, &updated))
 	assert.Equal(t, phaseReady, updated.Status.Phase)
 }
 
 func TestUserReconciler_ForgeError(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "carol"},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username: "carol",
 			Email:    "carol@example.com",
 		},
@@ -123,7 +123,7 @@ func TestUserReconciler_ForgeError(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Greater(t, result.RequeueAfter, requeueNotReady, "backoff should be > requeueNotReady")
 
-	var updated forgev1alpha1.User
+	var updated forgejov1alpha1.User
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "carol"}, &updated))
 	assert.Equal(t, phaseError, updated.Status.Phase)
 	assert.Greater(t, updated.Status.RetryCount, 0)
@@ -131,9 +131,9 @@ func TestUserReconciler_ForgeError(t *testing.T) {
 }
 
 func TestUserReconciler_ClientsNotReady(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "dave"},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username: "dave",
 			Email:    "dave@example.com",
 		},
@@ -153,9 +153,9 @@ func TestUserReconciler_ClientsNotReady(t *testing.T) {
 }
 
 func TestUserReconciler_FinalizerAdded(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "eve"},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username: "eve",
 			Email:    "eve@example.com",
 		},
@@ -172,23 +172,23 @@ func TestUserReconciler_FinalizerAdded(t *testing.T) {
 	assert.Equal(t, requeueNow, result)
 	assert.False(t, fj.Called.EnsureUserCalled, "EnsureUser should not be called on first reconcile")
 
-	var updated forgev1alpha1.User
+	var updated forgejov1alpha1.User
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "eve"}, &updated))
 	assert.True(t, controllerutil.ContainsFinalizer(&updated, userFinalizerName))
 }
 
 func TestUserReconciler_DeletionPolicyDelete(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:         testNamespace,
 			Name:              "frank",
 			Finalizers:        []string{userFinalizerName},
 			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username:       "frank",
 			Email:          "frank@example.com",
-			DeletionPolicy: forgev1alpha1.DeletionPolicyDelete,
+			DeletionPolicy: forgejov1alpha1.DeletionPolicyDelete,
 		},
 	}
 	fakeClient := newUserFakeClient(user)
@@ -200,24 +200,24 @@ func TestUserReconciler_DeletionPolicyDelete(t *testing.T) {
 	require.NoError(t, err)
 
 	// Object should have finalizer removed
-	var updated forgev1alpha1.User
+	var updated forgejov1alpha1.User
 	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "frank"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, userFinalizerName),
 		"finalizer should be removed after deletion")
 }
 
 func TestUserReconciler_DeletionPolicyRetain(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:         testNamespace,
 			Name:              "grace",
 			Finalizers:        []string{userFinalizerName},
 			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username:       "grace",
 			Email:          "grace@example.com",
-			DeletionPolicy: forgev1alpha1.DeletionPolicyRetain,
+			DeletionPolicy: forgejov1alpha1.DeletionPolicyRetain,
 		},
 	}
 	fakeClient := newUserFakeClient(user)
@@ -229,7 +229,7 @@ func TestUserReconciler_DeletionPolicyRetain(t *testing.T) {
 	require.NoError(t, err)
 
 	// Finalizer should be removed (no external cleanup)
-	var updated forgev1alpha1.User
+	var updated forgejov1alpha1.User
 	getErr := fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "grace"}, &updated)
 	assert.True(t, apierrors.IsNotFound(getErr) || !controllerutil.ContainsFinalizer(&updated, userFinalizerName),
 		"finalizer should be removed after deletion")
@@ -237,21 +237,21 @@ func TestUserReconciler_DeletionPolicyRetain(t *testing.T) {
 
 func TestUserReconciler_DeletionCleansManagedSecrets(t *testing.T) {
 	const ns = testNamespace
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:         testNamespace,
 			Name:              "labs-bot",
 			Finalizers:        []string{userFinalizerName},
 			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username:       "labs-bot",
 			Email:          "labs-bot@example.com",
 			ServiceAccount: true,
-			DeletionPolicy: forgev1alpha1.DeletionPolicyDelete,
-			Credentials:    &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+			DeletionPolicy: forgejov1alpha1.DeletionPolicyDelete,
+			Credentials:    &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
 		},
-		Status: forgev1alpha1.UserStatus{
+		Status: forgejov1alpha1.UserStatus{
 			SSHSecretName: "labs-bot-ssh",
 		},
 	}
@@ -289,18 +289,18 @@ func TestUserReconciler_DeletionCleansManagedSecrets(t *testing.T) {
 // the user) are never deleted by the operator, even with DeletionPolicy=Delete.
 func TestUserReconciler_DeletionLeavesUnmanagedSecrets(t *testing.T) {
 	const ns = testNamespace
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:         testNamespace,
 			Name:              "byo-creds-bot",
 			Finalizers:        []string{userFinalizerName},
 			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username:       "byo-creds-bot",
 			Email:          "byo-creds-bot@example.com",
-			DeletionPolicy: forgev1alpha1.DeletionPolicyDelete,
-			Credentials:    &forgev1alpha1.CredentialsSecretSpec{SecretRef: "byo-creds-bot-credentials"},
+			DeletionPolicy: forgejov1alpha1.DeletionPolicyDelete,
+			Credentials:    &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "byo-creds-bot-credentials"},
 		},
 	}
 	// User-provided secret — no managed-by label.
@@ -342,15 +342,15 @@ func TestUserReconciler_ForgejoTokenProvisioned(t *testing.T) {
 			"password": []byte("hunter2"),
 		},
 	}
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "pat-bot"},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username: "pat-bot",
 			Email:    "pat-bot@example.com",
-			Credentials: &forgev1alpha1.CredentialsSecretSpec{
+			Credentials: &forgejov1alpha1.CredentialsSecretSpec{
 				SecretRef: "pat-bot-credentials",
 			},
-			ForgejoToken: &forgev1alpha1.ForgejoTokenSpec{},
+			ForgejoToken: &forgejov1alpha1.ForgejoTokenSpec{},
 		},
 	}
 	fakeClient := newUserFakeClient(user, credSecret)
@@ -379,7 +379,7 @@ func TestUserReconciler_ForgejoTokenProvisioned(t *testing.T) {
 	assert.Equal(t, "forgejo-controller", patSecret.Labels["app.kubernetes.io/managed-by"])
 
 	// Status reflects the provisioning.
-	var updatedUser forgev1alpha1.User
+	var updatedUser forgejov1alpha1.User
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "pat-bot"}, &updatedUser))
 	assert.Equal(t, int64(99), updatedUser.Status.ForgejoTokenID)
 	assert.Equal(t, "pat-bot-forgejo-token", updatedUser.Status.ForgejoTokenSecretName)
@@ -401,19 +401,19 @@ func TestUserReconciler_ForgejoTokenIdempotent(t *testing.T) {
 		},
 		Data: map[string][]byte{"token": []byte("existing-pat")},
 	}
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:  testNamespace,
 			Name:       "pat-bot",
 			Finalizers: []string{userFinalizerName},
 		},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username:     "pat-bot",
 			Email:        "pat-bot@example.com",
-			Credentials:  &forgev1alpha1.CredentialsSecretSpec{SecretRef: "pat-bot-credentials"},
-			ForgejoToken: &forgev1alpha1.ForgejoTokenSpec{},
+			Credentials:  &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "pat-bot-credentials"},
+			ForgejoToken: &forgejov1alpha1.ForgejoTokenSpec{},
 		},
-		Status: forgev1alpha1.UserStatus{
+		Status: forgejov1alpha1.UserStatus{
 			ForgejoTokenID:         42,
 			ForgejoTokenSecretName: "pat-bot-forgejo-token",
 		},
@@ -438,15 +438,15 @@ func TestUserReconciler_ForgejoTokenRotatesOnSecretLoss(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "pat-bot-credentials", Namespace: ns},
 		Data:       map[string][]byte{"username": []byte("pat-bot"), "password": []byte("hunter2")},
 	}
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "pat-bot", Finalizers: []string{userFinalizerName}},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username:     "pat-bot",
 			Email:        "pat-bot@example.com",
-			Credentials:  &forgev1alpha1.CredentialsSecretSpec{SecretRef: "pat-bot-credentials"},
-			ForgejoToken: &forgev1alpha1.ForgejoTokenSpec{},
+			Credentials:  &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "pat-bot-credentials"},
+			ForgejoToken: &forgejov1alpha1.ForgejoTokenSpec{},
 		},
-		Status: forgev1alpha1.UserStatus{
+		Status: forgejov1alpha1.UserStatus{
 			ForgejoTokenID:         42, // points to an old token
 			ForgejoTokenSecretName: "pat-bot-forgejo-token",
 			// note: NO patSecret in cluster → operator must revoke + re-issue
@@ -466,7 +466,7 @@ func TestUserReconciler_ForgejoTokenRotatesOnSecretLoss(t *testing.T) {
 	assert.Equal(t, int64(42), fj.Called.RevokeUserPATCalled[0].ID)
 	assert.True(t, fj.Called.CreateUserPATCalled, "new PAT must be issued")
 
-	var updated forgev1alpha1.User
+	var updated forgejov1alpha1.User
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "pat-bot"}, &updated))
 	assert.Equal(t, int64(100), updated.Status.ForgejoTokenID)
 }
@@ -479,13 +479,13 @@ func TestUserReconciler_ForgejoTokenCustomScopes(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "narrow-credentials", Namespace: ns},
 		Data:       map[string][]byte{"username": []byte("narrow"), "password": []byte("pw")},
 	}
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "narrow"},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username:    "narrow",
 			Email:       "narrow@example.com",
-			Credentials: &forgev1alpha1.CredentialsSecretSpec{SecretRef: "narrow-credentials"},
-			ForgejoToken: &forgev1alpha1.ForgejoTokenSpec{
+			Credentials: &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "narrow-credentials"},
+			ForgejoToken: &forgejov1alpha1.ForgejoTokenSpec{
 				Scopes: []string{"read:repository", "read:user"},
 			},
 		},
@@ -505,10 +505,10 @@ func TestUserReconciler_ForgejoTokenCustomScopes(t *testing.T) {
 
 // --- Forgejo administrator flag (spec.admin) ---
 
-func adminUserCR(name string, admin *bool) *forgev1alpha1.User {
-	return &forgev1alpha1.User{
+func adminUserCR(name string, admin *bool) *forgejov1alpha1.User {
+	return &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username: name,
 			Email:    name + "@example.com",
 			Admin:    admin,
@@ -529,7 +529,7 @@ func TestUser_AdminUnsetIsNotManaged(t *testing.T) {
 
 	assert.Empty(t, fj.Called.SetUserAdminCalled)
 
-	var updated forgev1alpha1.User
+	var updated forgejov1alpha1.User
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "alice"}, &updated))
 	assert.Nil(t, updated.Status.Admin, "unmanaged flag must stay nil, not false")
 }
@@ -556,7 +556,7 @@ func TestUser_AdminPromotion(t *testing.T) {
 	assert.Equal(t, int64(3), call.Account.SourceID, "source_id must travel back unchanged")
 	assert.False(t, fj.Called.CountAdminsCalled, "promotion needs no last-admin check")
 
-	var updated forgev1alpha1.User
+	var updated forgejov1alpha1.User
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "alice"}, &updated))
 	require.NotNil(t, updated.Status.Admin)
 	assert.True(t, *updated.Status.Admin)
@@ -594,7 +594,7 @@ func TestUser_AdminDemotion(t *testing.T) {
 	assert.False(t, fj.Called.SetUserAdminCalled[0].Admin)
 	assert.True(t, fj.Called.CountAdminsCalled)
 
-	var updated forgev1alpha1.User
+	var updated forgejov1alpha1.User
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "alice"}, &updated))
 	require.NotNil(t, updated.Status.Admin)
 	assert.False(t, *updated.Status.Admin)
@@ -617,7 +617,7 @@ func TestUser_AdminDemotionOfLastAdminIsRefused(t *testing.T) {
 
 	assert.Empty(t, fj.Called.SetUserAdminCalled, "the demotion must not be attempted")
 
-	var updated forgev1alpha1.User
+	var updated forgejov1alpha1.User
 	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "alice"}, &updated))
 	assert.Equal(t, phaseError, updated.Status.Phase)
 	assert.Contains(t, updated.Status.LastError, "last Forgejo administrator")
@@ -625,7 +625,7 @@ func TestUser_AdminDemotionOfLastAdminIsRefused(t *testing.T) {
 
 // patScopeFixture builds a user that already holds a PAT provisioned with the
 // given recorded scopes.
-func patScopeFixture(recorded []string, spec []string) (*forgev1alpha1.User, *corev1.Secret, *corev1.Secret) {
+func patScopeFixture(recorded []string, spec []string) (*forgejov1alpha1.User, *corev1.Secret, *corev1.Secret) {
 	const ns = testNamespace
 	credSecret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "scope-bot-credentials", Namespace: ns},
@@ -639,15 +639,15 @@ func patScopeFixture(recorded []string, spec []string) (*forgev1alpha1.User, *co
 		},
 		Data: map[string][]byte{"token": []byte("existing-pat")},
 	}
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "scope-bot", Finalizers: []string{userFinalizerName}},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username:     "scope-bot",
 			Email:        "scope-bot@example.com",
-			Credentials:  &forgev1alpha1.CredentialsSecretSpec{SecretRef: "scope-bot-credentials"},
-			ForgejoToken: &forgev1alpha1.ForgejoTokenSpec{Scopes: spec},
+			Credentials:  &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "scope-bot-credentials"},
+			ForgejoToken: &forgejov1alpha1.ForgejoTokenSpec{Scopes: spec},
 		},
-		Status: forgev1alpha1.UserStatus{
+		Status: forgejov1alpha1.UserStatus{
 			ForgejoTokenID:         42,
 			ForgejoTokenSecretName: "scope-bot-forgejo-token",
 			ForgejoTokenScopes:     recorded,
@@ -656,7 +656,7 @@ func patScopeFixture(recorded []string, spec []string) (*forgev1alpha1.User, *co
 	return user, credSecret, patSecret
 }
 
-func reconcileScopeBot(t *testing.T, user *forgev1alpha1.User, objs ...client.Object) (*UserReconciler, *mocks.ForgejoMock) {
+func reconcileScopeBot(t *testing.T, user *forgejov1alpha1.User, objs ...client.Object) (*UserReconciler, *mocks.ForgejoMock) {
 	t.Helper()
 	all := append([]client.Object{user}, objs...)
 	fakeClient := newUserFakeClient(all...)
@@ -682,7 +682,7 @@ func TestUser_ForgejoTokenScopeChangeRotates(t *testing.T) {
 	require.True(t, fj.Called.CreateUserPATCalled)
 	assert.Equal(t, []string{"write:repository", "read:user", "write:user"}, fj.Called.CreateUserPATArgs.Scopes)
 
-	var got forgev1alpha1.User
+	var got forgejov1alpha1.User
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "scope-bot"}, &got))
 	assert.Equal(t, int64(99), got.Status.ForgejoTokenID)
 	assert.Equal(t, []string{"write:repository", "read:user", "write:user"}, got.Status.ForgejoTokenScopes)
@@ -721,7 +721,7 @@ func TestUser_ForgejoTokenAdoptsUntrackedScopes(t *testing.T) {
 	assert.False(t, fj.Called.CreateUserPATCalled, "an upgrade must not rotate a working token")
 	assert.Empty(t, fj.Called.RevokeUserPATCalled)
 
-	var got forgev1alpha1.User
+	var got forgejov1alpha1.User
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "scope-bot"}, &got))
 	assert.Equal(t, []string{"write:repository", "read:user"}, got.Status.ForgejoTokenScopes,
 		"the scopes are recorded so the next real change is detected")
@@ -740,17 +740,17 @@ func TestSameScopeSet(t *testing.T) {
 // outlived by three months the integration that created it: the code that
 // deleted it went with the adapter, and nothing else was responsible.
 func TestGeneratedSecretsAreOwnedByTheUser(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot"},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username:       "labs-bot",
 			Email:          "labs-bot@example.com",
 			ServiceAccount: true,
-			SSH: &forgev1alpha1.SSHKeyGenSpec{
+			SSH: &forgejov1alpha1.SSHKeyGenSpec{
 				AutoGenerate:        true,
-				PrivateKeySecretRef: forgev1alpha1.SSHPrivateKeySecretRef{Name: "labs-bot-ssh", Key: "id_ed25519"},
+				PrivateKeySecretRef: forgejov1alpha1.SSHPrivateKeySecretRef{Name: "labs-bot-ssh", Key: "id_ed25519"},
 			},
-			Credentials: &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+			Credentials: &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
 		},
 	}
 	fakeClient := newUserFakeClient(user)
@@ -787,11 +787,11 @@ func TestGeneratedSecretsAreOwnedByTheUser(t *testing.T) {
 // detaches the account from its authentication source, which is the one way this
 // edit can do real damage.
 func TestUserPolicyIsOnlyWrittenWhenDeclared(t *testing.T) {
-	withPolicy := &forgev1alpha1.User{
+	withPolicy := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "leaver"},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username: "leaver", Email: "leaver@example.com",
-			Policy: &forgev1alpha1.UserPolicySpec{ProhibitLogin: ptr.To(true), Visibility: "private"},
+			Policy: &forgejov1alpha1.UserPolicySpec{ProhibitLogin: ptr.To(true), Visibility: "private"},
 		},
 	}
 	c := newUserFakeClient(withPolicy)
@@ -808,9 +808,9 @@ func TestUserPolicyIsOnlyWrittenWhenDeclared(t *testing.T) {
 	assert.Nil(t, fg.Called.SetUserPolicyArgs.Restricted, "an undeclared field stays unmanaged")
 
 	// And a user without a policy block never reaches the edit at all.
-	plain := &forgev1alpha1.User{
+	plain := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "plain"},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username: "plain", Email: "plain@example.com"},
 	}
 	c2 := newUserFakeClient(plain)
@@ -832,22 +832,22 @@ func TestUserPolicyIsOnlyWrittenWhenDeclared(t *testing.T) {
 // first, storedPassword would come back empty and no revocation would happen at
 // all. A recorded call is proof that it did not.
 func TestUserReconciler_DeletionRevokesTheManagedPAT(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:         testNamespace,
 			Name:              "labs-bot",
 			Finalizers:        []string{userFinalizerName},
 			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
-		Spec: forgev1alpha1.UserSpec{
+		Spec: forgejov1alpha1.UserSpec{
 			ForgejoRef:     testForgejoRef(),
 			Username:       "labs-bot",
 			Email:          "labs-bot@example.com",
 			ServiceAccount: true,
-			DeletionPolicy: forgev1alpha1.DeletionPolicyRetain,
-			Credentials:    &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+			DeletionPolicy: forgejov1alpha1.DeletionPolicyRetain,
+			Credentials:    &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
 		},
-		Status: forgev1alpha1.UserStatus{
+		Status: forgejov1alpha1.UserStatus{
 			ForgejoTokenID:         7,
 			ForgejoTokenSecretName: "labs-bot-token",
 		},
@@ -874,7 +874,7 @@ func TestUserReconciler_DeletionRevokesTheManagedPAT(t *testing.T) {
 	assert.Equal(t, int64(7), fj.Called.RevokeUserPATCalled[0].ID)
 	// The account itself is untouched: Retain is about the account, and
 	// TestUserReconciler_DeletionPolicyRetain covers that side.
-	var gone forgev1alpha1.User
+	var gone forgejov1alpha1.User
 	getErr := fakeClient.Get(context.Background(),
 		types.NamespacedName{Namespace: testNamespace, Name: "labs-bot"}, &gone)
 	assert.True(t, apierrors.IsNotFound(getErr), "and the finalizer comes off")
@@ -885,19 +885,19 @@ func TestUserReconciler_DeletionRevokesTheManagedPAT(t *testing.T) {
 // not wedge the finalizer: a resource stuck forever is worse than a token that
 // outlives it, and the reason is logged.
 func TestUserReconciler_DeletionWithoutAPasswordStillCompletes(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:         testNamespace,
 			Name:              "orphan-bot",
 			Finalizers:        []string{userFinalizerName},
 			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
-		Spec: forgev1alpha1.UserSpec{
+		Spec: forgejov1alpha1.UserSpec{
 			ForgejoRef: testForgejoRef(),
 			Username:   "orphan-bot",
 			Email:      "orphan-bot@example.com",
 		},
-		Status: forgev1alpha1.UserStatus{ForgejoTokenID: 9},
+		Status: forgejov1alpha1.UserStatus{ForgejoTokenID: 9},
 	}
 	fakeClient := newUserFakeClient(user)
 	fj := &mocks.ForgejoMock{}
@@ -910,7 +910,7 @@ func TestUserReconciler_DeletionWithoutAPasswordStillCompletes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, fj.Called.RevokeUserPATCalled)
 
-	var got forgev1alpha1.User
+	var got forgejov1alpha1.User
 	getErr := fakeClient.Get(context.Background(),
 		types.NamespacedName{Namespace: testNamespace, Name: "orphan-bot"}, &got)
 	assert.True(t, apierrors.IsNotFound(getErr), "the finalizer has to come off regardless")
@@ -918,18 +918,18 @@ func TestUserReconciler_DeletionWithoutAPasswordStillCompletes(t *testing.T) {
 
 // A user that never had a token issued costs no call at all.
 func TestUserReconciler_DeletionWithoutATokenRevokesNothing(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:         testNamespace,
 			Name:              "plain-bot",
 			Finalizers:        []string{userFinalizerName},
 			DeletionTimestamp: &metav1.Time{Time: time.Now()},
 		},
-		Spec: forgev1alpha1.UserSpec{
+		Spec: forgejov1alpha1.UserSpec{
 			ForgejoRef:  testForgejoRef(),
 			Username:    "plain-bot",
 			Email:       "plain-bot@example.com",
-			Credentials: &forgev1alpha1.CredentialsSecretSpec{SecretRef: "plain-bot-credentials"},
+			Credentials: &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "plain-bot-credentials"},
 		},
 	}
 	fakeClient := newUserFakeClient(user)
@@ -957,12 +957,12 @@ func ownedBy(t *testing.T, c client.Client, ns, name, user string) bool {
 // the creation path sets. Without it the reference reaches only Secrets this
 // operator created itself — and an adopted one is by definition not that.
 func TestUserReconciler_AdoptsAnExistingCredentialsSecret(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot"},
-		Spec: forgev1alpha1.UserSpec{
+		Spec: forgejov1alpha1.UserSpec{
 			ForgejoRef: testForgejoRef(), Username: "labs-bot", Email: "labs-bot@example.com",
 			ServiceAccount: true,
-			Credentials:    &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+			Credentials:    &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
 		},
 	}
 	// From the previous operator: right data, right label, no owner.
@@ -992,12 +992,12 @@ func TestUserReconciler_AdoptsAnExistingCredentialsSecret(t *testing.T) {
 // controllers on the same object and make its lifetime depend on whichever
 // deleted first.
 func TestUserReconciler_LeavesAForeignlyOwnedSecretAlone(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot"},
-		Spec: forgev1alpha1.UserSpec{
+		Spec: forgejov1alpha1.UserSpec{
 			ForgejoRef: testForgejoRef(), Username: "labs-bot", Email: "labs-bot@example.com",
 			ServiceAccount: true,
-			Credentials:    &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+			Credentials:    &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
 		},
 	}
 	foreign := &corev1.Secret{
@@ -1029,13 +1029,13 @@ func TestUserReconciler_LeavesAForeignlyOwnedSecretAlone(t *testing.T) {
 // and data onto the existing object and left its ownerReferences untouched, so
 // a Secret inherited from a previous operator kept none.
 func TestUserReconciler_AdoptsAnExistingPATSecret(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot"},
-		Spec: forgev1alpha1.UserSpec{
+		Spec: forgejov1alpha1.UserSpec{
 			ForgejoRef: testForgejoRef(), Username: "labs-bot", Email: "labs-bot@example.com",
 			ServiceAccount: true,
-			Credentials:    &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
-			ForgejoToken:   &forgev1alpha1.ForgejoTokenSpec{Scopes: []string{"read:user"}},
+			Credentials:    &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+			ForgejoToken:   &forgejov1alpha1.ForgejoTokenSpec{Scopes: []string{"read:user"}},
 		},
 	}
 	creds := &corev1.Secret{
@@ -1069,15 +1069,15 @@ func TestUserReconciler_AdoptsAnExistingPATSecret(t *testing.T) {
 // branches set never reached an adopted Secret that is never rotated — which is
 // the normal case, and was the live one this was found on.
 func TestUserReconciler_AdoptsThePATSecretWithoutRotating(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot"},
-		Spec: forgev1alpha1.UserSpec{
+		Spec: forgejov1alpha1.UserSpec{
 			ForgejoRef: testForgejoRef(), Username: "labs-bot", Email: "labs-bot@example.com",
 			ServiceAccount: true,
-			Credentials:    &forgev1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
-			ForgejoToken:   &forgev1alpha1.ForgejoTokenSpec{Scopes: []string{"read:user"}},
+			Credentials:    &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
+			ForgejoToken:   &forgejov1alpha1.ForgejoTokenSpec{Scopes: []string{"read:user"}},
 		},
-		Status: forgev1alpha1.UserStatus{
+		Status: forgejov1alpha1.UserStatus{
 			ForgejoTokenID:         24,
 			ForgejoTokenSecretName: "labs-bot-forgejo-token",
 			ForgejoTokenScopes:     []string{"read:user"},
@@ -1087,7 +1087,7 @@ func TestUserReconciler_AdoptsThePATSecretWithoutRotating(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "labs-bot-credentials",
 			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion: forgev1alpha1.GroupVersion.String(), Kind: "User",
+				APIVersion: forgejov1alpha1.GroupVersion.String(), Kind: "User",
 				Name: "labs-bot", UID: user.UID, Controller: ptr.To(true),
 			}},
 		},

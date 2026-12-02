@@ -1,7 +1,7 @@
 # Hard fork
 
-**Status:** done — forge-operator is the result, renamed to forgejo-controller in
-0.17.0. The names below are the ones decided then. Kept as the record of the
+**Status:** done — forge-operator is the result, renamed to forgejo-controller,
+API group `forgejo.metapatrol.com`, in 0.17.0. The names below are the ones decided then. Kept as the record of the
 naming, versioning and migration decisions. Companion to
 [the namespaced resource model](./namespaced-resource-model.md), which describes
 the API the fork exists to ship.

@@ -17,11 +17,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
-const teamMemberFinalizerName = "forge.metapatrol.com/membership-cleanup"
+const teamMemberFinalizerName = "forgejo.metapatrol.com/membership-cleanup"
 
 // MembershipReconciler reconciles a Membership object.
 type MembershipReconciler struct {
@@ -30,14 +30,14 @@ type MembershipReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=memberships,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=memberships/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=memberships/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=memberships,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=memberships/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=memberships/finalizers,verbs=update
 
 func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	var member forgev1alpha1.Membership
+	var member forgejov1alpha1.Membership
 	if err := r.Get(ctx, req.NamespacedName, &member); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -54,7 +54,7 @@ func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// of this: a resource that loses must not carry one. If it did, removing the
 	// duplicate manifest would run its deletion path and delete the real Forgejo
 	// object — which belongs to the winner, not to it.
-	var contenders forgev1alpha1.MembershipList
+	var contenders forgejov1alpha1.MembershipList
 	if err := r.List(ctx, &contenders); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -82,7 +82,7 @@ func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	}
 
 	// Look up User by userRef
-	var user forgev1alpha1.User
+	var user forgejov1alpha1.User
 	if err := r.Get(ctx, client.ObjectKey{Namespace: member.Namespace, Name: member.Spec.UserRef}, &user); err != nil {
 		if apierrors.IsNotFound(err) {
 			logger.Info("User not found, waiting", "userRef", member.Spec.UserRef)
@@ -139,14 +139,14 @@ func (r *MembershipReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{}, err
 	}
 
-	var memberList forgev1alpha1.MembershipList
+	var memberList forgejov1alpha1.MembershipList
 	if err := r.List(ctx, &memberList); err == nil {
 		recordResources("Membership", itemPtrs(memberList.Items))
 	}
 	return ctrl.Result{}, nil
 }
 
-func (r *MembershipReconciler) fail(ctx context.Context, member *forgev1alpha1.Membership, message string) (ctrl.Result, error) {
+func (r *MembershipReconciler) fail(ctx context.Context, member *forgejov1alpha1.Membership, message string) (ctrl.Result, error) {
 	member.Status.RetryCount++
 	member.Status.LastError = message
 	_ = r.setStatus(ctx, member, phaseError, message)
@@ -155,7 +155,7 @@ func (r *MembershipReconciler) fail(ctx context.Context, member *forgev1alpha1.M
 
 func (r *MembershipReconciler) setStatus(
 	ctx context.Context,
-	member *forgev1alpha1.Membership,
+	member *forgejov1alpha1.Membership,
 	phase, message string,
 ) error {
 	now := metav1.Now()
@@ -178,7 +178,7 @@ func (r *MembershipReconciler) setStatus(
 	}
 	meta.SetStatusCondition(&member.Status.Conditions, condition)
 
-	var latest forgev1alpha1.Membership
+	var latest forgejov1alpha1.Membership
 	if err := r.Get(ctx, client.ObjectKeyFromObject(member), &latest); err != nil {
 		return client.IgnoreNotFound(err)
 	}
@@ -187,13 +187,13 @@ func (r *MembershipReconciler) setStatus(
 	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
-func (r *MembershipReconciler) handleMemberDeletion(ctx context.Context, member *forgev1alpha1.Membership) (ctrl.Result, error) {
+func (r *MembershipReconciler) handleMemberDeletion(ctx context.Context, member *forgejov1alpha1.Membership) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	if controllerutil.ContainsFinalizer(member, teamMemberFinalizerName) {
-		if member.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
+		if member.Spec.DeletionPolicy == forgejov1alpha1.DeletionPolicyDelete {
 			// Resolve User to get the Forgejo username.
-			var user forgev1alpha1.User
+			var user forgejov1alpha1.User
 			username := ""
 			if err := r.Get(ctx, client.ObjectKey{Namespace: member.Namespace, Name: member.Spec.UserRef}, &user); err == nil {
 				username = user.Spec.Username
@@ -226,13 +226,13 @@ func (r *MembershipReconciler) handleMemberDeletion(ctx context.Context, member 
 
 func (r *MembershipReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&forgev1alpha1.Membership{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&forgejov1alpha1.Membership{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(
-			&forgev1alpha1.User{},
+			&forgejov1alpha1.User{},
 			handler.EnqueueRequestsFromMapFunc(r.findMembersForUser),
 		).
 		Watches(
-			&forgev1alpha1.Team{},
+			&forgejov1alpha1.Team{},
 			handler.EnqueueRequestsFromMapFunc(r.findMembersForTeam),
 		).
 		// A change to the instance has to reach what is bound to it. Without this
@@ -241,7 +241,7 @@ func (r *MembershipReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// Filtered on generation, so the instance's own status writes — one per
 		// reconcile — do not wake everything.
 		Watches(
-			&forgev1alpha1.Forgejo{},
+			&forgejov1alpha1.Forgejo{},
 			handler.EnqueueRequestsFromMapFunc(r.membershipsForForgejo),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
@@ -254,7 +254,7 @@ func (r *MembershipReconciler) SetupWithManager(mgr ctrl.Manager) error {
 // were waiting for a missing or not-yet-Ready User without depending on
 // the exponential backoff retry interval.
 func (r *MembershipReconciler) findMembersForUser(ctx context.Context, obj client.Object) []ctrl.Request {
-	var members forgev1alpha1.MembershipList
+	var members forgejov1alpha1.MembershipList
 	if err := r.List(ctx, &members); err != nil {
 		return nil
 	}
@@ -272,11 +272,11 @@ func (r *MembershipReconciler) findMembersForUser(ctx context.Context, obj clien
 // reference the given Team (matched by the team's effective Forgejo name —
 // spec.name if set, otherwise metadata.name — and its organizationRef).
 func (r *MembershipReconciler) findMembersForTeam(ctx context.Context, obj client.Object) []ctrl.Request {
-	team, ok := obj.(*forgev1alpha1.Team)
+	team, ok := obj.(*forgejov1alpha1.Team)
 	if !ok {
 		return nil
 	}
-	var members forgev1alpha1.MembershipList
+	var members forgejov1alpha1.MembershipList
 	if err := r.List(ctx, &members); err != nil {
 		return nil
 	}
@@ -293,7 +293,7 @@ func (r *MembershipReconciler) findMembersForTeam(ctx context.Context, obj clien
 
 // membershipsForForgejo enqueues the Memberships bound to a changed Forgejo.
 func (r *MembershipReconciler) membershipsForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
-	var list forgev1alpha1.MembershipList
+	var list forgejov1alpha1.MembershipList
 	if err := r.List(ctx, &list); err != nil {
 		return nil
 	}

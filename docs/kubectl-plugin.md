@@ -1,6 +1,6 @@
-# `kubectl forge` — the kubectl plugin
+# `kubectl forgejo` — the kubectl plugin
 
-`kubectl-forge` is the operator's only client, and it reaches it the way
+`kubectl-forgejo` is the operator's only client, and it reaches it the way
 everything else does — through the **Kubernetes API**. The operator exposes no
 other one.
 
@@ -27,29 +27,29 @@ other kubectl command — the operator exposes no other API to talk to.
 
 ## Install
 
-kubectl discovers plugins by filename: an executable called `kubectl-forge`
-anywhere on `PATH` becomes `kubectl forge`.
+kubectl discovers plugins by filename: an executable called `kubectl-forgejo`
+anywhere on `PATH` becomes `kubectl forgejo`.
 
 ```bash
 # From a release — pick the version on the releases page
 VERSION=v0.12.0
-curl -fsSLo kubectl-forge \
-  https://github.com/metapatrol/forgejo-controller/releases/download/$VERSION/kubectl-forge-linux-amd64
-chmod +x kubectl-forge
-sudo mv kubectl-forge /usr/local/bin/
+curl -fsSLo kubectl-forgejo \
+  https://github.com/metapatrol/forgejo-controller/releases/download/$VERSION/kubectl-forgejo-linux-amd64
+chmod +x kubectl-forgejo
+sudo mv kubectl-forgejo /usr/local/bin/
 
 # From a checkout
-make build-kubectl-forge && sudo install bin/kubectl-forge /usr/local/bin/
+make build-kubectl-forgejo && sudo install bin/kubectl-forgejo /usr/local/bin/
 
 kubectl plugin list | grep forge
-kubectl forge status
+kubectl forgejo status
 ```
 
 Shell completion covers the subcommands and flags that kubectl's own completion
 does not reach:
 
 ```bash
-source <(kubectl forge completion bash)
+source <(kubectl forgejo completion bash)
 ```
 
 Every command accepts `--kubeconfig`, `--context` and `-n/--namespace`.
@@ -65,7 +65,7 @@ into a `Table`, which is the same request kubectl makes. The output is therefore
 identical to `kubectl get`, with no second copy of the column definitions to drift.
 
 ```console
-$ kubectl forge get orgs
+$ kubectl forgejo get orgs
 NAME    VISIBILITY   PHASE   AGE
 bots    public       Ready   154d
 games   public       Ready   129d
@@ -77,18 +77,18 @@ What it adds over plain kubectl:
 - **Short names.** The CRDs declare no `shortNames`, so kubectl needs
   `oauthapplications` spelled out. Here `oauthapp`, `orgs`, `repos`,
   `teams`, `members`, `users`, `crons` and the rest all resolve.
-- **Several kinds at once** — `kubectl forge get orgs,repos,teams`.
+- **Several kinds at once** — `kubectl forgejo get orgs,repos,teams`.
 - **`all` means all eleven forge kinds**, which kubectl's own `all` never
   includes. A kind the caller cannot read becomes a warning, not a failure.
 
 Every argument shape kubectl accepts works:
 
 ```bash
-kubectl forge get orgs
-kubectl forge get oauthapp envoy-gateway
-kubectl forge get repository/forgejo-controller -o yaml
-kubectl forge get all
-kubectl forge get users -l app.kubernetes.io/part-of=platform
+kubectl forgejo get orgs
+kubectl forgejo get oauthapp envoy-gateway
+kubectl forgejo get repository/forgejo-controller -o yaml
+kubectl forgejo get all
+kubectl forgejo get users -l app.kubernetes.io/part-of=platform
 ```
 
 `-o` takes `table` (default), `wide`, `json`, `yaml` and `name`; `--no-headers`
@@ -103,7 +103,7 @@ eleven into one table with the operator's last error inline — the difference
 between "what is there" and "what is broken".
 
 ```console
-$ kubectl forge status
+$ kubectl forgejo status
 KIND                    NAME                    PHASE   AGE    MESSAGE
 ----                    ----                    -----   ---    -------
 Forgejo                default                 Ready   154d
@@ -133,7 +133,7 @@ the `User` that owns it. No label selector or `ownerReference`
 reconstructs that shape. This walks it.
 
 ```console
-$ kubectl forge tree
+$ kubectl forgejo tree
 RESOURCE                                    DETAIL                                  PHASE
 Forgejo/default                            https://forgejo.example.com        Ready
 ├─ User/automation                  automation (service account)            Ready
@@ -155,8 +155,8 @@ CRDs accept the name of an organization created by hand, and Forgejo's built-in
 Pass a resource to render only its subtree:
 
 ```bash
-kubectl forge tree organization/games
-kubectl forge tree user/automation
+kubectl forgejo tree organization/games
+kubectl forgejo tree user/automation
 ```
 
 An Actions secret or variable appears once under **each** scope it writes to,
@@ -169,7 +169,7 @@ reference graph, and every Kubernetes Secret its spec or status names — with
 whether that Secret exists and which keys it holds.
 
 ```console
-$ kubectl forge describe user/automation
+$ kubectl forgejo describe user/automation
 ...
 Secrets:
   SECRET                                        KEY   STATE   KEYS PRESENT
@@ -194,7 +194,7 @@ CR's status. The Secret's key names are configurable, so even reading it by hand
 means checking the mapping first.
 
 ```console
-$ kubectl forge oidc envoy-gateway
+$ kubectl forgejo oidc envoy-gateway
 APPLICATION         envoy-gateway
 OWNER               automation
 SECRET              envoy-gateway-system/envoy-gateway-oidc
@@ -222,7 +222,7 @@ An application that maps its keys elsewhere is fine for other consumers and
 silently never authenticates for Envoy:
 
 ```console
-$ kubectl forge oidc envoy-gateway -o securitypolicy > policy.yaml
+$ kubectl forgejo oidc envoy-gateway -o securitypolicy > policy.yaml
 warning: Envoy Gateway reads the client ID from key "client-id", but the Secret
 uses "clientID" — set spec.secretRef.keys.clientID
 ```
@@ -235,8 +235,8 @@ therefore the supported way to rotate deliberately; these subcommands do exactly
 that, against the right Secret, after saying what will break.
 
 ```bash
-kubectl forge rotate oauth envoy-gateway
-kubectl forge rotate forgejo-token automation
+kubectl forgejo rotate oauth envoy-gateway
+kubectl forgejo rotate forgejo-token automation
 ```
 
 Both prompt for confirmation (`-y` skips it) and both **refuse to touch a Secret
@@ -261,7 +261,7 @@ Read-only for everything except `rotate`, which deletes one Secret:
 
 ```yaml
 rules:
-  - apiGroups: ["forge.metapatrol.com"]
+  - apiGroups: ["forgejo.metapatrol.com"]
     resources: ["*"]
     verbs: ["get", "list"]
   - apiGroups: [""]

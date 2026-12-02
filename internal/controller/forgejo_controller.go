@@ -21,7 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
@@ -39,9 +39,9 @@ type ForgejoReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=forgejos,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=forgejos/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=forgejos/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=forgejos,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=forgejos/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=forgejos/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 // Namespaces are read to evaluate a Forgejo's spec.allowedFrom selector.
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
@@ -49,7 +49,7 @@ type ForgejoReconciler struct {
 func (r *ForgejoReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	var instance forgev1alpha1.Forgejo
+	var instance forgejov1alpha1.Forgejo
 	if err := r.Get(ctx, req.NamespacedName, &instance); err != nil {
 		if apierrors.IsNotFound(err) {
 			// The instance is gone; so is any reason to hold a client for it.
@@ -106,14 +106,14 @@ func (r *ForgejoReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		return ctrl.Result{}, err
 	}
 
-	var forgejoList forgev1alpha1.ForgejoList
+	var forgejoList forgejov1alpha1.ForgejoList
 	if err := r.List(ctx, &forgejoList); err == nil {
 		recordResources("Forgejo", itemPtrs(forgejoList.Items))
 	}
 	return ctrl.Result{}, nil
 }
 
-func (r *ForgejoReconciler) setStatus(ctx context.Context, instance *forgev1alpha1.Forgejo, phase, message string) error {
+func (r *ForgejoReconciler) setStatus(ctx context.Context, instance *forgejov1alpha1.Forgejo, phase, message string) error {
 	now := metav1.Now()
 	instance.Status.Phase = phase
 	instance.Status.LastSyncedAt = &now
@@ -134,7 +134,7 @@ func (r *ForgejoReconciler) setStatus(ctx context.Context, instance *forgev1alph
 	}
 	meta.SetStatusCondition(&instance.Status.Conditions, condition)
 
-	var latest forgev1alpha1.Forgejo
+	var latest forgejov1alpha1.Forgejo
 	if err := r.Get(ctx, client.ObjectKeyFromObject(instance), &latest); err != nil {
 		return client.IgnoreNotFound(err)
 	}
@@ -151,7 +151,7 @@ func (r *ForgejoReconciler) findForgejosForSecret(ctx context.Context, obj clien
 
 	// A Forgejo's credentials live in its own namespace, so only the Forgejos
 	// there can be referring to this Secret.
-	var forgejoList forgev1alpha1.ForgejoList
+	var forgejoList forgejov1alpha1.ForgejoList
 	if err := r.List(ctx, &forgejoList, client.InNamespace(obj.GetNamespace())); err != nil {
 		logger.Error(err, "failed to list Forgejos for Secret watch")
 		return nil
@@ -173,7 +173,7 @@ func (r *ForgejoReconciler) findForgejosForSecret(ctx context.Context, obj clien
 
 // referencesSecret returns true if the Forgejo references the given secret name
 // in any of its secretRef fields.
-func referencesSecret(instance *forgev1alpha1.Forgejo, secretName string) bool {
+func referencesSecret(instance *forgejov1alpha1.Forgejo, secretName string) bool {
 	if instance.Spec.TokenSecretRef != nil && instance.Spec.TokenSecretRef.Name == secretName {
 		return true
 	}
@@ -185,7 +185,7 @@ func referencesSecret(instance *forgev1alpha1.Forgejo, secretName string) bool {
 
 func (r *ForgejoReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&forgev1alpha1.Forgejo{}).
+		For(&forgejov1alpha1.Forgejo{}).
 		Watches(
 			&corev1.Secret{},
 			handler.EnqueueRequestsFromMapFunc(r.findForgejosForSecret),
@@ -196,7 +196,7 @@ func (r *ForgejoReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// off status writes, which every reconcile makes — without it the
 		// instances would wake each other forever.
 		Watches(
-			&forgev1alpha1.Forgejo{},
+			&forgejov1alpha1.Forgejo{},
 			handler.EnqueueRequestsFromMapFunc(r.otherForgejos),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
@@ -206,47 +206,47 @@ func (r *ForgejoReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// there are, and there is one of those per reconcile of every resource
 		// in the cluster.
 		Watches(
-			&forgev1alpha1.User{},
+			&forgejov1alpha1.User{},
 			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
 			builder.WithPredicates(attachmentChanged()),
 		).
 		Watches(
-			&forgev1alpha1.Organization{},
+			&forgejov1alpha1.Organization{},
 			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
 			builder.WithPredicates(attachmentChanged()),
 		).
 		Watches(
-			&forgev1alpha1.Team{},
+			&forgejov1alpha1.Team{},
 			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
 			builder.WithPredicates(attachmentChanged()),
 		).
 		Watches(
-			&forgev1alpha1.Membership{},
+			&forgejov1alpha1.Membership{},
 			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
 			builder.WithPredicates(attachmentChanged()),
 		).
 		Watches(
-			&forgev1alpha1.Repository{},
+			&forgejov1alpha1.Repository{},
 			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
 			builder.WithPredicates(attachmentChanged()),
 		).
 		Watches(
-			&forgev1alpha1.Webhook{},
+			&forgejov1alpha1.Webhook{},
 			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
 			builder.WithPredicates(attachmentChanged()),
 		).
 		Watches(
-			&forgev1alpha1.ActionSecret{},
+			&forgejov1alpha1.ActionSecret{},
 			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
 			builder.WithPredicates(attachmentChanged()),
 		).
 		Watches(
-			&forgev1alpha1.ActionVariable{},
+			&forgejov1alpha1.ActionVariable{},
 			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
 			builder.WithPredicates(attachmentChanged()),
 		).
 		Watches(
-			&forgev1alpha1.OAuthApplication{},
+			&forgejov1alpha1.OAuthApplication{},
 			handler.EnqueueRequestsFromMapFunc(r.forgejoOf),
 			builder.WithPredicates(attachmentChanged()),
 		).
@@ -255,8 +255,8 @@ func (r *ForgejoReconciler) SetupWithManager(mgr ctrl.Manager) error {
 }
 
 // otherDefaults names the Forgejos besides this one that claim spec.default.
-func otherDefaults(ctx context.Context, c client.Client, self *forgev1alpha1.Forgejo) ([]string, error) {
-	var list forgev1alpha1.ForgejoList
+func otherDefaults(ctx context.Context, c client.Client, self *forgejov1alpha1.Forgejo) ([]string, error) {
+	var list forgejov1alpha1.ForgejoList
 	if err := c.List(ctx, &list); err != nil {
 		return nil, fmt.Errorf("listing Forgejos: %w", err)
 	}
@@ -273,7 +273,7 @@ func otherDefaults(ctx context.Context, c client.Client, self *forgev1alpha1.For
 
 // otherForgejos enqueues every Forgejo except the one that changed.
 func (r *ForgejoReconciler) otherForgejos(ctx context.Context, obj client.Object) []reconcile.Request {
-	var list forgev1alpha1.ForgejoList
+	var list forgejov1alpha1.ForgejoList
 	if err := r.List(ctx, &list); err != nil {
 		return nil
 	}
@@ -307,15 +307,15 @@ func countAttached(ctx context.Context, c client.Client, key types.NamespacedNam
 		return nil
 	}
 
-	var users forgev1alpha1.UserList
-	var orgs forgev1alpha1.OrganizationList
-	var teams forgev1alpha1.TeamList
-	var members forgev1alpha1.MembershipList
-	var repos forgev1alpha1.RepositoryList
-	var hooks forgev1alpha1.WebhookList
-	var secrets forgev1alpha1.ActionSecretList
-	var vars forgev1alpha1.ActionVariableList
-	var apps forgev1alpha1.OAuthApplicationList
+	var users forgejov1alpha1.UserList
+	var orgs forgejov1alpha1.OrganizationList
+	var teams forgejov1alpha1.TeamList
+	var members forgejov1alpha1.MembershipList
+	var repos forgejov1alpha1.RepositoryList
+	var hooks forgejov1alpha1.WebhookList
+	var secrets forgejov1alpha1.ActionSecretList
+	var vars forgejov1alpha1.ActionVariableList
+	var apps forgejov1alpha1.OAuthApplicationList
 
 	for _, step := range []func() error{
 		func() error { return count(c.List(ctx, &users), len(boundToForgejo(itemPtrs(users.Items), key))) },
@@ -361,7 +361,7 @@ func (r *ForgejoReconciler) forgejoOf(ctx context.Context, obj client.Object) []
 		ref = b.GetForgejoRef()
 	}
 	if ref == nil {
-		var list forgev1alpha1.ForgejoList
+		var list forgejov1alpha1.ForgejoList
 		if err := r.List(ctx, &list); err != nil {
 			return nil
 		}

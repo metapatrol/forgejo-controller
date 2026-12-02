@@ -6,14 +6,14 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/webhook"
 )
 
-func validMembership() *forgev1alpha1.Membership {
-	return &forgev1alpha1.Membership{
+func validMembership() *forgejov1alpha1.Membership {
+	return &forgejov1alpha1.Membership{
 		ObjectMeta: metav1.ObjectMeta{Name: "alice-forgejo"},
-		Spec: forgev1alpha1.MembershipSpec{
+		Spec: forgejov1alpha1.MembershipSpec{
 			UserRef:         "alice",
 			OrganizationRef: "my-org",
 		},

@@ -21,12 +21,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
-const userFinalizerName = "forge.metapatrol.com/user-cleanup"
+const userFinalizerName = "forgejo.metapatrol.com/user-cleanup"
 
 // UserReconciler reconciles a User object.
 type UserReconciler struct {
@@ -35,15 +35,15 @@ type UserReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=users,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=users/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=users/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=users,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=users/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=users/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch;delete
 
 func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	var user forgev1alpha1.User
+	var user forgejov1alpha1.User
 	if err := r.Get(ctx, req.NamespacedName, &user); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -60,7 +60,7 @@ func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 	// of this: a resource that loses must not carry one. If it did, removing the
 	// duplicate manifest would run its deletion path and delete the real Forgejo
 	// object — which belongs to the winner, not to it.
-	var contenders forgev1alpha1.UserList
+	var contenders forgejov1alpha1.UserList
 	if err := r.List(ctx, &contenders); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -162,7 +162,7 @@ func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		return ctrl.Result{}, err
 	}
 
-	var userList forgev1alpha1.UserList
+	var userList forgejov1alpha1.UserList
 	if err := r.List(ctx, &userList); err == nil {
 		recordResources("User", itemPtrs(userList.Items))
 	}
@@ -175,7 +175,7 @@ func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 // source_id back unchanged.
 func (r *UserReconciler) ensureAdminFlag(
 	ctx context.Context,
-	user *forgev1alpha1.User,
+	user *forgejov1alpha1.User,
 	forgeClient forgejoAdapter.Client,
 ) error {
 	logger := log.FromContext(ctx)
@@ -213,7 +213,7 @@ func (r *UserReconciler) ensureAdminFlag(
 	return nil
 }
 
-func (r *UserReconciler) fail(ctx context.Context, user *forgev1alpha1.User, message string) (ctrl.Result, error) {
+func (r *UserReconciler) fail(ctx context.Context, user *forgejov1alpha1.User, message string) (ctrl.Result, error) {
 	user.Status.RetryCount++
 	user.Status.LastError = message
 	_ = r.setStatus(ctx, user, phaseError, message, user.Status.ForgeUserCreated)
@@ -222,7 +222,7 @@ func (r *UserReconciler) fail(ctx context.Context, user *forgev1alpha1.User, mes
 
 func (r *UserReconciler) setStatus(
 	ctx context.Context,
-	user *forgev1alpha1.User,
+	user *forgejov1alpha1.User,
 	phase, message string,
 	forgeUserCreated bool,
 ) error {
@@ -247,7 +247,7 @@ func (r *UserReconciler) setStatus(
 	}
 	meta.SetStatusCondition(&user.Status.Conditions, condition)
 
-	var latest forgev1alpha1.User
+	var latest forgejov1alpha1.User
 	if err := r.Get(ctx, client.ObjectKeyFromObject(user), &latest); err != nil {
 		return client.IgnoreNotFound(err)
 	}
@@ -256,7 +256,7 @@ func (r *UserReconciler) setStatus(
 	return r.Status().Patch(ctx, &latest, client.MergeFrom(base))
 }
 
-func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgev1alpha1.User) (ctrl.Result, error) {
+func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgejov1alpha1.User) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	if controllerutil.ContainsFinalizer(user, userFinalizerName) {
@@ -282,7 +282,7 @@ func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgev1al
 			r.revokeManagedPAT(ctx, fc, user)
 		}
 
-		if clientErr == nil && user.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
+		if clientErr == nil && user.Spec.DeletionPolicy == forgejov1alpha1.DeletionPolicyDelete {
 			if delErr := fc.DeleteUser(ctx, user.Spec.Username); delErr != nil {
 				logger.Error(delErr, "failed to delete Forgejo user, continuing with finalizer removal",
 					"username", user.Spec.Username)
@@ -316,7 +316,7 @@ func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgev1al
 // this user. Failure is logged and never fatal: a finalizer that cannot be
 // removed because a token would not die leaves the resource stuck forever,
 // which is worse than the token outliving it.
-func (r *UserReconciler) revokeManagedPAT(ctx context.Context, fc forgejoAdapter.Client, user *forgev1alpha1.User) {
+func (r *UserReconciler) revokeManagedPAT(ctx context.Context, fc forgejoAdapter.Client, user *forgejov1alpha1.User) {
 	logger := log.FromContext(ctx)
 
 	password := r.storedPassword(ctx, user)
@@ -339,7 +339,7 @@ func (r *UserReconciler) revokeManagedPAT(ctx context.Context, fc forgejoAdapter
 // resolvePassword is the wrong tool on the way out: it creates a Secret when it
 // finds none, which would leave a credential behind for a resource that is being
 // deleted — and generate a password that was never the account's anyway.
-func (r *UserReconciler) storedPassword(ctx context.Context, user *forgev1alpha1.User) string {
+func (r *UserReconciler) storedPassword(ctx context.Context, user *forgejov1alpha1.User) string {
 	if user.Spec.Credentials == nil || user.Spec.Credentials.SecretRef == "" {
 		return ""
 	}
@@ -363,7 +363,7 @@ func (r *UserReconciler) storedPassword(ctx context.Context, user *forgev1alpha1
 // A Secret another controller owns is left as it is. Ownership is housekeeping,
 // and none of it is worth failing a reconcile over, so every outcome here is
 // logged and no outcome is an error.
-func (r *UserReconciler) ownSecretInPlace(ctx context.Context, user *forgev1alpha1.User, secret *corev1.Secret) bool {
+func (r *UserReconciler) ownSecretInPlace(ctx context.Context, user *forgejov1alpha1.User, secret *corev1.Secret) bool {
 	logger := log.FromContext(ctx)
 
 	if owner := metav1.GetControllerOf(secret); owner != nil {
@@ -387,7 +387,7 @@ func (r *UserReconciler) ownSecretInPlace(ctx context.Context, user *forgev1alph
 // previous operator kept its data and its label and never got an owner, so the
 // promise made where it is created held only for Secrets this operator created
 // itself.
-func (r *UserReconciler) adoptSecret(ctx context.Context, user *forgev1alpha1.User, name string) {
+func (r *UserReconciler) adoptSecret(ctx context.Context, user *forgejov1alpha1.User, name string) {
 	logger := log.FromContext(ctx)
 
 	var secret corev1.Secret
@@ -422,7 +422,7 @@ func (r *UserReconciler) deleteManagedSecret(ctx context.Context, ns, name, kind
 		return
 	}
 	if secret.Labels["app.kubernetes.io/managed-by"] != "forgejo-controller" &&
-		secret.Labels["forge.metapatrol.com/managed-by"] != "forgejo-controller" {
+		secret.Labels["forgejo.metapatrol.com/managed-by"] != "forgejo-controller" {
 		logger.Info("skipping deletion of unmanaged secret", "kind", kind, "secret", name)
 		return
 	}
@@ -435,14 +435,14 @@ func (r *UserReconciler) deleteManagedSecret(ctx context.Context, ns, name, kind
 
 func (r *UserReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&forgev1alpha1.User{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&forgejov1alpha1.User{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		// A change to the instance has to reach what is bound to it. Without this
 		// a tightened spec.allowedFrom, a rotated credential or a moved URL
 		// takes effect only on resources that happen to change afterwards.
 		// Filtered on generation, so the instance's own status writes — one per
 		// reconcile — do not wake everything.
 		Watches(
-			&forgev1alpha1.Forgejo{},
+			&forgejov1alpha1.Forgejo{},
 			handler.EnqueueRequestsFromMapFunc(r.usersForForgejo),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
@@ -452,7 +452,7 @@ func (r *UserReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 // ensureSSHKeypair generates an ed25519 keypair if not already present,
 // stores the private key in a K8s Secret, and returns the public key.
-func (r *UserReconciler) ensureSSHKeypair(ctx context.Context, user *forgev1alpha1.User) (string, error) {
+func (r *UserReconciler) ensureSSHKeypair(ctx context.Context, user *forgejov1alpha1.User) (string, error) {
 	logger := log.FromContext(ctx)
 	ref := user.Spec.SSH.PrivateKeySecretRef
 	secretKey := ref.Key
@@ -497,7 +497,7 @@ func (r *UserReconciler) ensureSSHKeypair(ctx context.Context, user *forgev1alph
 			Namespace: user.Namespace,
 			Labels: map[string]string{
 				"app.kubernetes.io/managed-by": "forgejo-controller",
-				"forge.metapatrol.com/user":    user.Spec.Username,
+				"forgejo.metapatrol.com/user":  user.Spec.Username,
 			},
 		},
 		Data: map[string][]byte{
@@ -524,7 +524,7 @@ func (r *UserReconciler) ensureSSHKeypair(ctx context.Context, user *forgev1alph
 // resolvePassword gets or generates a password for the user.
 // If credentials.secretRef is set and the Secret has a "password" key, use it.
 // Otherwise generate a secure random password and store it in the Secret.
-func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgev1alpha1.User) (string, error) {
+func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgejov1alpha1.User) (string, error) {
 	if user.Spec.Credentials == nil {
 		// No credentials spec — use a generated password (not stored anywhere)
 		return generateSecurePassword()
@@ -561,7 +561,7 @@ func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgev1alpha
 			Namespace: ns,
 			Labels: map[string]string{
 				"app.kubernetes.io/managed-by": "forgejo-controller",
-				"forge.metapatrol.com/user":    user.Spec.Username,
+				"forgejo.metapatrol.com/user":  user.Spec.Username,
 			},
 		},
 		Data: map[string][]byte{
@@ -619,7 +619,7 @@ var defaultForgejoTokenScopes = []string{
 // authenticate as the user (Forgejo's token API has no admin sudo).
 func (r *UserReconciler) ensureForgejoPAT(
 	ctx context.Context,
-	user *forgev1alpha1.User,
+	user *forgejov1alpha1.User,
 	password string,
 	fc forgejoAdapter.Client,
 ) error {
@@ -699,7 +699,7 @@ func (r *UserReconciler) ensureForgejoPAT(
 			Namespace: ns,
 			Labels: map[string]string{
 				"app.kubernetes.io/managed-by": "forgejo-controller",
-				"forge.metapatrol.com/user":    user.Spec.Username,
+				"forgejo.metapatrol.com/user":  user.Spec.Username,
 			},
 		},
 		Data: map[string][]byte{secretKey: []byte(pat)},
@@ -763,7 +763,7 @@ func sameScopeSet(a, b []string) bool {
 
 // resolveForgejoTokenTarget returns the Secret name + data key where the
 // Forgejo PAT should live, applying defaults.
-func resolveForgejoTokenTarget(user *forgev1alpha1.User) (name, key string) {
+func resolveForgejoTokenTarget(user *forgejov1alpha1.User) (name, key string) {
 	name = fmt.Sprintf("%s-forgejo-token", user.Spec.Username)
 	key = "token"
 	if ref := user.Spec.ForgejoToken.SecretRef; ref != nil {
@@ -779,7 +779,7 @@ func resolveForgejoTokenTarget(user *forgev1alpha1.User) (name, key string) {
 
 // usersForForgejo enqueues the Users bound to a changed Forgejo.
 func (r *UserReconciler) usersForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
-	var list forgev1alpha1.UserList
+	var list forgejov1alpha1.UserList
 	if err := r.List(ctx, &list); err != nil {
 		return nil
 	}
@@ -795,7 +795,7 @@ func (r *UserReconciler) usersForForgejo(ctx context.Context, obj client.Object)
 // it from its authentication source.
 func (r *UserReconciler) applyUserPolicy(
 	ctx context.Context,
-	user *forgev1alpha1.User,
+	user *forgejov1alpha1.User,
 	forgeClient forgejoAdapter.Client,
 ) error {
 	account, err := forgeClient.GetUser(ctx, user.Spec.Username)

@@ -131,7 +131,7 @@ A `Forgejo` tells the operator where an instance is and how to log in. It
 creates nothing in Forgejo itself.
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Forgejo
 metadata:
   name: default
@@ -165,7 +165,7 @@ From here on, everything is a resource. A service account with its own token
 and SSH key, an organization it belongs to, and a repository:
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Organization
 metadata:
   name: platform
@@ -174,7 +174,7 @@ spec:
   displayName: Platform
   visibility: private
 ---
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Team
 metadata:
   name: platform-ci
@@ -183,7 +183,7 @@ spec:
   organizationRef: platform
   permission: write
 ---
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: User
 metadata:
   name: ci-bot
@@ -203,7 +203,7 @@ spec:
     privateKeySecretRef:
       name: ci-bot-ssh-key
 ---
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Membership
 metadata:
   name: ci-bot-in-platform-ci
@@ -213,7 +213,7 @@ spec:
   organizationRef: platform
   team: platform-ci          # "Owners" for the built-in admin team
 ---
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Repository
 metadata:
   name: website              # the repository's name in Forgejo
@@ -260,7 +260,7 @@ spec:
   allowedFrom:
     namespaceSelector:
       matchLabels:
-        forge.metapatrol.com/attach: "true"
+        forgejo.metapatrol.com/attach: "true"
 ```
 
 A resource in another namespace goes to `Error`, naming the instance that
@@ -275,14 +275,14 @@ younger goes to `Error` naming the owner. See
 
 ## 6. The kubectl plugin
 
-Optional, and worth it: `kubectl forge status` shows the health of every
-resource in one table, `kubectl forge tree` how they relate.
+Optional, and worth it: `kubectl forgejo status` shows the health of every
+resource in one table, `kubectl forgejo tree` how they relate.
 
 ```bash
 VERSION=v0.12.0
-curl -fsSLo kubectl-forge \
-  https://github.com/metapatrol/forgejo-controller/releases/download/$VERSION/kubectl-forge-linux-amd64
-chmod +x kubectl-forge && sudo mv kubectl-forge /usr/local/bin/
+curl -fsSLo kubectl-forgejo \
+  https://github.com/metapatrol/forgejo-controller/releases/download/$VERSION/kubectl-forgejo-linux-amd64
+chmod +x kubectl-forgejo && sudo mv kubectl-forgejo /usr/local/bin/
 ```
 
 See [kubectl plugin](kubectl-plugin.md).
@@ -290,7 +290,7 @@ See [kubectl plugin](kubectl-plugin.md).
 ## 7. Verify
 
 ```bash
-kubectl forge status -A
+kubectl forgejo status -A
 ```
 
 or, without the plugin:
@@ -364,39 +364,43 @@ may change the API.
 
 ### From forge-operator (0.16 and older)
 
-The project was called forge-operator until 0.16. The API group
-`forge.metapatrol.com`, the kinds and the finalizers are unchanged, so your
-resources stay as they are. These names changed:
+The project was called forge-operator until 0.16. Everything carries a new
+name, the API group included:
 
 | | Before | Now |
 |---|---|---|
+| API group, finalizers, label and annotation prefix | `forge.metapatrol.com` | `forgejo.metapatrol.com` |
 | Image, charts, binary | `forge-operator` | `forgejo-controller` |
+| kubectl plugin | `kubectl forge` | `kubectl forgejo` |
 | Metrics | `forge_operator_*` | `forgejo_controller_*` |
 | Label on Secrets the controller owns | `app.kubernetes.io/managed-by: forge-operator` | `app.kubernetes.io/managed-by: forgejo-controller` |
 | Leader election Lease | `forge-operator.metapatrol.com` | `forgejo-controller.metapatrol.com` |
 
-The controller recognises its Secrets by the new label value only. A Secret
-that still carries the old one is not its own: an OAuthApplication or a push
-mirror that writes to it reports an error, and a User's Secrets are not deleted
-with it. Relabel them, with nothing running:
+Kubernetes cannot rename an API group. Every resource is created again under
+the new one, and the old one is removed afterwards. The new controller reads
+nothing written under the old names, so what it has to find must be carried
+over first:
 
-1. Stop the old operator. The Lease has a new name, so the two would not
-   exclude each other.
+- **Stop the old operator before anything else**, and keep it stopped. The
+  Lease has a new name, so the two do not exclude each other. An old operator
+  that sees a resource deleted acts on its `deletionPolicy`.
+- **Remove the owner references to the old group from every Secret before
+  deleting an old resource.** The Secrets are owned by their User or Repository,
+  and Kubernetes collects them with it: passwords, tokens and deploy keys.
+- **Relabel the Secrets**: the `managed-by` value, and every
+  `forge.metapatrol.com/` label under the new prefix. An OAuthApplication or
+  a push mirror refuses a Secret that is not labelled as its own.
+- **Carry over `status`**, through the status subresource, before the new
+  controller starts. Without it a User with a `forgejoToken` asks Forgejo for
+  a second token under a name that is taken, and ActionSecrets and
+  ActionVariables no longer know what they synchronised.
+- **Old resources keep their finalizers.** With the old operator gone, nothing
+  removes them: take them off by hand, which leaves Forgejo untouched.
+- Namespace labels named in a Forgejo's `namespaceSelector`, or
+  anything else that refers to `forge.metapatrol.com`, such as RBAC and Flux
+  health checks, need the new name too.
 
-   ```bash
-   kubectl -n forge-system scale deployment forge-operator --replicas=0
-   ```
-
-2. Relabel the Secrets.
-
-   ```bash
-   kubectl label secrets --all-namespaces --overwrite \
-     -l app.kubernetes.io/managed-by=forge-operator \
-     app.kubernetes.io/managed-by=forgejo-controller
-   ```
-
-3. Uninstall the old release and install `forgejo-controller`. Do not delete
-   the CRDs: that would delete every resource of these kinds.
+Rehearse it on a copy, and keep a backup of the Secrets.
 
 ## Uninstalling
 

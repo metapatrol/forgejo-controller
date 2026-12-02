@@ -39,7 +39,7 @@ sequenceDiagram
     K8s->>R: Reconcile(req) [CREATE — first pass]
     R->>K8s: Get User
     K8s-->>R: User (no finalizer, no DeletionTimestamp)
-    R->>K8s: Update — add finalizer "forge.metapatrol.com/user-cleanup"
+    R->>K8s: Update — add finalizer "forgejo.metapatrol.com/user-cleanup"
     K8s-->>R: ok
     R-->>K8s: Result{} (requeue)
 
@@ -126,7 +126,7 @@ sequenceDiagram
     K8s-->>R: User (DeletionTimestamp set, DeletionPolicy=Retain)
 
     Note over R: DeletionPolicy=Retain — skip external cleanup
-    R->>K8s: Update — remove finalizer "forge.metapatrol.com/user-cleanup"
+    R->>K8s: Update — remove finalizer "forgejo.metapatrol.com/user-cleanup"
     K8s-->>R: ok
     R-->>K8s: Result{}
 
@@ -164,7 +164,7 @@ sequenceDiagram
         R->>K8s: Delete credentials Secret (managed-by check)
     end
 
-    R->>K8s: Update — remove finalizer "forge.metapatrol.com/user-cleanup"
+    R->>K8s: Update — remove finalizer "forgejo.metapatrol.com/user-cleanup"
     K8s-->>R: ok
     R-->>K8s: Result{}
 

@@ -8,7 +8,7 @@ import (
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 )
 
 // ActionSecret and ActionVariable do not claim one Forgejo object; they claim
@@ -92,9 +92,9 @@ func actionConflictMessage(lost map[actionPair]claimHolder) string {
 func actionSecretClaimants(
 	ctx context.Context,
 	c client.Client,
-	instance forgev1alpha1.ForgejoRef,
+	instance forgejov1alpha1.ForgejoRef,
 ) ([]actionClaimant, error) {
-	var list forgev1alpha1.ActionSecretList
+	var list forgejov1alpha1.ActionSecretList
 	if err := c.List(ctx, &list); err != nil {
 		return nil, fmt.Errorf("listing ActionSecrets: %w", err)
 	}
@@ -128,9 +128,9 @@ func actionSecretClaimants(
 func actionVariableClaimants(
 	ctx context.Context,
 	c client.Client,
-	instance forgev1alpha1.ForgejoRef,
+	instance forgejov1alpha1.ForgejoRef,
 ) ([]actionClaimant, error) {
-	var list forgev1alpha1.ActionVariableList
+	var list forgejov1alpha1.ActionVariableList
 	if err := c.List(ctx, &list); err != nil {
 		return nil, fmt.Errorf("listing ActionVariables: %w", err)
 	}
@@ -161,7 +161,7 @@ func actionVariableClaimants(
 // boundToSame reports whether a resource belongs to the given instance, reading
 // the recorded binding first and falling back to what the spec asks for — the
 // same order resolveBinding uses, without writing anything.
-func boundToSame(spec *forgev1alpha1.ForgejoRef, recorded *forgev1alpha1.ForgejoRef, namespace string, want forgev1alpha1.ForgejoRef) bool {
+func boundToSame(spec *forgejov1alpha1.ForgejoRef, recorded *forgejov1alpha1.ForgejoRef, namespace string, want forgejov1alpha1.ForgejoRef) bool {
 	if recorded != nil {
 		return *recorded == want
 	}

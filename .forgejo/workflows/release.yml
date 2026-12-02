@@ -208,13 +208,13 @@ jobs:
           VERSION="${TAG#v}"
           BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           for GOARCH in amd64 arm64; do
-            for BIN in forgejo-controller kubectl-forge; do
+            for BIN in forgejo-controller kubectl-forgejo; do
               GOOS=linux GOARCH=$GOARCH go build -trimpath \
                 -ldflags "-s -w -X main.version=$VERSION -X main.commit=$COMMIT -X main.builtAt=$BUILD_TIME" \
                 -o "$BIN-linux-$GOARCH" "./cmd/$BIN"
             done
           done
-          ls -lh forgejo-controller-linux-* kubectl-forge-linux-*
+          ls -lh forgejo-controller-linux-* kubectl-forgejo-linux-*
 
           RELEASE_ID=$(curl -k -sf -H "Authorization: token $AUTOMATION_TOKEN" \
             "$FORGEJO_BASE_URL/api/v1/repos/$FORGEJO_REPO/releases/tags/$TAG" | jq -r '.id')
@@ -222,7 +222,7 @@ jobs:
           [ -n "$RELEASE_ID" ] && [ "$RELEASE_ID" != "null" ]
 
           for BIN in forgejo-controller-linux-amd64 forgejo-controller-linux-arm64 \
-                     kubectl-forge-linux-amd64 kubectl-forge-linux-arm64; do
+                     kubectl-forgejo-linux-amd64 kubectl-forgejo-linux-arm64; do
             # The release asset is the artefact of record. It needs only
             # write:repository, which the automation token has.
             HTTP=$(curl -k -s -o /dev/null -w "%{http_code}" -X POST \
@@ -238,7 +238,7 @@ jobs:
             # release whose assets are attached is done either way. Widen
             # AUTOMATION_TOKEN to turn the warning back into an upload.
             # Strip the "-linux-<arch>" suffix. Cutting on the first dash
-            # would file kubectl-forge under a package called "kubectl".
+            # would file kubectl-forgejo under a package called "kubectl".
             PKG="${BIN%-linux-*}"
             HTTP=$(curl -k -s -o /dev/null -w "%{http_code}" -X PUT \
               -H "Authorization: token $AUTOMATION_TOKEN" -H "Content-Type: application/octet-stream" \

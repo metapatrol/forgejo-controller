@@ -1,0 +1,388 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.20.1
+  name: oauthapplications.forgejo.metapatrol.com
+spec:
+  group: forgejo.metapatrol.com
+  names:
+    kind: OAuthApplication
+    listKind: OAuthApplicationList
+    plural: oauthapplications
+    singular: oauthapplication
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.owner
+      name: Owner
+      type: string
+    - jsonPath: .status.clientID
+      name: ClientID
+      type: string
+    - jsonPath: .status.secretName
+      name: Secret
+      type: string
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.forgejoRef.name
+      name: Forgejo
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: OAuthApplication is the Schema for the oauthapplications API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              OAuthApplicationSpec defines a Forgejo OAuth2 application — the client
+              registration that lets another service authenticate its users against Forgejo
+              via OAuth2/OIDC (Grafana, oauth2-proxy, Envoy Gateway, …).
+
+              Forgejo hands out the client secret exactly once, in the response to the
+              create and update calls; reads return it empty. The operator therefore stores
+              the credentials in a Kubernetes Secret and treats that Secret as the only copy.
+              Because Forgejo regenerates the secret on every update, the operator only
+              updates the application when the spec actually drifts from what Forgejo holds,
+              or when the Secret has gone missing — a steady-state reconcile never rotates.
+            properties:
+              confidentialClient:
+                default: true
+                description: |-
+                  ConfidentialClient marks the client as able to keep a secret, which is the
+                  case for anything running server-side. Set it to false for public clients
+                  (single-page apps, CLIs, mobile apps) that authenticate with PKCE instead —
+                  Forgejo then skips the client secret check.
+                type: boolean
+              deletionPolicy:
+                default: Delete
+                description: |-
+                  DeletionPolicy controls whether the application is removed from Forgejo when
+                  the CR is deleted. Defaults to Delete — a client registration is a
+                  credential and should not outlive the declaration that created it.
+                enum:
+                - Retain
+                - Delete
+                type: string
+              forgejoRef:
+                description: |-
+                  ForgejoRef names the instance this resource belongs to. Leave it out and
+                  the Forgejo marked spec.default is used — but only when exactly one is,
+                  and the choice is then recorded in status.forgejoRef and never re-made.
+                properties:
+                  name:
+                    description: Name of the Forgejo resource.
+                    minLength: 1
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace the Forgejo lives in. Defaults to the referring resource's own
+                      namespace.
+                    type: string
+                required:
+                - name
+                type: object
+              name:
+                description: |-
+                  Name is the application name as shown in Forgejo. Defaults to metadata.name.
+
+                  Forgejo does not enforce unique application names, but the operator adopts
+                  an existing application by matching on this name, so it must be unique
+                  within the account the operator authenticates as.
+                maxLength: 255
+                type: string
+              ownerRef:
+                description: |-
+                  OwnerRef binds the application to a User instead of the account the
+                  operator authenticates as. Without it the owner is whichever account
+                  Forgejo.spec.forgejo happens to name, which makes ownership an accident of
+                  the operator's credentials: point them at a different admin and the
+                  operator stops seeing its own applications and creates duplicates.
+
+                  Forgejo has no instance-wide application API — the global applications of
+                  the admin UI carry uid 0 and are neither listed nor writable through the
+                  API — so a dedicated service account is as close to "not owned by a person"
+                  as the API allows. The operator reaches the account through the Sudo
+                  header with its own admin credentials; the referenced user needs no stored
+                  password.
+                properties:
+                  name:
+                    description: |-
+                      Name of a User resource. Its spec.username is the Forgejo account
+                      the application is created under.
+                    maxLength: 253
+                    type: string
+                required:
+                - name
+                type: object
+              redirectURIs:
+                description: |-
+                  RedirectURIs is the set of allowed OAuth2 callback URLs. Forgejo rejects an
+                  authorization request whose redirect_uri is not listed here.
+                items:
+                  type: string
+                maxItems: 32
+                minItems: 1
+                type: array
+              secretRef:
+                description: |-
+                  SecretRef configures where the operator stores the client credentials and
+                  under which data keys. Defaults to a Secret named "<metadata.name>-oauth"
+                  in the operator namespace, carrying the keys clientID, clientSecret,
+                  issuer, authorizationURL, tokenURL, userinfoURL, jwksURL and discoveryURL.
+
+                  Deleting the Secret makes the operator rotate the client secret and write a
+                  fresh one.
+                properties:
+                  keys:
+                    description: |-
+                      Keys overrides individual data keys in the generated Secret. Each entry
+                      that is left out keeps its default name.
+
+                      Consumers that read a Secret through a bare reference — Envoy Gateway's
+                      SecurityPolicy oidc.clientIDRef and oidc.clientSecret are SecretObjectRefs
+                      with no key field, and expect client-id and client-secret — cannot adapt to
+                      the operator's spelling, so the operator adapts to theirs.
+                    properties:
+                      authorizationURL:
+                        description: |-
+                          AuthorizationURL overrides the authorization endpoint key.
+                          Default "authorizationURL".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      clientID:
+                        description: ClientID overrides the key holding the OAuth2
+                          client ID. Default "clientID".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      clientSecret:
+                        description: |-
+                          ClientSecret overrides the key holding the OAuth2 client secret.
+                          Default "clientSecret".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      discoveryURL:
+                        description: DiscoveryURL overrides the discovery document
+                          key. Default "discoveryURL".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      issuer:
+                        description: Issuer overrides the key holding the Forgejo
+                          base URL. Default "issuer".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      jwksURL:
+                        description: JWKSURL overrides the JWKS endpoint key. Default
+                          "jwksURL".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      tokenURL:
+                        description: TokenURL overrides the token endpoint key. Default
+                          "tokenURL".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                      userinfoURL:
+                        description: UserinfoURL overrides the userinfo endpoint key.
+                          Default "userinfoURL".
+                        maxLength: 253
+                        pattern: ^[-._a-zA-Z0-9]+$
+                        type: string
+                    type: object
+                  name:
+                    description: |-
+                      Name of the Secret. The operator creates and owns it. An existing Secret
+                      of that name is only rewritten when it was written for this application;
+                      any other is refused, and the application goes to Error. Defaults to
+                      "<metadata.name>-oauth".
+                    maxLength: 253
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace the Secret is written to. Defaults to the OAuthApplication's
+                      own namespace. Point it at the consumer's namespace to save a
+                      ReferenceGrant.
+
+                      The Secret carries an owner label rather than an ownerReference, so
+                      deletionPolicy keeps deciding its fate in any namespace: Delete removes it
+                      with the application, Retain leaves it behind for the client that still
+                      uses it.
+                    maxLength: 63
+                    type: string
+                type: object
+            required:
+            - redirectURIs
+            type: object
+          status:
+            description: OAuthApplicationStatus defines the observed state of OAuthApplication.
+            properties:
+              applicationID:
+                description: |-
+                  ApplicationID is the numeric Forgejo application ID. It is the operator's
+                  handle for updates and deletion; losing it falls back to a lookup by name.
+                format: int64
+                type: integer
+              clientID:
+                description: |-
+                  ClientID is the public OAuth2 client identifier. It is not a secret and is
+                  mirrored here so consumers can read it without opening the Secret.
+                type: string
+              clientSecretRotatedAt:
+                description: |-
+                  ClientSecretRotatedAt records when the client secret was last regenerated.
+                  Every rotation invalidates the previous secret in Forgejo immediately, so
+                  consumers must be restarted or reloaded after this timestamp changes.
+                format: date-time
+                type: string
+              conditions:
+                description: Conditions represent the latest available observations
+                  of the resource's state.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              forgejoRef:
+                description: |-
+                  ForgejoRef is the instance this resource is bound to, resolved once and
+                  then authoritative. It is not re-derived: a default that changes later
+                  must not silently move a bound resource to another instance.
+                properties:
+                  name:
+                    description: Name of the Forgejo resource.
+                    minLength: 1
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace the Forgejo lives in. Defaults to the referring resource's own
+                      namespace.
+                    type: string
+                required:
+                - name
+                type: object
+              lastError:
+                description: LastError holds the most recent error message from a
+                  failed reconciliation.
+                type: string
+              lastSyncedAt:
+                description: LastSyncedAt is the timestamp of the last successful
+                  sync to Forgejo.
+                format: date-time
+                type: string
+              owner:
+                description: |-
+                  Owner is the Forgejo account the application currently belongs to; empty
+                  means the account the operator authenticates as. Retargeting spec.ownerRef
+                  is not an update Forgejo supports, so the operator recreates the
+                  application under the new owner and removes the old one.
+                type: string
+              phase:
+                description: Phase is the current lifecycle phase of the resource.
+                type: string
+              retryCount:
+                description: RetryCount tracks consecutive failed reconciliation attempts.
+                type: integer
+              secretKeys:
+                description: |-
+                  SecretKeys records the credential key names last written. Renaming a key in
+                  the spec then carries the stored client secret over to the new name instead
+                  of reading as a loss and rotating.
+                properties:
+                  clientID:
+                    description: ClientID is the key the client ID was written under.
+                    type: string
+                  clientSecret:
+                    description: ClientSecret is the key the client secret was written
+                      under.
+                    type: string
+                type: object
+              secretName:
+                description: SecretName is the Secret holding the client credentials.
+                type: string
+              secretNamespace:
+                description: SecretNamespace is the namespace that Secret lives in.
+                type: string
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

@@ -21,13 +21,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
 const (
-	forgeActionSecretFinalizer = "actionsecret.forge.metapatrol.com/finalizer"
+	forgeActionSecretFinalizer = "actionsecret.forgejo.metapatrol.com/finalizer"
 
 	// actionSecretResyncInterval forces a re-write even when nothing in the spec
 	// changed. Forgejo never returns secret values, so a secret deleted in the web
@@ -42,15 +42,15 @@ type ActionSecretReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=actionsecrets,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=actionsecrets/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=actionsecrets/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=actionsecrets,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=actionsecrets/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=actionsecrets/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 
 func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	var fas forgev1alpha1.ActionSecret
+	var fas forgejov1alpha1.ActionSecret
 	if err := r.Get(ctx, req.NamespacedName, &fas); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -121,7 +121,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	for scope := range targets {
 		desiredScopes[scope] = true
 	}
-	remaining := make([]forgev1alpha1.SyncedActionScope, 0, len(fas.Status.SyncedScopes))
+	remaining := make([]forgejov1alpha1.SyncedActionScope, 0, len(fas.Status.SyncedScopes))
 	for _, prev := range fas.Status.SyncedScopes {
 		if desiredScopes[prev.Scope] {
 			remaining = append(remaining, prev)
@@ -140,7 +140,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		}
 		logger.Info("Actions secret scope removed", "name", fas.Name, "scope", prev.Scope)
 	}
-	previousByScope := make(map[string][]forgev1alpha1.SyncedActionSecret, len(remaining))
+	previousByScope := make(map[string][]forgejov1alpha1.SyncedActionSecret, len(remaining))
 	for _, prev := range remaining {
 		previousByScope[prev.Scope] = prev.Secrets
 	}
@@ -148,7 +148,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	stale := fas.Status.LastSyncedAt == nil ||
 		time.Since(fas.Status.LastSyncedAt.Time) > actionSecretResyncInterval
 
-	synced := make([]forgev1alpha1.SyncedActionScope, 0, len(targets))
+	synced := make([]forgejov1alpha1.SyncedActionScope, 0, len(targets))
 	written := 0
 	for _, scope := range sortedKeys(targets) {
 		target := targets[scope]
@@ -158,7 +158,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 			previous[normalizeActionName(prev.Name)] = prev.Hash
 		}
 
-		scopeSecrets := make([]forgev1alpha1.SyncedActionSecret, 0, len(values))
+		scopeSecrets := make([]forgejov1alpha1.SyncedActionSecret, 0, len(values))
 		for _, v := range values {
 			if _, lost := lostPairs[actionPair{Scope: scope, Name: v.name}]; lost {
 				continue
@@ -169,7 +169,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 				}
 				written++
 			}
-			scopeSecrets = append(scopeSecrets, forgev1alpha1.SyncedActionSecret{Name: v.name, Hash: v.hash})
+			scopeSecrets = append(scopeSecrets, forgejov1alpha1.SyncedActionSecret{Name: v.name, Hash: v.hash})
 		}
 
 		// Entries dropped from the spec are deleted in Forgejo — the CR is the sole
@@ -185,7 +185,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 			logger.Info("Actions secret removed", "name", fas.Name, "scope", scope, "secret", name)
 		}
 
-		synced = append(synced, forgev1alpha1.SyncedActionScope{Scope: scope, Secrets: scopeSecrets})
+		synced = append(synced, forgejov1alpha1.SyncedActionScope{Scope: scope, Secrets: scopeSecrets})
 	}
 
 	logger.Info("ActionSecret synced",
@@ -208,7 +208,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return ctrl.Result{}, err
 	}
 
-	var fasList forgev1alpha1.ActionSecretList
+	var fasList forgejov1alpha1.ActionSecretList
 	if err := r.List(ctx, &fasList); err == nil {
 		recordResources("ActionSecret", itemPtrs(fasList.Items))
 	}
@@ -221,7 +221,7 @@ func (r *ActionSecretReconciler) Reconcile(ctx context.Context, req ctrl.Request
 // never block deletion — a dangling CR is worse than a dangling secret.
 func (r *ActionSecretReconciler) handleActionSecretDeletion(
 	ctx context.Context,
-	fas *forgev1alpha1.ActionSecret,
+	fas *forgejov1alpha1.ActionSecret,
 ) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
@@ -229,7 +229,7 @@ func (r *ActionSecretReconciler) handleActionSecretDeletion(
 		return ctrl.Result{}, nil
 	}
 
-	if fas.Spec.DeletionPolicy != forgev1alpha1.DeletionPolicyRetain && len(fas.Status.SyncedScopes) > 0 {
+	if fas.Spec.DeletionPolicy != forgejov1alpha1.DeletionPolicyRetain && len(fas.Status.SyncedScopes) > 0 {
 		forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, fas)
 		if err != nil {
 			logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",
@@ -261,7 +261,7 @@ func (r *ActionSecretReconciler) handleActionSecretDeletion(
 
 func (r *ActionSecretReconciler) resolveEntryValues(
 	ctx context.Context,
-	fas *forgev1alpha1.ActionSecret,
+	fas *forgejov1alpha1.ActionSecret,
 ) ([]resolvedEntry, error) {
 	seen := make(map[string]bool, len(fas.Spec.Secrets))
 	values := make([]resolvedEntry, 0, len(fas.Spec.Secrets))
@@ -284,7 +284,7 @@ func (r *ActionSecretReconciler) resolveEntryValues(
 
 func (r *ActionSecretReconciler) failActionSecret(
 	ctx context.Context,
-	fas *forgev1alpha1.ActionSecret,
+	fas *forgejov1alpha1.ActionSecret,
 	message string,
 ) (ctrl.Result, error) {
 	fas.Status.RetryCount++
@@ -295,7 +295,7 @@ func (r *ActionSecretReconciler) failActionSecret(
 
 func (r *ActionSecretReconciler) setActionSecretStatus(
 	ctx context.Context,
-	fas *forgev1alpha1.ActionSecret,
+	fas *forgejov1alpha1.ActionSecret,
 	phase, message string,
 ) error {
 	now := metav1.Now()
@@ -320,7 +320,7 @@ func (r *ActionSecretReconciler) setActionSecretStatus(
 	}
 	meta.SetStatusCondition(&fas.Status.Conditions, condition)
 
-	var latest forgev1alpha1.ActionSecret
+	var latest forgejov1alpha1.ActionSecret
 	if err := r.Get(ctx, client.ObjectKeyFromObject(fas), &latest); err != nil {
 		return client.IgnoreNotFound(err)
 	}
@@ -336,7 +336,7 @@ func (r *ActionSecretReconciler) setActionSecretStatus(
 func (r *ActionSecretReconciler) secretToActionSecrets(ctx context.Context, obj client.Object) []reconcile.Request {
 	// A Secret can only be read by an ActionSecret in its own namespace, so the
 	// candidates are exactly the ones there.
-	var list forgev1alpha1.ActionSecretList
+	var list forgejov1alpha1.ActionSecretList
 	if err := r.List(ctx, &list, client.InNamespace(obj.GetNamespace())); err != nil {
 		return nil
 	}
@@ -361,7 +361,7 @@ func (r *ActionSecretReconciler) secretToActionSecrets(ctx context.Context, obj 
 
 func (r *ActionSecretReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&forgev1alpha1.ActionSecret{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&forgejov1alpha1.ActionSecret{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.secretToActionSecrets)).
 		// A change to the instance has to reach what is bound to it. Without this
 		// a tightened spec.allowedFrom, a rotated credential or a moved URL
@@ -369,7 +369,7 @@ func (r *ActionSecretReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// Filtered on generation, so the instance's own status writes — one per
 		// reconcile — do not wake everything.
 		Watches(
-			&forgev1alpha1.Forgejo{},
+			&forgejov1alpha1.Forgejo{},
 			handler.EnqueueRequestsFromMapFunc(r.actionSecretsForForgejo),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
@@ -387,7 +387,7 @@ func secretHash(value string) string {
 
 // actionSecretsForForgejo enqueues the ActionSecrets bound to a changed Forgejo.
 func (r *ActionSecretReconciler) actionSecretsForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
-	var list forgev1alpha1.ActionSecretList
+	var list forgejov1alpha1.ActionSecretList
 	if err := r.List(ctx, &list); err != nil {
 		return nil
 	}

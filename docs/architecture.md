@@ -12,7 +12,7 @@ graph TB
     subgraph cluster["Kubernetes cluster"]
         operator["forgejo-controller<br/>(controller-manager)"]
 
-        subgraph crds["Custom resources — forge.metapatrol.com/v1alpha1, namespaced"]
+        subgraph crds["Custom resources — forgejo.metapatrol.com/v1alpha1, namespaced"]
             instance["Forgejo<br/>(an instance and its credentials)"]
             identity["User · Membership"]
             forge["Organization · Team · Repository · BranchProtection"]

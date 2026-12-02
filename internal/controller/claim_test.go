@@ -11,19 +11,19 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
 )
 
-func orgClaiming(ns, name string, age time.Duration, uid string) *forgev1alpha1.Organization {
-	return &forgev1alpha1.Organization{
+func orgClaiming(ns, name string, age time.Duration, uid string) *forgejov1alpha1.Organization {
+	return &forgejov1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:         ns,
 			Name:              name,
 			UID:               types.UID(uid),
 			CreationTimestamp: metav1.NewTime(time.Now().Add(-age).Truncate(time.Second)),
 		},
-		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: &forgev1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}},
+		Spec: forgejov1alpha1.OrganizationSpec{ForgejoRef: &forgejov1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}},
 	}
 }
 
@@ -31,11 +31,11 @@ func TestTheOldestClaimWins(t *testing.T) {
 	old := orgClaiming("games", "games", 2*time.Hour, "a")
 	recent := orgClaiming("sandbox", "games", time.Hour, "b")
 
-	owner, mine := claimIsOurs(recent, []*forgev1alpha1.Organization{recent, old})
+	owner, mine := claimIsOurs(recent, []*forgejov1alpha1.Organization{recent, old})
 	assert.False(t, mine)
 	assert.Equal(t, "games/games", owner.String())
 
-	owner, mine = claimIsOurs(old, []*forgev1alpha1.Organization{recent, old})
+	owner, mine = claimIsOurs(old, []*forgejov1alpha1.Organization{recent, old})
 	assert.True(t, mine)
 	assert.Equal(t, "games/games", owner.String())
 }
@@ -49,9 +49,9 @@ func TestEqualAgesBreakOnNamespaceThenName(t *testing.T) {
 	b.CreationTimestamp = a.CreationTimestamp
 
 	for i := 0; i < 20; i++ {
-		owner, _ := claimIsOurs(a, []*forgev1alpha1.Organization{a, b})
+		owner, _ := claimIsOurs(a, []*forgejov1alpha1.Organization{a, b})
 		require.Equal(t, "games/games", owner.String(), "the winner must not depend on slice order")
-		owner, _ = claimIsOurs(a, []*forgev1alpha1.Organization{b, a})
+		owner, _ = claimIsOurs(a, []*forgejov1alpha1.Organization{b, a})
 		require.Equal(t, "games/games", owner.String())
 	}
 }
@@ -59,17 +59,17 @@ func TestEqualAgesBreakOnNamespaceThenName(t *testing.T) {
 func TestADifferentForgejoIsADifferentClaim(t *testing.T) {
 	here := orgClaiming("games", "games", 2*time.Hour, "a")
 	elsewhere := orgClaiming("sandbox", "games", 3*time.Hour, "b")
-	elsewhere.Spec.ForgejoRef = &forgev1alpha1.ForgejoRef{Name: "default", Namespace: "forgejo-b"}
+	elsewhere.Spec.ForgejoRef = &forgejov1alpha1.ForgejoRef{Name: "default", Namespace: "forgejo-b"}
 
 	// The older resource would win if the key ignored the instance.
-	owner, mine := claimIsOurs(here, []*forgev1alpha1.Organization{here, elsewhere})
+	owner, mine := claimIsOurs(here, []*forgejov1alpha1.Organization{here, elsewhere})
 	assert.True(t, mine, "the same organisation name on two instances is two objects")
 	assert.Equal(t, "games/games", owner.String())
 }
 
 func TestASoleClaimantOwnsItsClaim(t *testing.T) {
 	only := orgClaiming("games", "games", time.Hour, "a")
-	_, mine := claimIsOurs(only, []*forgev1alpha1.Organization{only})
+	_, mine := claimIsOurs(only, []*forgejov1alpha1.Organization{only})
 	assert.True(t, mine)
 }
 
@@ -79,40 +79,40 @@ func TestOwnershipTransfersOnlyWhenTheOwnerGoes(t *testing.T) {
 	old := orgClaiming("games", "games", 2*time.Hour, "a")
 	runnerUp := orgClaiming("sandbox", "games", time.Hour, "b")
 
-	_, mine := claimIsOurs(runnerUp, []*forgev1alpha1.Organization{old, runnerUp})
+	_, mine := claimIsOurs(runnerUp, []*forgejov1alpha1.Organization{old, runnerUp})
 	require.False(t, mine)
 
-	_, mine = claimIsOurs(runnerUp, []*forgev1alpha1.Organization{runnerUp})
+	_, mine = claimIsOurs(runnerUp, []*forgejov1alpha1.Organization{runnerUp})
 	assert.True(t, mine, "with the owner gone the runner-up takes over")
 }
 
 func TestClaimKeysDistinguishWhatForgejoDistinguishes(t *testing.T) {
-	team := &forgev1alpha1.Team{
+	team := &forgejov1alpha1.Team{
 		ObjectMeta: metav1.ObjectMeta{Name: "maintainers"},
-		Spec:       forgev1alpha1.TeamSpec{OrganizationRef: "games"},
+		Spec:       forgejov1alpha1.TeamSpec{OrganizationRef: "games"},
 	}
 	assert.Equal(t, "team/games/maintainers", team.ClaimKey(), "spec.name falls back to the resource name")
 	team.Spec.Name = "Maintainers"
 	assert.Equal(t, "team/games/Maintainers", team.ClaimKey())
 
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Name: "github-profile"},
-		Spec:       forgev1alpha1.RepositorySpec{OwnerRef: forgev1alpha1.OwnerRef{Name: "games"}},
+		Spec:       forgejov1alpha1.RepositorySpec{OwnerRef: forgejov1alpha1.OwnerRef{Name: "games"}},
 	}
 	assert.Equal(t, "repository/games/github-profile", repo.ClaimKey(), "spec.name falls back to the resource name")
 	repo.Spec.Name = ".github"
 	assert.Equal(t, "repository/games/.github", repo.ClaimKey())
 
-	hook := &forgev1alpha1.Webhook{Spec: forgev1alpha1.WebhookSpec{
+	hook := &forgejov1alpha1.Webhook{Spec: forgejov1alpha1.WebhookSpec{
 		RepositoryRef: "games/apex", URL: "https://ci.example.com/hook",
 	}}
 	assert.Equal(t, "webhook/games/apex/https://ci.example.com/hook", hook.ClaimKey())
-	system := &forgev1alpha1.Webhook{Spec: forgev1alpha1.WebhookSpec{System: true, URL: "https://ci.example.com/hook"}}
+	system := &forgejov1alpha1.Webhook{Spec: forgejov1alpha1.WebhookSpec{System: true, URL: "https://ci.example.com/hook"}}
 	assert.Equal(t, "webhook//system/https://ci.example.com/hook", system.ClaimKey(), "the instance, which no owner can be named")
 
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Name: "some-cr-name"},
-		Spec:       forgev1alpha1.UserSpec{Username: "automation"},
+		Spec:       forgejov1alpha1.UserSpec{Username: "automation"},
 	}
 	assert.Equal(t, "user/automation", user.ClaimKey(), "the Forgejo account, not the resource")
 }
@@ -123,22 +123,22 @@ func TestClaimKeysDistinguishWhatForgejoDistinguishes(t *testing.T) {
 // away a duplicate manifest must not delete the production organisation.
 func TestALosingClaimantCarriesNoFinalizerAndDeletesNothing(t *testing.T) {
 	ctx := context.Background()
-	ref := forgev1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}
+	ref := forgejov1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}
 
-	owner := &forgev1alpha1.Organization{
+	owner := &forgejov1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "games", UID: "owner",
 			CreationTimestamp: metav1.NewTime(time.Now().Add(-2 * time.Hour)),
 		},
-		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: &ref, DeletionPolicy: forgev1alpha1.DeletionPolicyDelete},
+		Spec: forgejov1alpha1.OrganizationSpec{ForgejoRef: &ref, DeletionPolicy: forgejov1alpha1.DeletionPolicyDelete},
 	}
 	// A second manifest for the same organisation, in another namespace.
-	duplicate := &forgev1alpha1.Organization{
+	duplicate := &forgejov1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: "sandbox", Name: "games", UID: "duplicate",
 			CreationTimestamp: metav1.NewTime(time.Now().Add(-time.Hour)),
 		},
-		Spec: forgev1alpha1.OrganizationSpec{ForgejoRef: &ref, DeletionPolicy: forgev1alpha1.DeletionPolicyDelete},
+		Spec: forgejov1alpha1.OrganizationSpec{ForgejoRef: &ref, DeletionPolicy: forgejov1alpha1.DeletionPolicyDelete},
 	}
 
 	c := newOperatorFakeClient(owner, duplicate)
@@ -149,7 +149,7 @@ func TestALosingClaimantCarriesNoFinalizerAndDeletesNothing(t *testing.T) {
 	_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "sandbox", Name: "games"}})
 	require.NoError(t, err)
 
-	var loser forgev1alpha1.Organization
+	var loser forgejov1alpha1.Organization
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "sandbox", Name: "games"}, &loser))
 	assert.Empty(t, loser.Finalizers, "a loser must not hold a finalizer")
 	assert.Equal(t, phaseError, loser.Status.Phase)
@@ -165,7 +165,7 @@ func TestALosingClaimantCarriesNoFinalizerAndDeletesNothing(t *testing.T) {
 	// And the owner still owns it.
 	_, err = r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "games"}})
 	require.NoError(t, err)
-	var kept forgev1alpha1.Organization
+	var kept forgejov1alpha1.Organization
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "games"}, &kept))
 	assert.Contains(t, kept.Finalizers, forgeFinalizerName)
 }

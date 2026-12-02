@@ -12,14 +12,14 @@ import (
 	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
 )
 
-func protection(name string, mutate func(*forgev1alpha1.BranchProtection)) *forgev1alpha1.BranchProtection {
-	bp := &forgev1alpha1.BranchProtection{
+func protection(name string, mutate func(*forgejov1alpha1.BranchProtection)) *forgejov1alpha1.BranchProtection {
+	bp := &forgejov1alpha1.BranchProtection{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
-		Spec: forgev1alpha1.BranchProtectionSpec{
+		Spec: forgejov1alpha1.BranchProtectionSpec{
 			ForgejoRef:    testForgejoRef(),
 			RepositoryRef: "games/apex",
 			RuleName:      "main",
@@ -44,11 +44,11 @@ func reconcileBP(t *testing.T, r *BranchProtectionReconciler, name string) {
 // list and a flag would let them disagree, and a populated whitelist that is off
 // is a rule that silently does nothing.
 func TestBranchProtectionDerivesWhitelistFlags(t *testing.T) {
-	bp := protection("main", func(b *forgev1alpha1.BranchProtection) {
-		b.Spec.Push = &forgev1alpha1.BranchProtectionPush{Enabled: ptr.To(false)}
-		b.Spec.Merge = &forgev1alpha1.BranchProtectionMerge{Teams: []string{"maintainers"}}
-		b.Spec.Approvals = &forgev1alpha1.BranchProtectionApprovals{Required: ptr.To(int64(2))}
-		b.Spec.StatusChecks = &forgev1alpha1.BranchProtectionStatusChecks{Contexts: []string{"ci/lint"}}
+	bp := protection("main", func(b *forgejov1alpha1.BranchProtection) {
+		b.Spec.Push = &forgejov1alpha1.BranchProtectionPush{Enabled: ptr.To(false)}
+		b.Spec.Merge = &forgejov1alpha1.BranchProtectionMerge{Teams: []string{"maintainers"}}
+		b.Spec.Approvals = &forgejov1alpha1.BranchProtectionApprovals{Required: ptr.To(int64(2))}
+		b.Spec.StatusChecks = &forgejov1alpha1.BranchProtectionStatusChecks{Contexts: []string{"ci/lint"}}
 	})
 	c := newOperatorFakeClient(bp)
 	fg := &mocks.ForgejoMock{}
@@ -67,7 +67,7 @@ func TestBranchProtectionDerivesWhitelistFlags(t *testing.T) {
 // Retain is the default, and deliberately: dropping a manifest must not quietly
 // unprotect a branch.
 func TestBranchProtectionIsRetainedOnDelete(t *testing.T) {
-	bp := protection("main", func(b *forgev1alpha1.BranchProtection) {
+	bp := protection("main", func(b *forgejov1alpha1.BranchProtection) {
 		b.Finalizers = []string{branchProtectionFinalizer}
 		now := metav1.Now()
 		b.DeletionTimestamp = &now
@@ -83,8 +83,8 @@ func TestBranchProtectionIsRetainedOnDelete(t *testing.T) {
 }
 
 func TestBranchProtectionIsDeletedWhenAsked(t *testing.T) {
-	bp := protection("main", func(b *forgev1alpha1.BranchProtection) {
-		b.Spec.DeletionPolicy = forgev1alpha1.DeletionPolicyDelete
+	bp := protection("main", func(b *forgejov1alpha1.BranchProtection) {
+		b.Spec.DeletionPolicy = forgejov1alpha1.DeletionPolicyDelete
 		b.Finalizers = []string{branchProtectionFinalizer}
 		now := metav1.Now()
 		b.DeletionTimestamp = &now
@@ -114,7 +114,7 @@ func TestTwoRulesForOneBranchConflict(t *testing.T) {
 	// The ref has to name the namespace: without one it resolves in the
 	// resource's own, and two resources in different namespaces would then point
 	// at two different instances and not conflict at all.
-	newer.Spec.ForgejoRef = &forgev1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}
+	newer.Spec.ForgejoRef = &forgejov1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}
 
 	c := newOperatorFakeClient(older, newer)
 	fg := &mocks.ForgejoMock{}
@@ -124,7 +124,7 @@ func TestTwoRulesForOneBranchConflict(t *testing.T) {
 		NamespacedName: types.NamespacedName{Namespace: "sandbox", Name: "duplicate"}})
 	require.NoError(t, err)
 
-	var got forgev1alpha1.BranchProtection
+	var got forgejov1alpha1.BranchProtection
 	require.NoError(t, c.Get(context.Background(), types.NamespacedName{Namespace: "sandbox", Name: "duplicate"}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "already claimed by")

@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
@@ -27,11 +27,11 @@ func TestWebhookCarriesTheAuthorizationHeader(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "hook-auth"},
 		Data:       map[string][]byte{"header": []byte("Bearer from-the-secret")},
 	}
-	hook := &forgev1alpha1.Webhook{
+	hook := &forgejov1alpha1.Webhook{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "hook", Finalizers: []string{forgeWebhookFinalizer},
 		},
-		Spec: forgev1alpha1.WebhookSpec{
+		Spec: forgejov1alpha1.WebhookSpec{
 			ForgejoRef:    testForgejoRef(),
 			RepositoryRef: "test-org/repo",
 			URL:           "https://sink.invalid/hook",
@@ -65,11 +65,11 @@ func TestWebhookCarriesTheAuthorizationHeader(t *testing.T) {
 // the hook would be created and every delivery would be rejected by the far end.
 func TestWebhookMissingAuthorizationSecretIsReported(t *testing.T) {
 	ctx := context.Background()
-	hook := &forgev1alpha1.Webhook{
+	hook := &forgejov1alpha1.Webhook{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "hook", Finalizers: []string{forgeWebhookFinalizer},
 		},
-		Spec: forgev1alpha1.WebhookSpec{
+		Spec: forgejov1alpha1.WebhookSpec{
 			ForgejoRef:    testForgejoRef(),
 			RepositoryRef: "test-org/repo",
 			URL:           "https://sink.invalid/hook",
@@ -90,15 +90,15 @@ func TestWebhookMissingAuthorizationSecretIsReported(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Empty(t, fg.Called.WebhookSpecs, "no hook is created without the credential it declared")
-	var got forgev1alpha1.Webhook
+	var got forgejov1alpha1.Webhook
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "hook"}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 }
 
-func reconcileSystemHook(t *testing.T, spec forgev1alpha1.WebhookSpec, deleting bool) (*mocks.ForgejoMock, *forgev1alpha1.Webhook, error) {
+func reconcileSystemHook(t *testing.T, spec forgejov1alpha1.WebhookSpec, deleting bool) (*mocks.ForgejoMock, *forgejov1alpha1.Webhook, error) {
 	t.Helper()
 	spec.ForgejoRef = testForgejoRef()
-	hook := &forgev1alpha1.Webhook{
+	hook := &forgejov1alpha1.Webhook{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "atlas-all-events", Finalizers: []string{forgeWebhookFinalizer},
 		},
@@ -116,7 +116,7 @@ func reconcileSystemHook(t *testing.T, spec forgev1alpha1.WebhookSpec, deleting 
 	r := &WebhookReconciler{Client: c, Scheme: c.Scheme(), Clients: store}
 	_, err := r.Reconcile(context.Background(), ctrl.Request{
 		NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "atlas-all-events"}})
-	var got forgev1alpha1.Webhook
+	var got forgejov1alpha1.Webhook
 	_ = c.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "atlas-all-events"}, &got)
 	return fg, &got, err
 }
@@ -124,7 +124,7 @@ func reconcileSystemHook(t *testing.T, spec forgev1alpha1.WebhookSpec, deleting 
 // A system hook goes to the instance, and "*" is spelled out: Forgejo would
 // read it as no event at all.
 func TestSystemWebhookIsInstanceWideWithEveryEvent(t *testing.T) {
-	fg, got, err := reconcileSystemHook(t, forgev1alpha1.WebhookSpec{
+	fg, got, err := reconcileSystemHook(t, forgejov1alpha1.WebhookSpec{
 		System: true,
 		URL:    "http://atlas.invalid/v1/hooks/forgejo",
 		Type:   "forgejo",
@@ -141,7 +141,7 @@ func TestSystemWebhookIsInstanceWideWithEveryEvent(t *testing.T) {
 }
 
 func TestSystemWebhookIsDeletedFromTheInstance(t *testing.T) {
-	fg, _, err := reconcileSystemHook(t, forgev1alpha1.WebhookSpec{
+	fg, _, err := reconcileSystemHook(t, forgejov1alpha1.WebhookSpec{
 		System: true, URL: "http://atlas.invalid/v1/hooks/forgejo", Active: true,
 	}, true)
 	require.NoError(t, err)

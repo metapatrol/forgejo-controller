@@ -1,0 +1,379 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.20.1
+  name: users.forgejo.metapatrol.com
+spec:
+  group: forgejo.metapatrol.com
+  names:
+    kind: User
+    listKind: UserList
+    plural: users
+    singular: user
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.username
+      name: Username
+      type: string
+    - jsonPath: .spec.email
+      name: Email
+      type: string
+    - jsonPath: .spec.serviceAccount
+      name: ServiceAccount
+      type: boolean
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.forgejoRef.name
+      name: Forgejo
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: User is the Schema for the users API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: UserSpec defines the desired state of a forgejo user identity.
+            properties:
+              admin:
+                description: |-
+                  Admin controls whether the user is a Forgejo administrator.
+                  Omitting the field leaves the current state untouched; setting it enforces
+                  the value in both directions.
+
+                  Forgejo checks the admin flag and the token scope independently: a token
+                  with read:admin only reaches the admin API if its owner also carries this
+                  flag. spec.forgejoToken.scopes covers the one half, this field the other.
+                type: boolean
+              credentials:
+                description: |-
+                  Credentials configures where to store the generated Forgejo password.
+                  If set, the operator stores username + password in the referenced Secret.
+                  If the Secret already contains a "password" key, that password is used instead of generating one.
+                properties:
+                  secretRef:
+                    description: |-
+                      SecretRef is the name of the Secret to store credentials in.
+                      The Secret will contain "username" and "password" keys.
+                    type: string
+                required:
+                - secretRef
+                type: object
+              deletionPolicy:
+                default: Retain
+                description: |-
+                  DeletionPolicy controls whether the external resources (e.g. Forgejo user)
+                  are cleaned up when the CR is deleted. Defaults to Retain.
+                enum:
+                - Retain
+                - Delete
+                type: string
+              email:
+                description: |-
+                  Email is the user's email address.
+
+                  Applied when the account is created. An account that already exists is
+                  adopted as it is: the operator does not rewrite the email or the full name
+                  of an account it did not make, because an admin edit there also carries
+                  login_name and source_id and getting those wrong detaches the account from
+                  its authentication source.
+                format: email
+                type: string
+              forgejoRef:
+                description: |-
+                  ForgejoRef names the instance this resource belongs to. Leave it out and
+                  the Forgejo marked spec.default is used — but only when exactly one is,
+                  and the choice is then recorded in status.forgejoRef and never re-made.
+                properties:
+                  name:
+                    description: Name of the Forgejo resource.
+                    minLength: 1
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace the Forgejo lives in. Defaults to the referring resource's own
+                      namespace.
+                    type: string
+                required:
+                - name
+                type: object
+              forgejoToken:
+                description: |-
+                  ForgejoToken configures automatic Forgejo Personal Access Token (PAT)
+                  provisioning for the user. Requires spec.credentials.secretRef to be set:
+                  Forgejo's token API (POST /api/v1/users/{user}/tokens) only accepts Basic
+                  Auth as the target user — there is no admin sudo — so the operator needs
+                  a stored password to authenticate. Intended for service accounts.
+                properties:
+                  scopes:
+                    description: |-
+                      Scopes is the list of Forgejo OAuth2 scope strings to grant the token.
+                      If empty, the operator uses a CI-oriented default set:
+                      write:repository, write:issue, write:package, read:user, read:organization.
+                    items:
+                      type: string
+                    type: array
+                  secretRef:
+                    description: |-
+                      SecretRef configures where the operator stores the generated token.
+                      If unset, defaults to a Secret named "<username>-forgejo-token" with key "token".
+                    properties:
+                      key:
+                        default: token
+                        description: Key inside the Secret. Defaults to "token".
+                        type: string
+                      name:
+                        description: Name of the K8s Secret in the operator's namespace.
+                        type: string
+                    required:
+                    - name
+                    type: object
+                type: object
+              fullName:
+                description: FullName is the display name of the user.
+                type: string
+              policy:
+                description: |-
+                  Policy is the account-level policy the operator enforces. Every field in it
+                  is optional and unset means unmanaged — Forgejo does not report these on
+                  the ordinary user endpoint, so they cannot be compared before writing.
+                properties:
+                  active:
+                    description: Active is whether the account may be used at all.
+                    type: boolean
+                  allowCreateOrganization:
+                    description: AllowCreateOrganization permits the account to create
+                      organizations.
+                    type: boolean
+                  maxRepoCreation:
+                    description: MaxRepoCreation caps how many repositories the account
+                      may create.
+                    minimum: -1
+                    type: integer
+                  prohibitLogin:
+                    description: |-
+                      ProhibitLogin blocks sign-in while leaving the account and everything it
+                      owns in place. It is offboarding without deletion, and the reason
+                      deletionPolicy alone is not enough for a person who leaves.
+                    type: boolean
+                  restricted:
+                    description: Restricted limits the account to the repositories
+                      it is explicitly given.
+                    type: boolean
+                  visibility:
+                    description: Visibility is the profile's visibility.
+                    enum:
+                    - public
+                    - limited
+                    - private
+                    type: string
+                type: object
+              serviceAccount:
+                description: ServiceAccount indicates whether this user is a service/bot
+                  account.
+                type: boolean
+              ssh:
+                description: |-
+                  SSH configures automatic SSH keypair generation for service accounts.
+                  Mutually exclusive with SSHPublicKey.
+                properties:
+                  autoGenerate:
+                    description: |-
+                      AutoGenerate enables automatic ed25519 keypair generation.
+                      The public key is registered in Forgejo, the private key is stored in a K8s Secret.
+                      Only allowed for serviceAccount users.
+                    type: boolean
+                  privateKeySecretRef:
+                    description: |-
+                      PrivateKeySecretRef specifies where to store the generated private key.
+                      The Secret is created/owned by the operator and garbage collected on CR deletion.
+                    properties:
+                      key:
+                        default: id_ed25519
+                        description: Key is the data key within the Secret. Defaults
+                          to "id_ed25519".
+                        type: string
+                      name:
+                        description: Name is the Secret name.
+                        type: string
+                    required:
+                    - name
+                    type: object
+                required:
+                - autoGenerate
+                - privateKeySecretRef
+                type: object
+              sshPublicKey:
+                description: |-
+                  SSHPublicKey is an optional SSH public key to register for the user in Forgejo.
+                  Mutually exclusive with SSH.AutoGenerate.
+                type: string
+              username:
+                description: Username is the login name used across all integrated
+                  services.
+                type: string
+            required:
+            - email
+            - username
+            type: object
+          status:
+            description: UserStatus defines the observed state of User.
+            properties:
+              admin:
+                description: |-
+                  Admin reflects the observed Forgejo administrator flag. It is only
+                  maintained while spec.admin is set — nil means the operator does not manage
+                  the flag and has not looked at it.
+                type: boolean
+              conditions:
+                description: Conditions represent the latest available observations
+                  of the resource's state.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              forgeUserCreated:
+                description: ForgeUserCreated indicates whether the Forgejo user was
+                  created by this operator.
+                type: boolean
+              forgejoRef:
+                description: |-
+                  ForgejoRef is the instance this resource is bound to, resolved once and
+                  then authoritative. It is not re-derived: a default that changes later
+                  must not silently move a bound resource to another instance.
+                properties:
+                  name:
+                    description: Name of the Forgejo resource.
+                    minLength: 1
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace the Forgejo lives in. Defaults to the referring resource's own
+                      namespace.
+                    type: string
+                required:
+                - name
+                type: object
+              forgejoTokenID:
+                description: |-
+                  ForgejoTokenID is the numeric ID of the Forgejo Personal Access Token created
+                  for this user. Used for revocation on rotation or user deletion.
+                format: int64
+                type: integer
+              forgejoTokenScopes:
+                description: |-
+                  ForgejoTokenScopes records the scopes the current PAT was requested with.
+                  Comparing spec.forgejoToken.scopes against this rather than against what
+                  Forgejo reports keeps the check deterministic: Forgejo normalises a scope
+                  set on creation (dropping entries implied by others), so comparing against
+                  the live token could differ forever and rotate on every reconcile.
+                items:
+                  type: string
+                type: array
+              forgejoTokenSecretName:
+                description: ForgejoTokenSecretName is the name of the K8s Secret
+                  holding the Forgejo PAT.
+                type: string
+              lastError:
+                description: LastError holds the most recent error message from a
+                  failed reconciliation.
+                type: string
+              lastSyncedAt:
+                description: LastSyncedAt is the timestamp of the last successful
+                  sync.
+                format: date-time
+                type: string
+              phase:
+                description: Phase is the current lifecycle phase of the resource.
+                type: string
+              retryCount:
+                description: RetryCount tracks consecutive failed reconciliation attempts.
+                type: integer
+              sshKeyFingerprint:
+                description: SSHKeyFingerprint is the fingerprint of the auto-generated
+                  SSH key.
+                type: string
+              sshSecretName:
+                description: SSHSecretName is the name of the K8s Secret holding the
+                  generated private key.
+                type: string
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

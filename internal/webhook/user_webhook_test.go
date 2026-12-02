@@ -6,14 +6,14 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/webhook"
 )
 
-func validUser() *forgev1alpha1.User {
-	return &forgev1alpha1.User{
+func validUser() *forgejov1alpha1.User {
+	return &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Name: "alice"},
-		Spec: forgev1alpha1.UserSpec{
+		Spec: forgejov1alpha1.UserSpec{
 			Username: "alice",
 			Email:    "alice@example.com",
 		},
@@ -87,7 +87,7 @@ func TestUserValidator_ValidateDelete_AlwaysNil(t *testing.T) {
 func TestUserValidator_ForgejoTokenRequiresCredentials(t *testing.T) {
 	v := &webhook.UserValidator{}
 	u := validUser()
-	u.Spec.ForgejoToken = &forgev1alpha1.ForgejoTokenSpec{}
+	u.Spec.ForgejoToken = &forgejov1alpha1.ForgejoTokenSpec{}
 	_, err := v.ValidateCreate(context.Background(), u)
 	if err == nil {
 		t.Fatal("expected validation error when forgejoToken is set without credentials")
@@ -100,8 +100,8 @@ func TestUserValidator_ForgejoTokenRequiresCredentials(t *testing.T) {
 func TestUserValidator_ForgejoTokenWithCredentials_OK(t *testing.T) {
 	v := &webhook.UserValidator{}
 	u := validUser()
-	u.Spec.Credentials = &forgev1alpha1.CredentialsSecretSpec{SecretRef: "alice-credentials"}
-	u.Spec.ForgejoToken = &forgev1alpha1.ForgejoTokenSpec{}
+	u.Spec.Credentials = &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "alice-credentials"}
+	u.Spec.ForgejoToken = &forgejov1alpha1.ForgejoTokenSpec{}
 	if _, err := v.ValidateCreate(context.Background(), u); err != nil {
 		t.Fatalf("expected forgejoToken+credentials combo to validate, got: %v", err)
 	}

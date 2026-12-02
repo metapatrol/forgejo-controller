@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 )
 
@@ -69,7 +69,7 @@ func (s *Store) SetForTest(key types.NamespacedName, fg forgejo.Client) {
 // the CR living beside the instance it describes: the reference carries a name
 // and no namespace, so creating a Forgejo grants no read on Secrets anywhere
 // else.
-func (s *Store) Refresh(ctx context.Context, k8s client.Client, instance *forgev1alpha1.Forgejo) error {
+func (s *Store) Refresh(ctx context.Context, k8s client.Client, instance *forgejov1alpha1.Forgejo) error {
 	ns := instance.Namespace
 
 	// Build Forgejo config — either token or basic auth.
@@ -117,7 +117,7 @@ type credentials struct {
 // the type carried a required key field that nothing read, so a Secret storing
 // the two halves under other names failed with an error naming a key the
 // manifest never mentioned.
-func resolveCredentials(ctx context.Context, k8s client.Client, namespace string, ref forgev1alpha1.CredentialsSecretRef) (credentials, error) {
+func resolveCredentials(ctx context.Context, k8s client.Client, namespace string, ref forgejov1alpha1.CredentialsSecretRef) (credentials, error) {
 	var secret corev1.Secret
 	if err := k8s.Get(ctx, client.ObjectKey{Namespace: namespace, Name: ref.Name}, &secret); err != nil {
 		return credentials{}, fmt.Errorf("getting secret %s/%s: %w", namespace, ref.Name, err)

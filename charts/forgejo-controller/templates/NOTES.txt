@@ -18,5 +18,5 @@ Status and logs:
 
 The kubectl plugin renders the same resources as a tree and a status summary:
 
-  kubectl forge status
-  kubectl forge tree
+  kubectl forgejo status
+  kubectl forgejo tree

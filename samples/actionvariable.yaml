@@ -2,7 +2,7 @@
 # Forgejo Actions variables — the non-secret half of Actions configuration.
 # Values are readable through the API and appear in plain text in job logs;
 # anything sensitive belongs in a ActionSecret.
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: ActionVariable
 metadata:
   name: forge-build-config

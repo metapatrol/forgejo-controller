@@ -10,17 +10,17 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
 // team is a Team resource in the state the repository needs to find it in.
-func team(name, org string, ready bool) *forgev1alpha1.Team {
-	t := &forgev1alpha1.Team{
+func team(name, org string, ready bool) *forgejov1alpha1.Team {
+	t := &forgejov1alpha1.Team{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
-		Spec:       forgev1alpha1.TeamSpec{OrganizationRef: org, Permission: "write"},
+		Spec:       forgejov1alpha1.TeamSpec{OrganizationRef: org, Permission: "write"},
 	}
 	if ready {
 		t.Status.Phase = phaseReady
@@ -28,12 +28,12 @@ func team(name, org string, ready bool) *forgev1alpha1.Team {
 	return t
 }
 
-func repoWithTeams(refs ...string) *forgev1alpha1.Repository {
-	spec := forgev1alpha1.RepositorySpec{ForgejoRef: testForgejoRef()}
+func repoWithTeams(refs ...string) *forgejov1alpha1.Repository {
+	spec := forgejov1alpha1.RepositorySpec{ForgejoRef: testForgejoRef()}
 	for _, r := range refs {
-		spec.Teams = append(spec.Teams, forgev1alpha1.RepositoryTeam{TeamRef: r})
+		spec.Teams = append(spec.Teams, forgejov1alpha1.RepositoryTeam{TeamRef: r})
 	}
-	return &forgev1alpha1.Repository{
+	return &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "payload"},
 		Spec:       spec,
 	}
@@ -67,7 +67,7 @@ func TestRepoTeamIsGrantedAndOnlyOnce(t *testing.T) {
 // Taking the team out of the manifest takes the access away.
 func TestRepoTeamIsRevokedWhenTheSpecStopsNamingIt(t *testing.T) {
 	repo := repoWithTeams()
-	repo.Status.Teams = []forgev1alpha1.RepositoryTeamStatus{{Name: "reviewers", TeamRef: "reviewers"}}
+	repo.Status.Teams = []forgejov1alpha1.RepositoryTeamStatus{{Name: "reviewers", TeamRef: "reviewers"}}
 	c := newOperatorFakeClient(repo, team("reviewers", "org", true))
 	fg := &mocks.ForgejoMock{}
 	fg.Called.RepoTeams = []forgejoAdapter.RepoTeamState{{Name: "reviewers"}}
@@ -99,7 +99,7 @@ func TestRepoTeamLeavesAForeignGrantAlone(t *testing.T) {
 // recorded and not fought over.
 func TestRepoTeamWithAllRepositoriesIsRecordedNotRevoked(t *testing.T) {
 	repo := repoWithTeams()
-	repo.Status.Teams = []forgev1alpha1.RepositoryTeamStatus{{Name: "owners", TeamRef: "owners"}}
+	repo.Status.Teams = []forgejov1alpha1.RepositoryTeamStatus{{Name: "owners", TeamRef: "owners"}}
 	c := newOperatorFakeClient(repo, team("owners", "org", true))
 	fg := &mocks.ForgejoMock{}
 	fg.Called.RepoTeams = []forgejoAdapter.RepoTeamState{{Name: "owners", IncludesAllRepositories: true}}
@@ -114,7 +114,7 @@ func TestRepoTeamWithAllRepositoriesIsRecordedNotRevoked(t *testing.T) {
 // cost every repository that names it.
 func TestRepoTeamNotReadyReportsButKeepsTheGrant(t *testing.T) {
 	repo := repoWithTeams("reviewers")
-	repo.Status.Teams = []forgev1alpha1.RepositoryTeamStatus{{Name: "reviewers", TeamRef: "reviewers"}}
+	repo.Status.Teams = []forgejov1alpha1.RepositoryTeamStatus{{Name: "reviewers", TeamRef: "reviewers"}}
 	c := newOperatorFakeClient(repo, team("reviewers", "org", false))
 	fg := &mocks.ForgejoMock{}
 	fg.Called.RepoTeams = []forgejoAdapter.RepoTeamState{{Name: "reviewers"}}
@@ -181,19 +181,19 @@ func TestRepoTeamUnusedMakesNoCall(t *testing.T) {
 // through a real reconcile and is recorded in status.
 func TestReconcileGrantsRepositoryTeams(t *testing.T) {
 	ctx := context.Background()
-	repo := &forgev1alpha1.Repository{
+	repo := &forgejov1alpha1.Repository{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "payload", Finalizers: []string{forgeFinalizerName},
 		},
-		Spec: forgev1alpha1.RepositorySpec{
+		Spec: forgejov1alpha1.RepositorySpec{
 			ForgejoRef: testForgejoRef(),
-			OwnerRef:   forgev1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
-			Teams:      []forgev1alpha1.RepositoryTeam{{TeamRef: "reviewers"}},
+			OwnerRef:   forgejov1alpha1.OwnerRef{Kind: "Organization", Name: "test-org"},
+			Teams:      []forgejov1alpha1.RepositoryTeam{{TeamRef: "reviewers"}},
 		},
 	}
-	org := &forgev1alpha1.Organization{
+	org := &forgejov1alpha1.Organization{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-org"},
-		Spec:       forgev1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
+		Spec:       forgejov1alpha1.OrganizationSpec{ForgejoRef: testForgejoRef()},
 	}
 	c := newOperatorFakeClient(repo, org, team("reviewers", "test-org", true))
 	fg := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{
@@ -208,7 +208,7 @@ func TestReconcileGrantsRepositoryTeams(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"reviewers"}, fg.Called.RepoTeamsAdded)
 
-	var got forgev1alpha1.Repository
+	var got forgejov1alpha1.Repository
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "payload"}, &got))
 	require.Len(t, got.Status.Teams, 1)
 	assert.Equal(t, phaseReady, got.Status.Phase)

@@ -22,13 +22,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
 const (
-	forgeOAuthApplicationFinalizer = "oauthapplication.forge.metapatrol.com/finalizer"
+	forgeOAuthApplicationFinalizer = "oauthapplication.forgejo.metapatrol.com/finalizer"
 
 	// oauthAppResyncInterval bounds how long an out-of-band edit of the
 	// application survives. Correcting drift regenerates the client secret and
@@ -56,8 +56,8 @@ const (
 // anywhere, and two namespaces may each hold an application of the same name.
 const (
 	labelManagedBy         = "app.kubernetes.io/managed-by"
-	labelOAuthApp          = "forge.metapatrol.com/oauth-app"
-	labelOAuthAppNamespace = "forge.metapatrol.com/oauth-app-namespace"
+	labelOAuthApp          = "forgejo.metapatrol.com/oauth-app"
+	labelOAuthAppNamespace = "forgejo.metapatrol.com/oauth-app-namespace"
 )
 
 // OAuthApplicationReconciler reconciles a OAuthApplication object.
@@ -67,15 +67,15 @@ type OAuthApplicationReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=oauthapplications,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=oauthapplications/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=oauthapplications/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=oauthapplications,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=oauthapplications/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=oauthapplications/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch;delete
 
 func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	var app forgev1alpha1.OAuthApplication
+	var app forgejov1alpha1.OAuthApplication
 	if err := r.Get(ctx, req.NamespacedName, &app); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -103,7 +103,7 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	// of this: a resource that loses must not carry one. If it did, removing the
 	// duplicate manifest would run its deletion path and delete the real Forgejo
 	// object — which belongs to the winner, not to it.
-	var contenders forgev1alpha1.OAuthApplicationList
+	var contenders forgejov1alpha1.OAuthApplicationList
 	if err := r.List(ctx, &contenders); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -250,7 +250,7 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	app.Status.ClientID = observed.ClientID
 	app.Status.SecretName = target.name
 	app.Status.SecretNamespace = target.namespace
-	app.Status.SecretKeys = &forgev1alpha1.ObservedOAuthSecretKeys{
+	app.Status.SecretKeys = &forgejov1alpha1.ObservedOAuthSecretKeys{
 		ClientID:     target.keys.clientID,
 		ClientSecret: target.keys.clientSecret,
 	}
@@ -264,7 +264,7 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{}, err
 	}
 
-	var appList forgev1alpha1.OAuthApplicationList
+	var appList forgejov1alpha1.OAuthApplicationList
 	if err := r.List(ctx, &appList); err == nil {
 		recordResources("OAuthApplication", itemPtrs(appList.Items))
 	}
@@ -277,7 +277,7 @@ func (r *OAuthApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 // logged but never block deletion.
 func (r *OAuthApplicationReconciler) handleOAuthApplicationDeletion(
 	ctx context.Context,
-	app *forgev1alpha1.OAuthApplication,
+	app *forgejov1alpha1.OAuthApplication,
 ) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
@@ -287,7 +287,7 @@ func (r *OAuthApplicationReconciler) handleOAuthApplicationDeletion(
 
 	// Retain keeps the application alive, so its credentials have to stay
 	// readable as well — dropping the Secret would strand a working client.
-	if app.Spec.DeletionPolicy != forgev1alpha1.DeletionPolicyRetain {
+	if app.Spec.DeletionPolicy != forgejov1alpha1.DeletionPolicyRetain {
 		if app.Status.ApplicationID != 0 {
 			forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, app)
 			if err != nil {
@@ -315,10 +315,10 @@ func (r *OAuthApplicationReconciler) handleOAuthApplicationDeletion(
 // client secret away on every reconcile, so the collision is refused outright.
 func (r *OAuthApplicationReconciler) assertNameIsUnique(
 	ctx context.Context,
-	app *forgev1alpha1.OAuthApplication,
+	app *forgejov1alpha1.OAuthApplication,
 	name string,
 ) error {
-	var list forgev1alpha1.OAuthApplicationList
+	var list forgejov1alpha1.OAuthApplicationList
 	if err := r.List(ctx, &list); err != nil {
 		return fmt.Errorf("listing OAuthApplications: %w", err)
 	}
@@ -341,7 +341,7 @@ func (r *OAuthApplicationReconciler) assertNameIsUnique(
 func (r *OAuthApplicationReconciler) findOAuthApplication(
 	ctx context.Context,
 	forgeClient fjAdapter.Client,
-	app *forgev1alpha1.OAuthApplication,
+	app *forgejov1alpha1.OAuthApplication,
 	owner, name string,
 ) (*fjAdapter.OAuthApp, error) {
 	if app.Status.ApplicationID != 0 {
@@ -367,14 +367,14 @@ func (r *OAuthApplicationReconciler) findOAuthApplication(
 // empty string means the account the operator itself authenticates as.
 func (r *OAuthApplicationReconciler) resolveOwner(
 	ctx context.Context,
-	app *forgev1alpha1.OAuthApplication,
+	app *forgejov1alpha1.OAuthApplication,
 ) (string, error) {
 	ref := app.Spec.OwnerRef
 	if ref == nil || ref.Name == "" {
 		return "", nil
 	}
 
-	var user forgev1alpha1.User
+	var user forgejov1alpha1.User
 	if err := r.Get(ctx, types.NamespacedName{Namespace: app.Namespace, Name: ref.Name}, &user); err != nil {
 		if apierrors.IsNotFound(err) {
 			return "", fmt.Errorf("spec.ownerRef references User %q, which does not exist", ref.Name)
@@ -417,7 +417,7 @@ type oauthSecretKeys struct {
 
 // resolveOAuthSecretTarget applies the defaults and rejects a mapping that would
 // silently drop a value by pointing two entries at the same key.
-func resolveOAuthSecretTarget(app *forgev1alpha1.OAuthApplication) (oauthSecretTarget, error) {
+func resolveOAuthSecretTarget(app *forgejov1alpha1.OAuthApplication) (oauthSecretTarget, error) {
 	target := oauthSecretTarget{
 		namespace: app.Namespace,
 		name:      app.Name + "-oauth",
@@ -486,7 +486,7 @@ func (k oauthSecretKeys) all() []string {
 // under, newest naming first: the configured key, then the one the last
 // reconcile recorded, then the default. Renaming a key is therefore a rename,
 // not a loss that would force a rotation.
-func storedClientSecretKeys(app *forgev1alpha1.OAuthApplication, target oauthSecretTarget) []string {
+func storedClientSecretKeys(app *forgejov1alpha1.OAuthApplication, target oauthSecretTarget) []string {
 	candidates := []string{target.keys.clientSecret}
 	if observed := app.Status.SecretKeys; observed != nil && observed.ClientSecret != "" {
 		candidates = append(candidates, observed.ClientSecret)
@@ -521,7 +521,7 @@ func storedValue(secret *corev1.Secret, candidates []string) []byte {
 // the remaining keys.
 func (r *OAuthApplicationReconciler) ensureCredentialsSecret(
 	ctx context.Context,
-	app *forgev1alpha1.OAuthApplication,
+	app *forgejov1alpha1.OAuthApplication,
 	target oauthSecretTarget,
 	observed fjAdapter.OAuthApp,
 	endpoints oidcEndpoints,
@@ -536,11 +536,11 @@ func (r *OAuthApplicationReconciler) ensureCredentialsSecret(
 		target.keys.discoveryURL:     []byte(endpoints.discovery),
 	}
 	labels := map[string]string{
-		labelManagedBy:                       "forgejo-controller",
-		labelOAuthApp:                        app.Name,
-		labelOAuthAppNamespace:               app.Namespace,
-		"forge.metapatrol.com/oauth-client":  observed.ClientID,
-		"forge.metapatrol.com/secret-origin": "oauthapplication",
+		labelManagedBy:                         "forgejo-controller",
+		labelOAuthApp:                          app.Name,
+		labelOAuthAppNamespace:                 app.Namespace,
+		"forgejo.metapatrol.com/oauth-client":  observed.ClientID,
+		"forgejo.metapatrol.com/secret-origin": "oauthapplication",
 	}
 
 	existing := &corev1.Secret{}
@@ -612,7 +612,7 @@ func (r *OAuthApplicationReconciler) ensureCredentialsSecret(
 // as a loss.
 func (r *OAuthApplicationReconciler) credentialsSecretIntact(
 	ctx context.Context,
-	app *forgev1alpha1.OAuthApplication,
+	app *forgejov1alpha1.OAuthApplication,
 	target oauthSecretTarget,
 	clientID string,
 ) (bool, error) {
@@ -643,7 +643,7 @@ func (r *OAuthApplicationReconciler) credentialsSecretIntact(
 // with deletionPolicy Delete, remove — any Secret in the cluster.
 func (r *OAuthApplicationReconciler) checkSecretTarget(
 	ctx context.Context,
-	app *forgev1alpha1.OAuthApplication,
+	app *forgejov1alpha1.OAuthApplication,
 	target oauthSecretTarget,
 ) error {
 	existing := &corev1.Secret{}
@@ -675,7 +675,7 @@ func foreignSecretError(target oauthSecretTarget) error {
 // application's own status already records exactly that Secret: status is
 // written by the operator, so it vouches for what this application wrote
 // before. The next write adds the missing label.
-func secretBelongsTo(secret *corev1.Secret, app *forgev1alpha1.OAuthApplication) bool {
+func secretBelongsTo(secret *corev1.Secret, app *forgejov1alpha1.OAuthApplication) bool {
 	labels := secret.Labels
 	if labels[labelManagedBy] != "forgejo-controller" || labels[labelOAuthApp] != app.Name {
 		return false
@@ -695,7 +695,7 @@ func secretBelongsTo(secret *corev1.Secret, app *forgev1alpha1.OAuthApplication)
 // another resource.
 func (r *OAuthApplicationReconciler) deleteCredentialsSecret(
 	ctx context.Context,
-	app *forgev1alpha1.OAuthApplication,
+	app *forgejov1alpha1.OAuthApplication,
 	namespace, name string,
 ) {
 	logger := log.FromContext(ctx)
@@ -744,7 +744,7 @@ func (r *OAuthApplicationReconciler) resolveOIDCEndpoints(ctx context.Context, k
 	if key.Name == "" {
 		return oidcEndpoints{}, fmt.Errorf("no Forgejo binding recorded yet, so the OIDC endpoints cannot be derived")
 	}
-	var instance forgev1alpha1.Forgejo
+	var instance forgejov1alpha1.Forgejo
 	if err := r.Get(ctx, key, &instance); err != nil {
 		return oidcEndpoints{}, fmt.Errorf("reading Forgejo %s: %w", key, err)
 	}
@@ -831,7 +831,7 @@ func validateRedirectURIs(uris []string) ([]string, error) {
 
 func (r *OAuthApplicationReconciler) failOAuthApplication(
 	ctx context.Context,
-	app *forgev1alpha1.OAuthApplication,
+	app *forgejov1alpha1.OAuthApplication,
 	message string,
 ) (ctrl.Result, error) {
 	app.Status.RetryCount++
@@ -842,7 +842,7 @@ func (r *OAuthApplicationReconciler) failOAuthApplication(
 
 func (r *OAuthApplicationReconciler) setOAuthApplicationStatus(
 	ctx context.Context,
-	app *forgev1alpha1.OAuthApplication,
+	app *forgejov1alpha1.OAuthApplication,
 	phase, message string,
 ) error {
 	now := metav1.Now()
@@ -867,7 +867,7 @@ func (r *OAuthApplicationReconciler) setOAuthApplicationStatus(
 	}
 	meta.SetStatusCondition(&app.Status.Conditions, condition)
 
-	var latest forgev1alpha1.OAuthApplication
+	var latest forgejov1alpha1.OAuthApplication
 	if err := r.Get(ctx, client.ObjectKeyFromObject(app), &latest); err != nil {
 		return client.IgnoreNotFound(err)
 	}
@@ -880,7 +880,7 @@ func (r *OAuthApplicationReconciler) setOAuthApplicationStatus(
 // owns it, so deleting the Secret rotates the client secret right away instead
 // of waiting out the resync — that deletion is the documented way to rotate.
 func (r *OAuthApplicationReconciler) secretToOAuthApplications(ctx context.Context, obj client.Object) []reconcile.Request {
-	var list forgev1alpha1.OAuthApplicationList
+	var list forgejov1alpha1.OAuthApplicationList
 	if err := r.List(ctx, &list); err != nil {
 		return nil
 	}
@@ -903,7 +903,7 @@ func (r *OAuthApplicationReconciler) secretToOAuthApplications(ctx context.Conte
 
 func (r *OAuthApplicationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&forgev1alpha1.OAuthApplication{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&forgejov1alpha1.OAuthApplication{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.secretToOAuthApplications)).
 		// A change to the instance has to reach what is bound to it. Without this
 		// a tightened spec.allowedFrom, a rotated credential or a moved URL
@@ -911,7 +911,7 @@ func (r *OAuthApplicationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// Filtered on generation, so the instance's own status writes — one per
 		// reconcile — do not wake everything.
 		Watches(
-			&forgev1alpha1.Forgejo{},
+			&forgejov1alpha1.Forgejo{},
 			handler.EnqueueRequestsFromMapFunc(r.oAuthApplicationsForForgejo),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
@@ -921,7 +921,7 @@ func (r *OAuthApplicationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 // oAuthApplicationsForForgejo enqueues the OAuthApplications bound to a changed Forgejo.
 func (r *OAuthApplicationReconciler) oAuthApplicationsForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
-	var list forgev1alpha1.OAuthApplicationList
+	var list forgejov1alpha1.OAuthApplicationList
 	if err := r.List(ctx, &list); err != nil {
 		return nil
 	}

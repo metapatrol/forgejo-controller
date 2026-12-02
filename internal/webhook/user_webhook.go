@@ -8,7 +8,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 )
 
 // UserValidator validates User resources.
@@ -16,27 +16,27 @@ type UserValidator struct{}
 
 // SetupWebhookWithManager registers the webhook with the controller manager.
 func (v *UserValidator) SetupWebhookWithManager(mgr ctrl.Manager) error {
-	return builder.WebhookManagedBy(mgr, &forgev1alpha1.User{}).
+	return builder.WebhookManagedBy(mgr, &forgejov1alpha1.User{}).
 		WithValidator(v).
 		Complete()
 }
 
 // ValidateCreate validates a newly created User.
-func (v *UserValidator) ValidateCreate(_ context.Context, u *forgev1alpha1.User) (admission.Warnings, error) {
+func (v *UserValidator) ValidateCreate(_ context.Context, u *forgejov1alpha1.User) (admission.Warnings, error) {
 	return nil, v.validate(u)
 }
 
 // ValidateUpdate validates an updated User.
-func (v *UserValidator) ValidateUpdate(_ context.Context, _, u *forgev1alpha1.User) (admission.Warnings, error) {
+func (v *UserValidator) ValidateUpdate(_ context.Context, _, u *forgejov1alpha1.User) (admission.Warnings, error) {
 	return nil, v.validate(u)
 }
 
 // ValidateDelete allows all deletions.
-func (v *UserValidator) ValidateDelete(_ context.Context, _ *forgev1alpha1.User) (admission.Warnings, error) {
+func (v *UserValidator) ValidateDelete(_ context.Context, _ *forgejov1alpha1.User) (admission.Warnings, error) {
 	return nil, nil
 }
 
-func (v *UserValidator) validate(u *forgev1alpha1.User) error {
+func (v *UserValidator) validate(u *forgejov1alpha1.User) error {
 	if u.Spec.Username == "" {
 		return fmt.Errorf("spec.username must not be empty")
 	}

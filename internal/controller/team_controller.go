@@ -20,7 +20,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
@@ -33,14 +33,14 @@ type TeamReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=teams,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=teams/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=teams/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=teams,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=teams/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=teams/finalizers,verbs=update
 
 func (r *TeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	var team forgev1alpha1.Team
+	var team forgejov1alpha1.Team
 	if err := r.Get(ctx, req.NamespacedName, &team); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -57,7 +57,7 @@ func (r *TeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 	// of this: a resource that loses must not carry one. If it did, removing the
 	// duplicate manifest would run its deletion path and delete the real Forgejo
 	// object — which belongs to the winner, not to it.
-	var contenders forgev1alpha1.TeamList
+	var contenders forgejov1alpha1.TeamList
 	if err := r.List(ctx, &contenders); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -131,18 +131,18 @@ func (r *TeamReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		return ctrl.Result{}, err
 	}
 
-	var teamList forgev1alpha1.TeamList
+	var teamList forgejov1alpha1.TeamList
 	if err := r.List(ctx, &teamList); err == nil {
 		recordResources("Team", itemPtrs(teamList.Items))
 	}
 	return ctrl.Result{}, nil
 }
 
-func (r *TeamReconciler) handleTeamDeletion(ctx context.Context, team *forgev1alpha1.Team) (ctrl.Result, error) {
+func (r *TeamReconciler) handleTeamDeletion(ctx context.Context, team *forgejov1alpha1.Team) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	if controllerutil.ContainsFinalizer(team, forgeFinalizerName) {
-		if team.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
+		if team.Spec.DeletionPolicy == forgejov1alpha1.DeletionPolicyDelete {
 			fc, err := forgeClientFor(ctx, r.Client, r.Clients, team)
 			if err == nil {
 				if delErr := fc.DeleteTeam(ctx, team.Spec.OrganizationRef, team.TeamName()); delErr != nil {
@@ -160,7 +160,7 @@ func (r *TeamReconciler) handleTeamDeletion(ctx context.Context, team *forgev1al
 	return ctrl.Result{}, nil
 }
 
-func (r *TeamReconciler) setTeamStatus(ctx context.Context, team *forgev1alpha1.Team, phase, message string) error {
+func (r *TeamReconciler) setTeamStatus(ctx context.Context, team *forgejov1alpha1.Team, phase, message string) error {
 	now := metav1.Now()
 	team.Status.Phase = phase
 	team.Status.LastSyncedAt = &now
@@ -181,7 +181,7 @@ func (r *TeamReconciler) setTeamStatus(ctx context.Context, team *forgev1alpha1.
 	}
 	meta.SetStatusCondition(&team.Status.Conditions, condition)
 
-	var latest forgev1alpha1.Team
+	var latest forgejov1alpha1.Team
 	if err := r.Get(ctx, client.ObjectKeyFromObject(team), &latest); err != nil {
 		return client.IgnoreNotFound(err)
 	}
@@ -192,9 +192,9 @@ func (r *TeamReconciler) setTeamStatus(ctx context.Context, team *forgev1alpha1.
 
 func (r *TeamReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&forgev1alpha1.Team{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&forgejov1alpha1.Team{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(
-			&forgev1alpha1.Organization{},
+			&forgejov1alpha1.Organization{},
 			handler.EnqueueRequestsFromMapFunc(r.findTeamsForOrg),
 		).
 		// A change to the instance has to reach what is bound to it. Without this
@@ -203,7 +203,7 @@ func (r *TeamReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// Filtered on generation, so the instance's own status writes — one per
 		// reconcile — do not wake everything.
 		Watches(
-			&forgev1alpha1.Forgejo{},
+			&forgejov1alpha1.Forgejo{},
 			handler.EnqueueRequestsFromMapFunc(r.teamsForForgejo),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
@@ -216,7 +216,7 @@ func (r *TeamReconciler) SetupWithManager(mgr ctrl.Manager) error {
 // teams that lost the create race (org reconciled after the team CR was
 // applied) without depending on the exponential backoff retry interval.
 func (r *TeamReconciler) findTeamsForOrg(ctx context.Context, obj client.Object) []ctrl.Request {
-	var teams forgev1alpha1.TeamList
+	var teams forgejov1alpha1.TeamList
 	if err := r.List(ctx, &teams); err != nil {
 		return nil
 	}
@@ -232,7 +232,7 @@ func (r *TeamReconciler) findTeamsForOrg(ctx context.Context, obj client.Object)
 
 // teamsForForgejo enqueues the Teams bound to a changed Forgejo.
 func (r *TeamReconciler) teamsForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
-	var list forgev1alpha1.TeamList
+	var list forgejov1alpha1.TeamList
 	if err := r.List(ctx, &list); err != nil {
 		return nil
 	}

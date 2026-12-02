@@ -12,7 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/controller"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/operator"
@@ -30,7 +30,7 @@ var (
 
 func init() {
 	_ = clientgoscheme.AddToScheme(scheme)
-	_ = forgev1alpha1.AddToScheme(scheme)
+	_ = forgejov1alpha1.AddToScheme(scheme)
 }
 
 func main() {

@@ -30,17 +30,17 @@ type crdManifest struct {
 func TestCRDScopes(t *testing.T) {
 	// Expected scope for each CRD (keyed by CRD filename prefix).
 	expected := map[string]string{
-		"forge.metapatrol.com_forgejos":          "Namespaced",
-		"forge.metapatrol.com_users":             "Namespaced",
-		"forge.metapatrol.com_memberships":       "Namespaced",
-		"forge.metapatrol.com_organizations":     "Namespaced",
-		"forge.metapatrol.com_teams":             "Namespaced",
-		"forge.metapatrol.com_repositories":      "Namespaced",
-		"forge.metapatrol.com_webhooks":          "Namespaced",
-		"forge.metapatrol.com_actionsecrets":     "Namespaced",
-		"forge.metapatrol.com_actionvariables":   "Namespaced",
-		"forge.metapatrol.com_oauthapplications": "Namespaced",
-		"forge.metapatrol.com_branchprotections": "Namespaced",
+		"forgejo.metapatrol.com_forgejos":          "Namespaced",
+		"forgejo.metapatrol.com_users":             "Namespaced",
+		"forgejo.metapatrol.com_memberships":       "Namespaced",
+		"forgejo.metapatrol.com_organizations":     "Namespaced",
+		"forgejo.metapatrol.com_teams":             "Namespaced",
+		"forgejo.metapatrol.com_repositories":      "Namespaced",
+		"forgejo.metapatrol.com_webhooks":          "Namespaced",
+		"forgejo.metapatrol.com_actionsecrets":     "Namespaced",
+		"forgejo.metapatrol.com_actionvariables":   "Namespaced",
+		"forgejo.metapatrol.com_oauthapplications": "Namespaced",
+		"forgejo.metapatrol.com_branchprotections": "Namespaced",
 	}
 
 	crdDir := filepath.Join("..", "..", "charts", "forgejo-controller", "crds")

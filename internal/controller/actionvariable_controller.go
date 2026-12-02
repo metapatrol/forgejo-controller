@@ -20,13 +20,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
 const (
-	forgeActionVariableFinalizer = "actionvariable.forge.metapatrol.com/finalizer"
+	forgeActionVariableFinalizer = "actionvariable.forgejo.metapatrol.com/finalizer"
 
 	// actionVariableResyncInterval bounds how long an out-of-band edit in the web
 	// UI survives. Unlike secrets this is a cheap exact check, not a blind
@@ -41,15 +41,15 @@ type ActionVariableReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=actionvariables,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=actionvariables/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=actionvariables/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=actionvariables,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=actionvariables/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=actionvariables/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;watch
 
 func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	var fav forgev1alpha1.ActionVariable
+	var fav forgejov1alpha1.ActionVariable
 	if err := r.Get(ctx, req.NamespacedName, &fav); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -138,7 +138,7 @@ func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		logger.Info("Actions variable scope removed", "name", fav.Name, "scope", prev.Scope)
 	}
 
-	synced := make([]forgev1alpha1.SyncedVariableScope, 0, len(targets))
+	synced := make([]forgejov1alpha1.SyncedVariableScope, 0, len(targets))
 	written := 0
 	for _, scope := range sortedKeys(targets) {
 		target := targets[scope]
@@ -171,7 +171,7 @@ func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 			logger.Info("Actions variable removed", "name", fav.Name, "scope", scope, "variable", name)
 		}
 
-		synced = append(synced, forgev1alpha1.SyncedVariableScope{Scope: scope, Variables: names})
+		synced = append(synced, forgejov1alpha1.SyncedVariableScope{Scope: scope, Variables: names})
 	}
 
 	logger.Info("ActionVariable synced",
@@ -192,7 +192,7 @@ func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		return ctrl.Result{}, err
 	}
 
-	var favList forgev1alpha1.ActionVariableList
+	var favList forgejov1alpha1.ActionVariableList
 	if err := r.List(ctx, &favList); err == nil {
 		recordResources("ActionVariable", itemPtrs(favList.Items))
 	}
@@ -205,7 +205,7 @@ func (r *ActionVariableReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 // never block deletion.
 func (r *ActionVariableReconciler) handleActionVariableDeletion(
 	ctx context.Context,
-	fav *forgev1alpha1.ActionVariable,
+	fav *forgejov1alpha1.ActionVariable,
 ) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
@@ -213,7 +213,7 @@ func (r *ActionVariableReconciler) handleActionVariableDeletion(
 		return ctrl.Result{}, nil
 	}
 
-	if fav.Spec.DeletionPolicy != forgev1alpha1.DeletionPolicyRetain && len(fav.Status.SyncedScopes) > 0 {
+	if fav.Spec.DeletionPolicy != forgejov1alpha1.DeletionPolicyRetain && len(fav.Status.SyncedScopes) > 0 {
 		forgeClient, err := forgeClientFor(ctx, r.Client, r.Clients, fav)
 		if err != nil {
 			logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal",
@@ -247,7 +247,7 @@ func (r *ActionVariableReconciler) handleActionVariableDeletion(
 // written to each scope.
 func (r *ActionVariableReconciler) resolveVariableEntries(
 	ctx context.Context,
-	fav *forgev1alpha1.ActionVariable,
+	fav *forgejov1alpha1.ActionVariable,
 ) ([]resolvedEntry, error) {
 	seen := make(map[string]bool, len(fav.Spec.Variables))
 	values := make([]resolvedEntry, 0, len(fav.Spec.Variables))
@@ -270,7 +270,7 @@ func (r *ActionVariableReconciler) resolveVariableEntries(
 
 func (r *ActionVariableReconciler) failActionVariable(
 	ctx context.Context,
-	fav *forgev1alpha1.ActionVariable,
+	fav *forgejov1alpha1.ActionVariable,
 	message string,
 ) (ctrl.Result, error) {
 	fav.Status.RetryCount++
@@ -281,7 +281,7 @@ func (r *ActionVariableReconciler) failActionVariable(
 
 func (r *ActionVariableReconciler) setActionVariableStatus(
 	ctx context.Context,
-	fav *forgev1alpha1.ActionVariable,
+	fav *forgejov1alpha1.ActionVariable,
 	phase, message string,
 ) error {
 	now := metav1.Now()
@@ -306,7 +306,7 @@ func (r *ActionVariableReconciler) setActionVariableStatus(
 	}
 	meta.SetStatusCondition(&fav.Status.Conditions, condition)
 
-	var latest forgev1alpha1.ActionVariable
+	var latest forgejov1alpha1.ActionVariable
 	if err := r.Get(ctx, client.ObjectKeyFromObject(fav), &latest); err != nil {
 		return client.IgnoreNotFound(err)
 	}
@@ -321,7 +321,7 @@ func (r *ActionVariableReconciler) setActionVariableStatus(
 func (r *ActionVariableReconciler) configMapToActionVariables(ctx context.Context, obj client.Object) []reconcile.Request {
 	// A ConfigMap can only be read by an ActionVariable in its own namespace, so
 	// the candidates are exactly the ones there.
-	var list forgev1alpha1.ActionVariableList
+	var list forgejov1alpha1.ActionVariableList
 	if err := r.List(ctx, &list, client.InNamespace(obj.GetNamespace())); err != nil {
 		return nil
 	}
@@ -346,7 +346,7 @@ func (r *ActionVariableReconciler) configMapToActionVariables(ctx context.Contex
 
 func (r *ActionVariableReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&forgev1alpha1.ActionVariable{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&forgejov1alpha1.ActionVariable{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.configMapToActionVariables)).
 		// A change to the instance has to reach what is bound to it. Without this
 		// a tightened spec.allowedFrom, a rotated credential or a moved URL
@@ -354,7 +354,7 @@ func (r *ActionVariableReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// Filtered on generation, so the instance's own status writes — one per
 		// reconcile — do not wake everything.
 		Watches(
-			&forgev1alpha1.Forgejo{},
+			&forgejov1alpha1.Forgejo{},
 			handler.EnqueueRequestsFromMapFunc(r.actionVariablesForForgejo),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
@@ -364,7 +364,7 @@ func (r *ActionVariableReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 // actionVariablesForForgejo enqueues the ActionVariables bound to a changed Forgejo.
 func (r *ActionVariableReconciler) actionVariablesForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
-	var list forgev1alpha1.ActionVariableList
+	var list forgejov1alpha1.ActionVariableList
 	if err := r.List(ctx, &list); err != nil {
 		return nil
 	}

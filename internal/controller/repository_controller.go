@@ -18,7 +18,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
@@ -30,14 +30,14 @@ type RepositoryReconciler struct {
 	Clients *clients.Store
 }
 
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=repositories,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=repositories/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=forge.metapatrol.com,resources=repositories/finalizers,verbs=update
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=repositories,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=repositories/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=forgejo.metapatrol.com,resources=repositories/finalizers,verbs=update
 
 func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	var repo forgev1alpha1.Repository
+	var repo forgejov1alpha1.Repository
 	if err := r.Get(ctx, req.NamespacedName, &repo); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -54,7 +54,7 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// of this: a resource that loses must not carry one. If it did, removing the
 	// duplicate manifest would run its deletion path and delete the real Forgejo
 	// object — which belongs to the winner, not to it.
-	var contenders forgev1alpha1.RepositoryList
+	var contenders forgejov1alpha1.RepositoryList
 	if err := r.List(ctx, &contenders); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -236,18 +236,18 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{}, err
 	}
 
-	var repoList forgev1alpha1.RepositoryList
+	var repoList forgejov1alpha1.RepositoryList
 	if err := r.List(ctx, &repoList); err == nil {
 		recordResources("Repository", itemPtrs(repoList.Items))
 	}
 	return ctrl.Result{}, nil
 }
 
-func (r *RepositoryReconciler) handleRepoDeletion(ctx context.Context, repo *forgev1alpha1.Repository) (ctrl.Result, error) {
+func (r *RepositoryReconciler) handleRepoDeletion(ctx context.Context, repo *forgejov1alpha1.Repository) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	if controllerutil.ContainsFinalizer(repo, forgeFinalizerName) {
-		if repo.Spec.DeletionPolicy == forgev1alpha1.DeletionPolicyDelete {
+		if repo.Spec.DeletionPolicy == forgejov1alpha1.DeletionPolicyDelete {
 			fc, err := forgeClientFor(ctx, r.Client, r.Clients, repo)
 			switch owner, ownerErr := r.forgejoOwnerForDeletion(ctx, repo); {
 			case err != nil:
@@ -275,7 +275,7 @@ func (r *RepositoryReconciler) handleRepoDeletion(ctx context.Context, repo *for
 // the one recorded when it was synced, or — for a resource synced before that
 // was recorded — the owner resolved now. It never falls back to
 // spec.ownerRef.name, which for a User is a resource name, not an account.
-func (r *RepositoryReconciler) forgejoOwnerForDeletion(ctx context.Context, repo *forgev1alpha1.Repository) (string, error) {
+func (r *RepositoryReconciler) forgejoOwnerForDeletion(ctx context.Context, repo *forgejov1alpha1.Repository) (string, error) {
 	if repo.Status.Owner != "" {
 		return repo.Status.Owner, nil
 	}
@@ -288,7 +288,7 @@ func (r *RepositoryReconciler) forgejoOwnerForDeletion(ctx context.Context, repo
 
 func (r *RepositoryReconciler) setRepoStatus(
 	ctx context.Context,
-	repo *forgev1alpha1.Repository,
+	repo *forgejov1alpha1.Repository,
 	phase, message string,
 	forgeRepoID int64,
 	htmlURL string,
@@ -319,7 +319,7 @@ func (r *RepositoryReconciler) setRepoStatus(
 	}
 	meta.SetStatusCondition(&repo.Status.Conditions, condition)
 
-	var latest forgev1alpha1.Repository
+	var latest forgejov1alpha1.Repository
 	if err := r.Get(ctx, client.ObjectKeyFromObject(repo), &latest); err != nil {
 		return client.IgnoreNotFound(err)
 	}
@@ -333,11 +333,11 @@ func (r *RepositoryReconciler) setRepoStatus(
 // If kind is specified, looks up that specific resource type.
 // If kind is omitted, tries Organization first, then User.
 // resolveOwnerRef resolves the ownerRef to a Forgejo owner name and whether it's a user.
-func (r *RepositoryReconciler) resolveOwnerRef(ctx context.Context, repo *forgev1alpha1.Repository) (name string, isUser bool, err error) {
+func (r *RepositoryReconciler) resolveOwnerRef(ctx context.Context, repo *forgejov1alpha1.Repository) (name string, isUser bool, err error) {
 	ref := repo.Spec.OwnerRef
 
 	if ref.Kind == "User" {
-		var user forgev1alpha1.User
+		var user forgejov1alpha1.User
 		if err := r.Get(ctx, client.ObjectKey{Namespace: repo.Namespace, Name: ref.Name}, &user); err != nil {
 			return "", false, err
 		}
@@ -345,7 +345,7 @@ func (r *RepositoryReconciler) resolveOwnerRef(ctx context.Context, repo *forgev
 	}
 
 	if ref.Kind == "Organization" {
-		var org forgev1alpha1.Organization
+		var org forgejov1alpha1.Organization
 		if err := r.Get(ctx, client.ObjectKey{Namespace: repo.Namespace, Name: ref.Name}, &org); err != nil {
 			return "", false, err
 		}
@@ -353,12 +353,12 @@ func (r *RepositoryReconciler) resolveOwnerRef(ctx context.Context, repo *forgev
 	}
 
 	// Auto-lookup: Organization first, then User
-	var org forgev1alpha1.Organization
+	var org forgejov1alpha1.Organization
 	if err := r.Get(ctx, client.ObjectKey{Namespace: repo.Namespace, Name: ref.Name}, &org); err == nil {
 		return org.Name, false, nil
 	}
 
-	var user forgev1alpha1.User
+	var user forgejov1alpha1.User
 	if err := r.Get(ctx, client.ObjectKey{Namespace: repo.Namespace, Name: ref.Name}, &user); err != nil {
 		return "", false, err
 	}
@@ -366,14 +366,14 @@ func (r *RepositoryReconciler) resolveOwnerRef(ctx context.Context, repo *forgev
 }
 
 // owner is the resolved Forgejo owner, not spec.ownerRef.name.
-func (r *RepositoryReconciler) syncCollaborators(ctx context.Context, repo *forgev1alpha1.Repository, forgeClient forgejoAdapter.Client, owner string) error {
+func (r *RepositoryReconciler) syncCollaborators(ctx context.Context, repo *forgejov1alpha1.Repository, forgeClient forgejoAdapter.Client, owner string) error {
 	logger := log.FromContext(ctx)
 
 	// Build desired map
 	desired := make(map[string]string, len(repo.Spec.Collaborators))
 	for _, c := range repo.Spec.Collaborators {
 		// Resolve User to get the Forgejo username
-		var user forgev1alpha1.User
+		var user forgejov1alpha1.User
 		if err := r.Get(ctx, client.ObjectKey{Namespace: repo.Namespace, Name: c.UserRef}, &user); err != nil {
 			if apierrors.IsNotFound(err) {
 				logger.Info("User not found, skipping collaborator", "userRef", c.UserRef)
@@ -414,13 +414,13 @@ func (r *RepositoryReconciler) syncCollaborators(ctx context.Context, repo *forg
 
 func (r *RepositoryReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&forgev1alpha1.Repository{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&forgejov1alpha1.Repository{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(
-			&forgev1alpha1.User{},
+			&forgejov1alpha1.User{},
 			handler.EnqueueRequestsFromMapFunc(r.findReposForUser),
 		).
 		Watches(
-			&forgev1alpha1.Organization{},
+			&forgejov1alpha1.Organization{},
 			handler.EnqueueRequestsFromMapFunc(r.findReposForOwner),
 		).
 		// A Team that is only now created or has only now become Ready has to
@@ -428,7 +428,7 @@ func (r *RepositoryReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// team was applied in the same breath reports "team is not ready yet"
 		// and stays that way until something else happens to it.
 		Watches(
-			&forgev1alpha1.Team{},
+			&forgejov1alpha1.Team{},
 			handler.EnqueueRequestsFromMapFunc(r.findReposForTeam),
 		).
 		// A change to the instance has to reach what is bound to it. Without this
@@ -437,7 +437,7 @@ func (r *RepositoryReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// Filtered on generation, so the instance's own status writes — one per
 		// reconcile — do not wake everything.
 		Watches(
-			&forgev1alpha1.Forgejo{},
+			&forgejov1alpha1.Forgejo{},
 			handler.EnqueueRequestsFromMapFunc(r.repositorysForForgejo),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
@@ -447,7 +447,7 @@ func (r *RepositoryReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 // findReposForOwner returns reconcile requests for ForgeRepositories owned by the given org.
 func (r *RepositoryReconciler) findReposForOwner(ctx context.Context, obj client.Object) []ctrl.Request {
-	var repos forgev1alpha1.RepositoryList
+	var repos forgejov1alpha1.RepositoryList
 	if err := r.List(ctx, &repos); err != nil {
 		return nil
 	}
@@ -464,7 +464,7 @@ func (r *RepositoryReconciler) findReposForOwner(ctx context.Context, obj client
 
 // findReposForUser returns reconcile requests for all ForgeRepositories that reference the given User.
 func (r *RepositoryReconciler) findReposForUser(ctx context.Context, obj client.Object) []ctrl.Request {
-	var repos forgev1alpha1.RepositoryList
+	var repos forgejov1alpha1.RepositoryList
 	if err := r.List(ctx, &repos); err != nil {
 		return nil
 	}
@@ -494,7 +494,7 @@ func (r *RepositoryReconciler) findReposForUser(ctx context.Context, obj client.
 // given Team. Namespace-scoped, because a teamRef only ever means a Team beside
 // the Repository that names it.
 func (r *RepositoryReconciler) findReposForTeam(ctx context.Context, obj client.Object) []ctrl.Request {
-	var repos forgev1alpha1.RepositoryList
+	var repos forgejov1alpha1.RepositoryList
 	if err := r.List(ctx, &repos, client.InNamespace(obj.GetNamespace())); err != nil {
 		return nil
 	}
@@ -514,7 +514,7 @@ func (r *RepositoryReconciler) findReposForTeam(ctx context.Context, obj client.
 
 // repositorysForForgejo enqueues the Repositorys bound to a changed Forgejo.
 func (r *RepositoryReconciler) repositorysForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
-	var list forgev1alpha1.RepositoryList
+	var list forgejov1alpha1.RepositoryList
 	if err := r.List(ctx, &list); err != nil {
 		return nil
 	}

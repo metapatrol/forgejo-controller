@@ -19,12 +19,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	forgejoAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
-const forgeWebhookFinalizer = "forge.metapatrol.com/webhook"
+const forgeWebhookFinalizer = "forgejo.metapatrol.com/webhook"
 
 // WebhookReconciler reconciles a Webhook object.
 type WebhookReconciler struct {
@@ -36,7 +36,7 @@ type WebhookReconciler struct {
 func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	var hook forgev1alpha1.Webhook
+	var hook forgejov1alpha1.Webhook
 	if err := r.Get(ctx, req.NamespacedName, &hook); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -52,7 +52,7 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 	// of this: a resource that loses must not carry one. If it did, removing the
 	// duplicate manifest would run its deletion path and delete the real Forgejo
 	// object — which belongs to the winner, not to it.
-	var contenders forgev1alpha1.WebhookList
+	var contenders forgejov1alpha1.WebhookList
 	if err := r.List(ctx, &contenders); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -184,14 +184,14 @@ func (r *WebhookReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 
 	// Webhook was the one kind that never reported itself, so it was missing
 	// from the object count and from every dashboard built on it.
-	var hookList forgev1alpha1.WebhookList
+	var hookList forgejov1alpha1.WebhookList
 	if err := r.List(ctx, &hookList); err == nil {
 		recordResources("Webhook", itemPtrs(hookList.Items))
 	}
 	return ctrl.Result{}, nil
 }
 
-func (r *WebhookReconciler) handleDeletion(ctx context.Context, hook *forgev1alpha1.Webhook) (ctrl.Result, error) {
+func (r *WebhookReconciler) handleDeletion(ctx context.Context, hook *forgejov1alpha1.Webhook) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	if controllerutil.ContainsFinalizer(hook, forgeWebhookFinalizer) {
@@ -227,7 +227,7 @@ func (r *WebhookReconciler) handleDeletion(ctx context.Context, hook *forgev1alp
 	return ctrl.Result{}, nil
 }
 
-func (r *WebhookReconciler) setWebhookStatus(ctx context.Context, hook *forgev1alpha1.Webhook, phase, message string) error {
+func (r *WebhookReconciler) setWebhookStatus(ctx context.Context, hook *forgejov1alpha1.Webhook, phase, message string) error {
 	now := metav1.Now()
 	hook.Status.Phase = phase
 	hook.Status.LastSyncedAt = &now
@@ -248,7 +248,7 @@ func (r *WebhookReconciler) setWebhookStatus(ctx context.Context, hook *forgev1a
 	}
 	meta.SetStatusCondition(&hook.Status.Conditions, condition)
 
-	var latest forgev1alpha1.Webhook
+	var latest forgejov1alpha1.Webhook
 	if err := r.Get(ctx, client.ObjectKeyFromObject(hook), &latest); err != nil {
 		return client.IgnoreNotFound(err)
 	}
@@ -276,14 +276,14 @@ func resolveWebhookSecret(ctx context.Context, k8s client.Client, namespace stri
 
 func (r *WebhookReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&forgev1alpha1.Webhook{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&forgejov1alpha1.Webhook{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		// A change to the instance has to reach what is bound to it. Without this
 		// a tightened spec.allowedFrom, a rotated credential or a moved URL
 		// takes effect only on resources that happen to change afterwards.
 		// Filtered on generation, so the instance's own status writes — one per
 		// reconcile — do not wake everything.
 		Watches(
-			&forgev1alpha1.Forgejo{},
+			&forgejov1alpha1.Forgejo{},
 			handler.EnqueueRequestsFromMapFunc(r.webhooksForForgejo),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
@@ -293,7 +293,7 @@ func (r *WebhookReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 // webhooksForForgejo enqueues the Webhooks bound to a changed Forgejo.
 func (r *WebhookReconciler) webhooksForForgejo(ctx context.Context, obj client.Object) []reconcile.Request {
-	var list forgev1alpha1.WebhookList
+	var list forgejov1alpha1.WebhookList
 	if err := r.List(ctx, &list); err != nil {
 		return nil
 	}

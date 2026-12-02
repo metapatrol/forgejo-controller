@@ -221,9 +221,9 @@ jobs:
       - name: Decide and publish a version
         env:
           GIT_AUTHOR_NAME: automation
-          GIT_AUTHOR_EMAIL: automation@forge.metapatrol.com
+          GIT_AUTHOR_EMAIL: automation@forgejo.metapatrol.com
           GIT_COMMITTER_NAME: automation
-          GIT_COMMITTER_EMAIL: automation@forge.metapatrol.com
+          GIT_COMMITTER_EMAIL: automation@forgejo.metapatrol.com
           NODE_TLS_REJECT_UNAUTHORIZED: "0"
         run: |
           npm install --no-save \
@@ -271,9 +271,9 @@ jobs:
         continue-on-error: true
         env:
           GIT_AUTHOR_NAME: automation
-          GIT_AUTHOR_EMAIL: automation@forge.metapatrol.com
+          GIT_AUTHOR_EMAIL: automation@forgejo.metapatrol.com
           GIT_COMMITTER_NAME: automation
-          GIT_COMMITTER_EMAIL: automation@forge.metapatrol.com
+          GIT_COMMITTER_EMAIL: automation@forgejo.metapatrol.com
         run: |
           export GIT_ASKPASS=/tmp/git-askpass.sh
 

@@ -24,8 +24,8 @@ when it is not `Ready`, the reason in `status.lastError`. The quickest view of
 all of them:
 
 ```bash
-kubectl forge status -A              # every resource, one table, last error inline
-kubectl forge status -A --problems   # only what is not Ready
+kubectl forgejo status -A              # every resource, one table, last error inline
+kubectl forgejo status -A --problems   # only what is not Ready
 ```
 
 `Waiting` resolves itself: something the resource depends on is not there
@@ -84,7 +84,7 @@ Two cover most of what goes wrong:
   for: 15m
   annotations:
     summary: "{{ $value }} {{ $labels.kind }} resources in Error"
-    description: "kubectl forge status -A --problems shows which, and why."
+    description: "kubectl forgejo status -A --problems shows which, and why."
 
 - alert: ForgejoControllerForgejoAuthErrors
   expr: sum(increase(forgejo_controller_auth_errors_total[15m])) > 0
@@ -144,7 +144,7 @@ no admin shortcut. See the [FAQ](faq.md#why-does-a-user-token-need-the-users-pas
 
 **A resource stays `Waiting`** — it names something that does not exist yet
 or is not `Ready`: a Membership's User, a Repository's owner, a Team's
-organization. `kubectl forge tree -A` shows references that point at nothing
+organization. `kubectl forgejo tree -A` shows references that point at nothing
 in a separate *undeclared* branch.
 
 When the message does not explain it, the operator's log for that resource
@@ -158,8 +158,8 @@ reissues the credential when the Secret disappears. Deleting the Secret is
 therefore the way to rotate:
 
 ```bash
-kubectl forge rotate forgejo-token ci-bot       # a User's personal access token
-kubectl forge rotate oauth grafana              # an OAuthApplication's client secret
+kubectl forgejo rotate forgejo-token ci-bot       # a User's personal access token
+kubectl forgejo rotate oauth grafana              # an OAuthApplication's client secret
 ```
 
 Both refuse to touch a Secret the operator did not create. The old credential

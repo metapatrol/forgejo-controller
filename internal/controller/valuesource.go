@@ -8,7 +8,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 )
 
 // resolveValue returns the effective value for a secret entry: either the inline
@@ -17,7 +17,7 @@ import (
 //
 // Shared by every controller that syncs secret entries to an external system
 // (CIGlobalSecret, ActionSecret).
-func resolveValue(ctx context.Context, c client.Client, ns, entryName, value string, from *forgev1alpha1.ValueSource) (string, error) {
+func resolveValue(ctx context.Context, c client.Client, ns, entryName, value string, from *forgejov1alpha1.ValueSource) (string, error) {
 	if value != "" {
 		if from != nil {
 			return "", fmt.Errorf("entry %q has both value and valueFrom", entryName)
@@ -44,7 +44,7 @@ func resolveValue(ctx context.Context, c client.Client, ns, entryName, value str
 
 	// From a field of a User CR.
 	if from.UserRef != nil {
-		var pu forgev1alpha1.User
+		var pu forgejov1alpha1.User
 		if err := c.Get(ctx, types.NamespacedName{Namespace: ns, Name: from.UserRef.Name}, &pu); err != nil {
 			return "", fmt.Errorf("getting User %q: %w", from.UserRef.Name, err)
 		}
@@ -63,7 +63,7 @@ func resolveValue(ctx context.Context, c client.Client, ns, entryName, value str
 // mirrors resolveValue but reads from ConfigMaps instead of Secrets: a Forgejo
 // Actions variable is plaintext by definition, so sourcing it from a Secret
 // would only disguise the exposure.
-func resolveVariableValue(ctx context.Context, c client.Client, ns, entryName, value string, from *forgev1alpha1.VariableValueSource) (string, error) {
+func resolveVariableValue(ctx context.Context, c client.Client, ns, entryName, value string, from *forgejov1alpha1.VariableValueSource) (string, error) {
 	if value != "" {
 		if from != nil {
 			return "", fmt.Errorf("entry %q has both value and valueFrom", entryName)
@@ -90,7 +90,7 @@ func resolveVariableValue(ctx context.Context, c client.Client, ns, entryName, v
 
 	// From a field of a User CR.
 	if from.UserRef != nil {
-		var pu forgev1alpha1.User
+		var pu forgejov1alpha1.User
 		if err := c.Get(ctx, types.NamespacedName{Namespace: ns, Name: from.UserRef.Name}, &pu); err != nil {
 			return "", fmt.Errorf("getting User %q: %w", from.UserRef.Name, err)
 		}

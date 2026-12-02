@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
 )
 
@@ -73,35 +73,35 @@ func TestTheConflictMessageNamesEachPairAndItsOwner(t *testing.T) {
 // End to end: the loser writes only what it owns, and says so.
 func TestALaterActionSecretWritesOnlyTheEntriesItOwns(t *testing.T) {
 	ctx := context.Background()
-	ref := forgev1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}
-	scope := forgev1alpha1.ActionScope{OrganizationRef: "games"}
+	ref := forgejov1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}
+	scope := forgejov1alpha1.ActionScope{OrganizationRef: "games"}
 
-	entry := func(n, v string) forgev1alpha1.ActionSecretEntry {
-		return forgev1alpha1.ActionSecretEntry{Name: n, Value: v}
+	entry := func(n, v string) forgejov1alpha1.ActionSecretEntry {
+		return forgejov1alpha1.ActionSecretEntry{Name: n, Value: v}
 	}
-	older := &forgev1alpha1.ActionSecret{
+	older := &forgejov1alpha1.ActionSecret{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "first", UID: "a",
 			Finalizers:        []string{forgeActionSecretFinalizer},
 			CreationTimestamp: metav1.NewTime(time.Now().Add(-2 * time.Hour)),
 		},
-		Spec: forgev1alpha1.ActionSecretSpec{ForgejoRef: &ref,
-			Scopes:  []forgev1alpha1.ActionScope{scope},
-			Secrets: []forgev1alpha1.ActionSecretEntry{entry("SHARED", "from-first")},
+		Spec: forgejov1alpha1.ActionSecretSpec{ForgejoRef: &ref,
+			Scopes:  []forgejov1alpha1.ActionScope{scope},
+			Secrets: []forgejov1alpha1.ActionSecretEntry{entry("SHARED", "from-first")},
 		},
-		Status: forgev1alpha1.ActionSecretStatus{ForgejoRef: &ref},
+		Status: forgejov1alpha1.ActionSecretStatus{ForgejoRef: &ref},
 	}
-	newer := &forgev1alpha1.ActionSecret{
+	newer := &forgejov1alpha1.ActionSecret{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: "sandbox", Name: "second", UID: "b",
 			Finalizers:        []string{forgeActionSecretFinalizer},
 			CreationTimestamp: metav1.NewTime(time.Now().Add(-time.Hour)),
 		},
-		Spec: forgev1alpha1.ActionSecretSpec{ForgejoRef: &ref,
-			Scopes:  []forgev1alpha1.ActionScope{scope},
-			Secrets: []forgev1alpha1.ActionSecretEntry{entry("SHARED", "from-second"), entry("MINE", "ok")},
+		Spec: forgejov1alpha1.ActionSecretSpec{ForgejoRef: &ref,
+			Scopes:  []forgejov1alpha1.ActionScope{scope},
+			Secrets: []forgejov1alpha1.ActionSecretEntry{entry("SHARED", "from-second"), entry("MINE", "ok")},
 		},
-		Status: forgev1alpha1.ActionSecretStatus{ForgejoRef: &ref},
+		Status: forgejov1alpha1.ActionSecretStatus{ForgejoRef: &ref},
 	}
 
 	c := newOperatorFakeClient(older, newer)
@@ -118,7 +118,7 @@ func TestALaterActionSecretWritesOnlyTheEntriesItOwns(t *testing.T) {
 	assert.True(t, written["MINE"], "its own entry is written")
 	assert.False(t, written["SHARED"], "the contested entry belongs to the older resource")
 
-	var got forgev1alpha1.ActionSecret
+	var got forgejov1alpha1.ActionSecret
 	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "sandbox", Name: "second"}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase, "Ready would claim it wrote what it did not")
 	assert.Contains(t, got.Status.LastError, "orgs/games/SHARED")

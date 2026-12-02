@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
 )
@@ -32,10 +32,10 @@ func reconcileActionVariable(t *testing.T, r *ActionVariableReconciler, name str
 	return res
 }
 
-func actionVariableCR(name string, scopes []forgev1alpha1.ActionScope, entries ...forgev1alpha1.ActionVariableEntry) *forgev1alpha1.ActionVariable {
-	return &forgev1alpha1.ActionVariable{
+func actionVariableCR(name string, scopes []forgejov1alpha1.ActionScope, entries ...forgejov1alpha1.ActionVariableEntry) *forgejov1alpha1.ActionVariable {
+	return &forgejov1alpha1.ActionVariable{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
-		Spec: forgev1alpha1.ActionVariableSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.ActionVariableSpec{ForgejoRef: testForgejoRef(),
 			Scopes:    scopes,
 			Variables: entries,
 		},
@@ -51,8 +51,8 @@ func testConfigMap(name, key, value string) *corev1.ConfigMap {
 
 func TestActionVariable_SyncsInlineValue(t *testing.T) {
 	fav := actionVariableCR("build-config",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "platform"}},
-		forgev1alpha1.ActionVariableEntry{Name: "region", Value: "eu-central"})
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "platform"}},
+		forgejov1alpha1.ActionVariableEntry{Name: "region", Value: "eu-central"})
 
 	fg := &mocks.ForgejoMock{}
 	r := &ActionVariableReconciler{
@@ -69,7 +69,7 @@ func TestActionVariable_SyncsInlineValue(t *testing.T) {
 	assert.Equal(t, "REGION", call.Name, "Forgejo upper-cases variable names too")
 	assert.Equal(t, "eu-central", call.Value)
 
-	var got forgev1alpha1.ActionVariable
+	var got forgejov1alpha1.ActionVariable
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fav.Name}, &got))
 	assert.Equal(t, phaseReady, got.Status.Phase)
 	require.Len(t, got.Status.SyncedScopes, 1)
@@ -81,10 +81,10 @@ func TestActionVariable_SyncsInlineValue(t *testing.T) {
 func TestActionVariable_ResolvesConfigMapValue(t *testing.T) {
 	cm := testConfigMap("build-settings", "region", "eu-central")
 	fav := actionVariableCR("from-configmap",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "platform"}},
-		forgev1alpha1.ActionVariableEntry{
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "platform"}},
+		forgejov1alpha1.ActionVariableEntry{
 			Name: "REGION",
-			ValueFrom: &forgev1alpha1.VariableValueSource{
+			ValueFrom: &forgejov1alpha1.VariableValueSource{
 				ConfigMapRef: &corev1.ConfigMapKeySelector{
 					LocalObjectReference: corev1.LocalObjectReference{Name: "build-settings"},
 					Key:                  "region",
@@ -104,16 +104,16 @@ func TestActionVariable_ResolvesConfigMapValue(t *testing.T) {
 }
 
 func TestActionVariable_ResolvesUserField(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "automation-user"},
-		Spec:       forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "automation", Email: "a@example.com"},
+		Spec:       forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "automation", Email: "a@example.com"},
 	}
 	fav := actionVariableCR("bot-identity",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "platform"}},
-		forgev1alpha1.ActionVariableEntry{
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "platform"}},
+		forgejov1alpha1.ActionVariableEntry{
 			Name: "BOT_USERNAME",
-			ValueFrom: &forgev1alpha1.VariableValueSource{
-				UserRef: &forgev1alpha1.UserField{Name: "automation-user", Field: "username"},
+			ValueFrom: &forgejov1alpha1.VariableValueSource{
+				UserRef: &forgejov1alpha1.UserField{Name: "automation-user", Field: "username"},
 			},
 		})
 
@@ -130,12 +130,12 @@ func TestActionVariable_ResolvesUserField(t *testing.T) {
 
 func TestActionVariable_FansOutAcrossScopes(t *testing.T) {
 	fav := actionVariableCR("shared-config",
-		[]forgev1alpha1.ActionScope{
+		[]forgejov1alpha1.ActionScope{
 			{OrganizationRef: "platform"},
 			{OrganizationRef: "games"},
 			{UserRef: "someone"},
 		},
-		forgev1alpha1.ActionVariableEntry{Name: "REGISTRY", Value: "registry.example.com"})
+		forgejov1alpha1.ActionVariableEntry{Name: "REGISTRY", Value: "registry.example.com"})
 
 	fg := &mocks.ForgejoMock{}
 	r := &ActionVariableReconciler{
@@ -160,8 +160,8 @@ func TestActionVariable_FansOutAcrossScopes(t *testing.T) {
 // calls Ensure — but reports no change and therefore writes nothing.
 func TestActionVariable_UnchangedValueReportsNoWrite(t *testing.T) {
 	fav := actionVariableCR("build-config",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "platform"}},
-		forgev1alpha1.ActionVariableEntry{Name: "REGION", Value: "eu-central"})
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "platform"}},
+		forgejov1alpha1.ActionVariableEntry{Name: "REGION", Value: "eu-central"})
 
 	fg := &mocks.ForgejoMock{}
 	r := &ActionVariableReconciler{
@@ -178,10 +178,10 @@ func TestActionVariable_UnchangedValueReportsNoWrite(t *testing.T) {
 
 func TestActionVariable_DeletesEntriesRemovedFromSpec(t *testing.T) {
 	fav := actionVariableCR("build-config",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "platform"}},
-		forgev1alpha1.ActionVariableEntry{Name: "KEPT", Value: "v"})
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "platform"}},
+		forgejov1alpha1.ActionVariableEntry{Name: "KEPT", Value: "v"})
 	fav.Finalizers = []string{forgeActionVariableFinalizer}
-	fav.Status.SyncedScopes = []forgev1alpha1.SyncedVariableScope{{
+	fav.Status.SyncedScopes = []forgejov1alpha1.SyncedVariableScope{{
 		Scope:     "orgs/platform",
 		Variables: []string{"KEPT", "DROPPED"},
 	}}
@@ -196,17 +196,17 @@ func TestActionVariable_DeletesEntriesRemovedFromSpec(t *testing.T) {
 	require.Len(t, fg.Called.DeleteActionVariableCalled, 1)
 	assert.Equal(t, "DROPPED", fg.Called.DeleteActionVariableCalled[0].Name)
 
-	var got forgev1alpha1.ActionVariable
+	var got forgejov1alpha1.ActionVariable
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fav.Name}, &got))
 	assert.Equal(t, []string{"KEPT"}, got.Status.SyncedScopes[0].Variables)
 }
 
 func TestActionVariable_CleansUpRemovedScope(t *testing.T) {
 	fav := actionVariableCR("shared-config",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "platform"}},
-		forgev1alpha1.ActionVariableEntry{Name: "REGION", Value: "v"})
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "platform"}},
+		forgejov1alpha1.ActionVariableEntry{Name: "REGION", Value: "v"})
 	fav.Finalizers = []string{forgeActionVariableFinalizer}
-	fav.Status.SyncedScopes = []forgev1alpha1.SyncedVariableScope{
+	fav.Status.SyncedScopes = []forgejov1alpha1.SyncedVariableScope{
 		{Scope: "orgs/platform", Variables: []string{"REGION"}},
 		{Scope: "orgs/games", Variables: []string{"REGION"}},
 	}
@@ -224,10 +224,10 @@ func TestActionVariable_CleansUpRemovedScope(t *testing.T) {
 
 func TestActionVariable_DeletionRemovesVariablesAndFinalizer(t *testing.T) {
 	fav := actionVariableCR("build-config",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "platform"}},
-		forgev1alpha1.ActionVariableEntry{Name: "REGION", Value: "v"})
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "platform"}},
+		forgejov1alpha1.ActionVariableEntry{Name: "REGION", Value: "v"})
 	fav.Finalizers = []string{forgeActionVariableFinalizer}
-	fav.Status.SyncedScopes = []forgev1alpha1.SyncedVariableScope{{
+	fav.Status.SyncedScopes = []forgejov1alpha1.SyncedVariableScope{{
 		Scope:     "orgs/platform",
 		Variables: []string{"REGION"},
 	}}
@@ -243,7 +243,7 @@ func TestActionVariable_DeletionRemovesVariablesAndFinalizer(t *testing.T) {
 	require.Len(t, fg.Called.DeleteActionVariableCalled, 1)
 	assert.Equal(t, "REGION", fg.Called.DeleteActionVariableCalled[0].Name)
 
-	var got forgev1alpha1.ActionVariable
+	var got forgejov1alpha1.ActionVariable
 	err = c.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fav.Name}, &got)
 	assert.Error(t, err, "CR must be gone once the finalizer is removed")
 }
@@ -251,10 +251,10 @@ func TestActionVariable_DeletionRemovesVariablesAndFinalizer(t *testing.T) {
 func TestActionVariable_MissingConfigMapKeyFails(t *testing.T) {
 	cm := testConfigMap("build-settings", "region", "eu-central")
 	fav := actionVariableCR("broken",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "platform"}},
-		forgev1alpha1.ActionVariableEntry{
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "platform"}},
+		forgejov1alpha1.ActionVariableEntry{
 			Name: "REGION",
-			ValueFrom: &forgev1alpha1.VariableValueSource{
+			ValueFrom: &forgejov1alpha1.VariableValueSource{
 				ConfigMapRef: &corev1.ConfigMapKeySelector{
 					LocalObjectReference: corev1.LocalObjectReference{Name: "build-settings"},
 					Key:                  "missing-key",
@@ -270,7 +270,7 @@ func TestActionVariable_MissingConfigMapKeyFails(t *testing.T) {
 	reconcileActionVariable(t, r, fav.Name)
 
 	assert.Empty(t, fg.Called.EnsureActionVariableCalled)
-	var got forgev1alpha1.ActionVariable
+	var got forgejov1alpha1.ActionVariable
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fav.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "missing-key")
@@ -278,10 +278,10 @@ func TestActionVariable_MissingConfigMapKeyFails(t *testing.T) {
 
 func TestActionVariable_ConfigMapWatchMapsToOwners(t *testing.T) {
 	referencing := actionVariableCR("uses-configmap",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "platform"}},
-		forgev1alpha1.ActionVariableEntry{
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "platform"}},
+		forgejov1alpha1.ActionVariableEntry{
 			Name: "REGION",
-			ValueFrom: &forgev1alpha1.VariableValueSource{
+			ValueFrom: &forgejov1alpha1.VariableValueSource{
 				ConfigMapRef: &corev1.ConfigMapKeySelector{
 					LocalObjectReference: corev1.LocalObjectReference{Name: "build-settings"},
 					Key:                  "region",
@@ -289,8 +289,8 @@ func TestActionVariable_ConfigMapWatchMapsToOwners(t *testing.T) {
 			},
 		})
 	unrelated := actionVariableCR("inline-only",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "platform"}},
-		forgev1alpha1.ActionVariableEntry{Name: "OTHER", Value: "v"})
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "platform"}},
+		forgejov1alpha1.ActionVariableEntry{Name: "OTHER", Value: "v"})
 
 	r := &ActionVariableReconciler{
 		Client:  newOperatorFakeClient(referencing, unrelated),

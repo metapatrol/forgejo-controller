@@ -9,7 +9,7 @@ touching anything under `.forgejo/`.
 
 A Kubernetes operator that manages Forgejo objects (organisations, teams,
 users, repositories, their secrets, webhooks, OAuth applications, branch
-protection) from custom resources in the API group `forge.metapatrol.com`. It
+protection) from custom resources in the API group `forgejo.metapatrol.com`. It
 runs in production and reconciles the platform's own Forgejo, so a bug here
 changes real repositories and accounts.
 

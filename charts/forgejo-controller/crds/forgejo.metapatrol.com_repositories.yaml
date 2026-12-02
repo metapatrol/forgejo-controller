@@ -1,0 +1,669 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.20.1
+  name: repositories.forgejo.metapatrol.com
+spec:
+  group: forgejo.metapatrol.com
+  names:
+    kind: Repository
+    listKind: RepositoryList
+    plural: repositories
+    singular: repository
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.ownerRef.name
+      name: Organization
+      type: string
+    - jsonPath: .spec.private
+      name: Private
+      type: boolean
+    - jsonPath: .status.actionsEnabled
+      name: Actions
+      type: boolean
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.forgejoRef.name
+      name: Forgejo
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Repository is the Schema for the repositories API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: RepositorySpec defines the desired state of a Forgejo repository.
+            properties:
+              archived:
+                description: |-
+                  Archived makes the repository read-only in Forgejo without deleting it —
+                  the step between "in use" and "gone" that deletionPolicy has no room for.
+                  Absent means untouched.
+                type: boolean
+              autoInit:
+                description: AutoInit initializes the repository with a README on
+                  creation.
+                type: boolean
+              collaborators:
+                description: |-
+                  Collaborators defines users with direct access to this repository.
+                  Each entry references a User by name and grants a permission level.
+                items:
+                  description: RepositoryCollaborator grants a User access to this
+                    repository.
+                  properties:
+                    permission:
+                      description: Permission is the access level granted to the user.
+                      enum:
+                      - read
+                      - write
+                      - admin
+                      type: string
+                    userRef:
+                      description: UserRef references a User resource by name.
+                      type: string
+                  required:
+                  - permission
+                  - userRef
+                  type: object
+                type: array
+              defaultBranch:
+                default: main
+                description: DefaultBranch is the default branch name for the repository.
+                type: string
+              deletionPolicy:
+                default: Retain
+                description: |-
+                  DeletionPolicy controls whether the external resource is deleted when the CR is deleted.
+                  Defaults to Retain.
+                enum:
+                - Retain
+                - Delete
+                type: string
+              deployKeys:
+                description: DeployKeys are SSH keys that reach this repository and
+                  nothing else.
+                items:
+                  description: |-
+                    DeployKey is an SSH key scoped to one repository.
+
+                    It is less capability than a service account, not more: a machine that needs
+                    one repository gets one repository, and revoking it touches nothing else. That
+                    is the whole reason to prefer one over a shared account credential.
+                  properties:
+                    generate:
+                      description: |-
+                        Generate has the operator make an ed25519 keypair and keep the private
+                        half in a Secret, the same way User.spec.ssh.autoGenerate does. Use this
+                        when the consumer is in the cluster — a Flux GitRepository, a CI job — and
+                        exactly one of the two is set.
+                      properties:
+                        key:
+                          default: id_ed25519
+                          description: |-
+                            Key is the data key the private half is stored under. The public half is
+                            stored beside it under the same name with ".pub" appended.
+                          type: string
+                        secretName:
+                          description: |-
+                            SecretRef names the Secret in this resource's own namespace. It is created
+                            and owned by the Repository, so it goes when the repository resource does.
+                          minLength: 1
+                          type: string
+                      required:
+                      - secretName
+                      type: object
+                    publicKey:
+                      description: |-
+                        PublicKey in authorized_keys form. Give this when the private half lives
+                        somewhere the operator should not know about.
+                      type: string
+                    readOnly:
+                      default: true
+                      description: |-
+                        ReadOnly denies push. Defaults to true: a key that can write is a key that
+                        can rewrite history, and most consumers only ever clone.
+                      type: boolean
+                    title:
+                      description: |-
+                        Title identifies the key on the repository, and is what a manifest matches
+                        on — Forgejo rejects two keys with the same title.
+                      minLength: 1
+                      type: string
+                  required:
+                  - title
+                  type: object
+                type: array
+              description:
+                description: Description is an optional short description of the repository.
+                type: string
+              forgejoRef:
+                description: |-
+                  ForgejoRef names the instance this resource belongs to. Leave it out and
+                  the Forgejo marked spec.default is used — but only when exactly one is,
+                  and the choice is then recorded in status.forgejoRef and never re-made.
+                properties:
+                  name:
+                    description: Name of the Forgejo resource.
+                    minLength: 1
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace the Forgejo lives in. Defaults to the referring resource's own
+                      namespace.
+                    type: string
+                required:
+                - name
+                type: object
+              merge:
+                description: Merge is how pull requests may be merged.
+                properties:
+                  allowFastForwardOnly:
+                    description: AllowFastForwardOnly permits a fast-forward-only
+                      merge.
+                    type: boolean
+                  allowMerge:
+                    description: AllowMerge permits a merge commit.
+                    type: boolean
+                  allowRebase:
+                    description: AllowRebase permits rebasing without a merge commit.
+                    type: boolean
+                  allowRebaseMerge:
+                    description: AllowRebaseMerge permits rebasing with a merge commit.
+                    type: boolean
+                  allowRebaseUpdate:
+                    description: |-
+                      AllowRebaseUpdate permits bringing a pull request's branch up to date by
+                      rebasing it onto its base, besides merging the base in.
+                    type: boolean
+                  allowSquash:
+                    description: AllowSquash permits squashing.
+                    type: boolean
+                  defaultStyle:
+                    description: DefaultStyle is the merge style offered first.
+                    enum:
+                    - merge
+                    - rebase
+                    - rebase-merge
+                    - squash
+                    - fast-forward-only
+                    type: string
+                  defaultUpdateStyle:
+                    description: |-
+                      DefaultUpdateStyle is the update offered first when a pull request's
+                      branch is behind its base.
+                    enum:
+                    - merge
+                    - rebase
+                    type: string
+                  deleteBranchAfterMerge:
+                    description: |-
+                      DeleteBranchAfterMerge deletes the source branch once a pull request is
+                      merged.
+                    type: boolean
+                  ignoreWhitespaceConflicts:
+                    description: IgnoreWhitespaceConflicts treats whitespace-only
+                      conflicts as resolvable.
+                    type: boolean
+                type: object
+              name:
+                description: |-
+                  Name is the repository's name in Forgejo. Defaults to metadata.name.
+
+                  Set it when the Forgejo name is not a valid Kubernetes name — one with a
+                  leading dot such as ".github", or with uppercase letters or underscores.
+                  The name is what an existing repository is adopted by, and it cannot be
+                  changed afterwards: a different name is a different repository, and the
+                  operator does not rename. Setting it later to the name already in effect
+                  is allowed.
+                maxLength: 100
+                minLength: 1
+                pattern: ^[A-Za-z0-9_.-]+$
+                type: string
+              ownerRef:
+                description: |-
+                  OwnerRef identifies the owner of this repository — either a Organization or User.
+                  If Kind is omitted, the controller looks up Organization first, then User.
+                properties:
+                  kind:
+                    description: |-
+                      Kind is optional. If set, must be Organization or User.
+                      If omitted, the controller looks up Organization first, then User.
+                    enum:
+                    - Organization
+                    - User
+                    type: string
+                  name:
+                    description: Name of the Organization or User resource.
+                    type: string
+                required:
+                - name
+                type: object
+              private:
+                description: Private controls whether the repository is private.
+                type: boolean
+              pushMirrors:
+                description: |-
+                  PushMirrors are the remotes Forgejo pushes this repository to.
+
+                  A mirror that already exists at a declared address is adopted as it is,
+                  credential and key included, unless its settings differ. Removing an entry
+                  removes the mirror; a mirror this resource never declared — one made by
+                  hand, say — is left alone.
+                items:
+                  description: PushMirror is one remote Forgejo pushes this repository
+                    to.
+                  properties:
+                    branchFilter:
+                      description: |-
+                        BranchFilter limits which branches are pushed: a comma-separated list of
+                        branch names or glob patterns, "main, develop". Empty pushes every
+                        branch — which for a mirror to a public remote includes every internal
+                        one.
+                      maxLength: 1024
+                      type: string
+                    interval:
+                      description: |-
+                        Interval between pushes, as Go parses it — "8h", "30m". Empty leaves
+                        Forgejo's default.
+                      type: string
+                    passwordSecretRef:
+                      description: |-
+                        PasswordSecretRef resolves the remote's password or token from a Secret in
+                        this resource's own namespace.
+
+                        Forgejo never returns it, so the operator cannot tell whether the
+                        credential it holds still matches. It records a hash instead and replaces
+                        the mirror when that changes — which is a delete and a create, because the
+                        API has no update.
+                      properties:
+                        key:
+                          description: The key of the secret to select from.  Must
+                            be a valid secret key.
+                          type: string
+                        name:
+                          default: ""
+                          description: |-
+                            Name of the referent.
+                            This field is effectively required, but due to backwards compatibility is
+                            allowed to be empty. Instances of this type with an empty value here are
+                            almost certainly wrong.
+                            More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                          type: string
+                        optional:
+                          description: Specify whether the Secret or its key must
+                            be defined
+                          type: boolean
+                      required:
+                      - key
+                      type: object
+                      x-kubernetes-map-type: atomic
+                    publicKeySecret:
+                      description: |-
+                        PublicKeySecret shapes the Secret an ssh mirror's public key is written
+                        to. Every ssh mirror gets one, in this resource's own namespace, holding
+                        "publicKey" and "remoteAddress" — for whatever installs the key on the
+                        remote as a deploy key. Leave it out for the defaults.
+                      properties:
+                        annotations:
+                          additionalProperties:
+                            type: string
+                          description: Annotations to set on the Secret.
+                          type: object
+                        labels:
+                          additionalProperties:
+                            type: string
+                          description: |-
+                            Labels to set on the Secret, e.g. for a tool that selects Secrets by
+                            label to distribute or install them.
+                          type: object
+                        name:
+                          description: |-
+                            Name of the Secret. Defaults to
+                            "<metadata.name>-push-mirror-<8 hex characters of the remote address>".
+                          maxLength: 253
+                          type: string
+                      type: object
+                    remoteAddress:
+                      description: |-
+                        RemoteAddress is the URL pushed to, and the field a mirror is matched on.
+                        Forgejo names mirrors itself and offers no way to name one, so the address
+                        is what identifies it in a manifest.
+                      minLength: 1
+                      type: string
+                    ssh:
+                      description: |-
+                        SSH has Forgejo push over SSH, with a key pair it generates for this
+                        mirror. The public half is reported in status.pushMirrors[].publicKey and
+                        has to be accepted by the remote — on GitHub, as a deploy key with write
+                        access. No credential is copied anywhere. remoteAddress is then an SSH
+                        URL, ssh://git@github.com/owner/repo.git, and username and
+                        passwordSecretRef stay empty.
+
+                        The API has no update, so changing any setting of an SSH mirror replaces
+                        it, and the replacement comes with a new key.
+                      type: boolean
+                    syncOnCommit:
+                      description: SyncOnCommit pushes on every commit rather than
+                        only on the interval.
+                      type: boolean
+                    username:
+                      description: Username for the remote.
+                      type: string
+                  required:
+                  - remoteAddress
+                  type: object
+                  x-kubernetes-validations:
+                  - message: an ssh mirror authenticates with the key Forgejo generates;
+                      username and passwordSecretRef must be empty
+                    rule: '!has(self.ssh) || !self.ssh || (!has(self.username) &&
+                      !has(self.passwordSecretRef))'
+                  - message: publicKeySecret is only for an ssh mirror
+                    rule: '!has(self.publicKeySecret) || (has(self.ssh) && self.ssh)'
+                type: array
+              teams:
+                description: |-
+                  Teams are the organization teams that reach this repository.
+
+                  The access a team gets is the team's own — Forgejo takes a team name and
+                  nothing else here — so this grants and revokes, it does not configure.
+                  Set the level on the Team resource.
+
+                  Only an organization has teams: on a repository owned by a User this is
+                  refused rather than quietly ignored.
+                items:
+                  description: RepositoryTeam grants an organization team access to
+                    this repository.
+                  properties:
+                    teamRef:
+                      description: |-
+                        TeamRef is the name of a Team resource in this namespace. The team has to
+                        belong to the organization that owns this repository — a team cannot
+                        reach across organizations, and Forgejo answers a request that tries with
+                        a 404 that says nothing about why.
+                      type: string
+                  required:
+                  - teamRef
+                  type: object
+                type: array
+              topics:
+                description: Topics are labels/tags for the repository.
+                items:
+                  type: string
+                type: array
+              units:
+                description: Units toggles the repository's feature units, Actions
+                  among them.
+                properties:
+                  actions:
+                    description: |-
+                      Actions is the CI unit. Forgejo answers 404 on a repository's Actions
+                      endpoints while it is off, so a repository-scoped ActionSecret or
+                      ActionVariable needs this enabled first.
+                    type: boolean
+                  issues:
+                    description: Issues is the issue tracker.
+                    type: boolean
+                  packages:
+                    description: Packages is the package registry unit.
+                    type: boolean
+                  projects:
+                    description: Projects is the project board unit.
+                    type: boolean
+                  pullRequests:
+                    description: |-
+                      PullRequests is the pull request unit. Turning it off on a repository that
+                      has open pull requests hides them rather than closing them.
+                    type: boolean
+                  releases:
+                    description: Releases is the releases unit.
+                    type: boolean
+                  wiki:
+                    description: Wiki is the repository wiki.
+                    type: boolean
+                type: object
+              website:
+                description: Website is the repository's website link. Absent means
+                  untouched.
+                type: string
+            required:
+            - ownerRef
+            type: object
+          status:
+            description: RepositoryStatus defines the observed state of Repository.
+            properties:
+              actionsEnabled:
+                description: |-
+                  ActionsEnabled reflects the state of the repository's Forgejo Actions unit
+                  as last observed in Forgejo.
+                type: boolean
+              conditions:
+                description: Conditions represent the latest available observations
+                  of the resource's state.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              deployKeys:
+                description: DeployKeys is the observed state of each key.
+                items:
+                  description: DeployKeyStatus is one key as Forgejo reports it.
+                  properties:
+                    fingerprint:
+                      description: Fingerprint of the public key, so a rotation is
+                        visible.
+                      type: string
+                    id:
+                      description: ID Forgejo assigned, and the only way to delete
+                        it.
+                      format: int64
+                      type: integer
+                    readOnly:
+                      description: ReadOnly as Forgejo has it.
+                      type: boolean
+                    secretName:
+                      description: SecretName holds the generated private key, when
+                        the operator made one.
+                      type: string
+                    title:
+                      description: Title of the key.
+                      type: string
+                  required:
+                  - title
+                  type: object
+                type: array
+              forgeRepoID:
+                description: ForgeRepoID is the numeric Forgejo repository ID.
+                format: int64
+                type: integer
+              forgejoRef:
+                description: |-
+                  ForgejoRef is the instance this resource is bound to, resolved once and
+                  then authoritative. It is not re-derived: a default that changes later
+                  must not silently move a bound resource to another instance.
+                properties:
+                  name:
+                    description: Name of the Forgejo resource.
+                    minLength: 1
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace the Forgejo lives in. Defaults to the referring resource's own
+                      namespace.
+                    type: string
+                required:
+                - name
+                type: object
+              htmlURL:
+                description: HTMLURL is the web URL of the Forgejo repository.
+                type: string
+              lastError:
+                description: LastError holds the most recent error message from a
+                  failed reconciliation.
+                type: string
+              lastSyncedAt:
+                description: LastSyncedAt is the timestamp of the last successful
+                  sync.
+                format: date-time
+                type: string
+              owner:
+                description: |-
+                  Owner is the Forgejo account the repository lives under, as resolved from
+                  spec.ownerRef — for a User that is its spec.username, not the resource
+                  name. It is recorded once the repository exists, so deleting it does not
+                  depend on the owner resource still being there.
+                type: string
+              phase:
+                description: Phase is the current lifecycle phase of the resource.
+                type: string
+              pushMirrors:
+                description: PushMirrors is the observed state of each mirror.
+                items:
+                  description: PushMirrorStatus is one mirror as Forgejo reports it.
+                  properties:
+                    credentialHash:
+                      description: |-
+                        CredentialHash identifies the credential last written, so a rotated Secret
+                        is noticed even though the password cannot be read back.
+                      type: string
+                    lastError:
+                      description: |-
+                        LastError is what went wrong on that push. A mirror that has been failing
+                        for days is otherwise invisible.
+                      type: string
+                    lastUpdate:
+                      description: LastUpdate is when Forgejo last pushed.
+                      type: string
+                    publicKey:
+                      description: |-
+                        PublicKey is the public half of the key an SSH mirror pushes with — what
+                        the remote has to accept.
+                      type: string
+                    publicKeySecretName:
+                      description: PublicKeySecretName is the Secret that public key
+                        was written to.
+                      type: string
+                    remoteAddress:
+                      description: RemoteAddress the mirror pushes to.
+                      type: string
+                    remoteName:
+                      description: RemoteName is the name Forgejo gave it, and the
+                        only way to delete it.
+                      type: string
+                  required:
+                  - remoteAddress
+                  type: object
+                type: array
+              retryCount:
+                description: RetryCount tracks consecutive failed reconciliation attempts.
+                type: integer
+              teams:
+                description: |-
+                  Teams is what this resource has granted, and it is what makes revoking
+                  safe: only a team named here is ever taken off the repository again.
+                items:
+                  description: RepositoryTeamStatus is one team grant as this resource
+                    left it.
+                  properties:
+                    includesAllRepositories:
+                      description: |-
+                        IncludesAllRepositories records that the team reaches this repository
+                        because it reaches every repository in the organization. Such a grant is
+                        the team's, not the repository's, and removing it here is not possible.
+                      type: boolean
+                    name:
+                      description: Name is the team's name in Forgejo.
+                      type: string
+                    teamRef:
+                      description: TeamRef is the Team resource the grant came from.
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+            type: object
+        type: object
+        x-kubernetes-validations:
+        - message: 'spec.name is immutable: the repository''s Forgejo name cannot
+            change'
+          rule: '(has(self.spec.name) ? self.spec.name : self.metadata.name) == (has(oldSelf.spec.name)
+            ? oldSelf.spec.name : oldSelf.metadata.name)'
+    served: true
+    storage: true
+    subresources:
+      status: {}

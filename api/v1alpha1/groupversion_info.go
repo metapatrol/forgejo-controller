@@ -1,6 +1,6 @@
-// Package v1alpha1 contains API Schema definitions for the forge.metapatrol.com API group.
+// Package v1alpha1 contains API Schema definitions for the forgejo.metapatrol.com API group.
 // +kubebuilder:object:generate=true
-// +groupName=forge.metapatrol.com
+// +groupName=forgejo.metapatrol.com
 package v1alpha1
 
 import (
@@ -10,7 +10,7 @@ import (
 
 var (
 	// GroupVersion is group version used to register these objects.
-	GroupVersion = schema.GroupVersion{Group: "forge.metapatrol.com", Version: "v1alpha1"}
+	GroupVersion = schema.GroupVersion{Group: "forgejo.metapatrol.com", Version: "v1alpha1"}
 
 	// SchemeBuilder is used to add functions to this group's scheme.
 	//

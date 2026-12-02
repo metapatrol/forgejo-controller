@@ -74,7 +74,7 @@ envFrom: []
 #     name: forgejo-controller-secrets
 
 # podAnnotations are added to the operator Pod. The chart always adds
-# forge.metapatrol.com/chart-version itself.
+# forgejo.metapatrol.com/chart-version itself.
 podAnnotations: {}
 
 nodeSelector: {}

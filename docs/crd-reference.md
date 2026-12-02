@@ -1,6 +1,6 @@
 # CRD Reference — forgejo-controller
 
-All CRDs belong to the API group `forge.metapatrol.com/v1alpha1`. All are namespaced.
+All CRDs belong to the API group `forgejo.metapatrol.com/v1alpha1`. All are namespaced.
 
 ---
 
@@ -88,13 +88,13 @@ spec:
   allowedFrom:
     namespaceSelector:
       matchLabels:
-        forge.metapatrol.com/attach: "true"
+        forgejo.metapatrol.com/attach: "true"
 ```
 
 ### Example
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Forgejo
 metadata:
   name: default
@@ -199,7 +199,7 @@ the orphaned PAT in Forgejo (using the stored password) and issues a fresh one.
 ### Example — full service account with operator-managed PAT
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: User
 metadata:
   name: bot-ci
@@ -227,7 +227,7 @@ namespace, all labelled `app.kubernetes.io/managed-by=forgejo-controller`:
 ### Example — narrow PAT scopes + custom Secret target
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: User
 metadata:
   name: monitor
@@ -263,7 +263,7 @@ Creates and manages a Forgejo organization.
 ### Example
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Organization
 metadata:
   name: my-org
@@ -293,7 +293,7 @@ units, repository access) and never touches the member list.
 ### Example
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Team
 metadata:
   name: my-org-developers
@@ -359,7 +359,7 @@ Forgejo name is not a valid Kubernetes name — a leading dot, uppercase letters
 underscores:
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Repository
 metadata:
   name: github-profile
@@ -453,7 +453,7 @@ than nothing at all. Several failures are reported together, separated by `;`.
 ### Example
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Repository
 metadata:
   name: my-org-my-service
@@ -530,7 +530,7 @@ index. One hook per organization would miss user-owned repositories and would
 need a new hook for each new organization.
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Webhook
 metadata:
   name: inventory-all-events
@@ -559,7 +559,7 @@ and the Webhook goes to `Error` and says why.
 ### Example
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Webhook
 metadata:
   name: my-org-ci-webhook
@@ -603,7 +603,7 @@ this. A field that silently never works is worse than no field.
 ### Example — regular team member
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Membership
 metadata:
   name: alice-my-org-developers
@@ -616,7 +616,7 @@ spec:
 ### Example — grant org-admin
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Membership
 metadata:
   name: alice-my-org-owners
@@ -677,7 +677,7 @@ listing every organization; the operator writes the same set to each.
 ### Example
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: ActionSecret
 metadata:
   name: shared-bot-token
@@ -736,7 +736,7 @@ Forgejo 15.0.6):
 ### Example
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: ActionVariable
 metadata:
   name: forge-build-config
@@ -837,7 +837,7 @@ cleans up the previously written Secret, so no live client secret is orphaned.
 
 **The operator writes only Secrets it wrote for this application.** It writes with its own,
 cluster-wide rights, so a target Secret that already exists is checked first: it must carry
-`forge.metapatrol.com/oauth-app` and `forge.metapatrol.com/oauth-app-namespace` naming this
+`forgejo.metapatrol.com/oauth-app` and `forgejo.metapatrol.com/oauth-app-namespace` naming this
 application. Anything else — a hand-written Secret, a User's token, another application's
 credentials — is refused, the application goes to `Error`, and Forgejo is not touched, so the
 client secret does not rotate. Deletion follows the same rule. A Secret written before the
@@ -927,7 +927,7 @@ reconcile, with a new client ID.
 ### Example
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: OAuthApplication
 metadata:
   name: grafana
@@ -964,7 +964,7 @@ env:
 Consumed by an Envoy Gateway `SecurityPolicy`, which reads fixed key names:
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: OAuthApplication
 metadata:
   name: envoy-gateway
@@ -996,7 +996,7 @@ spec:
 A public client — no usable secret, PKCE instead:
 
 ```yaml
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: OAuthApplication
 metadata:
   name: forge-cli

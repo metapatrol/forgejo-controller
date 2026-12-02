@@ -20,7 +20,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 )
 
@@ -48,9 +48,9 @@ func syncPushMirrors(
 	c client.Client,
 	scheme *runtime.Scheme,
 	forge fjAdapter.Client,
-	repo *forgev1alpha1.Repository,
+	repo *forgejov1alpha1.Repository,
 	owner string,
-) ([]forgev1alpha1.PushMirrorStatus, error) {
+) ([]forgejov1alpha1.PushMirrorStatus, error) {
 	// Errors are collected rather than returned at the first one. A remote that
 	// refuses a connection must not stop the mirror beside it from being
 	// configured: they are independent, and failing all of them because one
@@ -68,13 +68,13 @@ func syncPushMirrors(
 		byAddress[mirrorKey(m.RemoteAddress)] = m
 	}
 	// The record is per address, because that is what a manifest names.
-	recorded := make(map[string]forgev1alpha1.PushMirrorStatus, len(repo.Status.PushMirrors))
+	recorded := make(map[string]forgejov1alpha1.PushMirrorStatus, len(repo.Status.PushMirrors))
 	for _, m := range repo.Status.PushMirrors {
 		recorded[mirrorKey(m.RemoteAddress)] = m
 	}
 
 	desired := make(map[string]bool, len(repo.Spec.PushMirrors))
-	out := make([]forgev1alpha1.PushMirrorStatus, 0, len(repo.Spec.PushMirrors))
+	out := make([]forgejov1alpha1.PushMirrorStatus, 0, len(repo.Spec.PushMirrors))
 
 	for i := range repo.Spec.PushMirrors {
 		want := repo.Spec.PushMirrors[i]
@@ -127,7 +127,7 @@ func syncPushMirrors(
 				continue
 			}
 		}
-		st := forgev1alpha1.PushMirrorStatus{
+		st := forgejov1alpha1.PushMirrorStatus{
 			RemoteAddress:  state.RemoteAddress,
 			RemoteName:     state.RemoteName,
 			CredentialHash: hash,
@@ -184,8 +184,8 @@ func syncPushMirrors(
 // the next rotation of the Secret is noticed.
 func pushMirrorChange(
 	have fjAdapter.PushMirrorState,
-	want forgev1alpha1.PushMirror,
-	rec forgev1alpha1.PushMirrorStatus,
+	want forgejov1alpha1.PushMirror,
+	rec forgejov1alpha1.PushMirrorStatus,
 	known bool,
 	hash string,
 ) string {
@@ -209,7 +209,7 @@ func pushMirrorChange(
 // publicKeySecretName is where an ssh mirror's public key is written: the
 // declared name, or one derived from the repository and the address — stable
 // across reconciles and replacements, so a consumer can be pointed at it once.
-func publicKeySecretName(repo *forgev1alpha1.Repository, want forgev1alpha1.PushMirror) string {
+func publicKeySecretName(repo *forgejov1alpha1.Repository, want forgejov1alpha1.PushMirror) string {
 	if want.PublicKeySecret != nil && want.PublicKeySecret.Name != "" {
 		return want.PublicKeySecret.Name
 	}
@@ -220,7 +220,7 @@ func publicKeySecretName(repo *forgev1alpha1.Repository, want forgev1alpha1.Push
 // pushMirrorKeyLabel marks a Secret as holding the public key of one of this
 // Repository's mirrors. The Secret lives in the Repository's namespace, so
 // the name is enough to tie it to the resource.
-const pushMirrorKeyLabel = "forge.metapatrol.com/push-mirror-of"
+const pushMirrorKeyLabel = "forgejo.metapatrol.com/push-mirror-of"
 
 // ensurePublicKeySecret writes the mirror's public key. A Secret of that name
 // that this Repository did not write is refused rather than overwritten: the
@@ -232,9 +232,9 @@ func ensurePublicKeySecret(
 	ctx context.Context,
 	c client.Client,
 	scheme *runtime.Scheme,
-	repo *forgev1alpha1.Repository,
+	repo *forgejov1alpha1.Repository,
 	name string,
-	shape *forgev1alpha1.PushMirrorPublicKeySecret,
+	shape *forgejov1alpha1.PushMirrorPublicKeySecret,
 	state fjAdapter.PushMirrorState,
 ) error {
 	data := map[string][]byte{
@@ -298,7 +298,7 @@ func ensurePublicKeySecret(
 
 // deletePublicKeySecret removes a key Secret this Repository wrote, and only
 // such a one.
-func deletePublicKeySecret(ctx context.Context, c client.Client, repo *forgev1alpha1.Repository, name string) error {
+func deletePublicKeySecret(ctx context.Context, c client.Client, repo *forgejov1alpha1.Repository, name string) error {
 	var existing corev1.Secret
 	switch err := c.Get(ctx, types.NamespacedName{Namespace: repo.Namespace, Name: name}, &existing); {
 	case apierrors.IsNotFound(err):
@@ -315,7 +315,7 @@ func deletePublicKeySecret(ctx context.Context, c client.Client, repo *forgev1al
 	return nil
 }
 
-func ownsPublicKeySecret(secret *corev1.Secret, repo *forgev1alpha1.Repository) bool {
+func ownsPublicKeySecret(secret *corev1.Secret, repo *forgejov1alpha1.Repository) bool {
 	return secret.Labels[labelManagedBy] == "forgejo-controller" && secret.Labels[pushMirrorKeyLabel] == repo.Name
 }
 

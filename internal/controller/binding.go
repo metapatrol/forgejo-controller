@@ -14,7 +14,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
@@ -26,7 +26,7 @@ import (
 // default is what makes the common shape — an instance and its resources in one
 // namespace — free of boilerplate, without making the binding implicit when they
 // are apart.
-func boundTo(ref *forgev1alpha1.ForgejoRef, namespace string) types.NamespacedName {
+func boundTo(ref *forgejov1alpha1.ForgejoRef, namespace string) types.NamespacedName {
 	if ref == nil {
 		return types.NamespacedName{}
 	}
@@ -38,9 +38,9 @@ func boundTo(ref *forgev1alpha1.ForgejoRef, namespace string) types.NamespacedNa
 // the one it was bound to.
 type bound interface {
 	client.Object
-	GetForgejoRef() *forgev1alpha1.ForgejoRef
-	GetStatusForgejoRef() *forgev1alpha1.ForgejoRef
-	SetStatusForgejoRef(*forgev1alpha1.ForgejoRef)
+	GetForgejoRef() *forgejov1alpha1.ForgejoRef
+	GetStatusForgejoRef() *forgejov1alpha1.ForgejoRef
+	SetStatusForgejoRef(*forgejov1alpha1.ForgejoRef)
 }
 
 // resolveBinding decides which Forgejo a resource belongs to, and records the
@@ -54,7 +54,7 @@ type bound interface {
 // changes later must not re-target what is already bound. Here that would mean
 // creating the organisation on a second instance and orphaning the first, with
 // nothing reporting a change.
-func resolveBinding(ctx context.Context, c client.Client, obj bound) (forgev1alpha1.ForgejoRef, bool, error) {
+func resolveBinding(ctx context.Context, c client.Client, obj bound) (forgejov1alpha1.ForgejoRef, bool, error) {
 	spec := obj.GetForgejoRef()
 
 	if recorded := obj.GetStatusForgejoRef(); recorded != nil {
@@ -64,7 +64,7 @@ func resolveBinding(ctx context.Context, c client.Client, obj bound) (forgev1alp
 		if spec != nil {
 			want := spec.ResolveIn(obj.GetNamespace())
 			if want != *recorded {
-				return forgev1alpha1.ForgejoRef{}, false, fmt.Errorf(
+				return forgejov1alpha1.ForgejoRef{}, false, fmt.Errorf(
 					"spec.forgejoRef names %s/%s but this resource is bound to %s/%s: rebinding is not automatic, delete and recreate it",
 					want.Namespace, want.Name, recorded.Namespace, recorded.Name)
 			}
@@ -78,7 +78,7 @@ func resolveBinding(ctx context.Context, c client.Client, obj bound) (forgev1alp
 
 	def, err := defaultForgejo(ctx, c)
 	if err != nil {
-		return forgev1alpha1.ForgejoRef{}, false, err
+		return forgejov1alpha1.ForgejoRef{}, false, err
 	}
 	return def, true, nil
 }
@@ -90,15 +90,15 @@ func resolveBinding(ctx context.Context, c client.Client, obj bound) (forgev1alp
 // More than one means the cluster disagrees with itself, and picking any of them
 // would bind resources to an arbitrary instance — quietly, and permanently, since
 // the choice is then recorded.
-func defaultForgejo(ctx context.Context, c client.Client) (forgev1alpha1.ForgejoRef, error) {
-	var list forgev1alpha1.ForgejoList
+func defaultForgejo(ctx context.Context, c client.Client) (forgejov1alpha1.ForgejoRef, error) {
+	var list forgejov1alpha1.ForgejoList
 	if err := c.List(ctx, &list); err != nil {
-		return forgev1alpha1.ForgejoRef{}, fmt.Errorf("listing Forgejos to find the default: %w", err)
+		return forgejov1alpha1.ForgejoRef{}, fmt.Errorf("listing Forgejos to find the default: %w", err)
 	}
-	var found []forgev1alpha1.ForgejoRef
+	var found []forgejov1alpha1.ForgejoRef
 	for i := range list.Items {
 		if list.Items[i].Spec.Default {
-			found = append(found, forgev1alpha1.ForgejoRef{
+			found = append(found, forgejov1alpha1.ForgejoRef{
 				Namespace: list.Items[i].Namespace, Name: list.Items[i].Name,
 			})
 		}
@@ -107,7 +107,7 @@ func defaultForgejo(ctx context.Context, c client.Client) (forgev1alpha1.Forgejo
 	case 1:
 		return found[0], nil
 	case 0:
-		return forgev1alpha1.ForgejoRef{}, fmt.Errorf(
+		return forgejov1alpha1.ForgejoRef{}, fmt.Errorf(
 			"no spec.forgejoRef and no Forgejo marked spec.default")
 	default:
 		names := make([]string, 0, len(found))
@@ -115,7 +115,7 @@ func defaultForgejo(ctx context.Context, c client.Client) (forgev1alpha1.Forgejo
 			names = append(names, f.Namespace+"/"+f.Name)
 		}
 		sort.Strings(names)
-		return forgev1alpha1.ForgejoRef{}, fmt.Errorf(
+		return forgejov1alpha1.ForgejoRef{}, fmt.Errorf(
 			"no spec.forgejoRef, and %d Forgejos claim spec.default (%s): exactly one may",
 			len(found), strings.Join(names, ", "))
 	}
@@ -140,7 +140,7 @@ func forgeClientFor(
 	namespace := obj.GetNamespace()
 	key := types.NamespacedName{Namespace: ref.Namespace, Name: ref.Name}
 
-	var instance forgev1alpha1.Forgejo
+	var instance forgejov1alpha1.Forgejo
 	if err := c.Get(ctx, key, &instance); err != nil {
 		return nil, fmt.Errorf("reading Forgejo %s: %w", key, err)
 	}
@@ -176,7 +176,7 @@ var errForgejoNotReady = errors.New("the bound Forgejo has not reconciled yet")
 func forgejoNotReady(err error) bool { return errors.Is(err, errForgejoNotReady) }
 
 // allowedToBind reports whether a resource in namespace may bind to the instance.
-func allowedToBind(ctx context.Context, c client.Client, instance *forgev1alpha1.Forgejo, namespace string) error {
+func allowedToBind(ctx context.Context, c client.Client, instance *forgejov1alpha1.Forgejo, namespace string) error {
 	if instance.Spec.AllowedFrom == nil || instance.Spec.AllowedFrom.NamespaceSelector == nil {
 		return nil
 	}

@@ -1,4 +1,4 @@
-domain: forge.metapatrol.com
+domain: forgejo.metapatrol.com
 layout:
 - go.kubebuilder.io/v4
 projectName: forgejo-controller

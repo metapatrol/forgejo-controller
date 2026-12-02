@@ -6,7 +6,7 @@
 # Kubernetes Secret in the operator namespace. Forgejo only ever returns the
 # client secret once, so that Secret is the single copy: delete it and the
 # operator rotates the credentials to regenerate one.
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: OAuthApplication
 metadata:
   name: grafana
@@ -30,7 +30,7 @@ spec:
 ---
 # A public client: no usable client secret, PKCE instead. The operator still
 # writes the Secret; consumers just use clientID and the endpoints from it.
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: OAuthApplication
 metadata:
   name: forge-cli
@@ -54,7 +54,7 @@ spec:
 # have to be spelled its way. Writing straight into its namespace saves a
 # ReferenceGrant; leaving the namespace out and granting the reference instead
 # works just as well.
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: OAuthApplication
 metadata:
   name: envoy-gateway

@@ -9,7 +9,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 )
 
@@ -36,10 +36,10 @@ func syncRepoTeams(
 	ctx context.Context,
 	c client.Client,
 	forge fjAdapter.Client,
-	repo *forgev1alpha1.Repository,
+	repo *forgejov1alpha1.Repository,
 	owner string,
 	ownerIsUser bool,
-) ([]forgev1alpha1.RepositoryTeamStatus, error) {
+) ([]forgejov1alpha1.RepositoryTeamStatus, error) {
 	// Nothing asked for and nothing granted earlier: no reason to spend a call
 	// on every reconcile of every repository that does not use this.
 	if len(repo.Spec.Teams) == 0 && len(repo.Status.Teams) == 0 {
@@ -84,7 +84,7 @@ func syncRepoTeams(
 	}
 
 	for _, want := range repo.Spec.Teams {
-		var team forgev1alpha1.Team
+		var team forgejov1alpha1.Team
 		key := client.ObjectKey{Namespace: repo.Namespace, Name: want.TeamRef}
 		if err := c.Get(ctx, key, &team); err != nil {
 			if apierrors.IsNotFound(err) {
@@ -111,7 +111,7 @@ func syncRepoTeams(
 		desired[team.TeamName()] = want.TeamRef
 	}
 
-	out := make([]forgev1alpha1.RepositoryTeamStatus, 0, len(desired))
+	out := make([]forgejov1alpha1.RepositoryTeamStatus, 0, len(desired))
 	for name, ref := range desired {
 		state, present := have[name]
 		if !present {
@@ -120,7 +120,7 @@ func syncRepoTeams(
 				continue
 			}
 		}
-		out = append(out, forgev1alpha1.RepositoryTeamStatus{
+		out = append(out, forgejov1alpha1.RepositoryTeamStatus{
 			Name: name, TeamRef: ref, IncludesAllRepositories: state.IncludesAllRepositories,
 		})
 	}
@@ -154,6 +154,6 @@ func syncRepoTeams(
 	return out, errors.Join(problems...)
 }
 
-func sortRepoTeamStatus(in []forgev1alpha1.RepositoryTeamStatus) {
+func sortRepoTeamStatus(in []forgejov1alpha1.RepositoryTeamStatus) {
 	sort.Slice(in, func(i, j int) bool { return in[i].Name < in[j].Name })
 }

@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 )
 
@@ -32,7 +32,7 @@ func resolveActionScopes(
 	ctx context.Context,
 	c client.Client,
 	ns string,
-	scopes []forgev1alpha1.ActionScope,
+	scopes []forgejov1alpha1.ActionScope,
 ) (map[string]fjAdapter.ActionScope, error) {
 	resolved := make(map[string]fjAdapter.ActionScope, len(scopes))
 	for _, scope := range scopes {
@@ -57,7 +57,7 @@ func resolveActionScope(
 	ctx context.Context,
 	c client.Client,
 	ns string,
-	scope forgev1alpha1.ActionScope,
+	scope forgejov1alpha1.ActionScope,
 ) (fjAdapter.ActionScope, error) {
 	switch {
 	case scope.OrganizationRef != "":
@@ -73,7 +73,7 @@ func resolveActionScope(
 		return fjAdapter.RepoScope(owner, repo), nil
 
 	case scope.UserRef != "":
-		var pu forgev1alpha1.User
+		var pu forgejov1alpha1.User
 		err := c.Get(ctx, types.NamespacedName{Namespace: ns, Name: scope.UserRef}, &pu)
 		switch {
 		case err == nil:

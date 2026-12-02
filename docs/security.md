@@ -61,7 +61,7 @@ change its Deployment.
 
 Two layers decide it:
 
-- **Kubernetes RBAC** on the `forge.metapatrol.com` kinds decides who may
+- **Kubernetes RBAC** on the `forgejo.metapatrol.com` kinds decides who may
   create resources in a namespace.
 - **`spec.allowedFrom`** on a `Forgejo` decides from which namespaces
   resources may bind to that instance. Without it, every namespace may. A

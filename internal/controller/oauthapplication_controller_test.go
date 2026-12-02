@@ -13,23 +13,23 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 )
 
-func oauthTestForgejo() *forgev1alpha1.Forgejo {
-	return &forgev1alpha1.Forgejo{
+func oauthTestForgejo() *forgejov1alpha1.Forgejo {
+	return &forgejov1alpha1.Forgejo{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "default"},
-		Spec:       forgev1alpha1.ForgejoSpec{URL: "https://forgejo.example.com/"},
+		Spec:       forgejov1alpha1.ForgejoSpec{URL: "https://forgejo.example.com/"},
 	}
 }
 
-func oauthAppCR(name string, uris ...string) *forgev1alpha1.OAuthApplication {
-	return &forgev1alpha1.OAuthApplication{
+func oauthAppCR(name string, uris ...string) *forgejov1alpha1.OAuthApplication {
+	return &forgejov1alpha1.OAuthApplication{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
-		Spec: forgev1alpha1.OAuthApplicationSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.OAuthApplicationSpec{ForgejoRef: testForgejoRef(),
 			RedirectURIs: uris,
 		},
 	}
@@ -84,7 +84,7 @@ func TestOAuthApplication_CreatesApplicationAndSecret(t *testing.T) {
 	assert.Equal(t, []string{"https://grafana.example.com/login/generic_oauth"}, created.RedirectURIs)
 	assert.True(t, created.ConfidentialClient, "confidentialClient defaults to true")
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, phaseReady, got.Status.Phase)
 	assert.Equal(t, "client-1", got.Status.ClientID)
@@ -114,7 +114,7 @@ func TestOAuthApplication_SteadyStateDoesNotRotate(t *testing.T) {
 	first := getOAuthSecret(t, r, "grafana-oauth")
 	firstSecret := string(first.Data[oauthKeyClientSecret])
 
-	var afterCreate forgev1alpha1.OAuthApplication
+	var afterCreate forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &afterCreate))
 	rotatedAt := afterCreate.Status.ClientSecretRotatedAt
 
@@ -127,7 +127,7 @@ func TestOAuthApplication_SteadyStateDoesNotRotate(t *testing.T) {
 	after := getOAuthSecret(t, r, "grafana-oauth")
 	assert.Equal(t, firstSecret, string(after.Data[oauthKeyClientSecret]), "client secret survives a resync")
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, rotatedAt, got.Status.ClientSecretRotatedAt, "rotation timestamp stays put")
 }
@@ -140,7 +140,7 @@ func TestOAuthApplication_ReorderedRedirectURIsAreNotDrift(t *testing.T) {
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo())
 	reconcileOAuthApp(t, r, app.Name)
 
-	var stored forgev1alpha1.OAuthApplication
+	var stored forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	stored.Spec.RedirectURIs = []string{"https://b.example.com/callback", "https://a.example.com/callback"}
 	require.NoError(t, r.Update(context.Background(), &stored))
@@ -156,7 +156,7 @@ func TestOAuthApplication_SpecChangeRotatesSecret(t *testing.T) {
 	reconcileOAuthApp(t, r, app.Name)
 	before := string(getOAuthSecret(t, r, "grafana-oauth").Data[oauthKeyClientSecret])
 
-	var stored forgev1alpha1.OAuthApplication
+	var stored forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	stored.Spec.RedirectURIs = append(stored.Spec.RedirectURIs, "https://grafana.example.com/other")
 	require.NoError(t, r.Update(context.Background(), &stored))
@@ -210,7 +210,7 @@ func TestOAuthApplication_AdoptsExistingApplicationByName(t *testing.T) {
 		"adoption needs one rotation because Forgejo never hands the old secret out again")
 	assert.Equal(t, int64(42), fg.Called.UpdateOAuthAppCalled[0].ID)
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, int64(42), got.Status.ApplicationID)
 	assert.Equal(t, "pre-existing", got.Status.ClientID)
@@ -228,7 +228,7 @@ func TestOAuthApplication_RecreatesApplicationDeletedInForgejo(t *testing.T) {
 	reconcileOAuthApp(t, r, app.Name)
 
 	assert.Len(t, fg.Called.CreateOAuthAppCalled, 2, "a vanished application is recreated")
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, "client-2", got.Status.ClientID)
 	assert.Equal(t, "client-2", string(getOAuthSecret(t, r, "grafana-oauth").Data[oauthKeyClientID]))
@@ -239,7 +239,7 @@ func TestOAuthApplication_CustomSecretRefAndPublicClient(t *testing.T) {
 	app := oauthAppCR("cli", "http://127.0.0.1:8085/callback")
 	app.Spec.Name = "Forgejo CLI"
 	app.Spec.ConfidentialClient = &public
-	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "cli-oidc"}
+	app.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{Name: "cli-oidc"}
 
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo())
@@ -262,7 +262,7 @@ func TestOAuthApplication_RejectsInvalidRedirectURI(t *testing.T) {
 	assert.Equal(t, requeueBackoff(1), res.RequeueAfter)
 	assert.Empty(t, fg.Called.CreateOAuthAppCalled)
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "absolute URI")
@@ -274,7 +274,7 @@ func TestOAuthApplication_DeleteRemovesApplicationAndSecret(t *testing.T) {
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo())
 	reconcileOAuthApp(t, r, app.Name)
 
-	var stored forgev1alpha1.OAuthApplication
+	var stored forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	require.NoError(t, r.Delete(context.Background(), &stored))
 
@@ -286,19 +286,19 @@ func TestOAuthApplication_DeleteRemovesApplicationAndSecret(t *testing.T) {
 		types.NamespacedName{Namespace: testNamespace, Name: "grafana-oauth"}, &secret)
 	assert.True(t, apierrors.IsNotFound(err), "the credentials Secret goes with the application")
 
-	var gone forgev1alpha1.OAuthApplication
+	var gone forgejov1alpha1.OAuthApplication
 	err = r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &gone)
 	assert.True(t, apierrors.IsNotFound(err), "the finalizer is released")
 }
 
 func TestOAuthApplication_RetainKeepsApplicationAndSecret(t *testing.T) {
 	app := oauthAppCR("grafana", "https://grafana.example.com/login/generic_oauth")
-	app.Spec.DeletionPolicy = forgev1alpha1.DeletionPolicyRetain
+	app.Spec.DeletionPolicy = forgejov1alpha1.DeletionPolicyRetain
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo())
 	reconcileOAuthApp(t, r, app.Name)
 
-	var stored forgev1alpha1.OAuthApplication
+	var stored forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	require.NoError(t, r.Delete(context.Background(), &stored))
 
@@ -318,7 +318,7 @@ func TestOAuthApplication_RequeuesWhenForgejoMissing(t *testing.T) {
 	assert.Equal(t, requeueBackoff(1), res.RequeueAfter)
 	assert.Empty(t, fg.Called.CreateOAuthAppCalled, "no application without a known issuer URL")
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "reading Forgejo")
@@ -383,7 +383,7 @@ func TestOAuthApplication_RejectsDuplicateApplicationName(t *testing.T) {
 	assert.Empty(t, fg.Called.UpdateOAuthAppCalled, "two CRs must never rotate each other's secret")
 
 	for _, name := range []string{first.Name, second.Name} {
-		var got forgev1alpha1.OAuthApplication
+		var got forgejov1alpha1.OAuthApplication
 		require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: name}, &got))
 		assert.Equal(t, phaseError, got.Status.Phase, "%s", name)
 		assert.Contains(t, got.Status.LastError, "already claimed", "%s", name)
@@ -397,9 +397,9 @@ func TestOAuthApplication_RetargetedSecretRefCleansUpTheOldSecret(t *testing.T) 
 	reconcileOAuthApp(t, r, app.Name)
 	getOAuthSecret(t, r, "grafana-oauth")
 
-	var stored forgev1alpha1.OAuthApplication
+	var stored forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
-	stored.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "grafana-oidc"}
+	stored.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{Name: "grafana-oidc"}
 	require.NoError(t, r.Update(context.Background(), &stored))
 
 	reconcileOAuthApp(t, r, app.Name)
@@ -410,7 +410,7 @@ func TestOAuthApplication_RetargetedSecretRefCleansUpTheOldSecret(t *testing.T) 
 		types.NamespacedName{Namespace: testNamespace, Name: "grafana-oauth"}, &old)
 	assert.True(t, apierrors.IsNotFound(err), "the previous Secret must not keep a live client secret")
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, "grafana-oidc", got.Status.SecretName)
 	assert.NotEmpty(t, string(getOAuthSecret(t, r, "grafana-oidc").Data[oauthKeyClientSecret]))
@@ -428,9 +428,9 @@ func getOAuthSecretIn(t *testing.T, r *OAuthApplicationReconciler, ns, name stri
 // its way: client-id and client-secret.
 func TestOAuthApplication_RemapsSecretKeys(t *testing.T) {
 	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
-	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{
+	app.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{
 		Name: "envoy-gateway-oidc",
-		Keys: &forgev1alpha1.OAuthApplicationSecretKeys{
+		Keys: &forgejov1alpha1.OAuthApplicationSecretKeys{
 			ClientID:     "client-id",
 			ClientSecret: "client-secret",
 		},
@@ -448,7 +448,7 @@ func TestOAuthApplication_RemapsSecretKeys(t *testing.T) {
 	assert.Equal(t, "https://forgejo.example.com", string(secret.Data[oauthKeyIssuer]),
 		"keys that were not remapped keep their default name")
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	require.NotNil(t, got.Status.SecretKeys)
 	assert.Equal(t, "client-secret", got.Status.SecretKeys.ClientSecret)
@@ -462,10 +462,10 @@ func TestOAuthApplication_KeyRenameDoesNotRotate(t *testing.T) {
 	original := string(getOAuthSecret(t, r, "envoy-gateway-oauth").Data[oauthKeyClientSecret])
 
 	// Adopt the Envoy spelling on an application that is already live.
-	var stored forgev1alpha1.OAuthApplication
+	var stored forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
-	stored.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{
-		Keys: &forgev1alpha1.OAuthApplicationSecretKeys{
+	stored.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{
+		Keys: &forgejov1alpha1.OAuthApplicationSecretKeys{
 			ClientID:     "client-id",
 			ClientSecret: "client-secret",
 		},
@@ -483,7 +483,7 @@ func TestOAuthApplication_KeyRenameDoesNotRotate(t *testing.T) {
 
 func TestOAuthApplication_WritesIntoTargetNamespace(t *testing.T) {
 	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
-	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{
+	app.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{
 		Name:      "envoy-gateway-oidc",
 		Namespace: "envoy-gateway-system",
 	}
@@ -500,7 +500,7 @@ func TestOAuthApplication_WritesIntoTargetNamespace(t *testing.T) {
 		types.NamespacedName{Namespace: testNamespace, Name: "envoy-gateway-oidc"}, &inOperatorNS)
 	assert.True(t, apierrors.IsNotFound(err), "nothing is left in the operator namespace")
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, "envoy-gateway-system", got.Status.SecretNamespace)
 }
@@ -512,9 +512,9 @@ func TestOAuthApplication_RetargetedNamespaceCleansUpTheOldSecret(t *testing.T) 
 	reconcileOAuthApp(t, r, app.Name)
 	getOAuthSecret(t, r, "envoy-gateway-oauth")
 
-	var stored forgev1alpha1.OAuthApplication
+	var stored forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
-	stored.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Namespace: "envoy-gateway-system"}
+	stored.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{Namespace: "envoy-gateway-system"}
 	require.NoError(t, r.Update(context.Background(), &stored))
 
 	reconcileOAuthApp(t, r, app.Name)
@@ -529,13 +529,13 @@ func TestOAuthApplication_RetargetedNamespaceCleansUpTheOldSecret(t *testing.T) 
 
 func TestOAuthApplication_DeleteRemovesSecretFromTargetNamespace(t *testing.T) {
 	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
-	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Namespace: "envoy-gateway-system"}
+	app.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{Namespace: "envoy-gateway-system"}
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo())
 	reconcileOAuthApp(t, r, app.Name)
 	getOAuthSecretIn(t, r, "envoy-gateway-system", "envoy-gateway-oauth")
 
-	var stored forgev1alpha1.OAuthApplication
+	var stored forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	require.NoError(t, r.Delete(context.Background(), &stored))
 	reconcileOAuthApp(t, r, app.Name)
@@ -548,8 +548,8 @@ func TestOAuthApplication_DeleteRemovesSecretFromTargetNamespace(t *testing.T) {
 
 func TestOAuthApplication_RejectsCollidingKeyMapping(t *testing.T) {
 	app := oauthAppCR("broken", "https://id.example.com/oauth2/callback")
-	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{
-		Keys: &forgev1alpha1.OAuthApplicationSecretKeys{
+	app.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{
+		Keys: &forgejov1alpha1.OAuthApplicationSecretKeys{
 			ClientID:     "shared",
 			ClientSecret: "shared",
 		},
@@ -561,7 +561,7 @@ func TestOAuthApplication_RejectsCollidingKeyMapping(t *testing.T) {
 	assert.Equal(t, requeueBackoff(1), res.RequeueAfter)
 	assert.Empty(t, fg.Called.CreateOAuthAppCalled, "a mapping that would drop a value never reaches Forgejo")
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "more than one value to key")
@@ -569,7 +569,7 @@ func TestOAuthApplication_RejectsCollidingKeyMapping(t *testing.T) {
 
 func TestOAuthApplication_SecretWatchMapsAcrossNamespaces(t *testing.T) {
 	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
-	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{
+	app.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{
 		Name:      "envoy-gateway-oidc",
 		Namespace: "envoy-gateway-system",
 	}
@@ -597,10 +597,10 @@ func TestResolveOAuthSecretTarget_Defaults(t *testing.T) {
 	assert.Equal(t, testNamespace+"/grafana-oauth", target.String())
 }
 
-func oauthUser(name, username string) *forgev1alpha1.User {
-	return &forgev1alpha1.User{
+func oauthUser(name, username string) *forgejov1alpha1.User {
+	return &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
-		Spec: forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
 			Username:       username,
 			Email:          username + "@example.com",
 			ServiceAccount: true,
@@ -610,7 +610,7 @@ func oauthUser(name, username string) *forgev1alpha1.User {
 
 func TestOAuthApplication_CreatesUnderReferencedOwner(t *testing.T) {
 	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
-	app.Spec.OwnerRef = &forgev1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
+	app.Spec.OwnerRef = &forgejov1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
 
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), oauthUser("automation", "automation"))
@@ -620,7 +620,7 @@ func TestOAuthApplication_CreatesUnderReferencedOwner(t *testing.T) {
 	assert.Equal(t, "automation", fg.Called.CreateOAuthAppCalled[0].Owner,
 		"the application is created under the referenced account, not the operator's")
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, "automation", got.Status.Owner)
 	assert.Equal(t, phaseReady, got.Status.Phase)
@@ -636,12 +636,12 @@ func TestOAuthApplication_OwnerChangeRecreatesUnderNewAccount(t *testing.T) {
 	require.Len(t, fg.Called.CreateOAuthAppCalled, 1)
 	assert.Equal(t, "", fg.Called.CreateOAuthAppCalled[0].Owner)
 
-	var stored forgev1alpha1.OAuthApplication
+	var stored forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	previousID := stored.Status.ApplicationID
 	previousSecret := string(getOAuthSecret(t, r, "envoy-gateway-oauth").Data[oauthKeyClientSecret])
 
-	stored.Spec.OwnerRef = &forgev1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
+	stored.Spec.OwnerRef = &forgejov1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
 	require.NoError(t, r.Update(context.Background(), &stored))
 	reconcileOAuthApp(t, r, app.Name)
 
@@ -655,7 +655,7 @@ func TestOAuthApplication_OwnerChangeRecreatesUnderNewAccount(t *testing.T) {
 	assert.Equal(t, "automation", fg.Called.CreateOAuthAppCalled[1].Owner)
 	assert.Empty(t, fg.Called.UpdateOAuthAppCalled, "a move is a recreate, never an update")
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, "automation", got.Status.Owner)
 	assert.NotEqual(t, previousID, got.Status.ApplicationID)
@@ -677,7 +677,7 @@ func TestOAuthApplication_DoesNotAdoptAnotherAccountsApplication(t *testing.T) {
 		}},
 	}
 	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
-	app.Spec.OwnerRef = &forgev1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
+	app.Spec.OwnerRef = &forgejov1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), oauthUser("automation", "automation"))
 
 	reconcileOAuthApp(t, r, app.Name)
@@ -686,19 +686,19 @@ func TestOAuthApplication_DoesNotAdoptAnotherAccountsApplication(t *testing.T) {
 	assert.Equal(t, "automation", fg.Called.CreateOAuthAppCalled[0].Owner)
 	assert.Empty(t, fg.Called.UpdateOAuthAppCalled)
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.NotEqual(t, int64(42), got.Status.ApplicationID)
 }
 
 func TestOAuthApplication_DeletesUnderRecordedOwner(t *testing.T) {
 	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
-	app.Spec.OwnerRef = &forgev1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
+	app.Spec.OwnerRef = &forgejov1alpha1.OAuthApplicationOwnerRef{Name: "automation"}
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), oauthUser("automation", "automation"))
 	reconcileOAuthApp(t, r, app.Name)
 
-	var stored forgev1alpha1.OAuthApplication
+	var stored forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &stored))
 	require.NoError(t, r.Delete(context.Background(), &stored))
 	reconcileOAuthApp(t, r, app.Name)
@@ -710,7 +710,7 @@ func TestOAuthApplication_DeletesUnderRecordedOwner(t *testing.T) {
 
 func TestOAuthApplication_RejectsMissingOwnerUser(t *testing.T) {
 	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
-	app.Spec.OwnerRef = &forgev1alpha1.OAuthApplicationOwnerRef{Name: "ghost"}
+	app.Spec.OwnerRef = &forgejov1alpha1.OAuthApplicationOwnerRef{Name: "ghost"}
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo())
 
@@ -718,7 +718,7 @@ func TestOAuthApplication_RejectsMissingOwnerUser(t *testing.T) {
 	assert.Equal(t, requeueBackoff(1), res.RequeueAfter)
 	assert.Empty(t, fg.Called.CreateOAuthAppCalled)
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "does not exist")
@@ -732,16 +732,16 @@ func TestOAuthApplication_RejectsMissingOwnerUser(t *testing.T) {
 // `Forgejo "" not found` while status.forgejoRef beside it held the right
 // answer, which points the reader away from the cause.
 func TestOAuthApplication_UsesTheDefaultInstanceWhenNoRefIsGiven(t *testing.T) {
-	instance := &forgev1alpha1.Forgejo{
+	instance := &forgejov1alpha1.Forgejo{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "default"},
-		Spec: forgev1alpha1.ForgejoSpec{
+		Spec: forgejov1alpha1.ForgejoSpec{
 			URL:     "https://forgejo.example.com",
 			Default: true,
 		},
 	}
-	app := &forgev1alpha1.OAuthApplication{
+	app := &forgejov1alpha1.OAuthApplication{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "grafana"},
-		Spec: forgev1alpha1.OAuthApplicationSpec{
+		Spec: forgejov1alpha1.OAuthApplicationSpec{
 			// No forgejoRef: the documented, recommended shape.
 			RedirectURIs: []string{"https://grafana.example.com/login/generic_oauth"},
 		},
@@ -751,7 +751,7 @@ func TestOAuthApplication_UsesTheDefaultInstanceWhenNoRefIsGiven(t *testing.T) {
 
 	reconcileOAuthApp(t, r, "grafana")
 
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(),
 		types.NamespacedName{Namespace: testNamespace, Name: "grafana"}, &got))
 	assert.Equal(t, phaseReady, got.Status.Phase, "lastError: %s", got.Status.LastError)
@@ -767,9 +767,9 @@ func TestOAuthApplication_UsesTheDefaultInstanceWhenNoRefIsGiven(t *testing.T) {
 // browser-facing address — which is not the address the operator's own API
 // traffic takes when the instance is reached in-cluster.
 func TestOAuthApplication_EndpointsComeFromThePublicURL(t *testing.T) {
-	instance := &forgev1alpha1.Forgejo{
+	instance := &forgejov1alpha1.Forgejo{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "default"},
-		Spec: forgev1alpha1.ForgejoSpec{
+		Spec: forgejov1alpha1.ForgejoSpec{
 			URL:       "http://forgejo-http.forgejo.svc.cluster.local:3000",
 			PublicURL: "https://forgejo.example.com/",
 		},
@@ -824,7 +824,7 @@ func assertSecretUntouched(t *testing.T, r *OAuthApplicationReconciler, ns, name
 // not cost a client secret rotation.
 func assertRefusedForeignSecret(t *testing.T, r *OAuthApplicationReconciler, fg *mocks.ForgejoMock, name string) {
 	t.Helper()
-	var got forgev1alpha1.OAuthApplication
+	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "was not written for this OAuthApplication")
@@ -837,7 +837,7 @@ func assertRefusedForeignSecret(t *testing.T, r *OAuthApplicationReconciler, fg 
 // this application is not its to overwrite.
 func TestOAuthApplication_RefusesToOverwriteAForeignSecret(t *testing.T) {
 	app := oauthAppCR("grafana", "https://grafana.example.com/login/generic_oauth")
-	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "ingress-tls", Namespace: "kube-system"}
+	app.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{Name: "ingress-tls", Namespace: "kube-system"}
 
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("kube-system", "ingress-tls", nil))
@@ -852,7 +852,7 @@ func TestOAuthApplication_RefusesToOverwriteAForeignSecret(t *testing.T) {
 // which resource the Secret belongs to.
 func TestOAuthApplication_RefusesAnotherResourcesManagedSecret(t *testing.T) {
 	app := oauthAppCR("grafana", "https://grafana.example.com/login/generic_oauth")
-	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "automation-forgejo-token", Namespace: "platform"}
+	app.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{Name: "automation-forgejo-token", Namespace: "platform"}
 
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("platform", "automation-forgejo-token",
@@ -867,7 +867,7 @@ func TestOAuthApplication_RefusesAnotherResourcesManagedSecret(t *testing.T) {
 // application, and its Secret is not this one's.
 func TestOAuthApplication_RefusesTheSecretOfASameNamedApplicationElsewhere(t *testing.T) {
 	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
-	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "envoy-gateway-oidc", Namespace: "envoy-gateway-system"}
+	app.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{Name: "envoy-gateway-oidc", Namespace: "envoy-gateway-system"}
 
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("envoy-gateway-system", "envoy-gateway-oidc",
@@ -887,7 +887,7 @@ func TestOAuthApplication_RefusesTheSecretOfASameNamedApplicationElsewhere(t *te
 // next write adds the label.
 func TestOAuthApplication_AdoptsItsOwnSecretFromBeforeTheNamespaceLabel(t *testing.T) {
 	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
-	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "envoy-gateway-oidc", Namespace: "envoy-gateway-system"}
+	app.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{Name: "envoy-gateway-oidc", Namespace: "envoy-gateway-system"}
 	app.Status.SecretName = "envoy-gateway-oidc"
 	app.Status.SecretNamespace = "envoy-gateway-system"
 
@@ -905,7 +905,7 @@ func TestOAuthApplication_AdoptsItsOwnSecretFromBeforeTheNamespaceLabel(t *testi
 // Secret carry it — or name their application after someone else's.
 func TestOAuthApplication_RefusesALegacyLabelledSecretItDidNotRecord(t *testing.T) {
 	app := oauthAppCR("envoy-gateway", "https://id.example.com/oauth2/callback")
-	app.Spec.SecretRef = &forgev1alpha1.OAuthApplicationSecretRef{Name: "envoy-gateway-oidc", Namespace: "envoy-gateway-system"}
+	app.Spec.SecretRef = &forgejov1alpha1.OAuthApplicationSecretRef{Name: "envoy-gateway-oidc", Namespace: "envoy-gateway-system"}
 
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), foreignSecret("envoy-gateway-system", "envoy-gateway-oidc",

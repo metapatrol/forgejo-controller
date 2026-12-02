@@ -61,7 +61,7 @@ require(){ # description command...
   printf "  \033[31mmissing\033[0m %s\n" "$1"; preflight_failed=1
 }
 require "a reachable cluster"                     $K version
-require "the Forgejo CRD"                         $K get crd forgejos.forge.metapatrol.com
+require "the Forgejo CRD"                         $K get crd forgejos.forgejo.metapatrol.com
 require "a Forgejo in $A"                         $K get forgejo default -n "$A"
 require "a Forgejo in $B"                         $K get forgejo default -n "$B"
 if [ "$preflight_failed" = 1 ]; then
@@ -89,19 +89,19 @@ for ns in ec-owner ec-dup ec-free; do
     sleep 3
   done
   $K create ns "$ns" >/dev/null 2>&1
-  $K label ns "$ns" forge.metapatrol.com/attach- >/dev/null 2>&1
+  $K label ns "$ns" forgejo.metapatrol.com/attach- >/dev/null 2>&1
 done
 
 echo "== 1. the older resource owns the organisation"
 cat <<YAML | apply
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Organization
 metadata: {name: shared, namespace: ec-owner}
 spec: {forgejoRef: {name: default, namespace: ${A}}, displayName: "owner"}
 YAML
 until_match organization shared ec-owner '{.status.phase}' Ready 60 || echo "  (the owner never became Ready)"
 cat <<YAML | apply
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Organization
 metadata: {name: shared, namespace: ec-dup}
 spec: {forgejoRef: {name: default, namespace: ${A}}, displayName: "loser"}
@@ -121,7 +121,7 @@ want "and now carries a finalizer"  "forge-cleanup"  "$(f organization shared ec
 echo "== 3. a resource with no forgejoRef binds to the default"
 $K patch forgejo default -n ${A} --type merge -p '{"spec":{"default":true}}' >/dev/null
 cat <<YAML | apply
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Organization
 metadata: {name: bare, namespace: ec-free}
 spec: {displayName: "no ref"}
@@ -142,7 +142,7 @@ echo "== 5. no ref and no default is refused"
 $K patch forgejo default -n ${A} --type merge -p '{"spec":{"default":false}}' >/dev/null
 $K patch forgejo default -n ${B} --type merge -p '{"spec":{"default":false}}' >/dev/null
 cat <<YAML | apply
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Organization
 metadata: {name: orphan, namespace: ec-free}
 spec: {displayName: "nowhere"}
@@ -158,12 +158,12 @@ want "and the binding stands"            "${A}"                  "$(f organizati
 
 echo "== 7. allowedFrom admits and refuses"
 $K patch forgejo default -n ${A} --type merge \
-  -p '{"spec":{"allowedFrom":{"namespaceSelector":{"matchLabels":{"forge.metapatrol.com/attach":"true"}}}}}' >/dev/null
+  -p '{"spec":{"allowedFrom":{"namespaceSelector":{"matchLabels":{"forgejo.metapatrol.com/attach":"true"}}}}}' >/dev/null
 # Nothing nudges the resource here. The watch on the Forgejo has to wake it by
 # itself, and that it is left alone is the test.
 until_match organization shared ec-dup '{.status.lastError}' "may not bind" 90
 want "an instance change wakes the resource" "may not bind" "$(f organization shared ec-dup '{.status.lastError}')"
-$K label ns ec-dup forge.metapatrol.com/attach=true --overwrite >/dev/null
+$K label ns ec-dup forgejo.metapatrol.com/attach=true --overwrite >/dev/null
 until_match organization shared ec-dup '{.status.phase}' Ready 90
 want "a labelled namespace is admitted"          "Ready"          "$(f organization shared ec-dup '{.status.phase}')"
 $K patch forgejo default -n ${A} --type json -p '[{"op":"remove","path":"/spec/allowedFrom"}]' >/dev/null
@@ -175,12 +175,12 @@ echo "== 8. a failing sub-resource does not take the rest of the repository down
 # unreachable is the bug this guards.
 $K create ns ec-repo >/dev/null 2>&1
 cat <<EOF | apply
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Organization
 metadata: {name: ec-sub, namespace: ec-repo}
 spec: {forgejoRef: {name: default, namespace: ${A}}, deletionPolicy: Delete}
 ---
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Repository
 metadata: {name: ec-subrepo, namespace: ec-repo}
 spec:
@@ -213,12 +213,12 @@ echo "== 9. an organization team reaches one repository"
 # something else happened to touch it.
 $K create ns ec-team >/dev/null 2>&1
 cat <<EOF | apply
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Organization
 metadata: {name: ec-teamorg, namespace: ec-team}
 spec: {forgejoRef: {name: default, namespace: ${A}}, deletionPolicy: Delete}
 ---
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Team
 metadata: {name: ec-one, namespace: ec-team}
 spec:
@@ -228,7 +228,7 @@ spec:
   includesAllRepositories: false
   deletionPolicy: Delete
 ---
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Team
 metadata: {name: ec-all, namespace: ec-team}
 spec:
@@ -238,7 +238,7 @@ spec:
   includesAllRepositories: true
   deletionPolicy: Delete
 ---
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Repository
 metadata: {name: ec-teamrepo, namespace: ec-team}
 spec:
@@ -270,12 +270,12 @@ want "and the org-wide one survives it"                    "ec-all" "$teams_now"
 # that attempt with a 404 that reads like the repository is missing, so the
 # operator refuses it by name instead of making the call.
 cat <<EOF | apply
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Organization
 metadata: {name: ec-otherorg, namespace: ec-team}
 spec: {forgejoRef: {name: default, namespace: ${A}}, deletionPolicy: Delete}
 ---
-apiVersion: forge.metapatrol.com/v1alpha1
+apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Team
 metadata: {name: ec-outsider, namespace: ec-team}
 spec:

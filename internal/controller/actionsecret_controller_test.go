@@ -13,7 +13,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	forgev1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	fjAdapter "forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/forgejo"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/adapters/mocks"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
@@ -43,20 +43,20 @@ func reconcileActionSecret(t *testing.T, r *ActionSecretReconciler, name string)
 	return res
 }
 
-func actionSecretCR(name string, scopes []forgev1alpha1.ActionScope, entries ...forgev1alpha1.ActionSecretEntry) *forgev1alpha1.ActionSecret {
-	return &forgev1alpha1.ActionSecret{
+func actionSecretCR(name string, scopes []forgejov1alpha1.ActionScope, entries ...forgejov1alpha1.ActionSecretEntry) *forgejov1alpha1.ActionSecret {
+	return &forgejov1alpha1.ActionSecret{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
-		Spec: forgev1alpha1.ActionSecretSpec{ForgejoRef: testForgejoRef(),
+		Spec: forgejov1alpha1.ActionSecretSpec{ForgejoRef: testForgejoRef(),
 			Scopes:  scopes,
 			Secrets: entries,
 		},
 	}
 }
 
-func secretRefEntry(name, secretName, key string) forgev1alpha1.ActionSecretEntry {
-	return forgev1alpha1.ActionSecretEntry{
+func secretRefEntry(name, secretName, key string) forgejov1alpha1.ActionSecretEntry {
+	return forgejov1alpha1.ActionSecretEntry{
 		Name: name,
-		ValueFrom: &forgev1alpha1.ValueSource{
+		ValueFrom: &forgejov1alpha1.ValueSource{
 			SecretRef: &corev1.SecretKeySelector{
 				LocalObjectReference: corev1.LocalObjectReference{Name: secretName},
 				Key:                  key,
@@ -68,7 +68,7 @@ func secretRefEntry(name, secretName, key string) forgev1alpha1.ActionSecretEntr
 func TestActionSecret_SyncsOrgScope(t *testing.T) {
 	k8sSecret := testSecret("registry-credentials", "password", "s3cr3t")
 	fas := actionSecretCR("bots-registry",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "bots"}},
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "bots"}},
 		secretRefEntry("registry_password", "registry-credentials", "password"))
 
 	fg := &mocks.ForgejoMock{}
@@ -86,7 +86,7 @@ func TestActionSecret_SyncsOrgScope(t *testing.T) {
 	assert.Equal(t, "REGISTRY_PASSWORD", call.Name, "Forgejo upper-cases names; status and writes must match")
 	assert.Equal(t, "s3cr3t", call.Value)
 
-	var got forgev1alpha1.ActionSecret
+	var got forgejov1alpha1.ActionSecret
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	assert.Equal(t, phaseReady, got.Status.Phase)
 	require.Len(t, got.Status.SyncedScopes, 1)
@@ -102,7 +102,7 @@ func TestActionSecret_SyncsOrgScope(t *testing.T) {
 func TestActionSecret_FansOutAcrossScopes(t *testing.T) {
 	k8sSecret := testSecret("bot-token", "token", "t0ken")
 	fas := actionSecretCR("shared-bot-token",
-		[]forgev1alpha1.ActionScope{
+		[]forgejov1alpha1.ActionScope{
 			{OrganizationRef: "platform"},
 			{OrganizationRef: "games"},
 			{RepositoryRef: "bots/build"},
@@ -128,19 +128,19 @@ func TestActionSecret_FansOutAcrossScopes(t *testing.T) {
 		fjAdapter.RepoScope("bots", "build"),
 	}, scopes)
 
-	var got forgev1alpha1.ActionSecret
+	var got forgejov1alpha1.ActionSecret
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	assert.Len(t, got.Status.SyncedScopes, 3)
 }
 
 func TestActionSecret_ResolvesUserScopeViaUser(t *testing.T) {
-	user := &forgev1alpha1.User{
+	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "automation-user"},
-		Spec:       forgev1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "automation", Email: "a@example.com"},
+		Spec:       forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(), Username: "automation", Email: "a@example.com"},
 	}
 	fas := actionSecretCR("automation-secrets",
-		[]forgev1alpha1.ActionScope{{UserRef: "automation-user"}},
-		forgev1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "inline"})
+		[]forgejov1alpha1.ActionScope{{UserRef: "automation-user"}},
+		forgejov1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "inline"})
 
 	fg := &mocks.ForgejoMock{}
 	r := &ActionSecretReconciler{
@@ -157,8 +157,8 @@ func TestActionSecret_ResolvesUserScopeViaUser(t *testing.T) {
 // username itself.
 func TestActionSecret_UserScopeFallsBackToLiteralName(t *testing.T) {
 	fas := actionSecretCR("unmanaged",
-		[]forgev1alpha1.ActionScope{{UserRef: "someone"}},
-		forgev1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "inline"})
+		[]forgejov1alpha1.ActionScope{{UserRef: "someone"}},
+		forgejov1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "inline"})
 
 	fg := &mocks.ForgejoMock{}
 	r := &ActionSecretReconciler{
@@ -174,7 +174,7 @@ func TestActionSecret_UserScopeFallsBackToLiteralName(t *testing.T) {
 func TestActionSecret_SkipsUnchangedValues(t *testing.T) {
 	k8sSecret := testSecret("registry-credentials", "password", "s3cr3t")
 	fas := actionSecretCR("bots-registry",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "bots"}},
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "bots"}},
 		secretRefEntry("TOKEN", "registry-credentials", "password"))
 
 	fg := &mocks.ForgejoMock{}
@@ -196,16 +196,16 @@ func TestActionSecret_SkipsUnchangedValues(t *testing.T) {
 func TestActionSecret_RewritesAfterResyncInterval(t *testing.T) {
 	k8sSecret := testSecret("registry-credentials", "password", "s3cr3t")
 	fas := actionSecretCR("bots-registry",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "bots"}},
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "bots"}},
 		secretRefEntry("TOKEN", "registry-credentials", "password"))
 	fas.Finalizers = []string{forgeActionSecretFinalizer}
 	stale := metav1.NewTime(time.Now().Add(-2 * actionSecretResyncInterval))
-	fas.Status = forgev1alpha1.ActionSecretStatus{
+	fas.Status = forgejov1alpha1.ActionSecretStatus{
 		Phase:        phaseReady,
 		LastSyncedAt: &stale,
-		SyncedScopes: []forgev1alpha1.SyncedActionScope{{
+		SyncedScopes: []forgejov1alpha1.SyncedActionScope{{
 			Scope:   "orgs/bots",
-			Secrets: []forgev1alpha1.SyncedActionSecret{{Name: "TOKEN", Hash: secretHash("s3cr3t")}},
+			Secrets: []forgejov1alpha1.SyncedActionSecret{{Name: "TOKEN", Hash: secretHash("s3cr3t")}},
 		}},
 	}
 
@@ -223,16 +223,16 @@ func TestActionSecret_RewritesAfterResyncInterval(t *testing.T) {
 func TestActionSecret_DeletesEntriesRemovedFromSpec(t *testing.T) {
 	k8sSecret := testSecret("registry-credentials", "password", "s3cr3t")
 	fas := actionSecretCR("bots-registry",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "bots"}},
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "bots"}},
 		secretRefEntry("KEPT", "registry-credentials", "password"))
 	fas.Finalizers = []string{forgeActionSecretFinalizer}
 	now := metav1.Now()
-	fas.Status = forgev1alpha1.ActionSecretStatus{
+	fas.Status = forgejov1alpha1.ActionSecretStatus{
 		Phase:        phaseReady,
 		LastSyncedAt: &now,
-		SyncedScopes: []forgev1alpha1.SyncedActionScope{{
+		SyncedScopes: []forgejov1alpha1.SyncedActionScope{{
 			Scope: "orgs/bots",
-			Secrets: []forgev1alpha1.SyncedActionSecret{
+			Secrets: []forgejov1alpha1.SyncedActionSecret{
 				{Name: "KEPT", Hash: secretHash("s3cr3t")},
 				{Name: "DROPPED", Hash: "deadbeef"},
 			},
@@ -251,7 +251,7 @@ func TestActionSecret_DeletesEntriesRemovedFromSpec(t *testing.T) {
 	assert.Equal(t, fjAdapter.OrgScope("bots"), fg.Called.DeleteActionSecretCalled[0].Scope)
 	assert.Empty(t, fg.Called.EnsureActionSecretCalled, "unchanged entry must not be rewritten")
 
-	var got forgev1alpha1.ActionSecret
+	var got forgejov1alpha1.ActionSecret
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	require.Len(t, got.Status.SyncedScopes, 1)
 	require.Len(t, got.Status.SyncedScopes[0].Secrets, 1)
@@ -262,16 +262,16 @@ func TestActionSecret_DeletesEntriesRemovedFromSpec(t *testing.T) {
 // silently lingers in an organization nobody declares anymore.
 func TestActionSecret_CleansUpRemovedScope(t *testing.T) {
 	fas := actionSecretCR("shared",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "platform"}},
-		forgev1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "v"})
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "platform"}},
+		forgejov1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "v"})
 	fas.Finalizers = []string{forgeActionSecretFinalizer}
 	now := metav1.Now()
-	fas.Status = forgev1alpha1.ActionSecretStatus{
+	fas.Status = forgejov1alpha1.ActionSecretStatus{
 		Phase:        phaseReady,
 		LastSyncedAt: &now,
-		SyncedScopes: []forgev1alpha1.SyncedActionScope{
-			{Scope: "orgs/platform", Secrets: []forgev1alpha1.SyncedActionSecret{{Name: "TOKEN", Hash: secretHash("v")}}},
-			{Scope: "orgs/games", Secrets: []forgev1alpha1.SyncedActionSecret{{Name: "TOKEN", Hash: secretHash("v")}}},
+		SyncedScopes: []forgejov1alpha1.SyncedActionScope{
+			{Scope: "orgs/platform", Secrets: []forgejov1alpha1.SyncedActionSecret{{Name: "TOKEN", Hash: secretHash("v")}}},
+			{Scope: "orgs/games", Secrets: []forgejov1alpha1.SyncedActionSecret{{Name: "TOKEN", Hash: secretHash("v")}}},
 		},
 	}
 
@@ -285,7 +285,7 @@ func TestActionSecret_CleansUpRemovedScope(t *testing.T) {
 	require.Len(t, fg.Called.DeleteActionSecretCalled, 1)
 	assert.Equal(t, fjAdapter.OrgScope("games"), fg.Called.DeleteActionSecretCalled[0].Scope)
 
-	var got forgev1alpha1.ActionSecret
+	var got forgejov1alpha1.ActionSecret
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	require.Len(t, got.Status.SyncedScopes, 1)
 	assert.Equal(t, "orgs/platform", got.Status.SyncedScopes[0].Scope)
@@ -293,12 +293,12 @@ func TestActionSecret_CleansUpRemovedScope(t *testing.T) {
 
 func TestActionSecret_DeletionRemovesSecretsAndFinalizer(t *testing.T) {
 	fas := actionSecretCR("bots-registry",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "bots"}},
-		forgev1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "v"})
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "bots"}},
+		forgejov1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "v"})
 	fas.Finalizers = []string{forgeActionSecretFinalizer}
-	fas.Status.SyncedScopes = []forgev1alpha1.SyncedActionScope{{
+	fas.Status.SyncedScopes = []forgejov1alpha1.SyncedActionScope{{
 		Scope:   "orgs/bots",
-		Secrets: []forgev1alpha1.SyncedActionSecret{{Name: "TOKEN", Hash: "abc"}},
+		Secrets: []forgejov1alpha1.SyncedActionSecret{{Name: "TOKEN", Hash: "abc"}},
 	}}
 
 	fg := &mocks.ForgejoMock{}
@@ -313,20 +313,20 @@ func TestActionSecret_DeletionRemovesSecretsAndFinalizer(t *testing.T) {
 	assert.Equal(t, "TOKEN", fg.Called.DeleteActionSecretCalled[0].Name)
 	assert.Equal(t, fjAdapter.OrgScope("bots"), fg.Called.DeleteActionSecretCalled[0].Scope)
 
-	var got forgev1alpha1.ActionSecret
+	var got forgejov1alpha1.ActionSecret
 	err = c.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got)
 	assert.True(t, client.IgnoreNotFound(err) == nil && err != nil, "CR must be gone once the finalizer is removed")
 }
 
 func TestActionSecret_DeletionPolicyRetainKeepsSecrets(t *testing.T) {
 	fas := actionSecretCR("bots-registry",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "bots"}},
-		forgev1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "v"})
-	fas.Spec.DeletionPolicy = forgev1alpha1.DeletionPolicyRetain
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "bots"}},
+		forgejov1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "v"})
+	fas.Spec.DeletionPolicy = forgejov1alpha1.DeletionPolicyRetain
 	fas.Finalizers = []string{forgeActionSecretFinalizer}
-	fas.Status.SyncedScopes = []forgev1alpha1.SyncedActionScope{{
+	fas.Status.SyncedScopes = []forgejov1alpha1.SyncedActionScope{{
 		Scope:   "orgs/bots",
-		Secrets: []forgev1alpha1.SyncedActionSecret{{Name: "TOKEN", Hash: "abc"}},
+		Secrets: []forgejov1alpha1.SyncedActionSecret{{Name: "TOKEN", Hash: "abc"}},
 	}}
 
 	fg := &mocks.ForgejoMock{}
@@ -343,7 +343,7 @@ func TestActionSecret_DeletionPolicyRetainKeepsSecrets(t *testing.T) {
 func TestActionSecret_MissingSecretKeyFails(t *testing.T) {
 	k8sSecret := testSecret("registry-credentials", "password", "s3cr3t")
 	fas := actionSecretCR("bots-registry",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "bots"}},
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "bots"}},
 		secretRefEntry("TOKEN", "registry-credentials", "missing-key"))
 
 	fg := &mocks.ForgejoMock{}
@@ -354,7 +354,7 @@ func TestActionSecret_MissingSecretKeyFails(t *testing.T) {
 	reconcileActionSecret(t, r, fas.Name)
 
 	assert.Empty(t, fg.Called.EnsureActionSecretCalled)
-	var got forgev1alpha1.ActionSecret
+	var got forgejov1alpha1.ActionSecret
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "missing-key")
@@ -364,9 +364,9 @@ func TestActionSecret_MissingSecretKeyFails(t *testing.T) {
 // would silently overwrite each other.
 func TestActionSecret_RejectsDuplicateNames(t *testing.T) {
 	fas := actionSecretCR("dupes",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "bots"}},
-		forgev1alpha1.ActionSecretEntry{Name: "token", Value: "a"},
-		forgev1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "b"})
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "bots"}},
+		forgejov1alpha1.ActionSecretEntry{Name: "token", Value: "a"},
+		forgejov1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "b"})
 
 	fg := &mocks.ForgejoMock{}
 	r := &ActionSecretReconciler{
@@ -376,7 +376,7 @@ func TestActionSecret_RejectsDuplicateNames(t *testing.T) {
 	reconcileActionSecret(t, r, fas.Name)
 
 	assert.Empty(t, fg.Called.EnsureActionSecretCalled)
-	var got forgev1alpha1.ActionSecret
+	var got forgejov1alpha1.ActionSecret
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "duplicate secret name")
@@ -384,8 +384,8 @@ func TestActionSecret_RejectsDuplicateNames(t *testing.T) {
 
 func TestActionSecret_RejectsDuplicateScopes(t *testing.T) {
 	fas := actionSecretCR("dupe-scopes",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "bots"}, {OrganizationRef: "bots"}},
-		forgev1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "v"})
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "bots"}, {OrganizationRef: "bots"}},
+		forgejov1alpha1.ActionSecretEntry{Name: "TOKEN", Value: "v"})
 
 	fg := &mocks.ForgejoMock{}
 	r := &ActionSecretReconciler{
@@ -395,7 +395,7 @@ func TestActionSecret_RejectsDuplicateScopes(t *testing.T) {
 	reconcileActionSecret(t, r, fas.Name)
 
 	assert.Empty(t, fg.Called.EnsureActionSecretCalled)
-	var got forgev1alpha1.ActionSecret
+	var got forgejov1alpha1.ActionSecret
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: fas.Name}, &got))
 	assert.Equal(t, phaseError, got.Status.Phase)
 	assert.Contains(t, got.Status.LastError, "listed more than once")
@@ -405,11 +405,11 @@ func TestActionSecret_RejectsDuplicateScopes(t *testing.T) {
 // is what gets the new value to Forgejo before the next resync.
 func TestActionSecret_SecretWatchMapsToOwners(t *testing.T) {
 	referencing := actionSecretCR("uses-token",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "bots"}},
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "bots"}},
 		secretRefEntry("TOKEN", "rotated", "token"))
 	unrelated := actionSecretCR("inline-only",
-		[]forgev1alpha1.ActionScope{{OrganizationRef: "bots"}},
-		forgev1alpha1.ActionSecretEntry{Name: "OTHER", Value: "v"})
+		[]forgejov1alpha1.ActionScope{{OrganizationRef: "bots"}},
+		forgejov1alpha1.ActionSecretEntry{Name: "OTHER", Value: "v"})
 
 	r := &ActionSecretReconciler{
 		Client:  newOperatorFakeClient(referencing, unrelated),
