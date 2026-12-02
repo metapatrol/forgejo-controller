@@ -1,3 +1,25 @@
+# [0.17.0](https://github.com/metapatrol/forgejo-controller/compare/v0.16.1...v0.17.0) (2026-12-02)
+
+
+* feat!: rename the API group to forgejo.metapatrol.com ([f30f613](https://github.com/metapatrol/forgejo-controller/commit/f30f6133de7ce1b890ae719b8edf3cca3d81f743))
+* feat!: rename the project to forgejo-controller ([f65aff7](https://github.com/metapatrol/forgejo-controller/commit/f65aff7128b2f0d7cf501f085aa6acef78854c5e))
+
+
+### BREAKING CHANGES
+
+* the API group is forgejo.metapatrol.com instead of
+forge.metapatrol.com, and the kubectl plugin is kubectl forgejo. Every
+resource has to be created again under the new group. Before an old one is
+deleted, its Secrets have to lose their owner references, or Kubernetes
+collects them with it. See "Upgrading" in docs/installation.md.
+* the image, charts and binary are named forgejo-controller.
+The metrics are forgejo_controller_*. Secrets are recognised by
+app.kubernetes.io/managed-by: forgejo-controller only, so those labelled
+forge-operator have to be relabelled while no controller runs. The leader
+election Lease is forgejo-controller.metapatrol.com, so the old operator has
+to be stopped before the new one starts. See "Upgrading" in
+docs/installation.md.
+
 ## [0.16.1](https://github.com/metapatrol/forge-operator/compare/v0.16.0...v0.16.1) (2026-12-02)
 
 
