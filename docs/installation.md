@@ -400,6 +400,11 @@ over first:
   anything else that refers to `forge.metapatrol.com`, such as RBAC and Flux
   health checks, need the new name too.
 
+[`hack/migrate-forge-group.sh`](../hack/migrate-forge-group.sh) does the
+Secret, status and finalizer steps, takes the backup, and has a `--dry-run`
+and a read-only `verify`. Applying the manifests under the new group is left
+to whatever applies them.
+
 Rehearse it on a copy, and keep a backup of the Secrets.
 
 ## Uninstalling
