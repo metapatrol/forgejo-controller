@@ -16,20 +16,20 @@ of them:
 
 Two kinds have no policy at all. A **Webhook** is always removed from Forgejo
 with its CR: a delivery target whose declaration is gone is not something to
-keep. A **Forgejo** is a reference to an instance the operator did not create —
+keep. A **Forgejo** is a reference to an instance the controller did not create —
 it carries no finalizer, and deleting it takes nothing with it but the binding.
 
 The default is written into the CRD, so `kubectl get <kind> <name> -o yaml`
 always shows which one applies rather than an absent field you have to look up.
 Note that the policy governs the resource in Forgejo, not the Kubernetes Secrets
-the operator made along the way: those carry
+the controller made along the way: those carry
 `app.kubernetes.io/managed-by: forgejo-controller` and go with the CR either way.
 
 ---
 
 ## Forgejo
 
-An instance this operator talks to: its address and the admin credentials to
+An instance this controller talks to: its address and the admin credentials to
 use. Several may coexist, in any namespaces; other resources bind to one — see
 [Binding](./architecture.md#binding-and-claims).
 
@@ -47,9 +47,9 @@ use. Several may coexist, in any namespaces; other resources bind to one — see
 
 > Forgejo auth: exactly one of `tokenSecretRef` or `credentialsSecretRef` must be set.
 
-`spec.url` is the address this operator's own API traffic takes, and in-cluster
+`spec.url` is the address this controller's own API traffic takes, and in-cluster
 that is best served by the Service: no ingress hairpin, no gateway route
-timeout, no private CA to trust in the operator's namespace. The six OIDC values
+timeout, no private CA to trust in the controller's namespace. The six OIDC values
 an `OAuthApplication` writes into its Secret — `issuer`, `authorizationURL`,
 `tokenURL`, `userinfoURL`, `jwksURL`, `discoveryURL` — are followed by a user
 agent instead, so they need an address a browser can resolve, and an `issuer`
@@ -58,7 +58,7 @@ company; leave it out and they are the same address, which is the ordinary case.
 
 ```yaml
 spec:
-  url: http://forgejo-http.forgejo.svc.cluster.local:3000   # the operator talks here
+  url: http://forgejo-http.forgejo.svc.cluster.local:3000   # the controller talks here
   publicURL: https://forgejo.example.com                    # the browser goes here
 ```
 
@@ -131,7 +131,7 @@ Provisions a user identity in Forgejo.
 | `spec.policy.active` `.prohibitLogin` `.restricted` `.allowCreateOrganization` `.maxRepoCreation` `.visibility` | | ❌ | Account policy. `prohibitLogin` is offboarding without deletion. Forgejo reports none of these, so they cannot be compared before writing — the block is opt-in for that reason |
 | `spec.deletionPolicy` | `Retain` / `Delete` | ❌ | What happens to the Forgejo **account** on CR deletion. Defaults to `Retain` |
 
-Deleting the CR under `Retain` leaves the account and removes what the operator
+Deleting the CR under `Retain` leaves the account and removes what the controller
 owns around it: the SSH keypair, the PAT Secret and a generated credentials
 Secret all go, but only if they carry
 `app.kubernetes.io/managed-by: forgejo-controller` — a Secret you created by hand
@@ -144,12 +144,12 @@ password is not stored, the revocation is skipped with a log line rather than
 holding the finalizer.
 
 Changing `spec.forgejoToken.scopes` on an existing user **rotates the token**: Forgejo offers no
-way to edit a token's scopes, so the operator revokes the old one and issues a replacement, and
+way to edit a token's scopes, so the controller revokes the old one and issues a replacement, and
 every consumer of the Secret picks the new value up on its own schedule. The comparison runs
 against `status.forgejoTokenScopes` rather than against what Forgejo reports, because Forgejo
 normalises a scope set on creation (dropping entries implied by others) and a live comparison
 could therefore differ forever and rotate on every reconcile. Re-ordering the list changes
-nothing. A token issued before the operator tracked scopes adopts the current spec once without
+nothing. A token issued before the controller tracked scopes adopts the current spec once without
 rotating, so upgrading cannot invalidate a live token.
 
 
@@ -166,12 +166,12 @@ covers one half, `spec.admin` the other.
 
 Two safeguards are built in:
 
-- **Steady state does not write.** The operator reads the current flag and only patches on a
+- **Steady state does not write.** The controller reads the current flag and only patches on a
   difference — and the edit carries the account's `login_name` and `source_id` back unchanged,
   because Forgejo's user PATCH overwrites those fields with whatever the request contains
   (an omitted `login_name` silently clears the stored one).
 - **The last administrator cannot be demoted.** Doing so would lock the instance out of its own
-  admin API, including the operator. The reconcile fails with a clear error instead.
+  admin API, including the controller. The reconcile fails with a clear error instead.
 
 `status.admin` reports the observed flag while the field is managed, and stays `null` otherwise.
 
@@ -180,23 +180,23 @@ Two safeguards are built in:
 When `spec.serviceAccount: true`:
 
 The user is created in Forgejo as usual (username + email + password); the
-account is additionally eligible for an operator-managed Forgejo PAT via
+account is additionally eligible for a controller-managed Forgejo PAT via
 `spec.forgejoToken`.
 
 ### Forgejo Personal Access Token (`spec.forgejoToken`)
 
-If `spec.forgejoToken` is set, the operator provisions a Forgejo PAT for the user
+If `spec.forgejoToken` is set, the controller provisions a Forgejo PAT for the user
 and stores it in a K8s Secret (default name `<username>-forgejo-token`, key `token`).
 
 **Requires `spec.credentials.secretRef`** — Forgejo's per-user token endpoint
 (`POST /api/v1/users/{user}/tokens`) only accepts Basic Auth as the target user
-and there is no admin sudo. The operator therefore needs the user's password to
+and there is no admin sudo. The controller therefore needs the user's password to
 be persisted in the K8s Secret you provide.
 
-Rotation: delete the target Secret. On the next reconcile the operator revokes
+Rotation: delete the target Secret. On the next reconcile the controller revokes
 the orphaned PAT in Forgejo (using the stored password) and issues a fresh one.
 
-### Example — full service account with operator-managed PAT
+### Example — full service account with controller-managed PAT
 
 ```yaml
 apiVersion: forgejo.metapatrol.com/v1alpha1
@@ -217,7 +217,7 @@ spec:
   deletionPolicy: Delete
 ```
 
-After reconcile the operator creates (or updates) these Secrets in the operator
+After reconcile the controller creates (or updates) these Secrets in the controller
 namespace, all labelled `app.kubernetes.io/managed-by=forgejo-controller`:
 
 - `bot-ci-credentials` — `username`, `password` (auto-generated if not pre-populated)
@@ -338,7 +338,7 @@ Creates a Forgejo repository under an organization or a user.
 | `spec.pushMirrors[].username` `.passwordSecretRef` | | ❌ | Remote credential for HTTPS. Never readable back, so a hash in status decides when to replace the mirror |
 | `spec.deployKeys[].title` | string | ✅ | Identifies the key; Forgejo rejects two with the same title |
 | `spec.deployKeys[].publicKey` | string | ❌ | Exactly one of this or `generate` |
-| `spec.deployKeys[].generate.secretName` `.key` | | ❌ | The operator makes an ed25519 pair and owns the Secret |
+| `spec.deployKeys[].generate.secretName` `.key` | | ❌ | The controller makes an ed25519 pair and owns the Secret |
 | `spec.deployKeys[].readOnly` | *bool | ❌ | Defaults to `true` |
 | `spec.collaborators[].userRef` | string | ❌ | User CR name |
 | `spec.collaborators[].permission` | `read` / `write` / `admin` | ❌ | Access level |
@@ -351,7 +351,7 @@ is its `spec.username` rather than the resource name. Deleting the owner
 resource first therefore does not stop the repository from being deleted. A
 resource with no recorded owner resolves it at deletion time; if that fails
 too, the repository is left in Forgejo rather than deleted under a guessed
-name, and the operator logs it.
+name, and the controller logs it.
 
 The repository is created, or an existing one adopted, by its Forgejo name:
 `spec.name`, or `metadata.name` when that is not set. Set `spec.name` when the
@@ -370,10 +370,10 @@ spec:
 ```
 
 The name cannot change afterwards — a different name is a different
-repository, and the operator does not rename. Setting `spec.name` later to the
+repository, and the controller does not rename. Setting `spec.name` later to the
 name already in effect is allowed, so an existing resource can spell it out.
 Everything on the Kubernetes side keeps `metadata.name`: the default name of an
-SSH mirror's key Secret, and the labels the operator sets on it. A
+SSH mirror's key Secret, and the labels the controller sets on it. A
 BranchProtection, Webhook, ActionSecret or ActionVariable names the repository
 as Forgejo does, `example-org/.github`.
 
@@ -417,12 +417,12 @@ Secrets by label:
 kubectl get secret website-github-deploy-key -n forgejo -o jsonpath='{.data.publicKey}' | base64 -d
 ```
 
-The operator manages that Secret entirely. It is owned by the Repository and
+The controller manages that Secret entirely. It is owned by the Repository and
 carries `app.kubernetes.io/managed-by: forgejo-controller`; it follows the key when
 the mirror is replaced and goes when the mirror does. Its labels and
-annotations are exactly the declared ones plus the operator's own, which win
+annotations are exactly the declared ones plus the controller's own, which win
 on a clash — one removed from the spec is removed from the Secret. A Secret of
-that name the operator did not write is refused, not overwritten.
+that name the controller did not write is refused, not overwritten.
 
 `status.pushMirrors[]` carries `lastUpdate` and `lastError` from Forgejo. A
 mirror that has been failing for days is otherwise invisible — the repository is
@@ -517,10 +517,10 @@ As Forgejo 17 accepts them through its API:
 **silently ignores** a name it does not know. A hook whose events are all
 unknown fires on nothing, and nothing reports it.
 
-`["*"]` stands for the whole list above. The operator writes it out, because
+`["*"]` stands for the whole list above. The controller writes it out, because
 Forgejo has no "all events" through its API and reads `*` as no event at all.
 It stands alone: `["*", "push"]` is refused. An event that a newer Forgejo
-adds reaches a `*` hook only once the operator's list includes it.
+adds reaches a `*` hook only once the controller's list includes it.
 
 ### System webhooks
 
@@ -544,14 +544,14 @@ spec:
     key: secret
 ```
 
-It is managed through Forgejo's admin API, so the operator's credentials for
+It is managed through Forgejo's admin API, so the controller's credentials for
 the instance have to be an administrator's. They usually are already, because
-the operator manages users. The hook is matched by URL among the instance's
+the controller manages users. The hook is matched by URL among the instance's
 system hooks.
 
 Forgejo also has *default* hooks, which the same admin endpoint creates unless
 told otherwise. A default hook is copied into each repository created after it
-and never fires for the existing ones. The operator always asks for a system
+and never fires for the existing ones. The controller always asks for a system
 hook and checks that it got one. An instance that answers with a default hook
 anyway, such as one older than Forgejo 1.21.4, gets that hook removed again,
 and the Webhook goes to `Error` and says why.
@@ -597,7 +597,7 @@ Membership visibility is deliberately absent. Forgejo's publicize and
 conceal endpoints answer 403 to anyone but the member themselves — an
 organisation owner and a site admin are both refused, which the test
 cluster confirmed: 204 for the caller's own membership, 403 for another's.
-The operator holds an admin credential, not each user's, so it cannot set
+The controller holds an admin credential, not each user's, so it cannot set
 this. A field that silently never works is worse than no field.
 
 ### Example — regular team member
@@ -641,7 +641,7 @@ Manages **Forgejo Actions** secrets (`${{ secrets.NAME }}`).
 | `spec.scopes[].userRef` | string | ❌ | `User` name (falls back to a literal Forgejo username) |
 | `spec.secrets[].name` | string | ✅ | Secret name; Forgejo stores it upper-cased |
 | `spec.secrets[].value` | string | ❌ | Inline plaintext value |
-| `spec.secrets[].valueFrom.secretRef` | SecretKeySelector | ❌ | K8s Secret in the operator namespace |
+| `spec.secrets[].valueFrom.secretRef` | SecretKeySelector | ❌ | K8s Secret in the controller namespace |
 | `spec.secrets[].valueFrom.userRef` | UserField | ❌ | Field of a `User` (`username`) |
 | `spec.deletionPolicy` | Retain \| Delete | ❌ | Default `Delete` — a credential should not outlive its declaration |
 
@@ -653,17 +653,17 @@ per secret entry; both are enforced by CEL rules in the CRD schema.
 Forgejo offers Actions secrets at **user**, **organization** and **repository**
 scope — there is **no instance-wide secret**. A value that every pipeline needs
 is therefore expressed as one CR
-listing every organization; the operator writes the same set to each.
+listing every organization; the controller writes the same set to each.
 
 | Scope | Endpoint | Notes |
 |---|---|---|
 | `organizationRef` | `/orgs/{org}/actions/secrets/{name}` | — |
 | `repositoryRef` | `/repos/{owner}/{repo}/actions/secrets/{name}` | Requires the repository's **Actions unit** to be enabled — Forgejo answers 404 otherwise |
-| `userRef` | `/user/actions/secrets/{name}` + `Sudo` header | The endpoint always acts on the caller, so the operator sudoes as the target user |
+| `userRef` | `/user/actions/secrets/{name}` + `Sudo` header | The endpoint always acts on the caller, so the controller sudoes as the target user |
 
 ### Behaviour
 
-- **Write-only.** Forgejo never returns secret values, so the operator stores a
+- **Write-only.** Forgejo never returns secret values, so the controller stores a
   hash per entry in `status.syncedScopes[].secrets[].hash` and rewrites only when
   it changes — plus once every 15 minutes, which repairs secrets deleted out of
   band in the web UI.
@@ -672,7 +672,7 @@ listing every organization; the operator writes the same set to each.
 - **The CR owns what it lists.** Removing an entry deletes that secret in Forgejo;
   removing a scope deletes everything this CR wrote there.
 - **Rotation is picked up.** The controller watches Kubernetes Secrets in the
-  operator namespace and re-syncs the resources referencing a changed one.
+  controller namespace and re-syncs the resources referencing a changed one.
 
 ### Example
 
@@ -711,7 +711,7 @@ Manages **Forgejo Actions** variables (`${{ vars.NAME }}`) — the non-secret co
 | `spec.scopes` | []Scope | ✅ | Same scope shape as `ActionSecret` (min 1) |
 | `spec.variables[].name` | string | ✅ | Variable name; Forgejo stores it upper-cased |
 | `spec.variables[].value` | string | ❌ | Inline value — the common case |
-| `spec.variables[].valueFrom.configMapRef` | ConfigMapKeySelector | ❌ | ConfigMap in the operator namespace |
+| `spec.variables[].valueFrom.configMapRef` | ConfigMapKeySelector | ❌ | ConfigMap in the controller namespace |
 | `spec.variables[].valueFrom.userRef` | UserField | ❌ | Field of a `User` (`username`) |
 | `spec.deletionPolicy` | Retain \| Delete | ❌ | Default `Delete` |
 
@@ -765,7 +765,7 @@ and publishes the resulting credentials as a Kubernetes Secret.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `spec.name` | string | ❌ | Application name in Forgejo. Defaults to `metadata.name` |
-| `spec.ownerRef.name` | string | ❌ | `User` whose account owns the application. Defaults to the account the operator authenticates as |
+| `spec.ownerRef.name` | string | ❌ | `User` whose account owns the application. Defaults to the account the controller authenticates as |
 | `spec.redirectURIs` | []string | ✅ | Allowed OAuth2 callback URLs (min 1, max 32) |
 | `spec.confidentialClient` | bool | ❌ | Default `true`. `false` for public clients (SPA, CLI, mobile) that use PKCE |
 | `spec.secretRef.name` | string | ❌ | Secret holding the credentials. Defaults to `<metadata.name>-oauth` |
@@ -775,7 +775,7 @@ and publishes the resulting credentials as a Kubernetes Secret.
 
 | Status field | Description |
 |---|---|
-| `status.owner` | Forgejo account the application belongs to (empty = the operator's own) |
+| `status.owner` | Forgejo account the application belongs to (empty = the controller's own) |
 | `status.applicationID` | Numeric Forgejo application ID |
 | `status.clientID` | Public OAuth2 client ID (not a secret) |
 | `status.secretName` | Secret holding the credentials |
@@ -801,10 +801,10 @@ pick what it needs with a `secretKeyRef` without having to learn the Forgejo URL
 
 ### Remapping Keys and Namespace
 
-Consumers that read a Secret through a bare reference cannot adapt to the operator's
+Consumers that read a Secret through a bare reference cannot adapt to the controller's
 spelling — Envoy Gateway's `SecurityPolicy` takes `oidc.clientIDRef` and `oidc.clientSecret` as
 `SecretObjectReference`s with no key field and expects `client-id` and `client-secret`. So the
-operator adapts to theirs, per key:
+controller adapts to theirs, per key:
 
 ```yaml
 spec:
@@ -821,7 +821,7 @@ Every key is remappable (`clientID`, `clientSecret`, `issuer`, `authorizationURL
 defaults are exactly the names above, so an existing resource is unaffected. A mapping that
 points two values at the same key is rejected rather than silently dropping one.
 
-**Renaming a key does not rotate.** The operator records the credential key names in
+**Renaming a key does not rotate.** The controller records the credential key names in
 `status.secretKeys` and carries the stored secret over to the new name, leaving no copy behind
 under the old one. Adopting the Envoy spelling on a running application therefore costs
 nothing.
@@ -830,12 +830,12 @@ Writing into another namespace is a convenience, not a requirement: Envoy Gatewa
 Secret from the OAuthApplication's namespace just as well given a `ReferenceGrant` for
 SecurityPolicy → Secret.
 Where the Secret goes, its lifecycle follows — `deletionPolicy: Delete` removes it from the
-target namespace, `Retain` leaves it. The operator deliberately does **not** set an
+target namespace, `Retain` leaves it. The controller deliberately does **not** set an
 `ownerReference` on it: garbage collection would delete the Secret with the CR regardless of
 `Retain`, which would strand a client that is still working. Changing `name` or `namespace`
 cleans up the previously written Secret, so no live client secret is orphaned.
 
-**The operator writes only Secrets it wrote for this application.** It writes with its own,
+**The controller writes only Secrets it wrote for this application.** It writes with its own,
 cluster-wide rights, so a target Secret that already exists is checked first: it must carry
 `forgejo.metapatrol.com/oauth-app` and `forgejo.metapatrol.com/oauth-app-namespace` naming this
 application. Anything else — a hand-written Secret, a User's token, another application's
@@ -851,10 +851,10 @@ calls — a read returns it empty. Its update endpoint is documented as *"this i
 regenerating the client secret"*, so **every update is a rotation** that invalidates the value
 consumers currently hold.
 
-The operator therefore treats the generated Secret as the only copy and writes to Forgejo only
+The controller therefore treats the generated Secret as the only copy and writes to Forgejo only
 when it has to:
 
-| Situation | Operator action | Secret rotated |
+| Situation | Controller action | Secret rotated |
 |---|---|---|
 | Application does not exist | create | yes (first issue) |
 | Application exists, spec matches, Secret intact | nothing | no |
@@ -868,7 +868,7 @@ when it has to:
 
 A steady-state reconcile never rotates. Redirect URIs are compared as a set, so reordering
 them costs nothing. Deleting the credentials Secret is the supported way to rotate on
-purpose — the operator notices immediately (it watches the Secret) and writes a new one.
+purpose — the controller notices immediately (it watches the Secret) and writes a new one.
 
 Drift is re-checked every 30 minutes.
 
@@ -877,14 +877,14 @@ Drift is re-checked every 30 minutes.
 Forgejo exposes OAuth2 applications only under `/user/applications/oauth2`, so an application
 always belongs to an account. There is **no instance-wide API**: the global applications of the
 admin UI carry `uid 0` and the API neither lists nor creates them, so an application the
-operator manages is necessarily owned by some account. Requests for that API are open upstream
+controller manages is necessarily owned by some account. Requests for that API are open upstream
 without progress ([gitea#22779](https://github.com/go-gitea/gitea/issues/22779),
 [gitea#38093](https://github.com/go-gitea/gitea/issues/38093)), and neither Forgejo 16 nor
 Gitea 1.27 has it.
 
 Without `spec.ownerRef` the owner is whichever account `Forgejo.spec` names — which
-makes ownership an accident of the operator's credentials. Point them at a different admin and
-the operator stops seeing its own applications and starts creating duplicates. `spec.ownerRef`
+makes ownership an accident of the controller's credentials. Point them at a different admin and
+the controller stops seeing its own applications and starts creating duplicates. `spec.ownerRef`
 pins it instead:
 
 ```yaml
@@ -893,13 +893,13 @@ spec:
     name: automation      # a User; its spec.username owns the application
 ```
 
-The operator reaches that account through the **`Sudo` header** with its own admin credentials,
+The controller reaches that account through the **`Sudo` header** with its own admin credentials,
 so the referenced user needs **no stored password** and no `credentials.secretRef` — unlike the
 per-user PAT endpoints, which have no sudo and do require one. Both admin authentication modes
 work here, token as well as Basic Auth.
 
 Retargeting `spec.ownerRef` is **not an update**: Forgejo cannot move an application between
-accounts, and the old owner's copy would linger invisible to the new one. The operator therefore
+accounts, and the old owner's copy would linger invisible to the new one. The controller therefore
 deletes the application under its previous owner (recorded in `status.owner`) and creates a
 fresh one — new client ID, new client secret. Plan that like any other rotation.
 
@@ -916,11 +916,11 @@ the two rotating each other's client secret away on every pass.
 Adoption is scoped to the owning account for the same reason: an application owned by anyone
 else — including every global one from the admin UI — is invisible to the lookup and will be
 duplicated rather than adopted. If a global application already covers the same redirect URIs,
-remove it once the operator-managed one is live.
+remove it once the controller-managed one is live.
 
-On first reconcile the operator adopts an existing application whose name matches `spec.name`
+On first reconcile the controller adopts an existing application whose name matches `spec.name`
 instead of creating a duplicate. Because Forgejo will not hand out the existing secret again,
-**adoption rotates it once**; the consumer has to be pointed at the operator-managed Secret as
+**adoption rotates it once**; the consumer has to be pointed at the controller-managed Secret as
 part of that one-time migration. An application deleted in the web UI is recreated on the next
 reconcile, with a new client ID.
 

@@ -9,9 +9,9 @@ import (
 // via OAuth2/OIDC (Grafana, oauth2-proxy, Envoy Gateway, …).
 //
 // Forgejo hands out the client secret exactly once, in the response to the
-// create and update calls; reads return it empty. The operator therefore stores
+// create and update calls; reads return it empty. The controller therefore stores
 // the credentials in a Kubernetes Secret and treats that Secret as the only copy.
-// Because Forgejo regenerates the secret on every update, the operator only
+// Because Forgejo regenerates the secret on every update, the controller only
 // updates the application when the spec actually drifts from what Forgejo holds,
 // or when the Secret has gone missing — a steady-state reconcile never rotates.
 type OAuthApplicationSpec struct {
@@ -23,23 +23,23 @@ type OAuthApplicationSpec struct {
 
 	// Name is the application name as shown in Forgejo. Defaults to metadata.name.
 	//
-	// Forgejo does not enforce unique application names, but the operator adopts
+	// Forgejo does not enforce unique application names, but the controller adopts
 	// an existing application by matching on this name, so it must be unique
-	// within the account the operator authenticates as.
+	// within the account the controller authenticates as.
 	// +optional
 	// +kubebuilder:validation:MaxLength=255
 	Name string `json:"name,omitempty"`
 
 	// OwnerRef binds the application to a User instead of the account the
-	// operator authenticates as. Without it the owner is whichever account
+	// controller authenticates as. Without it the owner is whichever account
 	// Forgejo.spec.forgejo happens to name, which makes ownership an accident of
-	// the operator's credentials: point them at a different admin and the
-	// operator stops seeing its own applications and creates duplicates.
+	// the controller's credentials: point them at a different admin and the
+	// controller stops seeing its own applications and creates duplicates.
 	//
 	// Forgejo has no instance-wide application API — the global applications of
 	// the admin UI carry uid 0 and are neither listed nor writable through the
 	// API — so a dedicated service account is as close to "not owned by a person"
-	// as the API allows. The operator reaches the account through the Sudo
+	// as the API allows. The controller reaches the account through the Sudo
 	// header with its own admin credentials; the referenced user needs no stored
 	// password.
 	// +optional
@@ -59,12 +59,12 @@ type OAuthApplicationSpec struct {
 	// +kubebuilder:default=true
 	ConfidentialClient *bool `json:"confidentialClient,omitempty"`
 
-	// SecretRef configures where the operator stores the client credentials and
+	// SecretRef configures where the controller stores the client credentials and
 	// under which data keys. Defaults to a Secret named "<metadata.name>-oauth"
-	// in the operator namespace, carrying the keys clientID, clientSecret,
+	// in the controller namespace, carrying the keys clientID, clientSecret,
 	// issuer, authorizationURL, tokenURL, userinfoURL, jwksURL and discoveryURL.
 	//
-	// Deleting the Secret makes the operator rotate the client secret and write a
+	// Deleting the Secret makes the controller rotate the client secret and write a
 	// fresh one.
 	// +optional
 	SecretRef *OAuthApplicationSecretRef `json:"secretRef,omitempty"`
@@ -88,7 +88,7 @@ type OAuthApplicationOwnerRef struct {
 // OAuthApplicationSecretRef names the Kubernetes Secret that receives the
 // client credentials and, optionally, remaps its data keys.
 type OAuthApplicationSecretRef struct {
-	// Name of the Secret. The operator creates and owns it. An existing Secret
+	// Name of the Secret. The controller creates and owns it. An existing Secret
 	// of that name is only rewritten when it was written for this application;
 	// any other is refused, and the application goes to Error. Defaults to
 	// "<metadata.name>-oauth".
@@ -114,7 +114,7 @@ type OAuthApplicationSecretRef struct {
 	// Consumers that read a Secret through a bare reference — Envoy Gateway's
 	// SecurityPolicy oidc.clientIDRef and oidc.clientSecret are SecretObjectRefs
 	// with no key field, and expect client-id and client-secret — cannot adapt to
-	// the operator's spelling, so the operator adapts to theirs.
+	// the controller's spelling, so the controller adapts to theirs.
 	// +optional
 	Keys *OAuthApplicationSecretKeys `json:"keys,omitempty"`
 }
@@ -195,13 +195,13 @@ type OAuthApplicationStatus struct {
 	LastSyncedAt *metav1.Time `json:"lastSyncedAt,omitempty"`
 
 	// Owner is the Forgejo account the application currently belongs to; empty
-	// means the account the operator authenticates as. Retargeting spec.ownerRef
-	// is not an update Forgejo supports, so the operator recreates the
+	// means the account the controller authenticates as. Retargeting spec.ownerRef
+	// is not an update Forgejo supports, so the controller recreates the
 	// application under the new owner and removes the old one.
 	// +optional
 	Owner string `json:"owner,omitempty"`
 
-	// ApplicationID is the numeric Forgejo application ID. It is the operator's
+	// ApplicationID is the numeric Forgejo application ID. It is the controller's
 	// handle for updates and deletion; losing it falls back to a lookup by name.
 	// +optional
 	ApplicationID int64 `json:"applicationID,omitempty"`
@@ -267,7 +267,7 @@ type OAuthApplicationList struct {
 	Items           []OAuthApplication `json:"items"`
 }
 
-// ObservedOAuthSecretKeys records the credential key names the operator wrote in
+// ObservedOAuthSecretKeys records the credential key names the controller wrote in
 // its last successful reconcile.
 type ObservedOAuthSecretKeys struct {
 	// ClientID is the key the client ID was written under.

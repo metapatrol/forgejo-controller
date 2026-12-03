@@ -1,7 +1,7 @@
 # `kubectl forgejo` — the kubectl plugin
 
-`kubectl-forgejo` is the operator's only client, and it reaches it the way
-everything else does — through the **Kubernetes API**. The operator exposes no
+`kubectl-forgejo` is the controller's only client, and it reaches it the way
+everything else does — through the **Kubernetes API**. The controller exposes no
 other one.
 
 That falls out of the design rather than being a feature of the plugin:
@@ -17,11 +17,11 @@ That falls out of the design rather than being a feature of the plugin:
 It follows kubectl's own shape: `get` and `describe` mean what they always mean,
 and `get`'s columns are literally kubectl's, because the API server renders them.
 What the plugin adds is the part kubectl cannot reach — short resource names,
-questions that span several kinds, and the operator-specific knowledge that lives
+questions that span several kinds, and the controller-specific knowledge that lives
 nowhere in the API.
 
 It talks to the Kubernetes API and authenticates with the kubeconfig, like any
-other kubectl command — the operator exposes no other API to talk to.
+other kubectl command — the controller exposes no other API to talk to.
 
 ---
 
@@ -99,7 +99,7 @@ accepted as an alias for muscle memory, though kubectl itself has no such verb.
 ### `status` — is the forge healthy?
 
 Where `get all` shows each kind with its own columns, `status` flattens all
-eleven into one table with the operator's last error inline — the difference
+eleven into one table with the controller's last error inline — the difference
 between "what is there" and "what is broken".
 
 ```console
@@ -229,7 +229,7 @@ uses "clientID" — set spec.secretRef.keys.clientID
 
 ### `rotate` — regenerate a credential on purpose
 
-The operator treats its generated Secret as the single copy of a credential and
+The controller treats its generated Secret as the single copy of a credential and
 reissues the credential when the Secret goes missing. Deleting the Secret is
 therefore the supported way to rotate deliberately; these subcommands do exactly
 that, against the right Secret, after saying what will break.
@@ -242,7 +242,7 @@ kubectl forgejo rotate forgejo-token automation
 Both prompt for confirmation (`-y` skips it) and both **refuse to touch a Secret
 that is not labelled `app.kubernetes.io/managed-by: forgejo-controller`**, so a
 typo cannot destroy a hand-written one. Rotation is immediate and one-way: the
-previous credential stops working the moment the operator writes the new one, so
+previous credential stops working the moment the controller writes the new one, so
 every consumer has to be restarted or reloaded afterwards.
 
 ---
@@ -250,8 +250,8 @@ every consumer has to be restarted or reloaded afterwards.
 ## Namespaces
 
 Every forge CRD is namespaced, so the kubeconfig's current namespace says
-nothing about where the operator runs — and is deliberately ignored. Secrets that
-carry no namespace of their own are looked up in the namespace of the operator's
+nothing about where the controller runs — and is deliberately ignored. Secrets that
+carry no namespace of their own are looked up in the namespace of the controller's
 own Deployment (found by its `app.kubernetes.io/name: forgejo-controller` label), falling
 back to `forge-system`. `-n` overrides both.
 
@@ -269,7 +269,7 @@ rules:
     verbs: ["get"]            # add "delete" only for rotate
   - apiGroups: ["apps"]
     resources: ["deployments"]
-    verbs: ["list"]           # to locate the operator's namespace
+    verbs: ["list"]           # to locate the controller's namespace
 ```
 
 A caller without one of these still gets a useful answer: `status` and `tree`

@@ -259,7 +259,7 @@ func TestAllowedFromAppliesToAnAlreadyBoundResource(t *testing.T) {
 
 // A change to a Forgejo has to reach what is bound to it. Without this,
 // tightening allowedFrom or rotating a credential takes effect only on the
-// resources that happen to change afterwards — the operator's view drifts and
+// resources that happen to change afterwards — the controller's view drifts and
 // nothing re-converges.
 func TestAForgejoChangeWakesWhatIsBoundToIt(t *testing.T) {
 	here := &forgejov1alpha1.ForgejoRef{Name: "default", Namespace: testNamespace}

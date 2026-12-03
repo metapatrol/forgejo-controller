@@ -26,7 +26,7 @@ resources.
 | | |
 |---|---|
 | [Architecture](architecture.md) | controllers, binding and claims, client setup, backoff, admission webhooks |
-| [Security](security.md) | what the operator holds, who can make it act, what it reads and writes |
+| [Security](security.md) | what the controller holds, who can make it act, what it reads and writes |
 | [Sequence diagrams](sequences/) | each controller's reconcile, step by step |
 | [Vision](VISION.md) | what is in scope, what is not, and the principles |
 | [Design: namespaced resource model](design/namespaced-resource-model.md) | why every kind is namespaced, and how binding and claims work |

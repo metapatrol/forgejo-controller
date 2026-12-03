@@ -62,7 +62,7 @@ func TestRotateProceedsWhenConfirmed(t *testing.T) {
 }
 
 // A typo must not be able to destroy a Secret somebody wrote by hand, so the
-// operator's own label is the licence to delete.
+// controller's own label is the licence to delete.
 func TestRotateRefusesASecretTheOperatorDoesNotOwn(t *testing.T) {
 	secret := envoySecret()
 	secret.Labels = nil
@@ -71,7 +71,7 @@ func TestRotateRefusesASecretTheOperatorDoesNotOwn(t *testing.T) {
 	_, _, err := run(t, newRotateCommand(o), "oauth", "envoy-gateway", "--yes")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "not operator-managed")
+	assert.Contains(t, err.Error(), "not controller-managed")
 	assert.True(t, secretExists(t, o, "envoy-gateway-system", "envoy-gateway-oidc"))
 }
 

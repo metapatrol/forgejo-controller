@@ -19,7 +19,7 @@ import (
 
 // Forgejo never reads an Authorization header back — it is redacted from every
 // response — so nothing on a live instance can show whether it arrived. What
-// can be checked is that the operator resolves it from the Secret and passes it
+// can be checked is that the controller resolves it from the Secret and passes it
 // on, which is the half that is ours.
 func TestWebhookCarriesTheAuthorizationHeader(t *testing.T) {
 	ctx := context.Background()

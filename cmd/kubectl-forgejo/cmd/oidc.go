@@ -25,7 +25,7 @@ const (
 )
 
 // oidcConfig is the client configuration a consumer needs, assembled from the
-// CR's status and the Secret the operator wrote.
+// CR's status and the Secret the controller wrote.
 type oidcConfig struct {
 	Application      string   `json:"application" yaml:"application"`
 	Owner            string   `json:"owner,omitempty" yaml:"owner,omitempty"`
@@ -142,7 +142,7 @@ func (o *options) loadOIDCConfig(ctx context.Context, c client.Client, name stri
 }
 
 // resolveSecretTarget mirrors the controller's defaulting: spec.secretRef wins,
-// then the keys the operator recorded in status, then the built-in names. The
+// then the keys the controller recorded in status, then the built-in names. The
 // status entries matter because a key rename is applied on the next reconcile —
 // until then the Secret still carries the old names.
 func resolveSecretTarget(app *forgejov1alpha1.OAuthApplication, operatorNS string) (string, string, map[string]string) {
@@ -282,7 +282,7 @@ func shellQuote(v string) string {
 
 // writeSecurityPolicy emits the Envoy Gateway manifest this credential exists
 // for. The target route is left as a placeholder — it is the one thing the
-// operator cannot know.
+// controller cannot know.
 func writeSecurityPolicy(w io.Writer, cfg oidcConfig) {
 	redirect := "https://example.com/oauth2/callback"
 	if len(cfg.RedirectURIs) > 0 {

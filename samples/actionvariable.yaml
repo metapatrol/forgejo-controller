@@ -21,7 +21,7 @@ spec:
       value: registry.example.com
     - name: DEFAULT_BRANCH
       value: main
-    # From a ConfigMap in the operator namespace.
+    # From a ConfigMap in the controller namespace.
     - name: REGION
       valueFrom:
         configMapRef:

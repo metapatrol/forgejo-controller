@@ -2,18 +2,18 @@
 
 From nothing to a first reconciled resource.
 
-The operator is one Deployment with no storage of its own: everything it knows
+The controller is one Deployment with no storage of its own: everything it knows
 is in its custom resources and in Forgejo. It needs a Kubernetes cluster, a
 Forgejo the cluster can reach over HTTP(S), and an administrator account in
 that Forgejo.
 
 The examples use a Forgejo at `forgejo.example.com`, running in the namespace
-`forgejo` of the same cluster. Nothing requires that — the operator can manage
+`forgejo` of the same cluster. Nothing requires that — the controller can manage
 a Forgejo anywhere it can reach.
 
 **Contents**
 
-- [1. Install the operator](#1-install-the-operator)
+- [1. Install the controller](#1-install-the-controller)
 - [2. The administrator account](#2-the-administrator-account)
 - [3. The Forgejo resource](#3-the-forgejo-resource)
 - [4. Declare resources](#4-declare-resources)
@@ -24,7 +24,7 @@ a Forgejo anywhere it can reach.
 - [Upgrading](#upgrading)
 - [Uninstalling](#uninstalling)
 
-## 1. Install the operator
+## 1. Install the controller
 
 The chart is published as an OCI artifact on ghcr.io. It installs the CRDs, a
 ServiceAccount with a ClusterRole, the Deployment and a Service for metrics.
@@ -90,7 +90,7 @@ spec:
 
 ## 2. The administrator account
 
-The operator acts in Forgejo as an administrator: it creates users and
+The controller acts in Forgejo as an administrator: it creates users and
 organizations, and acts on behalf of users through Forgejo's `Sudo` header.
 Create a dedicated account for it and make it an administrator — in the web UI
 under *Site administration → User accounts*, or with the Forgejo CLI:
@@ -100,16 +100,16 @@ forgejo admin user create --admin --username forgejo-controller \
   --email forgejo-controller@example.com --random-password
 ```
 
-Then give the operator its credentials, in one of two forms:
+Then give the controller its credentials, in one of two forms:
 
 - **Username and password** (`credentialsSecretRef`) — the form used in
-  production, and the one to prefer. The operator authenticates with Basic
+  production, and the one to prefer. The controller authenticates with Basic
   Auth, and nothing expires.
 - **An access token** (`tokenSecretRef`) — a token of that account with every
   write scope; `OAuthApplication` in particular needs `write:user`.
 
 The Secret goes into the namespace of the `Forgejo` resource that reads it,
-not the operator's:
+not the controller's:
 
 ```yaml
 apiVersion: v1
@@ -123,11 +123,11 @@ stringData:
 ```
 
 Keep it out of Git in plain text — SOPS, Sealed Secrets or External Secrets
-all produce an ordinary Secret the operator can read.
+all produce an ordinary Secret the controller can read.
 
 ## 3. The Forgejo resource
 
-A `Forgejo` tells the operator where an instance is and how to log in. It
+A `Forgejo` tells the controller where an instance is and how to log in. It
 creates nothing in Forgejo itself.
 
 ```yaml
@@ -137,7 +137,7 @@ metadata:
   name: default
   namespace: forgejo
 spec:
-  # The address the operator's own requests take. In the same cluster, the
+  # The address the controller's own requests take. In the same cluster, the
   # Service is best: no ingress hairpin, no private CA to trust.
   url: http://forgejo-http.forgejo.svc.cluster.local:3000
   # The address a browser uses, when it differs. Only the OIDC endpoints an
@@ -154,9 +154,9 @@ kubectl apply -f forgejo.yaml
 kubectl get forgejo -n forgejo
 ```
 
-It turns `Ready` once the operator has logged in. If it goes to `Error`,
+It turns `Ready` once the controller has logged in. If it goes to `Error`,
 `status.lastError` says why — usually an unreachable URL, a certificate the
-operator does not trust (`spec.insecure: true` skips verification, for a
+controller does not trust (`spec.insecure: true` skips verification, for a
 private CA while you set it up), or wrong credentials.
 
 ## 4. Declare resources
@@ -192,10 +192,10 @@ spec:
   username: ci-bot
   email: ci-bot@example.com
   serviceAccount: true
-  # The account's password, kept so that the operator can issue its token.
+  # The account's password, kept so that the controller can issue its token.
   credentials:
     secretRef: ci-bot-credentials
-  # An operator-managed personal access token.
+  # A controller-managed personal access token.
   forgejoToken: {}
   # An ed25519 key pair, the public half registered with the account.
   ssh:
@@ -227,7 +227,7 @@ spec:
     actions: true
 ```
 
-The operator writes these Secrets into the User's namespace, owned by the User
+The controller writes these Secrets into the User's namespace, owned by the User
 so that they go when it does:
 
 | Secret | Content |
@@ -305,7 +305,7 @@ Every resource should be `Ready`. The other phases:
 |---|---|
 | *(empty)* | not reconciled yet |
 | `Waiting` | something it depends on is not there yet — a Membership whose User is being created, a Repository whose owner is not `Ready`. It resolves itself |
-| `Error` | the last attempt failed; `status.lastError` says why, and the operator retries with backoff up to every ten minutes |
+| `Error` | the last attempt failed; `status.lastError` says why, and the controller retries with backoff up to every ten minutes |
 
 [Operations](operations.md#troubleshooting) has the common errors and what to
 do about them.
@@ -339,7 +339,7 @@ webhook:
   caBundle: <base64-encoded PEM of the CA>
 ```
 
-`webhook.failurePolicy` is `Fail`: while the operator is unreachable — also for
+`webhook.failurePolicy` is `Fail`: while the controller is unreachable — also for
 a few seconds during its own rollout — applies of those four kinds are refused,
 and a retry gets past it. `Ignore` lets them through unchecked instead.
 
@@ -381,8 +381,8 @@ the new one, and the old one is removed afterwards. The new controller reads
 nothing written under the old names, so what it has to find must be carried
 over first:
 
-- **Stop the old operator before anything else**, and keep it stopped. The
-  Lease has a new name, so the two do not exclude each other. An old operator
+- **Stop the old controller before anything else**, and keep it stopped. The
+  Lease has a new name, so the two do not exclude each other. An old controller
   that sees a resource deleted acts on its `deletionPolicy`.
 - **Remove the owner references to the old group from every Secret before
   deleting an old resource.** The Secrets are owned by their User or Repository,
@@ -394,7 +394,7 @@ over first:
   controller starts. Without it a User with a `forgejoToken` asks Forgejo for
   a second token under a name that is taken, and ActionSecrets and
   ActionVariables no longer know what they synchronised.
-- **Old resources keep their finalizers.** With the old operator gone, nothing
+- **Old resources keep their finalizers.** With the old controller gone, nothing
   removes them: take them off by hand, which leaves Forgejo untouched.
 - Namespace labels named in a Forgejo's `namespaceSelector`, or
   anything else that refers to `forge.metapatrol.com`, such as RBAC and Flux
@@ -413,11 +413,11 @@ Rehearse it on a copy, and keep a backup of the Secrets.
 helm uninstall forgejo-controller --namespace forge-system
 ```
 
-This removes the operator, not the CRDs and not your resources — nothing in
+This removes the controller, not the CRDs and not your resources — nothing in
 Forgejo changes.
 
-To remove everything, delete the resources **while the operator still runs**:
-every kind but `Forgejo` carries a finalizer, and the operator applies its
+To remove everything, delete the resources **while the controller still runs**:
+every kind but `Forgejo` carries a finalizer, and the controller applies its
 `deletionPolicy` — `Retain` leaves the object in Forgejo, `Delete` removes it.
 Then uninstall the chart, then delete the CRDs. In the other order, the finalizers have nobody
 left to remove them, and the deletion hangs.

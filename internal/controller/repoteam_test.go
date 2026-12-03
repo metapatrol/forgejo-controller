@@ -39,7 +39,7 @@ func repoWithTeams(refs ...string) *forgejov1alpha1.Repository {
 	}
 }
 
-// The grant this operator could not make before: a team on one repository
+// The grant this controller could not make before: a team on one repository
 // rather than on all of them.
 func TestRepoTeamIsGrantedAndOnlyOnce(t *testing.T) {
 	ctx := context.Background()
@@ -129,7 +129,7 @@ func TestRepoTeamNotReadyReportsButKeepsTheGrant(t *testing.T) {
 
 // A team in another organization cannot reach this repository. Forgejo answers
 // the attempt with a 404 that reads like the repository is missing, so the
-// operator says what is actually wrong instead of making the call.
+// controller says what is actually wrong instead of making the call.
 func TestRepoTeamFromAnotherOrganizationIsRefused(t *testing.T) {
 	repo := repoWithTeams("outsiders")
 	c := newOperatorFakeClient(repo, team("outsiders", "other-org", true))

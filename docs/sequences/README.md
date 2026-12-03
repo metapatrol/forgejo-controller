@@ -1,4 +1,4 @@
-# Sequence Diagrams — Forgejo Operator CRD Lifecycles
+# Sequence Diagrams — forgejo-controller CRD Lifecycles
 
 This directory contains Mermaid sequence diagrams documenting the reconciliation flows for all CRDs managed by the forgejo-controller.
 

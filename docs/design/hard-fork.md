@@ -41,6 +41,8 @@ and no one holds a claim on it. The API vocabulary already committed to it.
 *Operator* rather than *controller*: in Kubernetes vocabulary a controller is the
 generic mechanism — the built-in ones are controllers too — while an operator is
 specifically what this is, CRDs plus domain knowledge in a control loop.
+This choice was reversed in 0.17.0: the project is now called forgejo-controller,
+and its documentation calls it a controller.
 
 One name at every position, which was the point of the exercise. It only became
 possible once the REST API and `forgectl` went: the daemon was called `forged`

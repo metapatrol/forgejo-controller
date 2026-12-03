@@ -44,7 +44,7 @@
   "annotations": {
     "list": []
   },
-  "description": "Forgejo Operator controller-runtime metrics dashboard",
+  "description": "Forgejo Controller: controller-runtime and Forgejo API metrics",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -820,7 +820,7 @@
         "y": 27
       },
       "id": 103,
-      "title": "Operator Metrics",
+      "title": "Controller Metrics",
       "type": "row"
     },
     {
@@ -1329,7 +1329,7 @@
       ],
       "title": "Forgejo Request Rate by Code",
       "type": "timeseries",
-      "description": "Every call the operator makes to Forgejo. \"error\" is a request that never got an answer."
+      "description": "Every call the controller makes to Forgejo. \"error\" is a request that never got an answer."
     },
     {
       "datasource": {

@@ -82,7 +82,7 @@ func TestUserValidator_ValidateDelete_AlwaysNil(t *testing.T) {
 
 // TestUserValidator_ForgejoTokenRequiresCredentials ensures the
 // webhook rejects spec.forgejoToken when spec.credentials.secretRef is not
-// set — the operator needs a persistent password to authenticate against
+// set — the controller needs a persistent password to authenticate against
 // Forgejo's per-user token endpoint (no admin sudo available).
 func TestUserValidator_ForgejoTokenRequiresCredentials(t *testing.T) {
 	v := &webhook.UserValidator{}

@@ -498,7 +498,7 @@ func TestOAuthApplication_WritesIntoTargetNamespace(t *testing.T) {
 	var inOperatorNS corev1.Secret
 	err := r.Get(context.Background(),
 		types.NamespacedName{Namespace: testNamespace, Name: "envoy-gateway-oidc"}, &inOperatorNS)
-	assert.True(t, apierrors.IsNotFound(err), "nothing is left in the operator namespace")
+	assert.True(t, apierrors.IsNotFound(err), "nothing is left in the controller namespace")
 
 	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
@@ -618,7 +618,7 @@ func TestOAuthApplication_CreatesUnderReferencedOwner(t *testing.T) {
 
 	require.Len(t, fg.Called.CreateOAuthAppCalled, 1)
 	assert.Equal(t, "automation", fg.Called.CreateOAuthAppCalled[0].Owner,
-		"the application is created under the referenced account, not the operator's")
+		"the application is created under the referenced account, not the controller's")
 
 	var got forgejov1alpha1.OAuthApplication
 	require.NoError(t, r.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: app.Name}, &got))
@@ -631,7 +631,7 @@ func TestOAuthApplication_OwnerChangeRecreatesUnderNewAccount(t *testing.T) {
 	fg := &mocks.ForgejoMock{}
 	r := newOAuthAppReconciler(fg, app, oauthTestForgejo(), oauthUser("automation", "automation"))
 
-	// First reconcile: owned by the operator's own account.
+	// First reconcile: owned by the controller's own account.
 	reconcileOAuthApp(t, r, app.Name)
 	require.Len(t, fg.Called.CreateOAuthAppCalled, 1)
 	assert.Equal(t, "", fg.Called.CreateOAuthAppCalled[0].Owner)
@@ -764,7 +764,7 @@ func TestOAuthApplication_UsesTheDefaultInstanceWhenNoRefIsGiven(t *testing.T) {
 }
 
 // The six OIDC values are followed by a browser, so they come from the
-// browser-facing address — which is not the address the operator's own API
+// browser-facing address — which is not the address the controller's own API
 // traffic takes when the instance is reached in-cluster.
 func TestOAuthApplication_EndpointsComeFromThePublicURL(t *testing.T) {
 	instance := &forgejov1alpha1.Forgejo{
@@ -832,7 +832,7 @@ func assertRefusedForeignSecret(t *testing.T, r *OAuthApplicationReconciler, fg 
 	assert.Empty(t, fg.Called.UpdateOAuthAppCalled)
 }
 
-// spec.secretRef.namespace may name any namespace, and the operator writes
+// spec.secretRef.namespace may name any namespace, and the controller writes
 // there with its own rights. A Secret it finds there that it did not write for
 // this application is not its to overwrite.
 func TestOAuthApplication_RefusesToOverwriteAForeignSecret(t *testing.T) {
@@ -847,7 +847,7 @@ func TestOAuthApplication_RefusesToOverwriteAForeignSecret(t *testing.T) {
 	assertSecretUntouched(t, r, "kube-system", "ingress-tls")
 }
 
-// The managed-by label is on every Secret the operator writes — a User's
+// The managed-by label is on every Secret the controller writes — a User's
 // token as much as an application's credentials — so it proves nothing about
 // which resource the Secret belongs to.
 func TestOAuthApplication_RefusesAnotherResourcesManagedSecret(t *testing.T) {

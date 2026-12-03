@@ -234,7 +234,7 @@ func TestForgejoOAuthApplicationSudo(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, found, "the application must be discoverable under its owner")
 
-	// The operator's own account must not see it — that per-account scoping is
+	// The controller's own account must not see it — that per-account scoping is
 	// exactly why a retargeted owner has to recreate rather than update.
 	elsewhere, err := client.FindOAuthApp(ctx, "", name)
 	require.NoError(t, err)

@@ -2,10 +2,10 @@
 # Forgejo OAuth2 application — the client registration that lets another service
 # authenticate its users against Forgejo (Forgejo acts as the OIDC provider).
 #
-# The operator writes client_id, client_secret and the OIDC endpoints into a
-# Kubernetes Secret in the operator namespace. Forgejo only ever returns the
+# The controller writes client_id, client_secret and the OIDC endpoints into a
+# Kubernetes Secret in the controller namespace. Forgejo only ever returns the
 # client secret once, so that Secret is the single copy: delete it and the
-# operator rotates the credentials to regenerate one.
+# controller rotates the credentials to regenerate one.
 apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: OAuthApplication
 metadata:
@@ -17,7 +17,7 @@ spec:
   forgejoRef:
     name: default
   # Optional — defaults to metadata.name. This is the name shown in Forgejo and
-  # the handle the operator adopts an existing application by.
+  # the handle the controller adopts an existing application by.
   name: Grafana
   redirectURIs:
     - https://grafana.example.com/login/generic_oauth
@@ -28,7 +28,7 @@ spec:
   secretRef:
     name: grafana-oidc
 ---
-# A public client: no usable client secret, PKCE instead. The operator still
+# A public client: no usable client secret, PKCE instead. The controller still
 # writes the Secret; consumers just use clientID and the endpoints from it.
 apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: OAuthApplication
@@ -69,7 +69,7 @@ spec:
   # Bind the application to a service account instead of whichever admin the
   # Forgejo CR authenticates as. Forgejo has no instance-wide application API,
   # so this is as close to "owned by nobody in particular" as it gets. The
-  # operator reaches the account via the Sudo header — no password needed.
+  # controller reaches the account via the Sudo header — no password needed.
   ownerRef:
     name: automation
   secretRef:

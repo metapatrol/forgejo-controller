@@ -16,7 +16,7 @@ import (
 // syncRepoTeams brings the organization teams that reach a repository in line
 // with its spec.
 //
-// This is the one grant the operator could not express before: a team reached
+// This is the one grant the controller could not express before: a team reached
 // every repository in its organization or none, because spec.includesAllRepositories
 // was the only lever. Naming a repository is the other half.
 //

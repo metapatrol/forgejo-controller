@@ -192,7 +192,7 @@ func (r *UserReconciler) ensureAdminFlag(
 	}
 
 	// Demoting the last administrator would lock the instance out of its own
-	// admin API — including the operator, which could then no longer undo it.
+	// admin API — including the controller, which could then no longer undo it.
 	if !desired {
 		admins, err := forgeClient.CountAdmins(ctx)
 		if err != nil {
@@ -269,7 +269,7 @@ func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgejov1
 		// anything else does.
 		//
 		// spec.deletionPolicy is about the Forgejo account. A token is not the
-		// account: the operator issued it, the Secret holding it is removed a
+		// account: the controller issued it, the Secret holding it is removed a
 		// few lines below either way, and what would be left is a credential
 		// nobody holds and nobody can rotate — usable by whoever kept a copy,
 		// invisible to everyone else. Rotation already revokes the token it
@@ -291,7 +291,7 @@ func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgejov1
 			}
 		}
 
-		// Clean up operator-owned Secrets (SSH private key, credentials, Forgejo PAT).
+		// Clean up controller-owned Secrets (SSH private key, credentials, Forgejo PAT).
 		// We only delete Secrets that carry our managed-by label so user-provided
 		// Secrets (e.g. a pre-created credentials Secret) are never touched.
 		if user.Status.SSHSecretName != "" {
@@ -312,7 +312,7 @@ func (r *UserReconciler) handleUserDeletion(ctx context.Context, user *forgejov1
 	return ctrl.Result{}, nil
 }
 
-// revokeManagedPAT takes back the personal access token the operator issued for
+// revokeManagedPAT takes back the personal access token the controller issued for
 // this user. Failure is logged and never fatal: a finalizer that cannot be
 // removed because a token would not die leaves the resource stuck forever,
 // which is worse than the token outliving it.
@@ -356,9 +356,9 @@ func (r *UserReconciler) storedPassword(ctx context.Context, user *forgejov1alph
 //
 // The reference is what actually collects the Secret when the User goes. The
 // finalizer removes it too, but only while there is a controller left to run
-// the finalizer — an operator that has been uninstalled, or a finalizer
+// the finalizer — a controller that has been uninstalled, or a finalizer
 // stripped by hand, leaves the Secret behind holding a live credential. That is
-// not a hypothetical: it is how the resources this operator adopts arrive.
+// not a hypothetical: it is how the resources this controller adopts arrive.
 //
 // A Secret another controller owns is left as it is. Ownership is housekeeping,
 // and none of it is worth failing a reconcile over, so every outcome here is
@@ -381,11 +381,11 @@ func (r *UserReconciler) ownSecretInPlace(ctx context.Context, user *forgejov1al
 	return true
 }
 
-// adoptSecret takes ownership of a Secret the operator found rather than made.
+// adoptSecret takes ownership of a Secret the controller found rather than made.
 //
 // The three places that need it all reached the same end: a Secret from a
-// previous operator kept its data and its label and never got an owner, so the
-// promise made where it is created held only for Secrets this operator created
+// previous controller kept its data and its label and never got an owner, so the
+// promise made where it is created held only for Secrets this controller created
 // itself.
 func (r *UserReconciler) adoptSecret(ctx context.Context, user *forgejov1alpha1.User, name string) {
 	logger := log.FromContext(ctx)
@@ -615,7 +615,7 @@ var defaultForgejoTokenScopes = []string{
 // them — so a scope change is necessarily a rotation, and every consumer of the
 // Secret picks up the new value on its own schedule.
 //
-// Requires spec.credentials.secretRef to be set so the operator can
+// Requires spec.credentials.secretRef to be set so the controller can
 // authenticate as the user (Forgejo's token API has no admin sudo).
 func (r *UserReconciler) ensureForgejoPAT(
 	ctx context.Context,
@@ -725,7 +725,7 @@ func (r *UserReconciler) ensureForgejoPAT(
 		existing.Labels = secret.Labels
 		existing.Data = secret.Data
 		// Also for a Secret that was already here. Without this the reference
-		// set above reaches only Secrets this operator created itself, which is
+		// set above reaches only Secrets this controller created itself, which is
 		// exactly not the adopted case.
 		r.ownSecretInPlace(ctx, user, existing)
 		if updateErr := r.Update(ctx, existing); updateErr != nil {

@@ -19,7 +19,7 @@ type RepositorySpec struct {
 	// leading dot such as ".github", or with uppercase letters or underscores.
 	// The name is what an existing repository is adopted by, and it cannot be
 	// changed afterwards: a different name is a different repository, and the
-	// operator does not rename. Setting it later to the name already in effect
+	// controller does not rename. Setting it later to the name already in effect
 	// is allowed.
 	// +optional
 	// +kubebuilder:validation:MinLength=1
@@ -133,7 +133,7 @@ type OwnerRef struct {
 // Every field follows the same rule: a nil pointer leaves the unit as Forgejo
 // has it, which is what lets a repository be adopted without its wiki or issues
 // being switched off by a manifest that never mentioned them. Setting one makes
-// the operator enforce it.
+// the controller enforce it.
 type RepositoryUnits struct {
 	// Actions is the CI unit. Forgejo answers 404 on a repository's Actions
 	// endpoints while it is off, so a repository-scoped ActionSecret or
@@ -376,7 +376,7 @@ type PushMirror struct {
 	// PasswordSecretRef resolves the remote's password or token from a Secret in
 	// this resource's own namespace.
 	//
-	// Forgejo never returns it, so the operator cannot tell whether the
+	// Forgejo never returns it, so the controller cannot tell whether the
 	// credential it holds still matches. It records a hash instead and replaces
 	// the mirror when that changes — which is a delete and a create, because the
 	// API has no update.
@@ -386,9 +386,9 @@ type PushMirror struct {
 
 // PushMirrorPublicKeySecret is the Secret an ssh mirror's public key is kept in.
 //
-// The operator manages it entirely: it is owned by the Repository, follows the
+// The controller manages it entirely: it is owned by the Repository, follows the
 // key when the mirror is replaced, and goes when the mirror does. Its labels
-// and annotations are exactly the declared ones plus the operator's own, which
+// and annotations are exactly the declared ones plus the controller's own, which
 // win on a clash — one removed here is removed from the Secret.
 type PushMirrorPublicKeySecret struct {
 	// Name of the Secret. Defaults to
@@ -451,11 +451,11 @@ type DeployKey struct {
 	Title string `json:"title"`
 
 	// PublicKey in authorized_keys form. Give this when the private half lives
-	// somewhere the operator should not know about.
+	// somewhere the controller should not know about.
 	// +optional
 	PublicKey string `json:"publicKey,omitempty"`
 
-	// Generate has the operator make an ed25519 keypair and keep the private
+	// Generate has the controller make an ed25519 keypair and keep the private
 	// half in a Secret, the same way User.spec.ssh.autoGenerate does. Use this
 	// when the consumer is in the cluster — a Flux GitRepository, a CI job — and
 	// exactly one of the two is set.
@@ -495,7 +495,7 @@ type DeployKeyStatus struct {
 	// ReadOnly as Forgejo has it.
 	// +optional
 	ReadOnly bool `json:"readOnly,omitempty"`
-	// SecretName holds the generated private key, when the operator made one.
+	// SecretName holds the generated private key, when the controller made one.
 	// +optional
 	SecretName string `json:"secretName,omitempty"`
 }

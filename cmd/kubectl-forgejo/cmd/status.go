@@ -52,7 +52,7 @@ func newStatusCommand(o *options) *cobra.Command {
 
 Eleven CRDs mean eleven "kubectl get" invocations to answer "is the forge
 healthy?". This answers it once, in the order the resources depend on each other,
-with the operator's last error inline.
+with the controller's last error inline.
 
 A kind the caller may not read, or whose CRD is not installed, is reported as a
 warning instead of failing the command.`,

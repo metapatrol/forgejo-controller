@@ -4,10 +4,10 @@
 // Forgejo exposes these only under /user/applications/oauth2, so an application
 // always belongs to an account; there is no instance-wide endpoint (the global
 // applications in the admin UI carry uid 0 and the API neither lists nor creates
-// them). The endpoints do honour the Sudo header, so the operator reaches any
+// them). The endpoints do honour the Sudo header, so the controller reaches any
 // user's applications with its own admin credentials — unlike the per-user PAT
 // endpoints, which require Basic Auth as the target user. An empty owner acts on
-// the operator's own account.
+// the controller's own account.
 //
 // The client secret is returned exactly once per write: the create and update
 // responses carry it, reads leave it empty. Updating an application always

@@ -3,10 +3,10 @@
 **Contents**
 
 - [Does it install Forgejo?](#does-it-install-forgejo)
-- [Why an operator and not Terraform?](#why-an-operator-and-not-terraform)
+- [Why a controller and not Terraform?](#why-an-controller-and-not-terraform)
 - [Can it take over a Forgejo that already has content?](#can-it-take-over-a-forgejo-that-already-has-content)
 - [What happens when I delete a resource?](#what-happens-when-i-delete-a-resource)
-- [Can one operator manage several Forgejo instances?](#can-one-operator-manage-several-forgejo-instances)
+- [Can one controller manage several Forgejo instances?](#can-one-controller-manage-several-forgejo-instances)
 - [Why is every kind namespaced?](#why-is-every-kind-namespaced)
 - [Can I give a team its own namespace, safely?](#can-i-give-a-team-its-own-namespace-safely)
 - [Why does a user token need the user's password?](#why-does-a-user-token-need-the-users-password)
@@ -22,12 +22,12 @@
 
 No. It manages what is *in* a Forgejo — accounts, organizations,
 repositories, CI secrets — not the server. Install Forgejo with its Helm chart
-or however you like; the operator needs its URL and an administrator account.
+or however you like; the controller needs its URL and an administrator account.
 
-## Why an operator and not Terraform?
+## Why a controller and not Terraform?
 
 Both declare the state; the difference is what happens afterwards. The
-operator reconciles continuously, so drift is corrected without anybody
+controller reconciles continuously, so drift is corrected without anybody
 running a plan. The credentials it creates land in Kubernetes Secrets, where
 the workloads that need them already look. It fits the GitOps tooling a
 Kubernetes platform already has, and Kubernetes RBAC decides who may declare
@@ -59,13 +59,13 @@ It depends on `spec.deletionPolicy`, and the default depends on the kind:
 | `Delete` — removed from Forgejo | ActionSecret, ActionVariable, OAuthApplication |
 
 A `Webhook` is always removed with its resource. Deleting a `Forgejo` only
-removes the binding; the operator did not create the instance and does not
+removes the binding; the controller did not create the instance and does not
 touch it. See [Deletion policy](crd-reference.md#deletion-policy).
 
-## Can one operator manage several Forgejo instances?
+## Can one controller manage several Forgejo instances?
 
 Yes. Each is a `Forgejo` resource; a resource names its instance in
-`spec.forgejoRef`, or binds to the one marked `spec.default`. The operator
+`spec.forgejoRef`, or binds to the one marked `spec.default`. The controller
 keeps a client per instance.
 
 ## Why is every kind namespaced?
@@ -90,17 +90,17 @@ instance. Treat it as administrator access to that Forgejo. See
 Forgejo issues a user's personal access tokens only to that user,
 authenticated with its password — there is no way for an administrator to do
 it on the user's behalf. So `spec.forgejoToken` requires
-`spec.credentials.secretRef`, where the operator keeps the password it set.
+`spec.credentials.secretRef`, where the controller keeps the password it set.
 
-A user created without it cannot get an operator-managed token until it has
+A user created without it cannot get a controller-managed token until it has
 one: reset the password in Forgejo, store it in a Secret with the keys
 `username` and `password`, and add `credentials.secretRef` and `forgejoToken`
-to the `User`. The operator never resets passwords by itself.
+to the `User`. The controller never resets passwords by itself.
 
 ## Why does changing an OAuth application rotate its secret?
 
 Because Forgejo does: every update to an OAuth2 application regenerates its
-client secret, and a read never returns it. The operator therefore writes to
+client secret, and a read never returns it. The controller therefore writes to
 Forgejo only when something actually changed — a steady-state reconcile never
 rotates. The [client secret lifecycle](crd-reference.md#client-secret-lifecycle)
 lists every case.
@@ -142,7 +142,7 @@ apply rather than instead of it.
 
 ## Why is there no REST API or CLI?
 
-Because the Kubernetes API already is one. What the operator can be asked to
+Because the Kubernetes API already is one. What the controller can be asked to
 do is what a resource can express, `kubectl` is the client, and RBAC and audit
 logging come with it. The [kubectl plugin](kubectl-plugin.md) adds the views
 that span resources, reading the same API with the caller's own permissions.

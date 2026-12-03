@@ -160,7 +160,7 @@ func forgeClientFor(
 	fj, err := store.Forgejo(key)
 	if err != nil {
 		// Distinct from the two above: the instance exists and this namespace
-		// may use it, the operator has simply not built its client yet. That
+		// may use it, the controller has simply not built its client yet. That
 		// resolves on its own, so it requeues instead of going to Error.
 		return nil, fmt.Errorf("%w: %s", errForgejoNotReady, err)
 	}

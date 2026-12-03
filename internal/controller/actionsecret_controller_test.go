@@ -423,7 +423,7 @@ func TestActionSecret_SecretWatchMapsToOwners(t *testing.T) {
 
 	elsewhere := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "rotated", Namespace: "other-namespace"}}
 	assert.Empty(t, r.secretToActionSecrets(context.Background(), elsewhere),
-		"secrets outside the operator namespace are not ours to watch")
+		"secrets outside the controller namespace are not ours to watch")
 }
 
 func TestSummarizeScopes(t *testing.T) {

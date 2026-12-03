@@ -1,17 +1,17 @@
 # Security
 
-What the operator holds, what it writes, and who can make it act. To report a
+What the controller holds, what it writes, and who can make it act. To report a
 vulnerability, see [SECURITY.md](../SECURITY.md).
 
 **Contents**
 
 - [The trust boundary](#the-trust-boundary)
-- [What the operator holds](#what-the-operator-holds)
+- [What the controller holds](#what-the-controller-holds)
 - [Who can make it act](#who-can-make-it-act)
 - [What it reads](#what-it-reads)
 - [What it writes](#what-it-writes)
 - [Ownership](#ownership)
-- [Rules for operators](#rules-for-operators)
+- [Rules for administrators](#rules-for-administrators)
 
 ## The trust boundary
 
@@ -39,11 +39,11 @@ flowchart LR
   op --> fj
 ```
 
-The operator turns what a resource declares into administrator actions in
+The controller turns what a resource declares into administrator actions in
 Forgejo. Whoever can create a forge resource that binds to an instance can
 therefore do, in that Forgejo, whatever the resource kinds can express.
 
-## What the operator holds
+## What the controller holds
 
 - **The administrator credentials of every instance** it manages, read from
   the Secret each `Forgejo` names. It keeps an API client per instance in
@@ -52,7 +52,7 @@ therefore do, in that Forgejo, whatever the resource kinds can express.
   ConfigMaps and Namespaces, and manages its own custom resources. Secrets
   cluster-wide because resources and their Secrets may live in any namespace.
 
-The operator's ServiceAccount is as powerful as a cluster-wide Secret reader
+The controller's ServiceAccount is as powerful as a cluster-wide Secret reader
 and writer, and its namespace should be treated that way: nobody who is not a
 cluster administrator should be able to exec into its Pod, read its token or
 change its Deployment.
@@ -80,11 +80,11 @@ namespace an instance admits as administrator access to that Forgejo, and use
 Every Secret and ConfigMap a resource *reads* — admin credentials, a user's
 password, the value of an Actions secret — is resolved in the resource's own
 namespace. No input reference has a `namespace` field. A resource cannot make
-the operator read another namespace's Secret on its behalf.
+the controller read another namespace's Secret on its behalf.
 
 ## What it writes
 
-Credentials the operator generates — a user's password, token and SSH key,
+Credentials the controller generates — a user's password, token and SSH key,
 deploy keys, an OAuth client's secret — go into Secrets, and so does the public
 key of an SSH push mirror, for whatever installs it on the remote:
 
@@ -94,7 +94,7 @@ key of an SSH push mirror, for whatever installs it on the remote:
 - **with one exception**: an `OAuthApplication` may name another namespace in
   `spec.secretRef.namespace`, so that the credentials land beside their
   consumer (Envoy Gateway's `SecurityPolicy` reads them from its own
-  namespace). The operator writes there with its own rights, so it writes
+  namespace). The controller writes there with its own rights, so it writes
   only a Secret that does not exist yet or that it wrote for this very
   application — labelled with the application's name and namespace. Any
   other Secret under that name is refused, and so is deleting it. Whoever
@@ -116,9 +116,9 @@ stays bound; changing which `Forgejo` is the default cannot redirect it.
 organizations, teams, repositories, memberships, branch protection — and to
 `Delete` for credentials, so that a secret does not outlive its declaration.
 
-## Rules for operators
+## Rules for administrators
 
-- Give the operator a **dedicated** administrator account, not a person's,
+- Give the controller a **dedicated** administrator account, not a person's,
   so that what it did can be told apart from what people did, and its
   credentials can be rotated without locking anybody out.
 - Point `spec.url` at the in-cluster Service where you can, and avoid

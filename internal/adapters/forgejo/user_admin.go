@@ -71,7 +71,7 @@ func (g *GiteaClient) SetUserAdmin(_ context.Context, user UserAccount, admin bo
 
 // CountAdmins returns how many Forgejo administrators exist. It backs the guard
 // against demoting the last one, which would lock the instance — and the
-// operator itself — out of the admin API.
+// controller itself — out of the admin API.
 func (g *GiteaClient) CountAdmins(_ context.Context) (int, error) {
 	count := 0
 	for page := 1; ; page++ {

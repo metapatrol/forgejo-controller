@@ -28,7 +28,7 @@ type WebhookSpec struct {
 	// System makes this an instance-wide hook: it fires for every repository
 	// on the Forgejo, those owned by users included, and for repositories
 	// created later. It excludes ownerRef and repositoryRef, and needs the
-	// operator's token to be an administrator's.
+	// controller's token to be an administrator's.
 	//
 	// Forgejo also has "default" hooks, which are copied into each repository
 	// created after them and never reach the existing ones. This is not one of
@@ -46,7 +46,7 @@ type WebhookSpec struct {
 	ContentType string `json:"contentType,omitempty"`
 
 	// Events is the list of Forgejo events that trigger this webhook.
-	// If empty, defaults to push. ["*"] is every event the operator knows,
+	// If empty, defaults to push. ["*"] is every event the controller knows,
 	// listed out for Forgejo — which itself has no "all" through its API and
 	// would read "*" as no event at all.
 	// +optional

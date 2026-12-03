@@ -37,7 +37,7 @@ type OrganizationSpec struct {
 	//
 	// Leaving it out keeps whatever Forgejo already has, which is what lets an
 	// organization be adopted without losing a description nobody declared.
-	// Setting it makes the operator own the field.
+	// Setting it makes the controller own the field.
 	// +optional
 	// +kubebuilder:validation:MaxLength=255
 	Description *string `json:"description,omitempty"`

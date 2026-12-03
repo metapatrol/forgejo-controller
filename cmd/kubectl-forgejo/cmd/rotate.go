@@ -16,7 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// managedByLabel marks the Secrets the operator owns. Rotation deletes a
+// managedByLabel marks the Secrets the controller owns. Rotation deletes a
 // Secret, so refusing to touch anything without this label keeps a typo from
 // destroying a hand-written one.
 const (
@@ -27,16 +27,16 @@ const (
 func newRotateCommand(o *options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "rotate",
-		Short: "Force a credential rotation the way the operator supports it",
-		Long: `Rotate a credential the operator manages.
+		Short: "Force a credential rotation the way the controller supports it",
+		Long: `Rotate a credential the controller manages.
 
-The operator treats its generated Secret as the single copy of a credential and
+The controller treats its generated Secret as the single copy of a credential and
 regenerates the credential when that Secret goes missing. Deleting the Secret is
 therefore the supported way to rotate on purpose — these subcommands do exactly
 that, against the right Secret, with the consequences spelled out first.
 
 Rotation is immediate and one-way: the previous credential stops working the
-moment the operator writes the new one, so every consumer has to be restarted or
+moment the controller writes the new one, so every consumer has to be restarted or
 reloaded afterwards.`,
 	}
 	cmd.AddCommand(newRotateOAuthCommand(o), newRotateForgejoTokenCommand(o))
@@ -49,7 +49,7 @@ func newRotateOAuthCommand(o *options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "oauth <name>",
 		Short: "Regenerate a OAuthApplication's client secret",
-		Long: `Delete a OAuthApplication's credentials Secret so the operator issues a
+		Long: `Delete a OAuthApplication's credentials Secret so the controller issues a
 new client secret.
 
 Forgejo regenerates the client secret on every update to the application and
@@ -69,7 +69,7 @@ to authenticate until it reloads.`,
 				ns, name, _ := resolveSecretTarget(&app, app.Namespace)
 
 				consequence := fmt.Sprintf(
-					"This deletes Secret %s/%s. The operator will issue a new client secret for\n"+
+					"This deletes Secret %s/%s. The controller will issue a new client secret for\n"+
 						"OAuthApplication %q; the current one stops working immediately and every\n"+
 						"consumer of it must be reloaded.", ns, name, app.Name)
 				return rotateSecret(ctx, c, cmd, ns, name, consequence, assumeYes)
@@ -86,9 +86,9 @@ func newRotateForgejoTokenCommand(o *options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "forgejo-token <user>",
 		Short: "Reissue a User's Forgejo personal access token",
-		Long: `Delete a User's Forgejo PAT Secret so the operator issues a new token.
+		Long: `Delete a User's Forgejo PAT Secret so the controller issues a new token.
 
-Only service accounts with spec.forgejoToken set have one. The operator revokes
+Only service accounts with spec.forgejoToken set have one. The controller revokes
 the old token in Forgejo as part of issuing the replacement, so anything using
 it — a CI pipeline, a mirrored release job — fails until it picks up the new
 value.`,
@@ -113,7 +113,7 @@ value.`,
 				ns := user.Namespace
 
 				consequence := fmt.Sprintf(
-					"This deletes Secret %s/%s. The operator will revoke the current Forgejo token\n"+
+					"This deletes Secret %s/%s. The controller will revoke the current Forgejo token\n"+
 						"for %q and issue a new one; anything still using the old token fails until it\n"+
 						"is updated.", ns, name, user.Spec.Username)
 				return rotateSecret(ctx, c, cmd, ns, name, consequence, assumeYes)
@@ -124,8 +124,8 @@ value.`,
 	return cmd
 }
 
-// rotateSecret deletes an operator-managed Secret after confirming, and refuses
-// to touch a Secret the operator does not own.
+// rotateSecret deletes a controller-managed Secret after confirming, and refuses
+// to touch a Secret the controller does not own.
 func rotateSecret(
 	ctx context.Context,
 	c client.Client,
@@ -136,12 +136,12 @@ func rotateSecret(
 	var secret corev1.Secret
 	if err := c.Get(ctx, types.NamespacedName{Namespace: namespace, Name: name}, &secret); err != nil {
 		if apierrors.IsNotFound(err) {
-			return fmt.Errorf("no Secret %s/%s to rotate — the operator recreates it on its next reconcile", namespace, name)
+			return fmt.Errorf("no Secret %s/%s to rotate — the controller recreates it on its next reconcile", namespace, name)
 		}
 		return err
 	}
 	if secret.Labels[managedByLabel] != managedByValue {
-		return fmt.Errorf("refusing to delete Secret %s/%s: it carries no %s=%s label, so it is not operator-managed",
+		return fmt.Errorf("refusing to delete Secret %s/%s: it carries no %s=%s label, so it is not controller-managed",
 			namespace, name, managedByLabel, managedByValue)
 	}
 
@@ -159,13 +159,13 @@ func rotateSecret(
 	}
 
 	// Guard against deleting a Secret that was replaced between the read and
-	// the delete — the operator may have rewritten it in the meantime.
+	// the delete — the controller may have rewritten it in the meantime.
 	precondition := client.Preconditions{UID: &secret.UID, ResourceVersion: ptr(secret.ResourceVersion)}
 	if err := c.Delete(ctx, &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name}}, precondition); err != nil {
 		return fmt.Errorf("deleting Secret %s/%s: %w", namespace, name, err)
 	}
 
-	_, _ = fmt.Fprintf(out, "Deleted Secret %s/%s. The operator recreates it on its next reconcile;\n"+
+	_, _ = fmt.Fprintf(out, "Deleted Secret %s/%s. The controller recreates it on its next reconcile;\n"+
 		"watch it with: kubectl get secret -n %s %s -w\n", namespace, name, namespace, name)
 	return nil
 }

@@ -22,7 +22,7 @@ test:
 
 # System tests against a live cluster: binding, ownership and admission, checked
 # against a real API server rather than a fake client. Needs KUBECONFIG pointing
-# at a cluster running the operator, with a Forgejo in each of two namespaces.
+# at a cluster running the controller, with a Forgejo in each of two namespaces.
 #
 #   make cluster-test KUBECONFIG=... FORGEJO_A=forgejo-a FORGEJO_B=forgejo-b
 #

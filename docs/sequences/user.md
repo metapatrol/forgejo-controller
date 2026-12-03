@@ -5,7 +5,7 @@ This document contains Mermaid sequence diagrams for all lifecycle scenarios of 
 
 The `User` controller provisions a user identity in the integrated services:
 - **Forgejo** — creates the user account, registers SSH keys, and optionally issues an
-  operator-managed Personal Access Token (PAT) when `spec.forgejoToken` is set
+  controller-managed Personal Access Token (PAT) when `spec.forgejoToken` is set
 
 `Membership` resources reference a `User` via `spec.userRef`. See
 [membership.md](membership.md) for the junction-table pattern.
@@ -59,7 +59,7 @@ sequenceDiagram
     end
 
     opt spec.forgejoToken != nil
-        Note over R,FC: Validated by webhook: requires spec.credentials.secretRef.<br/>Operator reads the user's password from that Secret<br/>and authenticates as the user via Basic Auth.
+        Note over R,FC: Validated by webhook: requires spec.credentials.secretRef.<br/>Controller reads the user's password from that Secret<br/>and authenticates as the user via Basic Auth.
         R->>K8s: Read password from credentials Secret
         R->>FC: CreateUserPAT(username, password, "operator-managed:<username>", scopes)
         FC-->>R: token, id
@@ -176,7 +176,7 @@ sequenceDiagram
 ## 5. Forgejo PAT Rotation
 
 Rotation is triggered by **deleting the K8s Secret** that holds the PAT. The
-operator's idempotency check detects the missing Secret on the next reconcile,
+controller's idempotency check detects the missing Secret on the next reconcile,
 revokes the orphaned PAT via Forgejo, and issues a fresh one. The user's
 password is read from `spec.credentials.secretRef` for both API calls.
 

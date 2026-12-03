@@ -343,7 +343,7 @@ func (b *treeBuilder) addOAuthApplications() {
 		if app.Spec.OwnerRef == nil {
 			// No ownerRef means the application belongs to whichever account the
 			// Forgejo authenticates as, so the Forgejo is its natural parent.
-			n.Detail = detail + " (operator identity)"
+			n.Detail = detail + " (controller identity)"
 			b.attach(b.forgejoNode(""), n)
 			continue
 		}

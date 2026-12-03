@@ -73,14 +73,14 @@ if [ "$preflight_failed" = 1 ]; then
 fi
 for ns in "$A" "$B"; do
   if ! until_match forgejo default "$ns" '{.status.phase}' Ready 60; then
-    echo "  the Forgejo in $ns is not Ready; the operator has to be running first"
+    echo "  the Forgejo in $ns is not Ready; the controller has to be running first"
     exit 2
   fi
 done
 
 # A namespace from a previous run may still be Terminating. Creating resources in
 # one that is fails, which is how two runs back to back produced a failure that
-# had nothing to do with the operator.
+# had nothing to do with the controller.
 for ns in ec-owner ec-dup ec-free; do
   for _ in $(seq 1 40); do
     phase=$($K get ns "$ns" -o jsonpath='{.status.phase}' 2>/dev/null)
@@ -268,7 +268,7 @@ want "and the org-wide one survives it"                    "ec-all" "$teams_now"
 
 # A team from another organization cannot reach this repository. Forgejo answers
 # that attempt with a 404 that reads like the repository is missing, so the
-# operator refuses it by name instead of making the call.
+# controller refuses it by name instead of making the call.
 cat <<EOF | apply
 apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: Organization

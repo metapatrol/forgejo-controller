@@ -1,6 +1,6 @@
 #!/bin/bash
 # The two Forgejo resources the cluster suite needs, for a cluster that has the
-# instances but not the objects that bind them to the operator.
+# instances but not the objects that bind them to the controller.
 #
 # A fresh CAPI test cluster arrives with Forgejo running in two namespaces and no
 # Forgejo CR anywhere: the payload deploys the instances, and nothing declares
@@ -29,7 +29,7 @@ for ns in "$A" "$B"; do
   $K get secret forgejo-admin -n "$ns" >/dev/null 2>&1 \
     || fail "no forgejo-admin Secret in $ns; the instance has to be up first"
 
-  # The Service, not an ingress: this is the operator's own API traffic, and it
+  # The Service, not an ingress: this is the controller's own API traffic, and it
   # stays inside the cluster. Named rather than guessed, because a chart may
   # call it something else.
   svc=$($K get svc -n "$ns" -o name 2>/dev/null | grep -E '/.*-http$' | head -1 | cut -d/ -f2)

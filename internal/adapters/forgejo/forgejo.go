@@ -47,7 +47,7 @@ type Config struct {
 	Insecure bool
 }
 
-// Client defines the operations the operator needs from Forgejo.
+// Client defines the operations the controller needs from Forgejo.
 //
 //go:generate mockgen -destination=mock/mock_client.go -package=mock . Client
 type Client interface {
@@ -71,13 +71,13 @@ type Client interface {
 	RevokeUserPAT(ctx context.Context, username, password string, id int64) error
 
 	// ListUserPATs returns all PATs for the named user. Used to detect orphaned
-	// operator-managed tokens after a status loss.
+	// controller-managed tokens after a status loss.
 	ListUserPATs(ctx context.Context, username, password string) ([]UserPAT, error)
 
 	// GetUser returns the current account state of a Forgejo user.
 	GetUser(ctx context.Context, username string) (UserAccount, error)
 
-	// SetUserAdmin promotes or demotes a Forgejo user, using the operator's own
+	// SetUserAdmin promotes or demotes a Forgejo user, using the controller's own
 	// admin credentials (unlike the PAT calls, this endpoint is a plain admin
 	// operation and needs no Basic Auth as the target user).
 	//
@@ -178,7 +178,7 @@ type Client interface {
 	// --- OAuth2 applications (Forgejo as an OIDC provider) ---
 
 	// Every call takes the account that owns the application; an empty owner acts
-	// on the operator's own account. Forgejo scopes these endpoints to one
+	// on the controller's own account. Forgejo scopes these endpoints to one
 	// account, so an application owned by anyone else is invisible.
 
 	// FindOAuthApp returns the OAuth2 application with the given name, or nil if
@@ -628,7 +628,7 @@ func (g *GiteaClient) RemoveRepoTeam(_ context.Context, owner, repo, team string
 	return nil
 }
 
-// UserPolicy is the account-level policy an operator may enforce. Every field is
+// UserPolicy is the account-level policy a controller may enforce. Every field is
 // a pointer: nil means the resource does not manage it.
 //
 // Forgejo exposes none of these on the ordinary user endpoint, so they cannot be

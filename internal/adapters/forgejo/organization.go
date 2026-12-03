@@ -72,7 +72,7 @@ func (c *GiteaClient) EnsureOrg(_ context.Context, spec OrgSpec) (OrgResult, err
 	// The org exists, so this is an edit — and Forgejo's edit is a replace of
 	// every field the option carries. EditOrgOption's Description, Email,
 	// Website and Location are plain strings with no omitempty, so sending a
-	// zero value wipes whatever was there. The operator does not manage those
+	// zero value wipes whatever was there. The controller does not manage those
 	// four, so they are read back and carried through rather than cleared.
 	//
 	// It matters most when adopting an organisation that already existed: the

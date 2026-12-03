@@ -2,7 +2,7 @@
 
 > **The forgejo-controller is the glue layer** for all platform-relevant components and user
 > enablement. It lets you define your entire developer platform — forge, CI, users,
-> teams, and secrets — as Kubernetes custom resources and have the operator reconcile them into
+> teams, and secrets — as Kubernetes custom resources and have the controller reconcile them into
 > reality.
 
 ---
@@ -15,7 +15,7 @@ secrets and variables, webhooks, OAuth clients. Managing these manually is
 error-prone, hard to audit, and impossible to reproduce reliably.
 
 The forgejo-controller solves this by providing a **declarative, Kubernetes-native API** for
-the entire forge. You describe the desired state of your platform in YAML; the operator
+the entire forge. You describe the desired state of your platform in YAML; the controller
 continuously reconciles that state across all integrated systems.
 
 ```
@@ -44,11 +44,11 @@ The forgejo-controller manages one external system, Forgejo:
   Actions secret, so one CR can fan the same set out across several scopes.
 - **Actions variables** (`ActionVariable`) — the non-secret counterpart
   (`${{ vars.NAME }}`), sourced inline or from a ConfigMap. Values are readable,
-  so the operator compares before writing instead of overwriting blindly.
+  so the controller compares before writing instead of overwriting blindly.
 - **OAuth2 applications** (`OAuthApplication`) — client registrations that turn
   Forgejo into the OIDC provider for the rest of the platform. Client ID, client
   secret and the OIDC endpoints land in a K8s Secret. Forgejo hands the secret out
-  exactly once and regenerates it on every update, so the operator writes only on
+  exactly once and regenerates it on every update, so the controller writes only on
   real drift — a steady-state reconcile never rotates.
 
 ### Forgejo Root Config
@@ -59,7 +59,7 @@ The forgejo-controller manages one external system, Forgejo:
 ### Identity & Membership
 
 - **User** — represents a user identity across integrated services. One CR
-  maps to one user in Forgejo (with optional SSH keypair and operator-managed
+  maps to one user in Forgejo (with optional SSH keypair and controller-managed
   Personal Access Token).
 - **Membership** — authoritative association between a `User` and a named
   Forgejo team. One Membership CR = one team membership. Reference the built-in
@@ -84,9 +84,9 @@ The forgejo-controller deliberately **does not** manage:
 
 ## Design Principles
 
-### One Operator, One Binary
+### One Controller, One Binary
 
-All controllers run in a single `forgejo-controller` binary. No separate operator per service. This
+All reconcilers run in a single `forgejo-controller` binary. No separate controller per service. This
 reduces operational complexity and makes deployment straightforward (one Helm chart, one Pod).
 
 ### Namespaced, and Bound to an Instance
@@ -102,19 +102,19 @@ side. See [the namespaced resource model](./design/namespaced-resource-model.md)
 
 Every controller implements fully idempotent `Ensure*` operations. Running reconcile N times
 produces the same result as running it once. This means:
-- Safe to restart the operator at any time
+- Safe to restart the controller at any time
 - Safe to re-apply CRs without side effects
 - External drift is corrected on the next reconcile cycle
 
 ### Graceful Degradation
 
-If an external service is temporarily unavailable, the operator:
+If an external service is temporarily unavailable, the controller:
 1. Records the error in `status.lastError`
 2. Increments `status.retryCount`
 3. Requeues with exponential backoff (base: 10s, factor: 2×, max: 10min)
 
 Other controllers are not affected. The Forgejo CR becoming temporarily unreachable does not
-crash the operator — it simply retries.
+crash the controller — it simply retries.
 
 ### DeletionPolicy: Retain What People Use
 
@@ -143,6 +143,6 @@ should not outlive the declaration that created it. See
 ## Roadmap Ideas
 
 - Webhook-based instant reconcile (vs. polling)
-- Cross-operator secret rotation coordination
+- Cross-controller secret rotation coordination
 - `User` OIDC/SSO attribute sync
 - Audit log CRD for tracking external changes

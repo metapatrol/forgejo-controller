@@ -33,7 +33,7 @@ yet. `Error` is retried with exponential backoff — 10 seconds, doubling, at
 most every ten minutes — and the counter is in `status.retryCount`. A change
 to the resource's spec is reconciled at once, whatever the backoff.
 
-The operator's own Pod has liveness and readiness probes on `:8081`
+The controller's own Pod has liveness and readiness probes on `:8081`
 (`/healthz`, `/readyz`).
 
 ## Metrics
@@ -147,13 +147,13 @@ or is not `Ready`: a Membership's User, a Repository's owner, a Team's
 organization. `kubectl forgejo tree -A` shows references that point at nothing
 in a separate *undeclared* branch.
 
-When the message does not explain it, the operator's log for that resource
+When the message does not explain it, the controller's log for that resource
 does, and the Forgejo request metrics show which API call failed with which
 code.
 
 ## Rotating credentials
 
-The operator treats a Secret it generated as the only copy of a credential and
+The controller treats a Secret it generated as the only copy of a credential and
 reissues the credential when the Secret disappears. Deleting the Secret is
 therefore the way to rotate:
 
@@ -162,18 +162,18 @@ kubectl forgejo rotate forgejo-token ci-bot       # a User's personal access tok
 kubectl forgejo rotate oauth grafana              # an OAuthApplication's client secret
 ```
 
-Both refuse to touch a Secret the operator did not create. The old credential
+Both refuse to touch a Secret the controller did not create. The old credential
 stops working as soon as the new one is written, so restart or reload what
 uses it.
 
 The admin credentials the `Forgejo` resource reads are yours to rotate: change
-the password or token in Forgejo, then update the Secret. The operator picks
+the password or token in Forgejo, then update the Secret. The controller picks
 up the change without a restart.
 
 ## Drift
 
 A change made by hand in Forgejo is corrected the next time the resource is
-reconciled — on any change to it, after a restart of the operator, and
+reconciled — on any change to it, after a restart of the controller, and
 periodically: Actions secrets and variables every 15 minutes, OAuth
 applications every 30, everything else with controller-runtime's periodic
 resync (ten hours by default).
@@ -187,7 +187,7 @@ which applies to each field.
 
 ## Network policy
 
-`networkPolicy.enabled` renders a NetworkPolicy for the operator Pod. On its own
+`networkPolicy.enabled` renders a NetworkPolicy for the controller Pod. On its own
 it restricts **ingress** to the Pod's ports: `health` for the kubelet's probes,
 `metrics` (from any source, or from `networkPolicy.metrics.from`), and
 `webhook` when the admission webhooks are on. The webhook port admits any
@@ -195,7 +195,7 @@ source, because the API server calls it from an address that depends on the
 distribution.
 
 **Egress** is restricted only with `networkPolicy.egress.enabled`, and then
-needs to know what the operator talks to:
+needs to know what the controller talks to:
 
 ```yaml
 networkPolicy:
@@ -215,14 +215,14 @@ networkPolicy:
 DNS to CoreDNS in `kube-system` is admitted by default. The API server has to be
 named by its own addresses: the `kubernetes` Service address is rewritten to
 them before the policy is applied, so allowing the Service IP alone does not
-let the operator through. The chart refuses to render egress without them.
-Every Forgejo the operator manages has to be added under `to`, including one
-outside the cluster. An operator that cannot reach a Forgejo shows it as
+let the controller through. The chart refuses to render egress without them.
+Every Forgejo the controller manages has to be added under `to`, including one
+outside the cluster. A controller that cannot reach a Forgejo shows it as
 `Waiting` on that Forgejo resource and in its log.
 
 ## Replicas and leader election
 
-One replica is enough: reconciles are short and the operator holds no state
+One replica is enough: reconciles are short and the controller holds no state
 between them. For a second replica during node maintenance, set
 `manager.leaderElect: true` first — without it both would reconcile, and
 write, at the same time.

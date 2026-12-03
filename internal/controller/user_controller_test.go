@@ -286,7 +286,7 @@ func TestUserReconciler_DeletionCleansManagedSecrets(t *testing.T) {
 
 // TestUserReconciler_DeletionLeavesUnmanagedSecrets verifies that Secrets
 // without the managed-by label (e.g. a pre-created credentials Secret provided by
-// the user) are never deleted by the operator, even with DeletionPolicy=Delete.
+// the user) are never deleted by the controller, even with DeletionPolicy=Delete.
 func TestUserReconciler_DeletionLeavesUnmanagedSecrets(t *testing.T) {
 	const ns = testNamespace
 	user := &forgejov1alpha1.User{
@@ -323,7 +323,7 @@ func TestUserReconciler_DeletionLeavesUnmanagedSecrets(t *testing.T) {
 	var got corev1.Secret
 	require.NoError(t, fakeClient.Get(context.Background(),
 		types.NamespacedName{Namespace: ns, Name: "byo-creds-bot-credentials"}, &got),
-		"unmanaged secret must NOT be deleted by the operator")
+		"unmanaged secret must NOT be deleted by the controller")
 	assert.Equal(t, "hand-rolled", string(got.Data["password"]))
 }
 
@@ -333,7 +333,7 @@ func TestUserReconciler_DeletionLeavesUnmanagedSecrets(t *testing.T) {
 // records ID+secretName in status.
 func TestUserReconciler_ForgejoTokenProvisioned(t *testing.T) {
 	const ns = testNamespace
-	// Pre-create the credentials Secret with a known password so the operator
+	// Pre-create the credentials Secret with a known password so the controller
 	// can authenticate as the user (no password generation in this test).
 	credSecret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "pat-bot-credentials", Namespace: ns},
@@ -366,10 +366,10 @@ func TestUserReconciler_ForgejoTokenProvisioned(t *testing.T) {
 	assert.True(t, fj.Called.CreateUserPATCalled, "CreateUserPAT must be called")
 	assert.Equal(t, "pat-bot", fj.Called.CreateUserPATArgs.Username)
 	assert.Equal(t, "hunter2", fj.Called.CreateUserPATArgs.Password,
-		"operator must use the stored password, not a generated one")
+		"controller must use the stored password, not a generated one")
 	assert.Equal(t, "operator-managed:pat-bot", fj.Called.CreateUserPATArgs.TokenName)
 	assert.Equal(t, defaultForgejoTokenScopes, fj.Called.CreateUserPATArgs.Scopes,
-		"empty spec.forgejoToken.scopes uses the operator default")
+		"empty spec.forgejoToken.scopes uses the controller default")
 
 	// Token landed in the default-named Secret.
 	var patSecret corev1.Secret
@@ -427,7 +427,7 @@ func TestUserReconciler_ForgejoTokenIdempotent(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.False(t, fj.Called.CreateUserPATCalled,
-		"operator must not issue a new PAT when status + Secret already exist")
+		"controller must not issue a new PAT when status + Secret already exist")
 }
 
 // TestUserReconciler_ForgejoTokenRotatesOnSecretLoss verifies that a
@@ -449,7 +449,7 @@ func TestUserReconciler_ForgejoTokenRotatesOnSecretLoss(t *testing.T) {
 		Status: forgejov1alpha1.UserStatus{
 			ForgejoTokenID:         42, // points to an old token
 			ForgejoTokenSecretName: "pat-bot-forgejo-token",
-			// note: NO patSecret in cluster → operator must revoke + re-issue
+			// note: NO patSecret in cluster → controller must revoke + re-issue
 		},
 	}
 	fakeClient := newUserFakeClient(user, credSecret)
@@ -516,7 +516,7 @@ func adminUserCR(name string, admin *bool) *forgejov1alpha1.User {
 	}
 }
 
-// Without spec.admin the operator must not even look at the flag — the field is
+// Without spec.admin the controller must not even look at the flag — the field is
 // opt-in, like Repository.spec.units.
 func TestUser_AdminUnsetIsNotManaged(t *testing.T) {
 	user := adminUserCR("alice", nil)
@@ -600,7 +600,7 @@ func TestUser_AdminDemotion(t *testing.T) {
 	assert.False(t, *updated.Status.Admin)
 }
 
-// Demoting the last administrator locks the instance — and the operator — out of
+// Demoting the last administrator locks the instance — and the controller — out of
 // the admin API, with no way back through the API itself.
 func TestUser_AdminDemotionOfLastAdminIsRefused(t *testing.T) {
 	disabled := false
@@ -713,7 +713,7 @@ func TestUser_ForgejoTokenUnchangedScopesDoNotRotate(t *testing.T) {
 }
 
 // A token issued before scopes were tracked adopts the current spec instead of
-// rotating: upgrading the operator must not invalidate a live CI token.
+// rotating: upgrading the controller must not invalidate a live CI token.
 func TestUser_ForgejoTokenAdoptsUntrackedScopes(t *testing.T) {
 	user, cred, pat := patScopeFixture(nil, []string{"write:repository", "read:user"})
 	r, fj := reconcileScopeBot(t, user, cred, pat)
@@ -823,7 +823,7 @@ func TestUserPolicyIsOnlyWrittenWhenDeclared(t *testing.T) {
 	assert.False(t, fg2.Called.SetUserPolicyCalled, "no policy block, no admin edit")
 }
 
-// The token the operator issued goes back when the resource does, whatever the
+// The token the controller issued goes back when the resource does, whatever the
 // deletion policy says. Retain is about the account; a credential nobody holds
 // and nobody can rotate is not something to leave running.
 //
@@ -953,9 +953,9 @@ func ownedBy(t *testing.T, c client.Client, ns, name, user string) bool {
 	return owner != nil && owner.Kind == "User" && owner.Name == user
 }
 
-// A Secret the operator finds rather than makes gets the same owner reference
+// A Secret the controller finds rather than makes gets the same owner reference
 // the creation path sets. Without it the reference reaches only Secrets this
-// operator created itself — and an adopted one is by definition not that.
+// controller created itself — and an adopted one is by definition not that.
 func TestUserReconciler_AdoptsAnExistingCredentialsSecret(t *testing.T) {
 	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot"},
@@ -965,7 +965,7 @@ func TestUserReconciler_AdoptsAnExistingCredentialsSecret(t *testing.T) {
 			Credentials:    &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "labs-bot-credentials"},
 		},
 	}
-	// From the previous operator: right data, right label, no owner.
+	// From the previous controller: right data, right label, no owner.
 	inherited := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: testNamespace, Name: "labs-bot-credentials",
@@ -1027,7 +1027,7 @@ func TestUserReconciler_LeavesAForeignlyOwnedSecretAlone(t *testing.T) {
 
 // The site this was reported from: the PAT Secret's update branch copied labels
 // and data onto the existing object and left its ownerReferences untouched, so
-// a Secret inherited from a previous operator kept none.
+// a Secret inherited from a previous controller kept none.
 func TestUserReconciler_AdoptsAnExistingPATSecret(t *testing.T) {
 	user := &forgejov1alpha1.User{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot"},
@@ -1042,10 +1042,10 @@ func TestUserReconciler_AdoptsAnExistingPATSecret(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot-credentials"},
 		Data:       map[string][]byte{"username": []byte("labs-bot"), "password": []byte("pw")},
 	}
-	// The inherited PAT Secret: the operator will write the new token into it.
+	// The inherited PAT Secret: the controller will write the new token into it.
 	inherited := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "labs-bot-forgejo-token"},
-		Data:       map[string][]byte{"token": []byte("from-the-previous-operator")},
+		Data:       map[string][]byte{"token": []byte("from-the-previous-controller")},
 	}
 	c := newUserFakeClient(user, creds, inherited)
 	fj := &mocks.ForgejoMock{}

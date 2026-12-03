@@ -187,7 +187,7 @@ sequenceDiagram
 ```
 
 > **Why no backoff here?**  
-> The `requeueNotReady` path is a deliberate short-circuit: the operator is waiting for
+> The `requeueNotReady` path is a deliberate short-circuit: the controller is waiting for
 > a dependency (the `Forgejo` CR) to become ready, not recovering from a failure.
 > Applying exponential backoff would slow down the initial sync unnecessarily.
 > Once the client is available the controller proceeds with its normal reconcile logic,

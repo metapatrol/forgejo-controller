@@ -18,9 +18,9 @@ type ForgejoSpec struct {
 	// It governs one thing: the OIDC endpoints an OAuthApplication writes into
 	// its Secret — issuer, authorization, token, userinfo, jwks and discovery.
 	// A user agent follows those, so they have to be resolvable outside the
-	// cluster, while spec.url is the address the operator's own API traffic
+	// cluster, while spec.url is the address the controller's own API traffic
 	// takes and is better off staying internal: no ingress hairpin, no gateway
-	// route timeout, no private CA to trust in the operator's namespace.
+	// route timeout, no private CA to trust in the controller's namespace.
 	//
 	// Unset means the two are the same address, which is the ordinary case.
 	// +optional
@@ -31,7 +31,7 @@ type ForgejoSpec struct {
 	// +optional
 	TokenSecretRef *corev1.SecretKeySelector `json:"tokenSecretRef,omitempty"`
 
-	// CredentialsSecretRef names the Secret holding the account this operator
+	// CredentialsSecretRef names the Secret holding the account this controller
 	// authenticates as, and the keys the two halves live under.
 	// +optional
 	CredentialsSecretRef *CredentialsSecretRef `json:"credentialsSecretRef,omitempty"`

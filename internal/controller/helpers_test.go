@@ -13,7 +13,7 @@ import (
 )
 
 // testNamespace is where the fixtures live. Secrets resolve here because the
-// resources referring to them are here — there is no operator namespace any
+// resources referring to them are here — there is no controller namespace any
 // more.
 const testNamespace = "forge"
 
@@ -27,7 +27,7 @@ func testForgejoRef() *forgejov1alpha1.ForgejoRef {
 	return &forgejov1alpha1.ForgejoRef{Name: "default"}
 }
 
-// newOperatorFakeClient builds an API client that knows the operator's CRDs and
+// newOperatorFakeClient builds an API client that knows the controller's CRDs and
 // serves their status subresource, as the real one does.
 //
 // It seeds the Forgejo every fixture binds to unless the caller brought its own.

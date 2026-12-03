@@ -1,6 +1,6 @@
 # forgejo-controller
 
-Kubernetes operator for managing Forgejo forge resources.
+Kubernetes controller that manages Forgejo resources.
 
 ## Chart Info
 

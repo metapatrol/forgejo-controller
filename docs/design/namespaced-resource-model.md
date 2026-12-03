@@ -8,12 +8,12 @@ explicitly not a goal.
 
 ## What changes, and why
 
-Today every CRD is cluster-scoped and every Secret resolves in the operator's own
+Today every CRD is cluster-scoped and every Secret resolves in the controller's own
 namespace, read from `OPERATOR_NAMESPACE`. That single rule is the source of most
 of the friction:
 
 - Anyone who wants to declare an Actions secret needs write access to the
-  operator's namespace, which is effectively cluster-admin.
+  controller's namespace, which is effectively cluster-admin.
 - The `Forgejo` CR sits nowhere near the Forgejo instance it describes.
 - The shared `clients.Store` holds exactly one client with a `ready` flag. Nothing
   enforces the singleton it assumes — two `Forgejo` CRs both reconcile, both
@@ -37,7 +37,7 @@ forgejo/          Forgejo instance: StatefulSet, Service, ConfigMap, admin Secre
                   Forgejo/forgejo          — the binding, next to what it binds to
                   User/automation          — its token Secret lands here
 
-forge-system/     the operator
+forge-system/     the controller
 
 games/            Organization/games
                   Team/games-automation
@@ -270,11 +270,11 @@ is far easier to justify than a general read, and it stays the only one.
 
 ## Ownership and cleanup
 
-Objects the operator creates must carry `ownerReferences` back to the CR that
+Objects the controller creates must carry `ownerReferences` back to the CR that
 caused them, so that Kubernetes garbage collection removes them when the CR
 goes.
 
-The forked operator does this now; the one it was forked from did not. It labels generated Secrets with
+The forked controller does this now; the one it was forked from did not. It labels generated Secrets with
 `app.kubernetes.io/managed-by: platform-operator` and nothing else, which is
 descriptive but has no effect — a label does not make anything collect. That is
 why `automation-woodpecker-token` outlived the integration that created it by
@@ -294,7 +294,7 @@ Recorded so the question is not reopened from scratch.
 **Everything stays cluster-scoped, multi-instance via `forgejoRef` alone.**
 Cheapest change, and it maps Forgejo's reality exactly: an org name is
 instance-global, so one CR per object with no possibility of conflict. Rejected
-because it keeps every Secret in the operator's namespace, which means declaring
+because it keeps every Secret in the controller's namespace, which means declaring
 an Actions secret requires write access there — effectively cluster-admin — and
 because a cluster-scoped instance CR needs a `{namespace, name}` reference to its
 credentials, which is a read-any-Secret escalation.
@@ -317,7 +317,7 @@ and pays for it with the claim machinery.
 `DefaultStorageClass` does. Same durability property as recording it in status,
 and closer to the precedent. Rejected for the operational weight: serving TLS,
 managing the certificate, and choosing a `failurePolicy` that is wrong either way
-— `Fail` makes the operator a hard dependency of creating any CR, `Ignore`
+— `Fail` makes the controller a hard dependency of creating any CR, `Ignore`
 silently admits unbound objects. Status-recording gets the property for free.
 
 **A claim field written on first come.** Rejected because it is a race that needs

@@ -18,7 +18,7 @@ type UserSpec struct {
 	// Email is the user's email address.
 	//
 	// Applied when the account is created. An account that already exists is
-	// adopted as it is: the operator does not rewrite the email or the full name
+	// adopted as it is: the controller does not rewrite the email or the full name
 	// of an account it did not make, because an admin edit there also carries
 	// login_name and source_id and getting those wrong detaches the account from
 	// its authentication source.
@@ -54,7 +54,7 @@ type UserSpec struct {
 	Admin *bool `json:"admin,omitempty"`
 
 	// Credentials configures where to store the generated Forgejo password.
-	// If set, the operator stores username + password in the referenced Secret.
+	// If set, the controller stores username + password in the referenced Secret.
 	// If the Secret already contains a "password" key, that password is used instead of generating one.
 	// +optional
 	Credentials *CredentialsSecretSpec `json:"credentials,omitempty"`
@@ -62,12 +62,12 @@ type UserSpec struct {
 	// ForgejoToken configures automatic Forgejo Personal Access Token (PAT)
 	// provisioning for the user. Requires spec.credentials.secretRef to be set:
 	// Forgejo's token API (POST /api/v1/users/{user}/tokens) only accepts Basic
-	// Auth as the target user — there is no admin sudo — so the operator needs
+	// Auth as the target user — there is no admin sudo — so the controller needs
 	// a stored password to authenticate. Intended for service accounts.
 	// +optional
 	ForgejoToken *ForgejoTokenSpec `json:"forgejoToken,omitempty"`
 
-	// Policy is the account-level policy the operator enforces. Every field in it
+	// Policy is the account-level policy the controller enforces. Every field in it
 	// is optional and unset means unmanaged — Forgejo does not report these on
 	// the ordinary user endpoint, so they cannot be compared before writing.
 	// +optional
@@ -84,12 +84,12 @@ type UserSpec struct {
 // Access Token for a User.
 type ForgejoTokenSpec struct {
 	// Scopes is the list of Forgejo OAuth2 scope strings to grant the token.
-	// If empty, the operator uses a CI-oriented default set:
+	// If empty, the controller uses a CI-oriented default set:
 	// write:repository, write:issue, write:package, read:user, read:organization.
 	// +optional
 	Scopes []string `json:"scopes,omitempty"`
 
-	// SecretRef configures where the operator stores the generated token.
+	// SecretRef configures where the controller stores the generated token.
 	// If unset, defaults to a Secret named "<username>-forgejo-token" with key "token".
 	// +optional
 	SecretRef *ForgejoTokenSecretRef `json:"secretRef,omitempty"`
@@ -97,7 +97,7 @@ type ForgejoTokenSpec struct {
 
 // ForgejoTokenSecretRef points to the K8s Secret used to store a Forgejo PAT.
 type ForgejoTokenSecretRef struct {
-	// Name of the K8s Secret in the operator's namespace.
+	// Name of the K8s Secret in the controller's namespace.
 	Name string `json:"name"`
 
 	// Key inside the Secret. Defaults to "token".
@@ -114,7 +114,7 @@ type SSHKeyGenSpec struct {
 	AutoGenerate bool `json:"autoGenerate"`
 
 	// PrivateKeySecretRef specifies where to store the generated private key.
-	// The Secret is created/owned by the operator and garbage collected on CR deletion.
+	// The Secret is created/owned by the controller and garbage collected on CR deletion.
 	PrivateKeySecretRef SSHPrivateKeySecretRef `json:"privateKeySecretRef"`
 }
 
@@ -156,12 +156,12 @@ type UserStatus struct {
 	// +optional
 	LastSyncedAt *metav1.Time `json:"lastSyncedAt,omitempty"`
 
-	// ForgeUserCreated indicates whether the Forgejo user was created by this operator.
+	// ForgeUserCreated indicates whether the Forgejo user was created by this controller.
 	// +optional
 	ForgeUserCreated bool `json:"forgeUserCreated,omitempty"`
 
 	// Admin reflects the observed Forgejo administrator flag. It is only
-	// maintained while spec.admin is set — nil means the operator does not manage
+	// maintained while spec.admin is set — nil means the controller does not manage
 	// the flag and has not looked at it.
 	// +optional
 	Admin *bool `json:"admin,omitempty"`

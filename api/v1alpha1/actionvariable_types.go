@@ -56,7 +56,7 @@ type ActionVariableEntry struct {
 	// +kubebuilder:validation:MaxLength=4096
 	Value string `json:"value,omitempty"`
 
-	// ValueFrom resolves the value from a ConfigMap in the operator namespace or
+	// ValueFrom resolves the value from a ConfigMap in the controller namespace or
 	// from a field of a User. There is deliberately no secretRef — a value
 	// that must not be readable belongs in a ActionSecret.
 	// +optional
@@ -66,7 +66,7 @@ type ActionVariableEntry struct {
 // VariableValueSource specifies a non-secret source for a variable value.
 // +kubebuilder:validation:XValidation:rule="has(self.configMapRef) != has(self.userRef)",message="exactly one of configMapRef or userRef must be set"
 type VariableValueSource struct {
-	// ConfigMapRef resolves the value from a ConfigMap in the operator namespace.
+	// ConfigMapRef resolves the value from a ConfigMap in the controller namespace.
 	// +optional
 	ConfigMapRef *corev1.ConfigMapKeySelector `json:"configMapRef,omitempty"`
 

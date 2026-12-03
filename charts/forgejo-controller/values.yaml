@@ -73,7 +73,7 @@ envFrom: []
 # - secretRef:
 #     name: forgejo-controller-secrets
 
-# podAnnotations are added to the operator Pod. The chart always adds
+# podAnnotations are added to the controller Pod. The chart always adds
 # forgejo.metapatrol.com/chart-version itself.
 podAnnotations: {}
 
@@ -91,7 +91,7 @@ affinity: {}
 # render rather than leaving a Pod that cannot start.
 webhook:
   enabled: false
-  # Fail refuses an apply of these four kinds while the operator is not
+  # Fail refuses an apply of these four kinds while the controller is not
   # reachable — also for the few seconds of a rollout, which a retry gets past.
   # Ignore lets it through unchecked instead.
   failurePolicy: Fail
@@ -110,8 +110,8 @@ webhook:
   # ... and the base64-encoded PEM of the CA that signed it.
   caBundle: ""
 
-# A NetworkPolicy for the operator Pod. Off by default: what it has to reach
-# depends on the cluster, and a policy that is too tight leaves an operator
+# A NetworkPolicy for the controller Pod. Off by default: what it has to reach
+# depends on the cluster, and a policy that is too tight leaves a controller
 # that cannot reach the API server or Forgejo.
 networkPolicy:
   enabled: false
@@ -143,7 +143,7 @@ networkPolicy:
       # The API server's own addresses as CIDRs, e.g. ["10.0.0.10/32"].
       # Required with egress.enabled: the `kubernetes` Service address is
       # rewritten to these before the policy is applied, so a rule for the
-      # Service IP alone does not let the operator through.
+      # Service IP alone does not let the controller through.
       cidrs: []
       ports: [6443, 443]
     # Further egress rules, as NetworkPolicyEgressRules. Forgejo is the one

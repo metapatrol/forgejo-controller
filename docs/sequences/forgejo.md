@@ -87,14 +87,14 @@ backoff.
 
 ```mermaid
 sequenceDiagram
-    actor Operator as Cluster Operator
+    actor Admin as Cluster admin
     participant APIServer as Kubernetes API Server
     participant SecretWatch as Secret Watcher (findForgejosForSecret)
     participant ForgejoReconciler
     participant Store as clients.Store
     participant Secrets as Kubernetes Secrets
 
-    Operator->>APIServer: kubectl apply/delete Secret (e.g. forgejo-token)
+    Admin->>APIServer: kubectl apply/delete Secret (e.g. forgejo-token)
     APIServer-->>SecretWatch: Secret event (Updated / Deleted)
 
     SecretWatch->>APIServer: List all Forgejo CRs

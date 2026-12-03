@@ -2,7 +2,7 @@
 # All are cluster-scoped.
 
 ---
-# 1) Regular human user — no operator-managed PAT.
+# 1) Regular human user — no controller-managed PAT.
 apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: User
 metadata:
@@ -22,9 +22,9 @@ spec:
 
 ---
 # 2) Service account — Forgejo user, auto-generated SSH key,
-#    operator-managed Forgejo Personal Access Token.
+#    controller-managed Forgejo Personal Access Token.
 #
-# Note: spec.forgejoToken requires spec.credentials.secretRef so the operator
+# Note: spec.forgejoToken requires spec.credentials.secretRef so the controller
 # can authenticate as the user against Forgejo's per-user token endpoint
 # (POST /api/v1/users/{user}/tokens) — there is no admin sudo for that API.
 apiVersion: forgejo.metapatrol.com/v1alpha1
@@ -43,7 +43,7 @@ spec:
   serviceAccount: true
   deletionPolicy: Delete
   credentials:
-    secretRef: ci-bot-credentials       # operator creates/uses this Secret
+    secretRef: ci-bot-credentials       # controller creates/uses this Secret
   forgejoToken: {}                       # default scopes; override with .scopes
   ssh:
     autoGenerate: true
@@ -84,7 +84,7 @@ spec:
 #    alone gets a 403 without the scope. Both halves are declared here.
 #
 # Omitting spec.admin leaves the flag untouched; setting it enforces the value,
-# demotion included. The operator refuses to demote the last administrator.
+# demotion included. The controller refuses to demote the last administrator.
 apiVersion: forgejo.metapatrol.com/v1alpha1
 kind: User
 metadata:

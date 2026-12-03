@@ -25,7 +25,7 @@ import (
 // The credential is write-only. The response returns neither username nor
 // password, so a caller cannot tell whether the one Forgejo holds still matches
 // the Secret. Comparing a hash the caller keeps is the only way, which is why
-// PushMirrorSpec carries one rather than the operator guessing.
+// PushMirrorSpec carries one rather than the controller guessing.
 //
 // Listing and creating go past the gitea SDK. Its CreatePushMirrorOption and
 // PushMirrorResponse stop at the fields Gitea had years ago: no branch_filter,

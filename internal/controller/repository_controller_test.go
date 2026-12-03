@@ -232,7 +232,7 @@ func TestRepositoryReconciler_ClientsNotReady(t *testing.T) {
 	assert.Equal(t, requeueNotReady, result.RequeueAfter)
 }
 
-// spec.actions is opt-in: without it the operator must not touch the unit, so a
+// spec.actions is opt-in: without it the controller must not touch the unit, so a
 // repository switched on by hand in the web UI keeps working.
 func TestRepositoryReconciler_ActionsUnsetLeavesUnitAlone(t *testing.T) {
 	repo := &forgejov1alpha1.Repository{
@@ -246,7 +246,7 @@ func TestRepositoryReconciler_ActionsUnsetLeavesUnitAlone(t *testing.T) {
 	)
 	fj := &mocks.ForgejoMock{
 		Called: mocks.ForgejoCalled{
-			// Forgejo reports the unit as on; the operator only records it.
+			// Forgejo reports the unit as on; the controller only records it.
 			EnsureRepoResult: forgejoAdapter.RepoResult{ID: 42, ActionsEnabled: true},
 		},
 	}
@@ -907,7 +907,7 @@ func TestPushMirrorsWriteTheSSHPublicKeyToASecret(t *testing.T) {
 	assert.True(t, apierrors.IsNotFound(c.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: name}, &gone)))
 }
 
-// The Secret is the operator's alone: labels and annotations are exactly the
+// The Secret is the controller's alone: labels and annotations are exactly the
 // declared ones plus its own, and its own win a clash.
 func TestPushMirrorsShapeTheKeySecretsLabelsAndAnnotations(t *testing.T) {
 	ctx := context.Background()
@@ -924,7 +924,7 @@ func TestPushMirrorsShapeTheKeySecretsLabelsAndAnnotations(t *testing.T) {
 	assert.Equal(t, "github-deploy-key", got[0].PublicKeySecretName)
 	secret := getSecret(t, c, "github-deploy-key")
 	assert.Equal(t, "platform", secret.Labels["team"])
-	assert.Equal(t, "mirrored", secret.Labels[pushMirrorKeyLabel], "the operator's label wins")
+	assert.Equal(t, "mirrored", secret.Labels[pushMirrorKeyLabel], "the controller's label wins")
 	assert.Equal(t, map[string]string{"reflector/allowed": "true", "note": "x"}, secret.Annotations)
 
 	// One dropped from the spec, one added by hand: both end up as declared.
@@ -940,7 +940,7 @@ func TestPushMirrorsShapeTheKeySecretsLabelsAndAnnotations(t *testing.T) {
 	assert.Equal(t, map[string]string{"reflector/allowed": "true"}, getSecret(t, c, "github-deploy-key").Annotations)
 }
 
-// The name is declarable and the operator writes with its own rights, so a
+// The name is declarable and the controller writes with its own rights, so a
 // Secret it did not write under that name is refused, not overwritten.
 func TestPushMirrorsRefuseToOverwriteAForeignKeySecret(t *testing.T) {
 	repo := sshMirrorRepo(&forgejov1alpha1.PushMirrorPublicKeySecret{Name: "ingress-tls"})
@@ -1156,7 +1156,7 @@ func TestRepositoryDeletionResolvesAnUnrecordedOwner(t *testing.T) {
 	assert.Equal(t, "alice", fj.Called.DeleteRepoCalled[0].Org, "the account, not the resource name alice-account")
 }
 
-// With neither, the operator does not guess: spec.ownerRef.name could be some
+// With neither, the controller does not guess: spec.ownerRef.name could be some
 // other account that has a repository of the same name. The repository is left
 // in Forgejo, and the resource still goes.
 func TestRepositoryDeletionDoesNotGuessAnUnknownOwner(t *testing.T) {

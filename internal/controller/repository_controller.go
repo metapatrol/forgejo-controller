@@ -254,7 +254,7 @@ func (r *RepositoryReconciler) handleRepoDeletion(ctx context.Context, repo *for
 				logger.Error(err, "Forgejo client not ready during deletion, continuing with finalizer removal", "repo", repo.ForgejoName())
 			case ownerErr != nil:
 				// Guessing the owner from spec.ownerRef.name could name a
-				// different account's repository, and the operator's token is
+				// different account's repository, and the controller's token is
 				// an admin's. Leaving the repository behind is the safe miss.
 				logger.Error(ownerErr, "not deleting the Forgejo repository: its owner is not known, continuing with finalizer removal", "repo", repo.ForgejoName(), "ownerRef", repo.Spec.OwnerRef.Name)
 			default:

@@ -44,11 +44,11 @@ func (v *UserValidator) validate(u *forgejov1alpha1.User) error {
 		return fmt.Errorf("spec.email must not be empty")
 	}
 	// Forgejo's token API (POST /api/v1/users/{user}/tokens) only accepts Basic
-	// Auth as the target user. The operator therefore needs a persistent
+	// Auth as the target user. The controller therefore needs a persistent
 	// password — which only exists when spec.credentials.secretRef is set.
 	if u.Spec.ForgejoToken != nil {
 		if u.Spec.Credentials == nil || u.Spec.Credentials.SecretRef == "" {
-			return fmt.Errorf("spec.forgejoToken requires spec.credentials.secretRef (operator needs the user's password to authenticate against Forgejo's per-user token endpoint)")
+			return fmt.Errorf("spec.forgejoToken requires spec.credentials.secretRef (controller needs the user's password to authenticate against Forgejo's per-user token endpoint)")
 		}
 	}
 	return nil

@@ -1,6 +1,6 @@
 # Architecture
 
-How the operator is put together: the pieces, how a resource finds its Forgejo,
+How the controller is put together: the pieces, how a resource finds its Forgejo,
 how failures are retried.
 
 ---
@@ -10,7 +10,7 @@ how failures are retried.
 ```mermaid
 graph TB
     subgraph cluster["Kubernetes cluster"]
-        operator["forgejo-controller<br/>(controller-manager)"]
+        controller["forgejo-controller<br/>(controller-manager)"]
 
         subgraph crds["Custom resources — forgejo.metapatrol.com/v1alpha1, namespaced"]
             instance["Forgejo<br/>(an instance and its credentials)"]
@@ -25,16 +25,16 @@ graph TB
     fj["Forgejo<br/>(one or several instances)"]
 
     identity & forge & hooks -. "bind to" .-> instance
-    operator -- "watches, writes status" --> crds
-    operator -- "reads and writes" --> secrets
-    operator -- "admin API" --> fj
+    controller -- "watches, writes status" --> crds
+    controller -- "reads and writes" --> secrets
+    controller -- "admin API" --> fj
 ```
 
 ---
 
 ## Controllers
 
-The operator runs one reconciler per CRD kind. They share a `clients.Store`,
+The controller runs one reconciler per CRD kind. They share a `clients.Store`,
 which holds **one client per `Forgejo` resource**, keyed by its namespace and
 name — not a singleton: a cluster may run several instances, and a resource says
 which one it belongs to. The `ForgejoReconciler` fills and refreshes the store.
@@ -42,7 +42,7 @@ which one it belongs to. The `ForgejoReconciler` fills and refreshes the store.
 | Controller | CRD | External System | Key Operation |
 |---|---|---|---|
 | `ForgejoReconciler` | `Forgejo` | — | Initialises `clients.Store` with the Forgejo client |
-| `UserReconciler` | `User` | Forgejo | `EnsureUser`, `EnsureSSHKey`, **operator-managed Forgejo PAT** (opt-in via `spec.forgejoToken`) |
+| `UserReconciler` | `User` | Forgejo | `EnsureUser`, `EnsureSSHKey`, **controller-managed Forgejo PAT** (opt-in via `spec.forgejoToken`) |
 | `MembershipReconciler` | `Membership` | Forgejo | `EnsureTeamMembership` (authoritative grant of org+team membership) |
 | `OrganizationReconciler` | `Organization` | Forgejo | `EnsureOrg` |
 | `TeamReconciler` | `Team` | Forgejo | `EnsureTeam` (team declaration only — no member sync) |
@@ -138,7 +138,7 @@ See [docs/sequences/error-handling.md](./sequences/error-handling.md) for diagra
 
 ## Admission Webhooks
 
-The operator carries four validating admission webhooks:
+The controller carries four validating admission webhooks:
 
 | Webhook | Resource | Validates |
 |---|---|---|

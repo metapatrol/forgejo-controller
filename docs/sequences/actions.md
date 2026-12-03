@@ -57,7 +57,7 @@ sequenceDiagram
 ```
 
 `{scope}` is one of `orgs/{org}`, `repos/{owner}/{repo}`, or `user` with a `Sudo: {username}`
-header — the user endpoint always acts on the caller, so the operator sudoes as the target user.
+header — the user endpoint always acts on the caller, so the controller sudoes as the target user.
 
 ---
 

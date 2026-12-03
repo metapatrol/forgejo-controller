@@ -75,7 +75,7 @@ func TestFindForgejosForSecret_NoMatch(t *testing.T) {
 }
 
 // TestFindForgejosForSecret_WrongNamespace verifies that secrets from namespaces
-// other than the operator namespace are ignored, even when the name matches.
+// other than the controller namespace are ignored, even when the name matches.
 func TestFindForgejosForSecret_WrongNamespace(t *testing.T) {
 	instance := newForgejoWithSecrets("instance-token")
 	r := newForgejoReconciler(instance)

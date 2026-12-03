@@ -8,7 +8,7 @@ import (
 // they are written to.
 //
 // Forgejo Actions secrets are write-only: the API never returns a value, so the
-// operator tracks a hash per entry to detect changes and re-writes on a slow
+// controller tracks a hash per entry to detect changes and re-writes on a slow
 // cadence to repair out-of-band deletions.
 type ActionSecretSpec struct {
 	// ForgejoRef names the instance this resource belongs to. Leave it out and
@@ -88,7 +88,7 @@ type ActionSecretEntry struct {
 	// +optional
 	Value string `json:"value,omitempty"`
 
-	// ValueFrom resolves the value from a Kubernetes Secret in the operator
+	// ValueFrom resolves the value from a Kubernetes Secret in the controller
 	// namespace, or from a field of a User.
 	// +optional
 	ValueFrom *ValueSource `json:"valueFrom,omitempty"`
@@ -121,7 +121,7 @@ type ActionSecretStatus struct {
 	ScopeSummary string `json:"scopeSummary,omitempty"`
 
 	// SyncedScopes records what this resource currently owns in Forgejo, per scope.
-	// It is the operator's only memory of what it wrote: scopes and entries that
+	// It is the controller's only memory of what it wrote: scopes and entries that
 	// disappear from the spec are deleted in Forgejo and dropped from this list.
 	// +optional
 	SyncedScopes []SyncedActionScope `json:"syncedScopes,omitempty"`

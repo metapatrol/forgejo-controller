@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>Forgejo as Kubernetes resources: organisations, teams, users, repositories and their secrets, reconciled by an operator.</strong>
+  <strong>Forgejo as Kubernetes resources: organisations, teams, users, repositories and their secrets, reconciled by a controller.</strong>
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@ hand in the web UI, drifts, and cannot be rebuilt from anything.
 
 forgejo-controller turns that state into Kubernetes resources. You declare it in
 YAML next to the rest of your platform, review it in pull requests, roll it
-out with Flux or Argo CD — and the operator makes Forgejo match, and keeps it
+out with Flux or Argo CD — and the controller makes Forgejo match, and keeps it
 matching. Credentials it creates on the way, such as a service account's
 token or an OAuth client secret, land in Kubernetes Secrets where the
 workloads that need them can read them.
@@ -50,7 +50,7 @@ flowchart LR
 
   subgraph cluster["Kubernetes cluster"]
     crs["Custom resources<br/>Organization · Team · Repository<br/>User · ActionSecret · …"]
-    operator["forgejo-controller"]
+    controller["forgejo-controller"]
     secrets[("Secrets<br/>tokens · keys · OAuth clients")]
     apps(["Workloads"])
   end
@@ -58,14 +58,14 @@ flowchart LR
   fj["Forgejo<br/>one or several instances"]
 
   gitops --> crs
-  crs -- "watch" --> operator
-  operator -- "admin API" --> fj
-  operator -- "status" --> crs
-  operator -- "writes" --> secrets
+  crs -- "watch" --> controller
+  controller -- "admin API" --> fj
+  controller -- "status" --> crs
+  controller -- "writes" --> secrets
   secrets --> apps
 ```
 
-- **Declarative.** Every resource says what should exist; the operator
+- **Declarative.** Every resource says what should exist; the controller
   creates, updates and, where you allow it, deletes to match. Objects that
   already exist in Forgejo are adopted by name rather than recreated.
 - **Namespaced.** Every kind lives in a namespace and reads its Secrets from
@@ -79,7 +79,7 @@ flowchart LR
 **Accounts and access**
 
 - `User` — accounts and service accounts, SSH keys generated on request,
-  the admin flag, and an operator-managed personal access token in a Secret.
+  the admin flag, and a controller-managed personal access token in a Secret.
 - `Organization`, `Team` and `Membership` — organizations, their teams with
   permissions and units, and who is in them.
 
@@ -106,7 +106,7 @@ flowchart LR
 **Operations**
 
 - One Deployment, one Helm chart, no database. Several Forgejo instances
-  from one operator.
+  from one controller.
 - `Retain` by default for what people use, `Delete` for credentials: dropping
   a manifest never deletes a repository unless you said so.
 - Conflicts are refused, not raced: two resources claiming the same Forgejo
@@ -118,9 +118,9 @@ flowchart LR
 ## Quick start
 
 You need a Kubernetes cluster, Helm, and a Forgejo instance the cluster can
-reach, with an administrator account for the operator.
+reach, with an administrator account for the controller.
 
-1. **Install the operator:**
+1. **Install the controller:**
 
    ```bash
    helm upgrade --install forgejo-controller \
@@ -195,7 +195,7 @@ when a resource does not become `Ready`.
 | [kubectl plugin](docs/kubectl-plugin.md) | `kubectl forgejo get · status · tree · describe · oidc · rotate` |
 | [Operations](docs/operations.md) | status, metrics, the dashboard, troubleshooting, upgrades |
 | [Architecture](docs/architecture.md) | controllers, binding and claims, backoff |
-| [Security](docs/security.md) | what the operator holds, what it writes, and who may use it |
+| [Security](docs/security.md) | what the controller holds, what it writes, and who may use it |
 | [FAQ](docs/faq.md) | why namespaced, why not Terraform, what happens on delete, and more |
 | [Development](docs/development.md) | building, testing and changing it |
 | [Vision](docs/VISION.md) | what is in scope and what is not |

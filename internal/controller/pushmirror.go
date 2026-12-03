@@ -224,10 +224,10 @@ const pushMirrorKeyLabel = "forgejo.metapatrol.com/push-mirror-of"
 
 // ensurePublicKeySecret writes the mirror's public key. A Secret of that name
 // that this Repository did not write is refused rather than overwritten: the
-// name is declarable, and the operator writes with its own rights.
+// name is declarable, and the controller writes with its own rights.
 //
 // Labels and annotations are authoritative, like the data: the Secret is the
-// operator's alone, so whatever the spec no longer declares is taken off.
+// controller's alone, so whatever the spec no longer declares is taken off.
 func ensurePublicKeySecret(
 	ctx context.Context,
 	c client.Client,
@@ -249,7 +249,7 @@ func ensurePublicKeySecret(
 			annotations = maps.Clone(shape.Annotations)
 		}
 	}
-	// The operator's own last, so they win: they are how it recognises the
+	// The controller's own last, so they win: they are how it recognises the
 	// Secret as its own, and a declared label overriding them would lose it.
 	labels[labelManagedBy] = "forgejo-controller"
 	labels[pushMirrorKeyLabel] = repo.Name

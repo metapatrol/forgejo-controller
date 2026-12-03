@@ -217,7 +217,7 @@ func collectSecretRefs(node any, defaultNS string) []secretReference {
 			}
 			// A controller that generates a Secret records its name in status,
 			// as "secretName" or "<credential>SecretName", with the namespace
-			// alongside it only when the Secret can leave the operator's own.
+			// alongside it only when the Secret can leave the controller's own.
 			ns, _ := t["secretNamespace"].(string)
 			if ns == "" {
 				ns = defaultNS

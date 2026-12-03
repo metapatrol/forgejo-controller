@@ -1,7 +1,7 @@
 // Package cmd implements the kubectl-forgejo plugin.
 //
 // Every command here talks to the Kubernetes API, never to forgejo-controller's REST
-// API: the kubeconfig already carries the caller's identity, and the operator's
+// API: the kubeconfig already carries the caller's identity, and the controller's
 // CRDs already carry the answer. That keeps authentication, authorization and
 // audit exactly where the cluster puts them, and means a command can never show
 // more than the caller is allowed to see.
@@ -70,7 +70,7 @@ covers a single kind:
   tree       the reference graph, from the Forgejo down to its leaves
   describe   one resource with its conditions, relatives and referenced Secrets
   oidc       a OAuthApplication's client configuration, ready to paste
-  rotate     force a credential rotation the way the operator supports it`,
+  rotate     force a credential rotation the way the controller supports it`,
 		SilenceUsage:  true,
 		SilenceErrors: false,
 	}
@@ -128,7 +128,7 @@ func prefixUsage(root *cobra.Command, prefix string) {
 	root.SetHelpTemplate(rewrite(root.HelpTemplate()))
 }
 
-// newScheme returns a scheme with the core types and the operator's CRDs.
+// newScheme returns a scheme with the core types and the controller's CRDs.
 func newScheme() *runtime.Scheme {
 	s := runtime.NewScheme()
 	utilruntime.Must(clientgoscheme.AddToScheme(s))

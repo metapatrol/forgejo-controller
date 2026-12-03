@@ -157,13 +157,13 @@ spec:
                       type: string
                     valueFrom:
                       description: |-
-                        ValueFrom resolves the value from a ConfigMap in the operator namespace or
+                        ValueFrom resolves the value from a ConfigMap in the controller namespace or
                         from a field of a User. There is deliberately no secretRef — a value
                         that must not be readable belongs in a ActionSecret.
                       properties:
                         configMapRef:
                           description: ConfigMapRef resolves the value from a ConfigMap
-                            in the operator namespace.
+                            in the controller namespace.
                           properties:
                             key:
                               description: |-

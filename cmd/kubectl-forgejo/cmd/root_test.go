@@ -76,7 +76,7 @@ var (
 )
 
 // --all-namespaces beats --namespace, and --namespace beats the kubeconfig.
-// The operator's own namespace no longer enters into it: every Secret is looked
+// The controller's own namespace no longer enters into it: every Secret is looked
 // up beside the resource that names it.
 func TestNamespaceSelection(t *testing.T) {
 	o, _ := newTestOptions()

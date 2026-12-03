@@ -1,7 +1,7 @@
 {{- if .Values.networkPolicy.enabled }}
 {{- $np := .Values.networkPolicy }}
 {{- if and $np.egress.enabled (not $np.egress.apiServer.cidrs) }}
-{{- fail "networkPolicy.egress.enabled needs networkPolicy.egress.apiServer.cidrs: without them the operator cannot reach the API server" }}
+{{- fail "networkPolicy.egress.enabled needs networkPolicy.egress.apiServer.cidrs: without them the controller cannot reach the API server" }}
 {{- end }}
 {{/*
   Ingress names the ports by name, so they follow manager.metricsBindAddress

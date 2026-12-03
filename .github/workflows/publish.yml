@@ -14,7 +14,7 @@
 #     :main :<short sha>    from main
 #   oci://ghcr.io/metapatrol/charts/forgejo-controller{,-grafana-dashboard}
 #     :0.12.0               from a release tag
-#   a GitHub release with the operator and kubectl-forgejo binaries and both
+#   a GitHub release with the controller and kubectl-forgejo binaries and both
 #     charts, from a release tag
 #
 # A release tagged after this workflow existed but missed by it is built by

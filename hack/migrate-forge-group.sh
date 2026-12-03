@@ -13,10 +13,10 @@
 # Steps, in the order they are run:
 #
 #   backup DIR   Writes every old-group resource, with its status, and every
-#                Secret the old operator labelled to DIR (created with mode 0700).
+#                Secret the old controller labelled to DIR (created with mode 0700).
 #                It holds credentials: keep it off Git, delete it afterwards.
 #   secrets      Strips owner references to the old group from every Secret,
-#                and relabels the Secrets the old operator wrote: managed-by ->
+#                and relabels the Secrets the old controller wrote: managed-by ->
 #                forgejo-controller, forge.metapatrol.com/<x> ->
 #                forgejo.metapatrol.com/<x>. A Secret it adopted rather than
 #                wrote (owned, but not labelled) only loses the owner reference:
@@ -29,7 +29,7 @@
 #   finalizers   Removes the finalizers from every old resource, so that they can
 #                be deleted. This does not touch Forgejo. It refuses while any
 #                Secret is still owned by an old resource or still labelled for
-#                the old operator: deleting the old resources would collect it.
+#                the old controller: deleting the old resources would collect it.
 #   verify       Read-only: reports what is still to do.
 #
 # Two more steps, for when something went wrong:
@@ -45,9 +45,9 @@
 #                revoked and replaced.
 #   rollback DIR Puts the labels of every Secret in the backup back as they were
 #                and removes owner references to the new group, so that the old
-#                operator recognises its Secrets again. Run it with the new
+#                controller recognises its Secrets again. Run it with the new
 #                controller at 0 replicas, before the old one starts. The old
-#                operator puts its owner references back, so after a rollback the
+#                controller puts its owner references back, so after a rollback the
 #                `secrets` step has to run again, in full, before the next attempt.
 #
 # --dry-run prints what a step would change and changes nothing. Every step
@@ -116,12 +116,12 @@ require_stopped() {
   done
 }
 
-# old_secrets prints, as one JSON list, every Secret the old operator wrote.
+# old_secrets prints, as one JSON list, every Secret the old controller wrote.
 old_secrets() {
   k get secrets -A -l "$MANAGED_BY=$OLD_MANAGER" -o json | jq '.items'
 }
 
-# touched_secrets prints every Secret the old operator wrote or owns: the
+# touched_secrets prints every Secret the old controller wrote or owns: the
 # labelled ones, and the ones it adopted, which carry an owner reference only.
 touched_secrets() {
   k get secrets -A -o json | jq --arg old "$OLD_GROUP/" --arg mb "$MANAGED_BY" --arg mgr "$OLD_MANAGER" '
@@ -168,7 +168,7 @@ step_secrets() {
     # One merge patch: the owner references without the old group's, and the
     # labels moved to the new prefix and the new manager. A merge patch
     # replaces a list whole, which is what ownerReferences needs; null removes
-    # a label. Only a Secret the old operator labelled is relabelled.
+    # a label. Only a Secret the old controller labelled is relabelled.
     patch=$(jq -c --arg old "$OLD_GROUP" --arg new "$NEW_GROUP" \
       --arg mb "$MANAGED_BY" --arg oldmgr "$OLD_MANAGER" --arg mgr "$NEW_MANAGER" '
       (.metadata.ownerReferences // []) as $refs
@@ -227,7 +227,7 @@ step_status() {
   [ "$missing" -eq 0 ] || die "$missing resources have no counterpart in $NEW_GROUP yet"
 }
 
-# pending_secrets prints how many Secrets still carry the old operator's label
+# pending_secrets prints how many Secrets still carry the old controller's label
 # or an owner reference to the old group.
 pending_secrets() {
   k get secrets -A -o json | jq --arg old "$OLD_GROUP/" --arg mb "$MANAGED_BY" --arg mgr "$OLD_MANAGER" '
@@ -265,7 +265,7 @@ backup_secrets() {
 
 # migrated turns a backed-up Secret into the Secret the new controller expects:
 # no server-set metadata, no owner references to the old group, and, if the old
-# operator wrote it, its labels.
+# controller wrote it, its labels.
 migrated() {
   jq -c --arg old "$OLD_GROUP" --arg new "$NEW_GROUP" --arg mb "$MANAGED_BY" \
     --arg oldmgr "$OLD_MANAGER" --arg mgr "$NEW_MANAGER" '

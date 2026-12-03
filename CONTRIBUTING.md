@@ -15,7 +15,7 @@ replies, naming who wrote them.
 
 Open an issue for bugs, questions and ideas. Please include:
 
-- the operator's version (the `version` in its first log line, or the image
+- the controller's version (the `version` in its first log line, or the image
   tag) and the Forgejo version,
 - the manifest involved, and what `kubectl get <kind> <name> -o yaml` shows
   under `status`,
@@ -49,7 +49,7 @@ with tokens, passwords and private keys removed.
   before any workflow of theirs runs.
 
 See [docs/development.md](docs/development.md) for the layout, the tests and
-running the operator locally.
+running the controller locally.
 
 ### What happens after you open one
 

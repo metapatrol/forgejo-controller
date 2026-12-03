@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>Forgejo as Kubernetes resources: organisations, teams, users, repositories and their secrets, reconciled by an operator.</strong>
+  <strong>Forgejo as Kubernetes resources: organisations, teams, users, repositories and their secrets, reconciled by a controller.</strong>
 </p>
 
 <p align="center">

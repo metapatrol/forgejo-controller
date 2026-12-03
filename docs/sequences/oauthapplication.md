@@ -19,7 +19,7 @@ costs nothing.
 
 Applications live under `/user/applications/oauth2` and belong to one account — there is no
 instance-wide endpoint. By default that is the admin identity from `Forgejo.spec`;
-`spec.ownerRef` pins a `User` instead, which the operator reaches through the **`Sudo`
+`spec.ownerRef` pins a `User` instead, which the controller reaches through the **`Sudo`
 header** with its own admin credentials (no per-user password, unlike the PAT endpoints).
 Retargeting the owner is a delete-and-recreate: Forgejo cannot move an application between
 accounts.
@@ -119,7 +119,7 @@ sequenceDiagram
 ```
 
 Deleting the Secret is the supported way to rotate on purpose. The controller watches Secrets
-in the operator namespace, so the deletion triggers a reconcile immediately instead of waiting
+in the controller namespace, so the deletion triggers a reconcile immediately instead of waiting
 out the 30-minute resync.
 
 ---
@@ -158,7 +158,7 @@ sequenceDiagram
 ```
 
 Adopting an application created by hand is a one-time migration: Forgejo will not return the
-old secret, so the consumer has to be pointed at the operator-managed Secret.
+old secret, so the consumer has to be pointed at the controller-managed Secret.
 
 ---
 
@@ -178,7 +178,7 @@ sequenceDiagram
     alt deletionPolicy = Delete (default)
         R->>FJ: DELETE /user/applications/oauth2/{id}
         FJ-->>R: 204 (404 is treated as success)
-        R->>K8s: Delete Secret <name>-oauth<br/>(only if operator-managed)
+        R->>K8s: Delete Secret <name>-oauth<br/>(only if controller-managed)
     else deletionPolicy = Retain
         Note over R: application and Secret both stay —<br/>dropping the Secret would strand<br/>a client that still works
     end

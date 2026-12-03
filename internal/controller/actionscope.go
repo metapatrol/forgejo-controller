@@ -79,7 +79,7 @@ func resolveActionScope(
 		case err == nil:
 			return fjAdapter.UserScope(pu.Spec.Username), nil
 		case apierrors.IsNotFound(err):
-			// Not every user is operator-managed; fall back to the literal name.
+			// Not every user is controller-managed; fall back to the literal name.
 			return fjAdapter.UserScope(scope.UserRef), nil
 		default:
 			return fjAdapter.ActionScope{}, fmt.Errorf("getting User %q: %w", scope.UserRef, err)

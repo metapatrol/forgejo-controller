@@ -364,7 +364,7 @@ func (r *OAuthApplicationReconciler) findOAuthApplication(
 }
 
 // resolveOwner returns the Forgejo account the application belongs under. An
-// empty string means the account the operator itself authenticates as.
+// empty string means the account the controller itself authenticates as.
 func (r *OAuthApplicationReconciler) resolveOwner(
 	ctx context.Context,
 	app *forgejov1alpha1.OAuthApplication,
@@ -390,7 +390,7 @@ func (r *OAuthApplicationReconciler) resolveOwner(
 // ownerLabel renders an owner for log lines, naming the implicit case.
 func ownerLabel(owner string) string {
 	if owner == "" {
-		return "<operator account>"
+		return "<controller account>"
 	}
 	return owner
 }
@@ -607,7 +607,7 @@ func (r *OAuthApplicationReconciler) ensureCredentialsSecret(
 
 // credentialsSecretIntact reports whether the stored credentials still match the
 // application in Forgejo. A missing Secret, a missing secret value, or a client
-// ID from a different application all mean the operator has lost the only copy
+// ID from a different application all mean the controller has lost the only copy
 // of the secret and has to rotate. A key that was merely renamed does not count
 // as a loss.
 func (r *OAuthApplicationReconciler) credentialsSecretIntact(
@@ -638,7 +638,7 @@ func (r *OAuthApplicationReconciler) credentialsSecretIntact(
 
 // checkSecretTarget refuses a credentials Secret that exists and was not
 // written for this application. spec.secretRef.namespace may name any
-// namespace, and the operator writes there with its own, cluster-wide rights:
+// namespace, and the controller writes there with its own, cluster-wide rights:
 // without this, whoever may create an OAuthApplication could overwrite — and,
 // with deletionPolicy Delete, remove — any Secret in the cluster.
 func (r *OAuthApplicationReconciler) checkSecretTarget(
@@ -666,14 +666,14 @@ func foreignSecretError(target oauthSecretTarget) error {
 }
 
 // secretBelongsTo reports whether a Secret was written for this application —
-// and so whether the operator may rewrite or delete it on its behalf.
+// and so whether the controller may rewrite or delete it on its behalf.
 //
-// The managed-by label alone does not say so: every Secret the operator makes
+// The managed-by label alone does not say so: every Secret the controller makes
 // carries it, a User's token as much as another application's credentials.
 // The owning application is named by two labels. Secrets written before the
 // namespace label existed carry only the name, and are accepted when the
 // application's own status already records exactly that Secret: status is
-// written by the operator, so it vouches for what this application wrote
+// written by the controller, so it vouches for what this application wrote
 // before. The next write adds the missing label.
 func secretBelongsTo(secret *corev1.Secret, app *forgejov1alpha1.OAuthApplication) bool {
 	labels := secret.Labels
@@ -750,7 +750,7 @@ func (r *OAuthApplicationReconciler) resolveOIDCEndpoints(ctx context.Context, k
 	}
 	// The browser-facing address, which is spec.url unless the instance says
 	// otherwise. These six values are followed by a user agent, not by this
-	// operator: a Forgejo whose spec.url names an in-cluster Service — the right
+	// controller: a Forgejo whose spec.url names an in-cluster Service — the right
 	// address for API traffic — would otherwise write endpoints no browser can
 	// resolve, and an issuer no token validates against.
 	base := strings.TrimRight(instance.BrowserURL(), "/")

@@ -7,7 +7,7 @@ touching anything under `.forgejo/`.
 
 ## What this is
 
-A Kubernetes operator that manages Forgejo objects (organisations, teams,
+A Kubernetes controller that manages Forgejo objects (organisations, teams,
 users, repositories, their secrets, webhooks, OAuth applications, branch
 protection) from custom resources in the API group `forgejo.metapatrol.com`. It
 runs in production and reconciles the platform's own Forgejo, so a bug here
@@ -55,7 +55,7 @@ with `make install-tools`, or put it first on `PATH`.
 
 ## Scope
 
-Work in this repository only. Deploying the operator, and the resources it
+Work in this repository only. Deploying the controller, and the resources it
 manages in the platform, belong to the homelab repository and its own agent.
 Hand such changes over rather than making them there.
 
