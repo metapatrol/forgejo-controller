@@ -1,3 +1,11 @@
+## [0.17.1](https://github.com/metapatrol/forgejo-controller/compare/v0.17.0...v0.17.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **kubectl-forgejo:** group resources by the Forgejo they are bound to ([30631df](https://github.com/metapatrol/forgejo-controller/commit/30631dfe27016fe72e99c4d6fcd988505615e7ee))
+* **kubectl-forgejo:** match a User only on the instance it is bound to ([d6e3687](https://github.com/metapatrol/forgejo-controller/commit/d6e3687e53af4f71e977a2800c48aacc6a95a199))
+
 # [0.17.0](https://github.com/metapatrol/forgejo-controller/compare/v0.16.1...v0.17.0) (2026-12-02)
 
 
