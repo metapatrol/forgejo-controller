@@ -270,8 +270,10 @@ from there and never guesses from where things happen to sit.
 - **`tree` draws one tree per instance.** A resource hangs from the instance it
   is bound to. Organisations, teams and repositories are looked up within that
   instance, and Users within the resource's namespace, which is where the
-  controller resolves them too. So two instances, or two namespaces, can use the
-  same names. When `-n` leaves an instance out, its resources still group under
+  controller resolves them too, and only if the User is bound to the same
+  instance. So two instances can use the same names, whether they live in two
+  namespaces or side by side in one. A reference to a CR that belongs to the
+  other instance is listed under `(external)`. When `-n` leaves an instance out, its resources still group under
   it, marked `not in this listing`. A resource no instance can be named for, with
   several instances and none marked default, sits under `(no Forgejo)`.
 - **`status` adds `NAMESPACE` and `FORGEJO` columns** once the listing spans

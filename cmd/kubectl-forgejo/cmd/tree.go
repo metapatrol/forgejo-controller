@@ -106,10 +106,11 @@ type treeBuilder struct {
 	states map[string]resourceState // by "<kind>/<namespace>/<name>"
 
 	forgejos map[instanceKey]*treeNode
-	users    map[string]*treeNode // by "<namespace>/<metadata.name>"
-	orgs     map[string]*treeNode // by "<instance>|<metadata.name>"
-	teams    map[string]*treeNode // by "<instance>|<org>/<forgejo team name>"
-	repos    map[string]*treeNode // by "<instance>|<owner>/<repo>"
+	users    map[string]*treeNode   // by "<namespace>/<metadata.name>"
+	userInst map[string]instanceKey // the instance each of those Users is bound to
+	orgs     map[string]*treeNode   // by "<instance>|<metadata.name>"
+	teams    map[string]*treeNode   // by "<instance>|<org>/<forgejo team name>"
+	repos    map[string]*treeNode   // by "<instance>|<owner>/<repo>"
 
 	// missing collects instances that resources are bound to but that the
 	// snapshot does not hold, in the order they were first named.
@@ -127,6 +128,7 @@ func buildTree(snap *snapshot) []*treeNode {
 		states:   map[string]resourceState{},
 		forgejos: map[instanceKey]*treeNode{},
 		users:    map[string]*treeNode{},
+		userInst: map[string]instanceKey{},
 		orgs:     map[string]*treeNode{},
 		teams:    map[string]*treeNode{},
 		repos:    map[string]*treeNode{},
@@ -241,8 +243,10 @@ func (b *treeBuilder) addUsers() {
 			detail += " (service account)"
 		}
 		n := b.node("User", u, detail)
+		inst := b.snap.instanceOf(u)
 		b.users[u.Namespace+"/"+u.Name] = n
-		b.attach(b.forgejoNode(b.snap.instanceOf(u)), n)
+		b.userInst[u.Namespace+"/"+u.Name] = inst
+		b.attach(b.forgejoNode(inst), n)
 	}
 }
 
@@ -329,7 +333,8 @@ func (b *treeBuilder) repoOwner(repo *forgejov1alpha1.Repository, inst instanceK
 		if u == nil {
 			return name, nil, false
 		}
-		return forgejoUsername(u), b.users[u.Namespace+"/"+u.Name], true
+		n, ok := b.userOn(u.Namespace, u.Name, inst)
+		return forgejoUsername(u), n, ok
 	}
 	switch repo.Spec.OwnerRef.Kind {
 	case "User":
@@ -393,7 +398,7 @@ func (b *treeBuilder) addOAuthApplications() {
 			b.attach(b.forgejoNode(b.snap.instanceOf(app)), n)
 			continue
 		}
-		if u, ok := b.users[app.Namespace+"/"+app.Spec.OwnerRef.Name]; ok {
+		if u, ok := b.userOn(app.Namespace, app.Spec.OwnerRef.Name, b.snap.instanceOf(app)); ok {
 			b.attach(u, n)
 			continue
 		}
@@ -433,7 +438,7 @@ func (b *treeBuilder) placeScoped(kind string, obj boundObject, detail string, s
 			}
 			n.Detail = fmt.Sprintf("%s — repository %q", detail, scope.RepositoryRef)
 		case scope.UserRef != "":
-			if u, ok := b.users[obj.GetNamespace()+"/"+scope.UserRef]; ok {
+			if u, ok := b.userOn(obj.GetNamespace(), scope.UserRef, inst); ok {
 				b.attach(u, n)
 				continue
 			}
@@ -441,6 +446,19 @@ func (b *treeBuilder) placeScoped(kind string, obj boundObject, detail string, s
 		}
 		b.external = append(b.external, n)
 	}
+}
+
+// userOn returns the node of the User a reference names, but only when that
+// User is bound to the same instance as the referring resource. Several
+// instances can share a namespace, and a User CR there describes an account on
+// one of them only; on any other instance the name is not one a CR declares.
+func (b *treeBuilder) userOn(namespace, name string, inst instanceKey) (*treeNode, bool) {
+	key := namespace + "/" + name
+	n, ok := b.users[key]
+	if !ok || b.userInst[key] != inst {
+		return nil, false
+	}
+	return n, true
 }
 
 // findUser finds a User by metadata.name in one namespace, which is where every

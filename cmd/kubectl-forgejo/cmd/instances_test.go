@@ -237,3 +237,63 @@ func TestDescribeAsksForANamespaceWhenTheNameIsAmbiguous(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out, "Forgejo:   team-b/default")
 }
+
+// oneNamespaceTwoInstances keeps two Forgejos side by side in one namespace,
+// with resources bound to either by spec.forgejoRef alone.
+func oneNamespaceTwoInstances() []client.Object {
+	on := func(name string) *forgejov1alpha1.ForgejoRef { return &forgejov1alpha1.ForgejoRef{Name: name} }
+	meta := func(name string) metav1.ObjectMeta { return metav1.ObjectMeta{Namespace: "forge", Name: name} }
+	return []client.Object{
+		&forgejov1alpha1.Forgejo{ObjectMeta: meta("a")},
+		&forgejov1alpha1.Forgejo{ObjectMeta: meta("b")},
+		&forgejov1alpha1.User{ObjectMeta: meta("bot"), Spec: forgejov1alpha1.UserSpec{ForgejoRef: on("a"), Username: "bot"}},
+		&forgejov1alpha1.Organization{ObjectMeta: meta("platform"), Spec: forgejov1alpha1.OrganizationSpec{ForgejoRef: on("a")}},
+		&forgejov1alpha1.Organization{ObjectMeta: meta("tools"), Spec: forgejov1alpha1.OrganizationSpec{ForgejoRef: on("b")}},
+		// Names an organization whose CR belongs to the other instance.
+		&forgejov1alpha1.Team{ObjectMeta: meta("devs"), Spec: forgejov1alpha1.TeamSpec{ForgejoRef: on("b"), OrganizationRef: "platform", Permission: "read"}},
+		&forgejov1alpha1.Repository{ObjectMeta: meta("dotfiles"), Spec: forgejov1alpha1.RepositorySpec{
+			ForgejoRef: on("a"), OwnerRef: forgejov1alpha1.OwnerRef{Name: "bot", Kind: "User"},
+		}},
+		// The same User CR, but from a repository on the other instance.
+		&forgejov1alpha1.Repository{ObjectMeta: meta("elsewhere"), Spec: forgejov1alpha1.RepositorySpec{
+			ForgejoRef: on("b"), OwnerRef: forgejov1alpha1.OwnerRef{Name: "bot", Kind: "User"},
+		}},
+		&forgejov1alpha1.OAuthApplication{ObjectMeta: meta("sso"), Spec: forgejov1alpha1.OAuthApplicationSpec{
+			ForgejoRef: on("b"), OwnerRef: &forgejov1alpha1.OAuthApplicationOwnerRef{Name: "bot"},
+		}},
+	}
+}
+
+func TestBuildTreeKeepsInstancesInOneNamespaceApart(t *testing.T) {
+	forest := buildTree(snapshotOf(t, oneNamespaceTwoInstances()))
+
+	parentOf := func(kind, name string) string {
+		n := findNode(forest, kind, name)
+		require.NotNil(t, n, "%s/%s", kind, name)
+		p := findParent(forest, n)
+		require.NotNil(t, p, "%s/%s", kind, name)
+		return p.ref()
+	}
+	assert.Equal(t, "Forgejo/a", parentOf("Organization", "platform"))
+	assert.Equal(t, "Forgejo/b", parentOf("Organization", "tools"))
+	assert.Equal(t, "User/bot", parentOf("Repository", "dotfiles"), "same instance: under the user")
+
+	// A User CR describes an account on its own instance only. From the other
+	// instance the name is not declared by any CR, so these are external — not
+	// hung under a user or an organization on the wrong instance.
+	for _, ref := range [][2]string{{"Team", "devs"}, {"Repository", "elsewhere"}, {"OAuthApplication", "sso"}} {
+		assert.Equal(t, "(external)/references no CR declares", parentOf(ref[0], ref[1]), "%s/%s", ref[0], ref[1])
+	}
+}
+
+func TestStatusTellsInstancesInOneNamespaceApart(t *testing.T) {
+	o, _ := newTestOptions(oneNamespaceTwoInstances()...)
+	o.namespace = "forge"
+
+	out, _, err := run(t, newStatusCommand(o))
+	require.NoError(t, err)
+	assert.Contains(t, out, "FORGEJO")
+	assert.Contains(t, out, "forge/a")
+	assert.Contains(t, out, "forge/b")
+	assert.NotContains(t, out, "NAMESPACE", "one namespace needs no column for it")
+}
