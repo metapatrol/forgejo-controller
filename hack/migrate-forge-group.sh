@@ -8,7 +8,7 @@
 # carry: Secret ownership and labels, and each object's status. The order and
 # the reasons are in docs/installation.md, "From forge-operator".
 #
-#   hack/migrate-forge-group.sh [--context CTX] [--dry-run] [--force] <step> [args]
+#   hack/migrate-forge-group.sh [--context CTX] [--dry-run] [--force] [--overwrite] <step> [args]
 #
 # Steps, in the order they are run:
 #
@@ -27,20 +27,44 @@
 #                same kind, namespace and name. Run it after the new resources
 #                exist and before the new controller starts.
 #   finalizers   Removes the finalizers from every old resource, so that they can
-#                be deleted. This does not touch Forgejo.
+#                be deleted. This does not touch Forgejo. It refuses while any
+#                Secret is still owned by an old resource or still labelled for
+#                the old operator: deleting the old resources would collect it.
 #   verify       Read-only: reports what is still to do.
+#
+# Two more steps, for when something went wrong:
+#
+#   restore DIR  Creates every Secret from the backup in DIR that no longer
+#                exists, labelled for the new controller and without owner
+#                references to the old group. An existing Secret is left alone and
+#                reported when its data differs from the backup; --overwrite
+#                replaces its data with the backup's. Run it before the new
+#                controller next reconciles the owning User: a User whose
+#                credentials Secret is missing gets a fresh password Forgejo does
+#                not know, and one whose token Secret is missing has its token
+#                revoked and replaced.
+#   rollback DIR Puts the labels of every Secret in the backup back as they were
+#                and removes owner references to the new group, so that the old
+#                operator recognises its Secrets again. Run it with the new
+#                controller at 0 replicas, before the old one starts. The old
+#                operator puts its owner references back, so after a rollback the
+#                `secrets` step has to run again, in full, before the next attempt.
 #
 # --dry-run prints what a step would change and changes nothing. Every step
 # refuses to run while a forge-operator Pod is running (the old operator acts on
-# deletions and fights relabelled Secrets); `status` also refuses while a
-# forgejo-controller Pod is running. --force skips those two checks.
+# deletions and fights relabelled Secrets); `status` and `rollback` also refuse
+# while a forgejo-controller Pod is running. --force skips those checks and the
+# Secret check of `finalizers`.
+#
+# Do not pipe a step into head or anything else that stops reading early: the
+# pipe's SIGPIPE ends the step halfway, and nothing says so. Run `verify`
+# afterwards either way.
 #
 # Needs kubectl 1.24 or newer (for --subresource) and jq.
 set -euo pipefail
 
 OLD_GROUP=forge.metapatrol.com
 NEW_GROUP=forgejo.metapatrol.com
-VERSION=v1alpha1
 OLD_MANAGER=forge-operator
 NEW_MANAGER=forgejo-controller
 MANAGED_BY=app.kubernetes.io/managed-by
@@ -49,6 +73,7 @@ KINDS=(forgejos organizations users teams memberships repositories webhooks
 
 DRY_RUN=false
 FORCE=false
+OVERWRITE=false
 KUBECTL=(kubectl)
 
 usage() {
@@ -202,8 +227,21 @@ step_status() {
   [ "$missing" -eq 0 ] || die "$missing resources have no counterpart in $NEW_GROUP yet"
 }
 
+# pending_secrets prints how many Secrets still carry the old operator's label
+# or an owner reference to the old group.
+pending_secrets() {
+  k get secrets -A -o json | jq --arg old "$OLD_GROUP/" --arg mb "$MANAGED_BY" --arg mgr "$OLD_MANAGER" '
+    [.items[] | select(((.metadata.labels // {})[$mb] == $mgr)
+      or ((.metadata.ownerReferences // []) | any(.apiVersion | startswith($old))))] | length'
+}
+
 step_finalizers() {
   require_stopped "$OLD_MANAGER"
+  if ! $FORCE; then
+    local pending
+    pending=$(pending_secrets)
+    [ "$pending" -eq 0 ] || die "$pending Secrets are still owned by a $OLD_GROUP resource or labelled $MANAGED_BY=$OLD_MANAGER: run the secrets step first, then verify"
+  fi
   local kind
   for kind in "${KINDS[@]}"; do
     have_crd "$kind.$OLD_GROUP" || continue
@@ -215,6 +253,97 @@ step_finalizers() {
       change -n "$ns" patch "$kind.$OLD_GROUP" "$name" --type=merge -p '{"metadata":{"finalizers":null}}'
     done < <(k get "$kind.$OLD_GROUP" -A -o json |
       jq -r '.items[] | select((.metadata.finalizers // []) | length > 0) | "\(.metadata.namespace) \(.metadata.name)"')
+  done
+}
+
+# backup_secrets reads the Secrets of a backup directory.
+backup_secrets() {
+  local dir=${1:?the step needs the backup directory}
+  [ -r "$dir/secrets.json" ] || die "$dir/secrets.json not found"
+  jq '.' "$dir/secrets.json"
+}
+
+# migrated turns a backed-up Secret into the Secret the new controller expects:
+# no server-set metadata, no owner references to the old group, and, if the old
+# operator wrote it, its labels.
+migrated() {
+  jq -c --arg old "$OLD_GROUP" --arg new "$NEW_GROUP" --arg mb "$MANAGED_BY" \
+    --arg oldmgr "$OLD_MANAGER" --arg mgr "$NEW_MANAGER" '
+    (.metadata.labels // {}) as $l
+    | .metadata |= (del(.uid, .resourceVersion, .creationTimestamp, .managedFields, .generation)
+      | .ownerReferences = ((.ownerReferences // []) | map(select(.apiVersion | startswith($old + "/") | not)))
+      | if (.ownerReferences | length) == 0 then del(.ownerReferences) else . end)
+    | if $l[$mb] == $oldmgr then .metadata.labels = (
+          ($l | with_entries(if .key | startswith($old + "/")
+            then .key = ($new + "/" + (.key | ltrimstr($old + "/"))) else . end))
+          + {($mb): $mgr})
+      else . end'
+}
+
+step_restore() {
+  local secrets n i created=0 differ=0
+  secrets=$(backup_secrets "${1:-}")
+  n=$(jq length <<<"$secrets")
+  for ((i = 0; i < n; i++)); do
+    local s ns name live want
+    s=$(jq ".[$i]" <<<"$secrets")
+    ns=$(jq -r .metadata.namespace <<<"$s")
+    name=$(jq -r .metadata.name <<<"$s")
+    want=$(migrated <<<"$s")
+    if ! live=$(k -n "$ns" get secret "$name" -o json 2>/dev/null); then
+      log "$ns/$name: missing, recreated from the backup"
+      if $DRY_RUN; then
+        log "  would create it with labels $(jq -c '.metadata.labels // {}' <<<"$want")"
+      else
+        k create -f - <<<"$want" >/dev/null
+      fi
+      created=$((created + 1))
+      continue
+    fi
+    if [ "$(jq -c '.data // {}' <<<"$live")" = "$(jq -c '.data // {}' <<<"$s")" ]; then
+      continue
+    fi
+    differ=$((differ + 1))
+    if $OVERWRITE; then
+      log "$ns/$name: data differs from the backup, replaced with the backup's"
+      change -n "$ns" patch secret "$name" --type=merge -p "$(jq -c '{data: .data}' <<<"$s")"
+    else
+      log "$ns/$name: data differs from the backup, left alone (--overwrite replaces it)"
+    fi
+  done
+  log "recreated: $created, differing: $differ"
+}
+
+step_rollback() {
+  require_stopped "$OLD_MANAGER" "$NEW_MANAGER"
+  local secrets n i
+  secrets=$(backup_secrets "${1:-}")
+  n=$(jq length <<<"$secrets")
+  for ((i = 0; i < n; i++)); do
+    local s ns name live patch
+    s=$(jq ".[$i]" <<<"$secrets")
+    ns=$(jq -r .metadata.namespace <<<"$s")
+    name=$(jq -r .metadata.name <<<"$s")
+    if ! live=$(k -n "$ns" get secret "$name" -o json 2>/dev/null); then
+      log "$ns/$name: MISSING, run restore first"
+      continue
+    fi
+    # The labels as the backup has them, minus whatever the migration added
+    # under the new prefix; owner references without the new group's.
+    patch=$(jq -c -n --argjson live "$live" --argjson old "$s" --arg new "$NEW_GROUP" --arg mb "$MANAGED_BY" '
+      ($live.metadata.labels // {}) as $now
+      | ($old.metadata.labels // {}) as $was
+      | ($live.metadata.ownerReferences // []) as $refs
+      | ($refs | map(select(.apiVersion | startswith($new + "/") | not))) as $keep
+      | {metadata: {labels: (
+            ($now | to_entries | map(.key as $k | select(($k | startswith($new + "/")) and ($was | has($k) | not)) | {key, value: null}) | from_entries)
+            + (if ($was | has($mb)) then {} else (if ($now | has($mb)) then {($mb): null} else {} end) end)
+            + $was)}}
+      | if ($refs | length) != ($keep | length)
+        then .metadata.ownerReferences = (if ($keep | length) == 0 then null else $keep end)
+        else . end')
+    log "$ns/$name: labels back to the backup's$(jq -r 'if .metadata | has("ownerReferences") then ", new-group owner references removed" else "" end' <<<"$patch")"
+    change -n "$ns" patch secret "$name" --type=merge -p "$patch"
   done
 }
 
@@ -248,6 +377,7 @@ main() {
     --context) KUBECTL+=(--context "${2:?--context needs a value}") && shift 2 ;;
     --dry-run) DRY_RUN=true && shift ;;
     --force) FORCE=true && shift ;;
+    --overwrite) OVERWRITE=true && shift ;;
     -h | --help) usage 0 ;;
     -*) die "unknown flag $1" ;;
     *) break ;;
@@ -264,6 +394,8 @@ main() {
   status) step_status ;;
   finalizers) step_finalizers ;;
   verify) step_verify ;;
+  restore) step_restore "$@" ;;
+  rollback) step_rollback "$@" ;;
   *) die "unknown step $step" ;;
   esac
 }
