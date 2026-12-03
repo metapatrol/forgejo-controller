@@ -80,7 +80,7 @@ covers a single kind:
 	root.PersistentFlags().StringVar(&o.context, "context", "",
 		"Name of the kubeconfig context to use")
 	root.PersistentFlags().StringVarP(&o.namespace, "namespace", "n", "",
-		"Namespace to work in (default: the kubeconfig's current namespace)")
+		"Namespace to work in (default: the kubeconfig's current namespace; status and tree span all namespaces)")
 	root.PersistentFlags().BoolVarP(&o.allNamespaces, "all-namespaces", "A", false,
 		"Work across every namespace the caller may read")
 
@@ -178,8 +178,7 @@ func (o *options) newClient() (client.Client, error) {
 
 // namespaceOrDefault is the namespace commands operate in: --namespace when
 // given, otherwise the kubeconfig's current one — the same rule kubectl follows.
-// --all-namespaces overrides both, and is what the cross-cutting views default
-// to since resources for one instance need not share a namespace.
+// --all-namespaces overrides both.
 func (o *options) namespaceOrDefault() string {
 	if o.allNamespaces {
 		return ""
@@ -196,10 +195,16 @@ func (o *options) namespaceOrDefault() string {
 	return o.resolvedNS
 }
 
-// inNamespace turns that into a list option. An empty namespace lists across all
-// of them, which is what client.InNamespace("") already means.
-func (o *options) inNamespace() client.ListOption {
-	return client.InNamespace(o.namespaceOrDefault())
+// spanNamespaces is what the views spanning resources (status, tree) list: the
+// namespace -n names, otherwise every namespace. They do not fall back to the
+// kubeconfig's namespace the way single-resource commands do, because the
+// resources of one instance need not share a namespace, and a view of half of
+// them would look complete.
+func (o *options) spanNamespaces() client.ListOption {
+	if o.allNamespaces {
+		return client.InNamespace("")
+	}
+	return client.InNamespace(o.namespace)
 }
 
 // withClient runs fn with a ready API client.

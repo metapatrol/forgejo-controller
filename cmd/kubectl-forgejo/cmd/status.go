@@ -16,8 +16,12 @@ var errNotHealthy = errors.New("forge resources are not Ready")
 
 // statusEntry is one row of the health table, and the JSON/YAML shape too.
 type statusEntry struct {
-	Kind    string `json:"kind" yaml:"kind"`
-	Name    string `json:"name" yaml:"name"`
+	Kind      string `json:"kind" yaml:"kind"`
+	Namespace string `json:"namespace" yaml:"namespace"`
+	Name      string `json:"name" yaml:"name"`
+	// Forgejo is the instance the resource is bound to, as namespace/name.
+	// Empty for a Forgejo itself, and for a resource no instance can be named for.
+	Forgejo string `json:"forgejo,omitempty" yaml:"forgejo,omitempty"`
 	Phase   string `json:"phase" yaml:"phase"`
 	Age     string `json:"age" yaml:"age"`
 	Message string `json:"message,omitempty" yaml:"message,omitempty"`
@@ -26,8 +30,12 @@ type statusEntry struct {
 // statusReport is what -o json and -o yaml emit.
 type statusReport struct {
 	Resources []statusEntry `json:"resources" yaml:"resources"`
-	Summary   statusSummary `json:"summary" yaml:"summary"`
-	Warnings  []string      `json:"warnings,omitempty" yaml:"warnings,omitempty"`
+	// Namespaces and Instances count what the listing spans; the table names a
+	// resource's namespace and instance only when there is more than one.
+	Namespaces int           `json:"-" yaml:"-"`
+	Instances  int           `json:"-" yaml:"-"`
+	Summary    statusSummary `json:"summary" yaml:"summary"`
+	Warnings   []string      `json:"warnings,omitempty" yaml:"warnings,omitempty"`
 }
 
 type statusSummary struct {
@@ -52,14 +60,16 @@ func newStatusCommand(o *options) *cobra.Command {
 
 Eleven CRDs mean eleven "kubectl get" invocations to answer "is the forge
 healthy?". This answers it once, in the order the resources depend on each other,
-with the controller's last error inline.
+with the controller's last error inline. Without -n it spans every namespace.
+With more than one namespace or Forgejo in the listing, the table names each
+resource's namespace and the instance it is bound to.
 
 A kind the caller may not read, or whose CRD is not installed, is reported as a
 warning instead of failing the command.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
-				snap, err := fetchSnapshot(ctx, c, o.inNamespace())
+				snap, err := fetchSnapshot(ctx, c, o.spanNamespaces())
 				if err != nil {
 					return err
 				}
@@ -92,8 +102,12 @@ warning instead of failing the command.`,
 // buildStatusReport flattens a snapshot into rows. The summary always counts
 // every resource, even when the listing is filtered to problems.
 func buildStatusReport(snap *snapshot, problemsOnly bool) statusReport {
-	report := statusReport{Warnings: snap.Warnings}
+	report := statusReport{Warnings: snap.Warnings, Namespaces: snap.namespaces()}
 	seenKinds := map[string]bool{}
+	instances := map[instanceKey]bool{}
+	for i := range snap.Forgejos {
+		instances[keyOf(&snap.Forgejos[i])] = true
+	}
 
 	for _, kind := range kindOrder {
 		for _, obj := range snap.byKind(kind) {
@@ -108,16 +122,27 @@ func buildStatusReport(snap *snapshot, problemsOnly bool) statusReport {
 			if problemsOnly && st.ready() {
 				continue
 			}
+			forgejo := ""
+			if b, ok := obj.(boundObject); ok {
+				inst := snap.instanceOf(b)
+				if inst.Name != "" {
+					instances[inst] = true
+				}
+				forgejo = inst.String()
+			}
 			report.Resources = append(report.Resources, statusEntry{
-				Kind:    st.Kind,
-				Name:    st.Name,
-				Phase:   st.Phase,
-				Age:     humanAge(st.Created),
-				Message: st.Message,
+				Kind:      st.Kind,
+				Namespace: st.Namespace,
+				Name:      st.Name,
+				Forgejo:   forgejo,
+				Phase:     st.Phase,
+				Age:       humanAge(st.Created),
+				Message:   st.Message,
 			})
 		}
 	}
 
+	report.Instances = len(instances)
 	report.Summary.Kinds = len(seenKinds)
 	report.Summary.Skipped = len(snap.Warnings)
 	return report
@@ -133,11 +158,30 @@ func printStatusTable(cmd *cobra.Command, report statusReport, problemsOnly bool
 			_, _ = fmt.Fprintln(out, "No forge resources found.")
 		}
 	} else {
+		showNS, showInstance := report.Namespaces > 1, report.Instances > 1
+		headers := []string{"KIND"}
+		if showNS {
+			headers = append(headers, "NAMESPACE")
+		}
+		headers = append(headers, "NAME")
+		if showInstance {
+			headers = append(headers, "FORGEJO")
+		}
+		headers = append(headers, "PHASE", "AGE", "MESSAGE")
+
 		rows := make([][]string, len(report.Resources))
 		for i, e := range report.Resources {
-			rows[i] = []string{e.Kind, e.Name, dash(e.Phase), e.Age, truncate(e.Message, 60)}
+			row := []string{e.Kind}
+			if showNS {
+				row = append(row, e.Namespace)
+			}
+			row = append(row, e.Name)
+			if showInstance {
+				row = append(row, dash(e.Forgejo))
+			}
+			rows[i] = append(row, dash(e.Phase), e.Age, truncate(e.Message, 60))
 		}
-		formatter.PrintTable(out, []string{"KIND", "NAME", "PHASE", "AGE", "MESSAGE"}, rows)
+		formatter.PrintTable(out, headers, rows)
 		_, _ = fmt.Fprintf(out, "\n%d resources across %d kinds — %d Ready, %d not Ready.\n",
 			report.Summary.Total, report.Summary.Kinds, report.Summary.Ready, report.Summary.NotYet)
 	}

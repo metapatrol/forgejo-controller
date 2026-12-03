@@ -42,7 +42,7 @@ type snapshot struct {
 // read are recorded in Warnings and left empty.
 func fetchSnapshot(ctx context.Context, c client.Client, opts ...client.ListOption) (*snapshot, error) {
 	s := &snapshot{}
-	f := newFetcher(ctx, c, s)
+	f := newFetcher(ctx, c, s, opts...)
 
 	var forgejos forgejov1alpha1.ForgejoList
 	f.list("Forgejo", &forgejos, func() { s.Forgejos = forgejos.Items })
@@ -165,6 +165,77 @@ func objectsOf[T any, PT interface {
 	return out
 }
 
+// ─── instance binding ────────────────────────────────────────────────────────
+
+// boundObject is a resource that belongs to one Forgejo instance. Every kind but
+// Forgejo itself is one.
+type boundObject interface {
+	client.Object
+	GetForgejoRef() *forgejov1alpha1.ForgejoRef
+	GetStatusForgejoRef() *forgejov1alpha1.ForgejoRef
+}
+
+// instanceKey identifies a Forgejo across namespaces. Two instances may share a
+// name as long as they live apart, so the name alone is not enough.
+type instanceKey struct {
+	Namespace string
+	Name      string
+}
+
+// String renders the key the way kubectl renders a namespaced object.
+func (k instanceKey) String() string {
+	if k.Name == "" {
+		return ""
+	}
+	return k.Namespace + "/" + k.Name
+}
+
+// keyOf returns the key of a Forgejo resource.
+func keyOf(p *forgejov1alpha1.Forgejo) instanceKey {
+	return instanceKey{Namespace: p.Namespace, Name: p.Name}
+}
+
+// instanceOf answers which Forgejo a resource belongs to, the way the
+// controller decides it: the binding it recorded in status.forgejoRef, then
+// spec.forgejoRef, then the instance marked spec.default. A resource the
+// controller has not bound yet still shows where it is headed.
+//
+// The last fallback, the only instance there is, covers resources that predate
+// the binding fields. The zero key means no instance can be named.
+func (s *snapshot) instanceOf(obj boundObject) instanceKey {
+	for _, ref := range []*forgejov1alpha1.ForgejoRef{obj.GetStatusForgejoRef(), obj.GetForgejoRef()} {
+		if ref != nil && ref.Name != "" {
+			r := ref.ResolveIn(obj.GetNamespace())
+			return instanceKey{Namespace: r.Namespace, Name: r.Name}
+		}
+	}
+	var defaults []instanceKey
+	for i := range s.Forgejos {
+		if s.Forgejos[i].Spec.Default {
+			defaults = append(defaults, keyOf(&s.Forgejos[i]))
+		}
+	}
+	if len(defaults) == 1 {
+		return defaults[0]
+	}
+	if len(defaults) == 0 && len(s.Forgejos) == 1 {
+		return keyOf(&s.Forgejos[0])
+	}
+	return instanceKey{}
+}
+
+// namespaces counts the distinct namespaces the snapshot's resources live in,
+// which decides whether output has to name them.
+func (s *snapshot) namespaces() int {
+	seen := map[string]bool{}
+	for _, kind := range kindOrder {
+		for _, obj := range s.byKind(kind) {
+			seen[obj.GetNamespace()] = true
+		}
+	}
+	return len(seen)
+}
+
 // ─── generic status access ────────────────────────────────────────────────────
 
 // resourceState is the part of a status every forge CRD shares. Reading it
@@ -172,6 +243,7 @@ func objectsOf[T any, PT interface {
 // from needing an arm per kind — the field names are conventional across all eleven.
 type resourceState struct {
 	Kind       string
+	Namespace  string
 	Name       string
 	Phase      string
 	Message    string
@@ -182,10 +254,11 @@ type resourceState struct {
 
 func stateOf(kind string, obj client.Object) resourceState {
 	st := resourceState{
-		Kind:     kind,
-		Name:     obj.GetName(),
-		Created:  obj.GetCreationTimestamp().Time,
-		Deleting: obj.GetDeletionTimestamp() != nil,
+		Kind:      kind,
+		Namespace: obj.GetNamespace(),
+		Name:      obj.GetName(),
+		Created:   obj.GetCreationTimestamp().Time,
+		Deleting:  obj.GetDeletionTimestamp() != nil,
 	}
 
 	u, err := runtime.DefaultUnstructuredConverter.ToUnstructured(obj)

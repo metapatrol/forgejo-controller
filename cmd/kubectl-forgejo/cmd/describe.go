@@ -39,25 +39,57 @@ read or printed.
 				return err
 			}
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
-				snap, err := fetchSnapshot(ctx, c, o.inNamespace())
+				// The whole cluster, not one namespace: the relatives of a
+				// resource, its Forgejo above all, may live elsewhere.
+				snap, err := fetchSnapshot(ctx, c, client.InNamespace(""))
 				if err != nil {
 					return err
 				}
-				var found client.Object
-				for _, obj := range snap.byKind(kind) {
-					if obj.GetName() == name {
-						found = obj
-						break
-					}
-				}
-				if found == nil {
-					return fmt.Errorf("%s/%s not found", kind, name)
+				found, err := o.pick(snap, kind, name)
+				if err != nil {
+					return err
 				}
 				return o.describe(ctx, c, cmd.OutOrStdout(), snap, kind, found)
 			})
 		},
 	}
 	return cmd
+}
+
+// pick finds the one resource describe means. An explicit -n is binding. Without
+// it the current namespace is tried first, then the whole cluster, so that
+// "describe user automation" works from any namespace as long as the name is
+// unique; a name in several namespaces asks for -n instead of guessing.
+func (o *options) pick(snap *snapshot, kind, name string) (client.Object, error) {
+	var candidates []client.Object
+	for _, obj := range snap.byKind(kind) {
+		if obj.GetName() == name {
+			candidates = append(candidates, obj)
+		}
+	}
+	if !o.allNamespaces {
+		ns := o.namespaceOrDefault()
+		for _, obj := range candidates {
+			if obj.GetNamespace() == ns {
+				return obj, nil
+			}
+		}
+		if o.namespace != "" {
+			return nil, fmt.Errorf("%s/%s not found in namespace %s", kind, name, ns)
+		}
+	}
+	switch len(candidates) {
+	case 0:
+		return nil, fmt.Errorf("%s/%s not found", kind, name)
+	case 1:
+		return candidates[0], nil
+	default:
+		nodes := make([]*treeNode, len(candidates))
+		for i, obj := range candidates {
+			nodes[i] = &treeNode{Namespace: obj.GetNamespace()}
+		}
+		return nil, ambiguous(kind, name, nodes)
+	}
 }
 
 func (o *options) describe(
@@ -74,12 +106,16 @@ func (o *options) describe(
 		return fmt.Errorf("reading %s/%s: %w", kind, obj.GetName(), err)
 	}
 
-	_, _ = fmt.Fprintf(w, "Kind:     %s\n", kind)
-	_, _ = fmt.Fprintf(w, "Name:     %s\n", st.Name)
-	_, _ = fmt.Fprintf(w, "Phase:    %s\n", dash(st.Phase))
-	_, _ = fmt.Fprintf(w, "Age:      %s\n", humanAge(st.Created))
+	_, _ = fmt.Fprintf(w, "Kind:      %s\n", kind)
+	_, _ = fmt.Fprintf(w, "Name:      %s\n", st.Name)
+	_, _ = fmt.Fprintf(w, "Namespace: %s\n", st.Namespace)
+	if b, ok := obj.(boundObject); ok {
+		_, _ = fmt.Fprintf(w, "Forgejo:   %s\n", dash(snap.instanceOf(b).String()))
+	}
+	_, _ = fmt.Fprintf(w, "Phase:     %s\n", dash(st.Phase))
+	_, _ = fmt.Fprintf(w, "Age:       %s\n", humanAge(st.Created))
 	if st.Message != "" {
-		_, _ = fmt.Fprintf(w, "Error:    %s\n", st.Message)
+		_, _ = fmt.Fprintf(w, "Error:     %s\n", st.Message)
 	}
 
 	writeSection(w, "Spec", u["spec"])
@@ -89,7 +125,7 @@ func (o *options) describe(
 	if err := o.writeSecretRefs(ctx, c, w, u, obj); err != nil {
 		return err
 	}
-	writeRelatives(w, snap, kind, st.Name)
+	writeRelatives(w, snap, kind, st.Namespace, st.Name)
 	return nil
 }
 
@@ -291,12 +327,13 @@ func secretRefFrom(v any, defaultNS string) (secretReference, bool) {
 
 // writeRelatives shows where the resource sits in the reference graph, which is
 // the question "why is this here?" that a bare kubectl describe cannot answer.
-func writeRelatives(w io.Writer, snap *snapshot, kind, name string) {
+func writeRelatives(w io.Writer, snap *snapshot, kind, namespace, name string) {
 	forest := buildTree(snap)
-	node := findNode(forest, kind, name)
-	if node == nil {
+	nodes := findNodes(forest, kind, namespace, name)
+	if len(nodes) == 0 {
 		return
 	}
+	node := nodes[0]
 	parent := findParent(forest, node)
 
 	if parent == nil && len(node.Children) == 0 {

@@ -72,8 +72,8 @@ func TestDescribeShowsConditionsSecretKeysAndRelatives(t *testing.T) {
 	out, _, err := run(t, newDescribeCommand(o), "oauthapplication/envoy-gateway")
 	require.NoError(t, err)
 
-	assert.Contains(t, out, "Kind:     OAuthApplication")
-	assert.Contains(t, out, "Phase:    Ready")
+	assert.Contains(t, out, "Kind:      OAuthApplication")
+	assert.Contains(t, out, "Phase:     Ready")
 	assert.Contains(t, out, "redirectURIs:")
 	assert.Contains(t, out, "Synced")
 
