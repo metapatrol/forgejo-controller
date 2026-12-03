@@ -15,7 +15,7 @@ import (
 	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/clients"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/controller"
-	"forgejo.metapatrol.local/platform/forgejo-controller/internal/operator"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/metrics"
 	"forgejo.metapatrol.local/platform/forgejo-controller/internal/webhook"
 )
 
@@ -63,7 +63,7 @@ func main() {
 		"builtAt", builtAt,
 	)
 
-	operator.SetBuildInfo(version, commit, builtAt)
+	metrics.SetBuildInfo(version, commit, builtAt)
 
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme:                 scheme,

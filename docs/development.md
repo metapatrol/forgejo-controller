@@ -17,15 +17,15 @@ maintainers is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ```
 api/v1alpha1/             the custom resource types; CRDs are generated from them
-cmd/forgejo-controller/       the operator: flags, manager, controller registration
+cmd/forgejo-controller/   the controller: flags, manager, controller registration
 cmd/kubectl-forgejo/        the kubectl plugin
 internal/controller/      one reconciler per kind, plus binding, claims and backoff
 internal/adapters/forgejo the Forgejo API client the reconcilers talk to
 internal/adapters/mocks   a fake of it, for the tests
 internal/clients/         the per-instance client store and credential resolution
 internal/webhook/         the validating admission webhooks
-internal/operator/        the operator's own Prometheus metrics
-charts/forgejo-controller/    the Helm chart; crds/ is generated
+internal/metrics/         the controller's own Prometheus metrics
+charts/forgejo-controller/ the Helm chart; crds/ is generated
 charts/…-grafana-dashboard  the dashboard chart
 samples/                  one example manifest per kind
 tests/integration/        tests against a real Forgejo
@@ -53,7 +53,7 @@ too, so a local run and CI cannot drift apart.
 
 ```bash
 make build                  # compile everything
-make build-forgejo-controller   # the operator → bin/forgejo-controller
+make build-forgejo-controller   # the controller → bin/forgejo-controller
 make build-kubectl-forgejo    # the kubectl plugin → bin/kubectl-forgejo
 docker build .              # the image
 ```
@@ -81,7 +81,7 @@ repositories and OAuth applications.
 **System tests** check binding, ownership and admission against a real API
 server, which a fake client cannot — a schema that makes an optional field
 required, a watch that does not fire. They need a cluster running the
-operator and two Forgejo instances:
+controller and two Forgejo instances:
 
 ```bash
 make cluster-fixtures KUBECONFIG=… FORGEJO_A=forgejo-a FORGEJO_B=forgejo-b   # once per cluster
@@ -101,7 +101,7 @@ kubectl apply --server-side -f charts/forgejo-controller/crds/
 go run ./cmd/forgejo-controller --disable-webhooks --log-format text
 ```
 
-Make sure no other instance of the operator reconciles the same resources at
+Make sure no other instance of the controller reconciles the same resources at
 the same time — scale the in-cluster one to zero, or use a cluster of your
 own.
 

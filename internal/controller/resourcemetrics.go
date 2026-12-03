@@ -1,7 +1,7 @@
 package controller
 
 import (
-	"forgejo.metapatrol.local/platform/forgejo-controller/internal/operator"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/metrics"
 )
 
 // phased is a resource that records a lifecycle phase.
@@ -21,6 +21,6 @@ func recordResources[T phased](kind string, items []T) {
 	for _, item := range items {
 		byPhase[item.GetStatusPhase()]++
 	}
-	operator.SetManagedObjects(kind, len(items))
-	operator.SetResourcePhases(kind, byPhase)
+	metrics.SetManagedObjects(kind, len(items))
+	metrics.SetResourcePhases(kind, byPhase)
 }

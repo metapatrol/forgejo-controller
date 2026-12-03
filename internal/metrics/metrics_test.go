@@ -1,4 +1,4 @@
-package operator_test
+package metrics_test
 
 import (
 	"runtime"
@@ -9,9 +9,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"sigs.k8s.io/controller-runtime/pkg/metrics"
+	crmetrics "sigs.k8s.io/controller-runtime/pkg/metrics"
 
-	"forgejo.metapatrol.local/platform/forgejo-controller/internal/operator"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/metrics"
 )
 
 // gatherGauge collects the first metric from a GaugeVec using the given registry.
@@ -95,15 +95,15 @@ func TestSetManagedObjects(t *testing.T) {
 func TestSetBuildInfo_NoError(t *testing.T) {
 	// Should not panic; actual value goes to the controller-runtime registry.
 	assert.NotPanics(t, func() {
-		operator.SetBuildInfo("v0.0.0-test", "deadbeef", "1970-01-01T00:00:00Z")
+		metrics.SetBuildInfo("v0.0.0-test", "deadbeef", "1970-01-01T00:00:00Z")
 	})
 }
 
 // TestSetManagedObjects_NoError exercises the exported SetManagedObjects function.
 func TestSetManagedObjects_NoError(t *testing.T) {
 	assert.NotPanics(t, func() {
-		operator.SetManagedObjects("Organization", 42)
-		operator.SetManagedObjects("Organization", 0)
+		metrics.SetManagedObjects("Organization", 42)
+		metrics.SetManagedObjects("Organization", 0)
 	})
 }
 
@@ -112,7 +112,7 @@ func TestSetManagedObjects_NoError(t *testing.T) {
 // so this returns what is exported rather than what a lookup would create.
 func resourceSeries(t *testing.T) map[string]float64 {
 	t.Helper()
-	mfs, err := metrics.Registry.Gather()
+	mfs, err := crmetrics.Registry.Gather()
 	require.NoError(t, err)
 	out := map[string]float64{}
 	for _, mf := range mfs {
@@ -133,10 +133,10 @@ func resourceSeries(t *testing.T) map[string]float64 {
 // A phase that stops occurring has to report zero rather than keep its last
 // value — otherwise an alert fires forever on a cluster that has recovered.
 func TestSetResourcePhasesZeroesAPhaseNothingIsInAnyMore(t *testing.T) {
-	operator.SetResourcePhases("Repository", map[string]int{operator.PhaseReady: 2, operator.PhaseError: 3})
+	metrics.SetResourcePhases("Repository", map[string]int{metrics.PhaseReady: 2, metrics.PhaseError: 3})
 	require.Equal(t, 3.0, resourceSeries(t)["Repository|Error"])
 
-	operator.SetResourcePhases("Repository", map[string]int{operator.PhaseReady: 5})
+	metrics.SetResourcePhases("Repository", map[string]int{metrics.PhaseReady: 5})
 	got := resourceSeries(t)
 	assert.Equal(t, 5.0, got["Repository|Ready"])
 	assert.Equal(t, 0.0, got["Repository|Error"], "the errors are gone, and the series has to say so")
@@ -146,19 +146,19 @@ func TestSetResourcePhasesZeroesAPhaseNothingIsInAnyMore(t *testing.T) {
 // nothing is in it. This is what DeletePartialMatch is there for: leaving it
 // standing would report resources that no longer exist.
 func TestSetResourcePhasesDropsAnUnusedPhaseEntirely(t *testing.T) {
-	operator.SetResourcePhases("Team", map[string]int{"": 2})
+	metrics.SetResourcePhases("Team", map[string]int{"": 2})
 	require.Equal(t, 2.0, resourceSeries(t)["Team|Unknown"],
 		"an unreconciled resource is named, not exported with an empty label")
 
-	operator.SetResourcePhases("Team", map[string]int{operator.PhaseReady: 1})
+	metrics.SetResourcePhases("Team", map[string]int{metrics.PhaseReady: 1})
 	_, still := resourceSeries(t)["Team|Unknown"]
 	assert.False(t, still, "the phase is gone, so the series has to be gone")
 }
 
 // One kind's tally must not disturb another's.
 func TestSetResourcePhasesLeavesOtherKindsAlone(t *testing.T) {
-	operator.SetResourcePhases("Organization", map[string]int{operator.PhaseReady: 4})
-	operator.SetResourcePhases("User", map[string]int{operator.PhaseError: 1})
+	metrics.SetResourcePhases("Organization", map[string]int{metrics.PhaseReady: 4})
+	metrics.SetResourcePhases("User", map[string]int{metrics.PhaseError: 1})
 	got := resourceSeries(t)
 	assert.Equal(t, 4.0, got["Organization|Ready"])
 	assert.Equal(t, 1.0, got["User|Error"])

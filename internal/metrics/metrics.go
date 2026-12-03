@@ -1,5 +1,5 @@
-// Package operator provides Prometheus metrics for the forgejo-controller process.
-package operator
+// Package metrics provides Prometheus metrics for the forgejo-controller process.
+package metrics
 
 import (
 	"runtime"
@@ -39,10 +39,10 @@ var (
 		[]string{"kind", "phase"},
 	)
 
-	// ForgejoRequests counts every call the operator makes to a Forgejo API.
+	// ForgejoRequests counts every call the controller makes to a Forgejo API.
 	//
 	// controller-runtime measures reconciles and rest_client_* measures the
-	// Kubernetes API; neither sees the one dependency this operator actually
+	// Kubernetes API; neither sees the one dependency this controller actually
 	// has. Without it a slow or failing Forgejo shows up only as reconcile
 	// errors with no cause attached.
 	ForgejoRequests = prometheus.NewCounterVec(

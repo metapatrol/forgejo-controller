@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"forgejo.metapatrol.local/platform/forgejo-controller/internal/operator"
+	"forgejo.metapatrol.local/platform/forgejo-controller/internal/metrics"
 )
 
 // meteredTransport records every request the adapter makes to a Forgejo API.
@@ -38,14 +38,14 @@ func (t *meteredTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	if resp != nil {
 		code = strconv.Itoa(resp.StatusCode)
 	}
-	operator.RecordForgejoRequest(t.host, req.Method, operationOf(req.URL.Path), code, elapsed)
+	metrics.RecordForgejoRequest(t.host, req.Method, operationOf(req.URL.Path), code, elapsed)
 
 	if resp != nil {
 		switch resp.StatusCode {
 		case http.StatusUnauthorized:
-			operator.RecordAuthError("unauthorized")
+			metrics.RecordAuthError("unauthorized")
 		case http.StatusForbidden:
-			operator.RecordAuthError("forbidden")
+			metrics.RecordAuthError("forbidden")
 		}
 	}
 	return resp, err
