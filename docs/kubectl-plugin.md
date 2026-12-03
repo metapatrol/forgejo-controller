@@ -115,6 +115,9 @@ OAuthApplication   envoy-gateway           Ready   2d7h
 11 resources across 8 kinds — 10 Ready, 1 not Ready.
 ```
 
+- It spans every namespace unless `-n` names one, and names each resource's
+  namespace and instance when there is more than one (see
+  [Namespaces and several instances](#namespaces-and-several-instances)).
 - `--problems` lists only what is not `Ready`; the summary still counts
   everything.
 - `--exit-code` exits 1 when anything is not `Ready`, for use in a health check.
@@ -151,6 +154,10 @@ The `(external)` section is the useful part: those references resolve to
 something that exists in Forgejo but that no CR declares. That is legal — the
 CRDs accept the name of an organization created by hand, and Forgejo's built-in
 `Owners` team needs no `Team` — but it is worth seeing rather than guessing.
+
+Each Forgejo gets a tree of its own, and resources hang from the instance they
+are bound to, wherever they live (see
+[Namespaces and several instances](#namespaces-and-several-instances)).
 
 Pass a resource to render only its subtree:
 
@@ -247,13 +254,47 @@ every consumer has to be restarted or reloaded afterwards.
 
 ---
 
-## Namespaces
+## Namespaces and several instances
 
-Every forge CRD is namespaced, so the kubeconfig's current namespace says
-nothing about where the controller runs — and is deliberately ignored. Secrets that
-carry no namespace of their own are looked up in the namespace of the controller's
-own Deployment (found by its `app.kubernetes.io/name: forgejo-controller` label), falling
-back to `forge-system`. `-n` overrides both.
+Every forge CRD is namespaced, and the controller serves the whole cluster: one
+controller can manage several Forgejo instances, and a resource may live in a
+different namespace from the instance it belongs to. Which instance that is, is
+recorded on the resource itself (`status.forgejoRef`, decided once from
+`spec.forgejoRef` or the instance marked `spec.default`). The plugin reads it
+from there and never guesses from where things happen to sit.
+
+- **`status` and `tree` span every namespace** unless `-n` names one. They do
+  not fall back to the kubeconfig's current namespace the way `kubectl get`
+  does, because the resources of one instance need not share a namespace, and a
+  view of half of them would look complete.
+- **`tree` draws one tree per instance.** A resource hangs from the instance it
+  is bound to. Organisations, teams and repositories are looked up within that
+  instance, and Users within the resource's namespace, which is where the
+  controller resolves them too. So two instances, or two namespaces, can use the
+  same names. When `-n` leaves an instance out, its resources still group under
+  it, marked `not in this listing`. A resource no instance can be named for, with
+  several instances and none marked default, sits under `(no Forgejo)`.
+- **`status` adds `NAMESPACE` and `FORGEJO` columns** once the listing spans
+  more than one namespace or instance.
+- **`describe`, `oidc` and `rotate` act on one resource.** They look in `-n`, or
+  the kubeconfig's namespace. `describe` then also tries the whole cluster and
+  takes the resource if the name is unique there; a name in several namespaces
+  asks for `-n`.
+
+```console
+$ kubectl forgejo tree
+RESOURCE                                   NAMESPACE   DETAIL                                     PHASE
+Forgejo/default                            forgejo-a   http://forgejo-http.forgejo-a.svc.clust…   Ready
+├─ Organization/platform                   forgejo-a   public                                     Ready
+│  └─ Repository/app                       forgejo-a   public                                     Ready
+└─ Organization/shared-a                   apps        public                                     Ready
+Forgejo/default                            forgejo-b   http://forgejo-http.forgejo-b.svc.clust…   Ready
+└─ Organization/platform                   forgejo-b   public                                     Ready
+   └─ Repository/app                       forgejo-b   public                                     Ready
+```
+
+A Secret a resource names without a namespace is looked up in the resource's
+own namespace, as the controller looks it up.
 
 ## RBAC
 
@@ -267,9 +308,6 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get"]            # add "delete" only for rotate
-  - apiGroups: ["apps"]
-    resources: ["deployments"]
-    verbs: ["list"]           # to locate the controller's namespace
 ```
 
 A caller without one of these still gets a useful answer: `status` and `tree`
