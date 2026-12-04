@@ -45,12 +45,21 @@ kubectl plugin list | grep forge
 kubectl forgejo status
 ```
 
-Shell completion covers the subcommands and flags that kubectl's own completion
-does not reach:
+Shell completion completes subcommands, flags, `-n` namespaces, `-o` formats
+and resource names, read from the cluster with the same kubeconfig. kubectl
+(1.26 and later) completes a plugin's arguments by running an executable called
+`kubectl_complete-forgejo` from `PATH`, so install that next to the plugin:
 
 ```bash
-source <(kubectl forgejo completion bash)
+cat > ~/.local/bin/kubectl_complete-forgejo <<'SH'
+#!/bin/sh
+exec kubectl forgejo __complete "$@"
+SH
+chmod +x ~/.local/bin/kubectl_complete-forgejo
 ```
+
+For the binary invoked on its own, `source <(kubectl-forgejo completion bash)`
+works too.
 
 Every command accepts `--kubeconfig`, `--context` and `-n/--namespace`.
 
@@ -76,10 +85,14 @@ What it adds over plain kubectl:
 
 - **Short names.** The CRDs declare no `shortNames`, so kubectl needs
   `oauthapplications` spelled out. Here `oauthapp`, `orgs`, `repos`,
-  `teams`, `members`, `users`, `crons` and the rest all resolve.
+  `teams`, `members`, `users`, `bp` and the rest all resolve.
 - **Several kinds at once** — `kubectl forgejo get orgs,repos,teams`.
 - **`all` means all eleven forge kinds**, which kubectl's own `all` never
   includes. A kind the caller cannot read becomes a warning, not a failure.
+
+Namespaces work as in kubectl: `get` reads the namespace `-n` names, or the
+kubeconfig's current one, and `-A` reads all of them and adds a `NAMESPACE`
+column. A single resource cannot be fetched by name across all namespaces.
 
 Every argument shape kubectl accepts works:
 
@@ -88,6 +101,7 @@ kubectl forgejo get orgs
 kubectl forgejo get oauthapp envoy-gateway
 kubectl forgejo get repository/forgejo-controller -o yaml
 kubectl forgejo get all
+kubectl forgejo get repos -A
 kubectl forgejo get users -l app.kubernetes.io/part-of=platform
 ```
 
@@ -105,7 +119,6 @@ between "what is there" and "what is broken".
 ```console
 $ kubectl forgejo status
 KIND                    NAME                    PHASE   AGE    MESSAGE
-----                    ----                    -----   ---    -------
 Forgejo                default                 Ready   154d
 User            automation              Ready   129d
 Organization       games                   Ready   129d
@@ -127,6 +140,10 @@ The eleven list calls run concurrently, so a run costs one round trip rather
 than eleven — which matters over a high-latency link, and turns a kubeconfig
 pointed at an unreachable cluster into one connect timeout instead of ten.
 Warnings are sorted afterwards, so the output does not shift between runs.
+
+A resource that is waiting rather than failing shows what its condition says it
+waits for, and one the controller has not reconciled yet shows the state of its
+instance when that is the likely reason (`Forgejo other/broken is Error`).
 
 ### `tree` — how do these resources relate?
 
@@ -266,22 +283,30 @@ from there and never guesses from where things happen to sit.
 - **`status` and `tree` span every namespace** unless `-n` names one. They do
   not fall back to the kubeconfig's current namespace the way `kubectl get`
   does, because the resources of one instance need not share a namespace, and a
-  view of half of them would look complete.
+  view of half of them would look complete. Only a caller who may not list
+  across namespaces gets the kubeconfig's namespace instead, with a warning
+  saying so.
 - **`tree` draws one tree per instance.** A resource hangs from the instance it
   is bound to. Organisations, teams and repositories are looked up within that
   instance, and Users within the resource's namespace, which is where the
   controller resolves them too, and only if the User is bound to the same
   instance. So two instances can use the same names, whether they live in two
   namespaces or side by side in one. A reference to a CR that belongs to the
-  other instance is listed under `(external)`. When `-n` leaves an instance out, its resources still group under
-  it, marked `not in this listing`. A resource no instance can be named for, with
+  other instance is listed under `(external)`, and so is a repository whose
+  `ownerRef` names an organisation in another namespace: the controller looks
+  for the owner in the repository's own namespace only. When `-n` leaves an
+  instance out, its resources still group under it, marked `not in this
+  listing`; an instance that is missing from a listing that would include it is
+  marked `does not exist`. A resource no instance can be named for, with
   several instances and none marked default, sits under `(no Forgejo)`.
 - **`status` adds `NAMESPACE` and `FORGEJO` columns** once the listing spans
   more than one namespace or instance.
-- **`describe`, `oidc` and `rotate` act on one resource.** They look in `-n`, or
-  the kubeconfig's namespace. `describe` then also tries the whole cluster and
-  takes the resource if the name is unique there; a name in several namespaces
-  asks for `-n`.
+- **`describe`, `oidc` and `rotate` act on one resource**, and find it alike. An
+  explicit `-n` is binding. Otherwise they look in the kubeconfig's namespace,
+  then across the cluster, and take the resource if the name is unique there; a
+  name in several namespaces asks for `-n`. `oidc` and `rotate` also accept the
+  `kind/name` form, such as `oauthapp/grafana`.
+- **`-A` and `-n` together are rejected** rather than one silently winning.
 
 ```console
 $ kubectl forgejo tree
@@ -312,5 +337,6 @@ rules:
     verbs: ["get"]            # add "delete" only for rotate
 ```
 
-A caller without one of these still gets a useful answer: `status` and `tree`
-report the kinds they could not list as warnings and render the rest.
+A caller without one of these still gets a useful answer: `status`, `tree` and
+`get all` name the kinds they could not list in one warning and render the
+rest, and a caller whose RBAC ends at a namespace gets that namespace.
