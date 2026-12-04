@@ -2,8 +2,8 @@ apiVersion: v2
 name: forgejo-controller-grafana-dashboard
 description: Grafana dashboard for the forgejo-controller (deployed as a ConfigMap for the Grafana sidecar)
 type: application
-version: 0.17.2
-appVersion: "0.17.2"
+version: 0.17.3
+appVersion: "0.17.3"
 keywords:
   - forgejo-controller
   - grafana

@@ -1,3 +1,11 @@
+## [0.17.3](https://github.com/metapatrol/forgejo-controller/compare/v0.17.2...v0.17.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* **user:** do not repeat the word credentials in the lost-Secret error ([b79c0fc](https://github.com/metapatrol/forgejo-controller/commit/b79c0fc83d1d258753b146f612bdaa7c242d3dee))
+* **user:** settle a lost credentials Secret instead of guessing a password ([c149463](https://github.com/metapatrol/forgejo-controller/commit/c14946345af4d90f8f180df5c25a7a0db68a1048)), closes [#66](https://github.com/metapatrol/forgejo-controller/issues/66) [#66](https://github.com/metapatrol/forgejo-controller/issues/66) [#66](https://github.com/metapatrol/forgejo-controller/issues/66)
+
 ## [0.17.2](https://github.com/metapatrol/forgejo-controller/compare/v0.17.1...v0.17.2) (2026-12-04)
 
 
