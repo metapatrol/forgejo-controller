@@ -69,6 +69,26 @@ func (g *GiteaClient) SetUserAdmin(_ context.Context, user UserAccount, admin bo
 	return nil
 }
 
+// SetUserPassword sets a Forgejo user's password. See the Client interface for
+// the contract. must_change_password is sent as false: the password belongs to
+// a Secret that something reads, and no person is going to log in to change it.
+func (g *GiteaClient) SetUserPassword(_ context.Context, user UserAccount, password string) error {
+	if user.Username == "" {
+		return fmt.Errorf("forgejo: SetUserPassword needs a username")
+	}
+	mustChange := false
+	_, err := g.inner.AdminEditUser(user.Username, gitea.EditUserOption{
+		LoginName:          user.LoginName,
+		SourceID:           user.SourceID,
+		Password:           password,
+		MustChangePassword: &mustChange,
+	})
+	if err != nil {
+		return fmt.Errorf("forgejo: setting the password of user %q: %w", user.Username, err)
+	}
+	return nil
+}
+
 // CountAdmins returns how many Forgejo administrators exist. It backs the guard
 // against demoting the last one, which would lock the instance — and the
 // controller itself — out of the admin API.

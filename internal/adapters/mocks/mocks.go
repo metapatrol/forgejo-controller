@@ -51,6 +51,8 @@ type ForgejoCalled struct {
 	EnsureRepoSpec             forgejo.RepoSpec
 	EnsureRepoResult           forgejo.RepoResult
 	EnsureUserCalled           bool
+	EnsureUserCreated          bool
+	SetUserPasswordCalled      []forgejo.UserAccount
 	EnsureSSHKeyCalled         bool
 	CreateUserPATCalled        bool
 	CreateUserPATArgs          struct {
@@ -157,7 +159,7 @@ var _ forgejo.Client = (*ForgejoMock)(nil)
 
 func (m *ForgejoMock) EnsureUser(_ context.Context, _ forgejo.UserSpec) (bool, error) {
 	m.Called.EnsureUserCalled = true
-	return false, m.Called.Error
+	return m.Called.EnsureUserCreated, m.Called.Error
 }
 
 func (m *ForgejoMock) EnsureSSHKey(_ context.Context, _, _, _ string) error {
@@ -203,6 +205,11 @@ func (m *ForgejoMock) GetUser(_ context.Context, username string) (forgejo.UserA
 func (m *ForgejoMock) SetUserAdmin(_ context.Context, user forgejo.UserAccount, admin bool) error {
 	m.Called.SetUserAdminCalled = append(m.Called.SetUserAdminCalled, SetUserAdminCall{Account: user, Admin: admin})
 	return m.Called.SetUserAdminError
+}
+
+func (m *ForgejoMock) SetUserPassword(_ context.Context, user forgejo.UserAccount, _ string) error {
+	m.Called.SetUserPasswordCalled = append(m.Called.SetUserPasswordCalled, user)
+	return m.Called.Error
 }
 
 func (m *ForgejoMock) CountAdmins(_ context.Context) (int, error) {

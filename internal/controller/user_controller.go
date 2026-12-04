@@ -101,7 +101,7 @@ func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 	}
 
 	// --- Resolve or generate password ---
-	password, err := r.resolvePassword(ctx, &user)
+	password, missing, err := r.resolvePassword(ctx, &user)
 	if err != nil {
 		return r.fail(ctx, &user, fmt.Sprintf("resolving password: %v", err))
 	}
@@ -115,6 +115,22 @@ func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 	})
 	if err != nil {
 		return r.fail(ctx, &user, fmt.Sprintf("EnsureUser failed: %v", err))
+	}
+	if created {
+		// Recorded at once rather than with the final status: should storing
+		// the password fail below, the next reconcile still knows the account
+		// is the controller's own and may have its password set.
+		user.Status.ForgeUserCreated = true
+	}
+	if missing {
+		if created {
+			err = r.storeCredentials(ctx, &user, password)
+		} else {
+			err = r.settleLostCredentials(ctx, &user, password, forgeClient)
+		}
+		if err != nil {
+			return r.fail(ctx, &user, fmt.Sprintf("credentials: %v", err))
+		}
 	}
 
 	// --- Forgejo: SSH key ---
@@ -542,41 +558,41 @@ func (r *UserReconciler) ensureSSHKeypair(ctx context.Context, user *forgejov1al
 // resolvePassword gets or generates a password for the user.
 // If credentials.secretRef is set and the Secret has a "password" key, use it.
 // Otherwise generate a secure random password and store it in the Secret.
-func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgejov1alpha1.User) (string, error) {
+func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgejov1alpha1.User) (password string, missing bool, err error) {
 	if user.Spec.Credentials == nil {
 		// No credentials spec — use a generated password (not stored anywhere)
-		return generateSecurePassword()
+		password, err = generateSecurePassword()
+		return password, false, err
 	}
 
 	secretName := user.Spec.Credentials.SecretRef
-	ns := user.Namespace
-
-	// Check if Secret already exists
 	var existing corev1.Secret
-	err := r.Get(ctx, client.ObjectKey{Namespace: ns, Name: secretName}, &existing)
+	err = r.Get(ctx, client.ObjectKey{Namespace: user.Namespace, Name: secretName}, &existing)
 	if err == nil {
-		// Secret exists — use the password if present
 		if pw, ok := existing.Data["password"]; ok && len(pw) > 0 {
 			// This is the adopted case, and it returns before the creation
-			// path below that sets the owner reference.
+			// path in storeCredentials that sets the owner reference.
 			r.adoptSecret(ctx, user, secretName)
-			return string(pw), nil
+			return string(pw), false, nil
 		}
 	}
 	if err != nil && !apierrors.IsNotFound(err) {
-		return "", fmt.Errorf("checking credentials secret: %w", err)
+		return "", false, fmt.Errorf("checking credentials secret: %w", err)
 	}
 
-	// Generate new password and store in Secret
-	password, err := generateSecurePassword()
-	if err != nil {
-		return "", err
-	}
+	// Not stored yet: the caller decides, once it knows whether the account
+	// exists, whether this password may be written down.
+	password, err = generateSecurePassword()
+	return password, true, err
+}
 
+// storeCredentials writes a generated password to the credentials Secret.
+func (r *UserReconciler) storeCredentials(ctx context.Context, user *forgejov1alpha1.User, password string) error {
+	secretName := user.Spec.Credentials.SecretRef
 	secret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      secretName,
-			Namespace: ns,
+			Namespace: user.Namespace,
 			Labels: map[string]string{
 				"app.kubernetes.io/managed-by": "forgejo-controller",
 				"forgejo.metapatrol.com/user":  user.Spec.Username,
@@ -591,17 +607,48 @@ func (r *UserReconciler) resolvePassword(ctx context.Context, user *forgejov1alp
 	// nothing — that is why <username>-woodpecker-token outlived by three months
 	// the integration that made it.
 	if err := controllerutil.SetControllerReference(user, secret, r.Scheme); err != nil {
-		return "", err
+		return err
 	}
 	if err := r.Create(ctx, secret); err != nil {
 		if !apierrors.IsAlreadyExists(err) {
-			return "", fmt.Errorf("creating credentials secret %s: %w", secretName, err)
+			return fmt.Errorf("creating credentials secret %s: %w", secretName, err)
 		}
 		// It was already here, so the reference above went nowhere.
 		r.adoptSecret(ctx, user, secretName)
 	}
+	return nil
+}
 
-	return password, nil
+// settleLostCredentials handles a credentials Secret that was missing while the
+// account already exists in Forgejo (#66). Writing a fresh password to a new
+// Secret, as the controller used to, left a Secret holding a password Forgejo
+// never heard of, and every call made as the user failed with 401 from then on.
+//
+// An account the controller created is its own to manage, so its password is
+// set to the new one and the Secret written: the two agree again. An account it
+// adopted is left alone, because resetting a password someone may be using is
+// not something adoption does silently; the User fails and says what to do.
+func (r *UserReconciler) settleLostCredentials(
+	ctx context.Context,
+	user *forgejov1alpha1.User,
+	password string,
+	fc forgejoAdapter.Client,
+) error {
+	ref := user.Namespace + "/" + user.Spec.Credentials.SecretRef
+	if !user.Status.ForgeUserCreated {
+		return fmt.Errorf("credentials Secret %s is missing and Forgejo account %q was not created by the controller, "+
+			"so its password is unknown and is not reset; restore the Secret with the account's password", ref, user.Spec.Username)
+	}
+	account, err := fc.GetUser(ctx, user.Spec.Username)
+	if err != nil {
+		return err
+	}
+	if err := fc.SetUserPassword(ctx, account, password); err != nil {
+		return err
+	}
+	log.FromContext(ctx).Info("credentials Secret was missing; set a new password for the account",
+		"username", user.Spec.Username, "secret", ref)
+	return r.storeCredentials(ctx, user, password)
 }
 
 // generateSecurePassword creates a random 32-char password.

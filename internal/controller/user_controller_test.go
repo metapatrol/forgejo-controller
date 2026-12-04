@@ -754,7 +754,8 @@ func TestGeneratedSecretsAreOwnedByTheUser(t *testing.T) {
 		},
 	}
 	fakeClient := newUserFakeClient(user)
-	fj := &mocks.ForgejoMock{}
+	// A new account: the controller creates it, so it may write its password.
+	fj := &mocks.ForgejoMock{Called: mocks.ForgejoCalled{EnsureUserCreated: true}}
 	r := &UserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newUserStore(fj)}
 
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "labs-bot"}}
@@ -1113,4 +1114,57 @@ func TestUserReconciler_AdoptsThePATSecretWithoutRotating(t *testing.T) {
 	require.NoError(t, c.Get(context.Background(),
 		types.NamespacedName{Namespace: testNamespace, Name: "labs-bot-forgejo-token"}, &got))
 	assert.Equal(t, "still-valid", string(got.Data["token"]), "the live token stays untouched")
+}
+
+// #66: the credentials Secret of an existing account went missing.
+func lostCredentialsUser(createdByController bool) *forgejov1alpha1.User {
+	return &forgejov1alpha1.User{
+		ObjectMeta: metav1.ObjectMeta{Name: "ci-bot", Namespace: testNamespace, Finalizers: []string{userFinalizerName}},
+		Spec: forgejov1alpha1.UserSpec{ForgejoRef: testForgejoRef(),
+			Username:    "ci-bot",
+			Email:       "ci-bot@example.com",
+			Credentials: &forgejov1alpha1.CredentialsSecretSpec{SecretRef: "ci-bot-credentials"},
+		},
+		Status: forgejov1alpha1.UserStatus{ForgeUserCreated: createdByController},
+	}
+}
+
+// An account the controller created gets the new password set in Forgejo
+// before the Secret holding it is written, so the two agree again.
+func TestLostCredentialsOfAnOwnAccountResetThePassword(t *testing.T) {
+	user := lostCredentialsUser(true)
+	fakeClient := newUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	r := &UserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newUserStore(fj)}
+
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "ci-bot"}})
+	require.NoError(t, err)
+
+	require.Len(t, fj.Called.SetUserPasswordCalled, 1)
+	assert.Equal(t, "ci-bot", fj.Called.SetUserPasswordCalled[0].Username)
+	var secret corev1.Secret
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "ci-bot-credentials"}, &secret))
+	assert.NotEmpty(t, secret.Data["password"])
+}
+
+// An adopted account keeps its password: the User fails with what to do, and
+// no Secret with a password Forgejo does not know is written.
+func TestLostCredentialsOfAnAdoptedAccountAreNotGuessed(t *testing.T) {
+	user := lostCredentialsUser(false)
+	fakeClient := newUserFakeClient(user)
+	fj := &mocks.ForgejoMock{}
+	r := &UserReconciler{Client: fakeClient, Scheme: fakeClient.Scheme(), Clients: newUserStore(fj)}
+
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: testNamespace, Name: "ci-bot"}})
+	require.NoError(t, err)
+
+	assert.Empty(t, fj.Called.SetUserPasswordCalled)
+	var secret corev1.Secret
+	err = fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "ci-bot-credentials"}, &secret)
+	assert.True(t, apierrors.IsNotFound(err), "no Secret may be written for an adopted account")
+
+	var got forgejov1alpha1.User
+	require.NoError(t, fakeClient.Get(context.Background(), types.NamespacedName{Namespace: testNamespace, Name: "ci-bot"}, &got))
+	assert.Equal(t, "Error", got.Status.Phase)
+	assert.Contains(t, got.Status.LastError, "was not created by the controller")
 }

@@ -86,6 +86,11 @@ type Client interface {
 	// them clears the account's authentication source binding.
 	SetUserAdmin(ctx context.Context, user UserAccount, admin bool) error
 
+	// SetUserPassword sets a user's password with the controller's admin
+	// credentials. The account must be passed as read, for the same reason as
+	// in SetUserAdmin.
+	SetUserPassword(ctx context.Context, user UserAccount, password string) error
+
 	// SetUserPolicy applies the account-level policy fields. Only the ones the
 	// caller declares are sent; the rest are left as they are.
 	SetUserPolicy(ctx context.Context, user UserAccount, policy UserPolicy) error
