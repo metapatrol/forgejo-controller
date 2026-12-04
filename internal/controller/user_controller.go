@@ -129,7 +129,7 @@ func (r *UserReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 			err = r.settleLostCredentials(ctx, &user, password, forgeClient)
 		}
 		if err != nil {
-			return r.fail(ctx, &user, fmt.Sprintf("credentials: %v", err))
+			return r.fail(ctx, &user, err.Error())
 		}
 	}
 
