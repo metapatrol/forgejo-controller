@@ -185,7 +185,13 @@ func referencesSecret(instance *forgejov1alpha1.Forgejo, secretName string) bool
 
 func (r *ForgejoReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&forgejov1alpha1.Forgejo{}).
+		// Filtered on generation like every other kind. Every failed reconcile
+		// writes status.retryCount, and without the filter that write woke the
+		// reconcile straight away: RequeueAfter never got to wait, and an
+		// instance with a missing credentials Secret retried hundreds of times a
+		// second. Deletion still passes, and a fixed Secret arrives through the
+		// Secret watch below.
+		For(&forgejov1alpha1.Forgejo{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(
 			&corev1.Secret{},
 			handler.EnqueueRequestsFromMapFunc(r.findForgejosForSecret),

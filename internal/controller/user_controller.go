@@ -16,6 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
@@ -436,6 +437,13 @@ func (r *UserReconciler) deleteManagedSecret(ctx context.Context, ns, name, kind
 func (r *UserReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&forgejov1alpha1.User{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		// Deleting a generated Secret is the documented way to rotate what it
+		// holds, and "kubectl forgejo rotate forgejo-token" does exactly that.
+		// Nothing else wakes a Ready User, so without this watch the token stayed
+		// missing until the next resync, hours later. Deletes only: every
+		// reconcile writes these Secrets, and an update watch would answer each
+		// write with another reconcile.
+		Owns(&corev1.Secret{}, builder.WithPredicates(secretDeleted())).
 		// A change to the instance has to reach what is bound to it. Without this
 		// a tightened spec.allowedFrom, a rotated credential or a moved URL
 		// takes effect only on resources that happen to change afterwards.
@@ -448,6 +456,16 @@ func (r *UserReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		).
 		Named("user").
 		Complete(r)
+}
+
+// secretDeleted passes only the deletion of a Secret.
+func secretDeleted() predicate.Funcs {
+	return predicate.Funcs{
+		CreateFunc:  func(event.CreateEvent) bool { return false },
+		UpdateFunc:  func(event.UpdateEvent) bool { return false },
+		DeleteFunc:  func(event.DeleteEvent) bool { return true },
+		GenericFunc: func(event.GenericEvent) bool { return false },
+	}
 }
 
 // ensureSSHKeypair generates an ed25519 keypair if not already present,
