@@ -1,3 +1,11 @@
+## [0.17.2](https://github.com/metapatrol/forgejo-controller/compare/v0.17.1...v0.17.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **controller:** stop the Forgejo hot loop, and reissue a deleted token ([e9edc44](https://github.com/metapatrol/forgejo-controller/commit/e9edc4455d9dc4b3332c8ff89c03c24aee93bf51))
+* **kubectl-forgejo:** namespaces, error messages and completion ([e90a9ac](https://github.com/metapatrol/forgejo-controller/commit/e90a9ac49f85c68e7d8ccfadb9e0f02cc00f47e0))
+
 ## [0.17.1](https://github.com/metapatrol/forgejo-controller/compare/v0.17.0...v0.17.1) (2026-12-03)
 
 
