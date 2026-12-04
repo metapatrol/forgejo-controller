@@ -66,7 +66,7 @@ func TestPrintStatusTableSaysSoWhenNothingIsWrong(t *testing.T) {
 
 func TestPrintStatusTableWarnsAboutUnreadableKinds(t *testing.T) {
 	snap := testSnapshot()
-	snap.Warnings = []string{`ActionSecret: actionsecrets.forgejo.metapatrol.com is forbidden`}
+	snap.Warnings = []string{"not allowed to list ActionSecret across all namespaces; they are left out"}
 
 	cmd := newStatusCommand(&options{})
 	var out, errOut bytes.Buffer
@@ -75,7 +75,7 @@ func TestPrintStatusTableWarnsAboutUnreadableKinds(t *testing.T) {
 
 	printStatusTable(cmd, buildStatusReport(snap, false), false)
 	assert.Contains(t, out.String(), "8 resources across 7 kinds — 8 Ready, 0 not Ready.")
-	assert.Contains(t, errOut.String(), "warning: could not list ActionSecret")
+	assert.Contains(t, errOut.String(), "warning: not allowed to list ActionSecret")
 }
 
 func TestStatusCommandReadsTheClusterAndCanSignalFailure(t *testing.T) {
@@ -100,4 +100,17 @@ func TestStatusCommandIsQuietOnAnEmptyCluster(t *testing.T) {
 	out, _, err := run(t, newStatusCommand(o), "--exit-code")
 	require.NoError(t, err)
 	assert.Contains(t, out, "No forge resources found.")
+}
+
+// A waiting resource records no lastError; its condition says what it waits
+// for, and that is what the row should show.
+func TestStateOfFallsBackToTheConditionMessage(t *testing.T) {
+	repo := &forgejov1alpha1.Repository{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "service"},
+		Status: forgejov1alpha1.RepositoryStatus{
+			Phase:      "Waiting",
+			Conditions: []metav1.Condition{{Type: "Synced", Status: metav1.ConditionFalse, Message: `waiting for owner "platform"`}},
+		},
+	}
+	assert.Equal(t, `waiting for owner "platform"`, stateOf("Repository", repo).Message)
 }

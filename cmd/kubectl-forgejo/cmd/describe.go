@@ -21,7 +21,7 @@ import (
 
 func newDescribeCommand(o *options) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "describe <kind>/<name>",
+		Use:   "describe (<kind>/<name> | <kind> <name>)",
 		Short: "One resource with its conditions, relatives and referenced Secrets",
 		Long: `Describe a single forge resource.
 
@@ -32,7 +32,8 @@ read or printed.
 
   kubectl forgejo describe oauthapplication/envoy-gateway
   kubectl forgejo describe user automation`,
-		Args: cobra.RangeArgs(1, 2),
+		Args:              cobra.RangeArgs(1, 2),
+		ValidArgsFunction: o.completeResourceRef,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			kind, name, err := parseResourceArg(args)
 			if err != nil {
@@ -41,7 +42,7 @@ read or printed.
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
 				// The whole cluster, not one namespace: the relatives of a
 				// resource, its Forgejo above all, may live elsewhere.
-				snap, err := fetchSnapshot(ctx, c, client.InNamespace(""))
+				snap, err := o.readSnapshot(ctx, c, "")
 				if err != nil {
 					return err
 				}
@@ -75,12 +76,12 @@ func (o *options) pick(snap *snapshot, kind, name string) (client.Object, error)
 			}
 		}
 		if o.namespace != "" {
-			return nil, fmt.Errorf("%s/%s not found in namespace %s", kind, name, ns)
+			return nil, notFound(kind, name, ns)
 		}
 	}
 	switch len(candidates) {
 	case 0:
-		return nil, fmt.Errorf("%s/%s not found", kind, name)
+		return nil, notFound(kind, name, snap.Scope)
 	case 1:
 		return candidates[0], nil
 	default:

@@ -47,8 +47,8 @@ func TestPrintTable_Alignment(t *testing.T) {
 	}
 	formatter.PrintTable(&buf, headers, rows)
 	lines := strings.Split(strings.TrimRight(buf.String(), "\n"), "\n")
-	// There should be header + separator + 2 data lines = 4 lines.
-	assert.Equal(t, 4, len(lines))
+	// A header and 2 data lines, with no rule under the header, as in kubectl.
+	assert.Equal(t, 3, len(lines))
 }
 
 func TestPrintTable_ShortRow(t *testing.T) {

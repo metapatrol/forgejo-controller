@@ -38,6 +38,10 @@ that, against the right Secret, with the consequences spelled out first.
 Rotation is immediate and one-way: the previous credential stops working the
 moment the controller writes the new one, so every consumer has to be restarted or
 reloaded afterwards.`,
+		// Without these an unknown subcommand ("rotate token") printed this help
+		// and exited 0, which a script takes for a rotation that happened.
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(newRotateOAuthCommand(o), newRotateForgejoTokenCommand(o))
 	return cmd
@@ -47,9 +51,10 @@ func newRotateOAuthCommand(o *options) *cobra.Command {
 	var assumeYes bool
 
 	cmd := &cobra.Command{
-		Use:   "oauth <name>",
-		Short: "Regenerate a OAuthApplication's client secret",
-		Long: `Delete a OAuthApplication's credentials Secret so the controller issues a
+		Use:               "oauth <name>",
+		ValidArgsFunction: o.completeNamesOf("OAuthApplication"),
+		Short: "Regenerate an OAuthApplication's client secret",
+		Long: `Delete an OAuthApplication's credentials Secret so the controller issues a
 new client secret.
 
 Forgejo regenerates the client secret on every update to the application and
@@ -60,10 +65,7 @@ to authenticate until it reloads.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
 				var app forgejov1alpha1.OAuthApplication
-				if err := c.Get(ctx, types.NamespacedName{Namespace: o.namespaceOrDefault(), Name: args[0]}, &app); err != nil {
-					if apierrors.IsNotFound(err) {
-						return fmt.Errorf("OAuthApplication %q not found", args[0])
-					}
+				if err := o.getOne(ctx, c, "OAuthApplication", args[0], &app); err != nil {
 					return err
 				}
 				ns, name, _ := resolveSecretTarget(&app, app.Namespace)
@@ -84,7 +86,8 @@ func newRotateForgejoTokenCommand(o *options) *cobra.Command {
 	var assumeYes bool
 
 	cmd := &cobra.Command{
-		Use:   "forgejo-token <user>",
+		Use:               "forgejo-token <user>",
+		ValidArgsFunction: o.completeNamesOf("User"),
 		Short: "Reissue a User's Forgejo personal access token",
 		Long: `Delete a User's Forgejo PAT Secret so the controller issues a new token.
 
@@ -96,10 +99,7 @@ value.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
 				var user forgejov1alpha1.User
-				if err := c.Get(ctx, types.NamespacedName{Namespace: o.namespaceOrDefault(), Name: args[0]}, &user); err != nil {
-					if apierrors.IsNotFound(err) {
-						return fmt.Errorf("no User %q", args[0])
-					}
+				if err := o.getOne(ctx, c, "User", args[0], &user); err != nil {
 					return err
 				}
 				if user.Spec.ForgejoToken == nil {
@@ -175,7 +175,10 @@ func confirm(in io.Reader, out io.Writer, question string) (bool, error) {
 	reader := bufio.NewReader(in)
 	answer, err := reader.ReadString('\n')
 	if err != nil && answer == "" {
-		return false, fmt.Errorf("reading confirmation: %w", err)
+		// Not a terminal, or one closed on us: end the prompt line, and say how
+		// to run without one.
+		_, _ = fmt.Fprintln(out)
+		return false, fmt.Errorf("no answer to the confirmation (%w); pass --yes to rotate without asking", err)
 	}
 	switch strings.ToLower(strings.TrimSpace(answer)) {
 	case "y", "yes":

@@ -59,7 +59,7 @@ func twoInstances() []client.Object {
 func snapshotOf(t *testing.T, objs []client.Object) *snapshot {
 	t.Helper()
 	_, c := newTestOptions(objs...)
-	snap, err := fetchSnapshot(t.Context(), c, client.InNamespace(""))
+	snap, err := fetchSnapshot(t.Context(), c, "")
 	require.NoError(t, err)
 	return snap
 }
@@ -119,11 +119,50 @@ func TestBuildTreeShowsAnInstanceOutsideTheListing(t *testing.T) {
 			Status:     forgejov1alpha1.OrganizationStatus{ForgejoRef: &forgejov1alpha1.ForgejoRef{Namespace: "forgejo", Name: "default"}},
 		},
 	})
+	snap.Scope = "forge-system"
 	forest := buildTree(snap)
 	require.Len(t, forest, 1)
 	assert.Equal(t, "Forgejo/default", forest[0].ref())
 	assert.Equal(t, "forgejo", forest[0].Namespace)
 	assert.Equal(t, "not in this listing", forest[0].Detail)
+
+	// Listed across every namespace, the same placeholder means the instance
+	// does not exist, and says so.
+	snap.Scope = ""
+	assert.Equal(t, "does not exist", buildTree(snap)[0].Detail)
+}
+
+// The controller looks up a repository's ownerRef in the repository's own
+// namespace. An organization of that name elsewhere, even on the same
+// instance, is not its owner, and the tree must not draw it as one.
+func TestBuildTreeResolvesARepositoryOwnerInItsOwnNamespace(t *testing.T) {
+	ref := &forgejov1alpha1.ForgejoRef{Namespace: "forge", Name: "a"}
+	snap := snapshotOf(t, []client.Object{
+		&forgejov1alpha1.Forgejo{ObjectMeta: metav1.ObjectMeta{Namespace: "forge", Name: "a"}},
+		&forgejov1alpha1.Organization{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "forge", Name: "platform"},
+			Status:     forgejov1alpha1.OrganizationStatus{ForgejoRef: ref},
+		},
+		&forgejov1alpha1.Repository{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "apps", Name: "service"},
+			Spec:       forgejov1alpha1.RepositorySpec{OwnerRef: forgejov1alpha1.OwnerRef{Name: "platform"}},
+			Status:     forgejov1alpha1.RepositoryStatus{ForgejoRef: ref},
+		},
+		&forgejov1alpha1.Repository{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "forge", Name: "app"},
+			Spec:       forgejov1alpha1.RepositorySpec{OwnerRef: forgejov1alpha1.OwnerRef{Name: "platform"}},
+			Status:     forgejov1alpha1.RepositoryStatus{ForgejoRef: ref},
+		},
+	})
+	forest := buildTree(snap)
+
+	app := findNodes(forest, "Repository", "forge", "app")
+	require.Len(t, app, 1)
+	assert.Equal(t, "Organization/platform", findParent(forest, app[0]).ref())
+
+	service := findNodes(forest, "Repository", "apps", "service")
+	require.Len(t, service, 1)
+	assert.Equal(t, "(external)", findParent(forest, service[0]).Kind)
 }
 
 func TestBuildTreeBindsUnboundResourcesToTheDefaultInstance(t *testing.T) {

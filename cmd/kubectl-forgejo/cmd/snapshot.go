@@ -2,12 +2,14 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"sort"
+	"strings"
 	"sync"
 	"time"
 
 	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -34,15 +36,47 @@ type snapshot struct {
 
 	// Warnings records kinds that could not be listed — an uninstalled CRD, or
 	// RBAC that stops short of it. A partial answer beats no answer, so these
-	// are reported alongside the result instead of aborting it.
+	// are reported alongside the result instead of aborting it. Kinds refused
+	// by RBAC share one line; anything else gets a line of its own.
 	Warnings []string
+
+	// Unreadable counts the kinds that could not be listed.
+	Unreadable int
+
+	// Scope is the namespace the snapshot was listed in, "" for all of them.
+	Scope string
+
+	// failures holds each kind's list error until wait() turns them into
+	// Warnings.
+	failures map[string]error
 }
+
+// errNothingReadable is returned when not a single kind could be listed. It
+// keeps the cause, so a caller can tell RBAC from an unreachable cluster.
+type errNothingReadable struct {
+	scope     string
+	forbidden bool
+	cause     error
+}
+
+func (e *errNothingReadable) Error() string {
+	if e.forbidden {
+		where := "across all namespaces"
+		if e.scope != "" {
+			where = "in namespace " + e.scope
+		}
+		return fmt.Sprintf("not allowed to list forge resources %s: %v", where, e.cause)
+	}
+	return fmt.Sprintf("cannot list forge resources: %v", e.cause)
+}
+
+func (e *errNothingReadable) Unwrap() error { return e.cause }
 
 // fetchSnapshot lists every forgejo CRD, concurrently. Kinds the caller cannot
 // read are recorded in Warnings and left empty.
-func fetchSnapshot(ctx context.Context, c client.Client, opts ...client.ListOption) (*snapshot, error) {
-	s := &snapshot{}
-	f := newFetcher(ctx, c, s, opts...)
+func fetchSnapshot(ctx context.Context, c client.Client, namespace string) (*snapshot, error) {
+	s := &snapshot{Scope: namespace, failures: map[string]error{}}
+	f := newFetcher(ctx, c, s, client.InNamespace(namespace))
 
 	var forgejos forgejov1alpha1.ForgejoList
 	f.list("Forgejo", &forgejos, func() { s.Forgejos = forgejos.Items })
@@ -70,10 +104,43 @@ func fetchSnapshot(ctx context.Context, c client.Client, opts ...client.ListOpti
 
 	f.wait()
 
-	if len(s.Warnings) == len(kindOrder) {
-		return nil, fmt.Errorf("no forge resources are readable: %s", s.Warnings[0])
+	if s.Unreadable == len(kindOrder) {
+		// The Forgejo kind stands for all of them: every list failed, and its
+		// error is as good as any and the same on every run.
+		cause := s.failures["Forgejo"]
+		forbidden := true
+		for _, err := range s.failures {
+			if !apierrors.IsForbidden(err) {
+				forbidden = false
+			}
+		}
+		return nil, &errNothingReadable{scope: namespace, forbidden: forbidden, cause: cause}
 	}
 	return s, nil
+}
+
+// readSnapshot is the snapshot the cross-resource views work from: the namespace
+// given, else all of them. A caller whose RBAC ends at a namespace cannot list
+// across all of them, and used to get nothing at all; without an explicit -A the
+// listing then narrows to the kubeconfig's namespace and says so.
+func (o *options) readSnapshot(ctx context.Context, c client.Client, namespace string) (*snapshot, error) {
+	snap, err := fetchSnapshot(ctx, c, namespace)
+	var nothing *errNothingReadable
+	if err == nil || namespace != "" || !errors.As(err, &nothing) || !nothing.forbidden {
+		return snap, err
+	}
+	hint := fmt.Errorf("%w; name a namespace you may read with -n", err)
+	if o.allNamespaces {
+		return nil, hint
+	}
+	fallback := o.namespaceOrDefault()
+	snap, ferr := fetchSnapshot(ctx, c, fallback)
+	if ferr != nil {
+		return nil, hint
+	}
+	snap.Warnings = append([]string{fmt.Sprintf(
+		"not allowed to list across all namespaces; showing namespace %s only", fallback)}, snap.Warnings...)
+	return snap, nil
 }
 
 // fetcher runs the per-kind list calls concurrently.
@@ -108,18 +175,43 @@ func (f *fetcher) list(kind string, into client.ObjectList, assign func()) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if err != nil {
-			f.snap.Warnings = append(f.snap.Warnings, fmt.Sprintf("%s: %v", kind, err))
+			f.snap.failures[kind] = err
 			return
 		}
 		assign()
 	}()
 }
 
-// wait blocks until every kind is in, then restores a deterministic warning
-// order — goroutines finish in whatever order they please.
+// wait blocks until every kind is in, then turns the failures into warnings in
+// a deterministic order — goroutines finish in whatever order they please.
+//
+// Eleven "forbidden" lines, one per kind, buried the listing they came with, so
+// kinds refused by RBAC are named together.
 func (f *fetcher) wait() {
 	f.wg.Wait()
-	sort.Strings(f.snap.Warnings)
+	s := f.snap
+	s.Unreadable = len(s.failures)
+
+	var forbidden, other []string
+	for _, kind := range kindOrder {
+		err, failed := s.failures[kind]
+		switch {
+		case !failed:
+		case apierrors.IsForbidden(err):
+			forbidden = append(forbidden, kind)
+		default:
+			other = append(other, fmt.Sprintf("could not list %s: %v", kind, err))
+		}
+	}
+	if len(forbidden) > 0 {
+		where := "across all namespaces"
+		if s.Scope != "" {
+			where = "in namespace " + s.Scope
+		}
+		s.Warnings = append(s.Warnings, fmt.Sprintf("not allowed to list %s %s; they are left out",
+			strings.Join(forbidden, ", "), where))
+	}
+	s.Warnings = append(s.Warnings, other...)
 }
 
 // byKind returns the objects of one kind, in the order the API returned them.
@@ -271,6 +363,18 @@ func stateOf(kind string, obj client.Object) resourceState {
 	st.Phase, _, _ = unstructured.NestedString(u, "status", "phase")
 	st.Message, _, _ = unstructured.NestedString(u, "status", "lastError")
 	st.Conditions = conditionsOf(u)
+
+	// A resource that is waiting rather than failing records no lastError, only
+	// a condition saying what it waits for ("waiting for owner ..."). Without
+	// this the row said Waiting and nothing else.
+	if st.Message == "" && !st.ready() {
+		for _, c := range st.Conditions {
+			if c.Status != metav1.ConditionTrue && c.Message != "" {
+				st.Message = c.Message
+				break
+			}
+		}
+	}
 
 	if st.Deleting {
 		st.Phase = "Terminating"

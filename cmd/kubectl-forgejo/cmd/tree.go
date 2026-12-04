@@ -29,12 +29,12 @@ func newTreeCommand(o *options) *cobra.Command {
 	var format string
 
 	cmd := &cobra.Command{
-		Use:   "tree [kind/name]",
+		Use:   "tree [kind/name | kind name]",
 		Short: "The reference graph, from the Forgejo down to its leaves",
 		Long: `Render the forgejo's resources as the graph their references describe.
 
 The CRDs point at each other by name — a Team names an organization, a
-CICronJob names a repository, a OAuthApplication names the User it
+Webhook names a repository, an OAuthApplication names the User it
 belongs to. The API stores those as plain strings, so no label selector or
 ownerReference reconstructs the shape; this walks it.
 
@@ -49,16 +49,17 @@ Pass a kind/name to render only that subtree, e.g.
 
 References that no CR declares — an organization created by hand in Forgejo, the
 built-in Owners team — are listed at the end rather than silently dropped.`,
-		Args: cobra.MaximumNArgs(1),
+		Args:              cobra.MaximumNArgs(2),
+		ValidArgsFunction: o.completeResourceRef,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
-				snap, err := fetchSnapshot(ctx, c, o.spanNamespaces())
+				snap, err := o.readSnapshot(ctx, c, o.spanNamespaces())
 				if err != nil {
 					return err
 				}
 				forest := buildTree(snap)
 
-				if len(args) == 1 {
+				if len(args) > 0 {
 					kind, name, err := parseResourceArg(args)
 					if err != nil {
 						return err
@@ -66,7 +67,7 @@ built-in Owners team — are listed at the end rather than silently dropped.`,
 					nodes := findNodes(forest, kind, "", name)
 					switch len(nodes) {
 					case 0:
-						return fmt.Errorf("%s/%s not found", kind, name)
+						return notFound(kind, name, snap.Scope)
 					case 1:
 						forest = nodes
 					default:
@@ -82,7 +83,7 @@ built-in Owners team — are listed at the end rather than silently dropped.`,
 					printTree(cmd.OutOrStdout(), forest)
 				}
 				for _, w := range snap.Warnings {
-					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not list %s\n", w)
+					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
 				}
 				return nil
 			})
@@ -90,7 +91,16 @@ built-in Owners team — are listed at the end rather than silently dropped.`,
 	}
 
 	cmd.Flags().StringVarP(&format, "output", "o", "table", "Output format: table, json, yaml")
+	completeFormats(cmd, "table", "json", "yaml")
 	return cmd
+}
+
+// notFound names where the lookup looked.
+func notFound(kind, name, scope string) error {
+	if scope == "" {
+		return fmt.Errorf("%s/%s not found in any namespace", kind, name)
+	}
+	return fmt.Errorf("%s/%s not found in namespace %s", kind, name, scope)
 }
 
 // treeBuilder assembles the graph. Every resource is placed under the resource
@@ -109,6 +119,8 @@ type treeBuilder struct {
 	users    map[string]*treeNode   // by "<namespace>/<metadata.name>"
 	userInst map[string]instanceKey // the instance each of those Users is bound to
 	orgs     map[string]*treeNode   // by "<instance>|<metadata.name>"
+	orgCRs   map[string]*treeNode   // by "<namespace>/<metadata.name>"
+	orgInst  map[string]instanceKey // the instance each of those is bound to
 	teams    map[string]*treeNode   // by "<instance>|<org>/<forgejo team name>"
 	repos    map[string]*treeNode   // by "<instance>|<owner>/<repo>"
 
@@ -130,6 +142,8 @@ func buildTree(snap *snapshot) []*treeNode {
 		users:    map[string]*treeNode{},
 		userInst: map[string]instanceKey{},
 		orgs:     map[string]*treeNode{},
+		orgCRs:   map[string]*treeNode{},
+		orgInst:  map[string]instanceKey{},
 		teams:    map[string]*treeNode{},
 		repos:    map[string]*treeNode{},
 	}
@@ -222,7 +236,13 @@ func (b *treeBuilder) forgejoNode(inst instanceKey) *treeNode {
 	if n, ok := b.forgejos[inst]; ok {
 		return n
 	}
-	n := &treeNode{Kind: "Forgejo", Namespace: inst.Namespace, Name: inst.Name, Detail: "not in this listing"}
+	// The listing either covered the instance's namespace, and then the
+	// instance does not exist, or it did not, and then nothing is known.
+	detail := "not in this listing"
+	if b.snap.Scope == "" || b.snap.Scope == inst.Namespace {
+		detail = "does not exist"
+	}
+	n := &treeNode{Kind: "Forgejo", Namespace: inst.Namespace, Name: inst.Name, Detail: detail}
 	b.forgejos[inst] = n
 	b.missing = append(b.missing, inst)
 	return n
@@ -256,6 +276,8 @@ func (b *treeBuilder) addOrganizations() {
 		n := b.node("Organization", org, org.Spec.Visibility)
 		inst := b.snap.instanceOf(org)
 		b.orgs[scoped(inst, org.Name)] = n
+		b.orgCRs[org.Namespace+"/"+org.Name] = n
+		b.orgInst[org.Namespace+"/"+org.Name] = inst
 		b.attach(b.forgejoNode(inst), n)
 	}
 }
@@ -320,13 +342,20 @@ func (b *treeBuilder) addRepositories() {
 }
 
 // repoOwner resolves a repository's owner the way the controller does: an
-// explicit kind wins, otherwise Organization is tried before User.
+// explicit kind wins, otherwise Organization is tried before User. Unlike most
+// references, ownerRef names a CR, and the controller looks for it in the
+// repository's own namespace only; an organization of that name elsewhere, even
+// on the same instance, is not the owner.
 // It returns the Forgejo-facing owner name and the node to hang the repo from.
 func (b *treeBuilder) repoOwner(repo *forgejov1alpha1.Repository, inst instanceKey) (string, *treeNode) {
 	name := repo.Spec.OwnerRef.Name
 	org := func() (string, *treeNode, bool) {
-		n, ok := b.orgs[scoped(inst, name)]
-		return name, n, ok
+		key := repo.Namespace + "/" + name
+		n, ok := b.orgCRs[key]
+		if !ok || b.orgInst[key] != inst {
+			return name, nil, false
+		}
+		return name, n, true
 	}
 	user := func() (string, *treeNode, bool) {
 		u := b.findUser(repo.Namespace, name)
@@ -621,23 +650,32 @@ func parseResourceArg(args []string) (string, string, error) {
 	var rawKind, name string
 	switch len(args) {
 	case 1:
-		parts := strings.SplitN(args[0], "/", 2)
-		if len(parts) != 2 {
+		var ok bool
+		rawKind, name, ok = strings.Cut(args[0], "/")
+		if !ok {
+			if kind, known := resolveKind(args[0]); known {
+				return "", "", fmt.Errorf("missing resource name: %s/<name>", strings.ToLower(kind))
+			}
 			return "", "", fmt.Errorf("expected kind/name, got %q", args[0])
 		}
-		rawKind, name = parts[0], parts[1]
 	case 2:
+		if strings.Contains(args[0], "/") {
+			return "", "", fmt.Errorf("give the name either as %q or as a separate argument, not both", args[0])
+		}
 		rawKind, name = args[0], args[1]
 	default:
 		return "", "", fmt.Errorf("expected kind/name or kind name")
 	}
 
+	if rawKind == "" {
+		return "", "", fmt.Errorf("missing kind before %q", "/"+name)
+	}
 	kind, ok := resolveKind(rawKind)
 	if !ok {
 		return "", "", fmt.Errorf("unknown kind %q; one of: %s", rawKind, strings.Join(kindOrder, ", "))
 	}
 	if name == "" {
-		return "", "", fmt.Errorf("missing resource name")
+		return "", "", fmt.Errorf("missing resource name after %q", rawKind+"/")
 	}
 	return kind, name, nil
 }

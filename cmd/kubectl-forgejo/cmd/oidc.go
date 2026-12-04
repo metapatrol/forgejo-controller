@@ -17,7 +17,7 @@ import (
 
 // Envoy Gateway reads a SecurityPolicy's client credentials from bare
 // SecretObjectReferences with no key field, so it only ever finds them under
-// these two names. A OAuthApplication that maps its keys elsewhere works
+// these two names. An OAuthApplication that maps its keys elsewhere works
 // fine for other consumers but not for Envoy — worth saying out loud.
 const (
 	envoyClientIDKey     = "client-id"
@@ -57,8 +57,8 @@ func newOIDCCommand(o *options) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "oidc <name>",
-		Short: "A OAuthApplication's client configuration, ready to paste",
-		Long: `Print the OIDC client configuration for a OAuthApplication.
+		Short: "An OAuthApplication's client configuration, ready to paste",
+		Long: `Print the OIDC client configuration for an OAuthApplication.
 
 The pieces live in two objects: the client ID and the Forgejo endpoints in the
 generated Secret, the application's identity in the CR's status — and the Secret
@@ -73,7 +73,8 @@ Formats:
   env              shell environment assignments
   json, yaml       structured
   securitypolicy   an Envoy Gateway SecurityPolicy skeleton wired to the Secret`,
-		Args: cobra.ExactArgs(1),
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: o.completeNamesOf("OAuthApplication"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
 				cfg, err := o.loadOIDCConfig(ctx, c, args[0], showSecret)
@@ -91,15 +92,13 @@ Formats:
 		"Include the client secret in the output")
 	cmd.Flags().StringVar(&envPrefix, "env-prefix", "OIDC_",
 		"Variable name prefix for -o env")
+	completeFormats(cmd, "table", "env", "json", "yaml", "securitypolicy")
 	return cmd
 }
 
 func (o *options) loadOIDCConfig(ctx context.Context, c client.Client, name string, withSecret bool) (*oidcConfig, error) {
 	var app forgejov1alpha1.OAuthApplication
-	if err := c.Get(ctx, types.NamespacedName{Namespace: o.namespaceOrDefault(), Name: name}, &app); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, fmt.Errorf("OAuthApplication %q not found", name)
-		}
+	if err := o.getOne(ctx, c, "OAuthApplication", name, &app); err != nil {
 		return nil, err
 	}
 

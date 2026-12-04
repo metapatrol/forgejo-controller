@@ -10,6 +10,7 @@ import (
 
 	forgejov1alpha1 "forgejo.metapatrol.local/platform/forgejo-controller/api/v1alpha1"
 	"github.com/spf13/cobra"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
 	"k8s.io/client-go/rest"
@@ -25,8 +26,17 @@ const (
 	jsonAccept  = "application/json"
 )
 
-// resourceFetcher performs one raw API read. Tests replace it.
-type resourceFetcher func(ctx context.Context, plural, name, accept, selector string) ([]byte, error)
+// resourceFetcher performs one raw API read. An empty namespace reads across
+// all of them. Tests replace it.
+type resourceFetcher func(ctx context.Context, plural, namespace, name, accept, selector string) ([]byte, error)
+
+// getRequest is what one "get" asks for.
+type getRequest struct {
+	targets   []kindInfo
+	namespace string // "" with --all-namespaces
+	name      string
+	selector  string
+}
 
 func newGetCommand(o *options) *cobra.Command {
 	var (
@@ -50,31 +60,40 @@ shortNames, so kubectl needs "oauthapplications" spelled out; here "oauthapp"
 or "orgs" works, several kinds can be asked for at once, and "all" means all
 eleven forge kinds — which kubectl's own "all" never includes.
 
+Like kubectl it reads the namespace -n names, or the kubeconfig's current one;
+-A reads every namespace and adds a NAMESPACE column.
+
   kubectl forgejo get orgs
   kubectl forgejo get oauthapp envoy-gateway
   kubectl forgejo get repository/forgejo-controller -o yaml
   kubectl forgejo get orgs,repos,teams
   kubectl forgejo get all
-  kubectl forgejo get users -l app.kubernetes.io/part-of=forgejo`,
+  kubectl forgejo get users -l app.kubernetes.io/part-of=forgejo
+  kubectl forgejo get repos -A`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			targets, name, err := parseGetArgs(args)
 			if err != nil {
 				return err
 			}
+			if name != "" && o.allNamespaces {
+				return fmt.Errorf("a resource cannot be retrieved by name across all namespaces; name its namespace with -n")
+			}
 			fetch, err := o.fetcher()
 			if err != nil {
 				return err
 			}
-			return runGet(cmd, fetch, targets, name, format, selector, noHeaders)
+			req := getRequest{targets: targets, namespace: o.namespaceOrDefault(), name: name, selector: selector}
+			return runGet(cmd, fetch, req, format, noHeaders)
 		},
-		ValidArgsFunction: completeKinds,
+		ValidArgsFunction: o.completeGetArgs,
 	}
 
 	cmd.Flags().StringVarP(&format, "output", "o", "table",
 		"Output format: table, wide, json, yaml, name")
 	cmd.Flags().BoolVar(&noHeaders, "no-headers", false, "Omit the column headers")
 	cmd.Flags().StringVarP(&selector, "selector", "l", "", "Label selector to filter by")
+	completeFormats(cmd, "table", "wide", "json", "yaml", "name")
 	return cmd
 }
 
@@ -91,6 +110,9 @@ func parseGetArgs(args []string) ([]kindInfo, string, error) {
 			return nil, "", fmt.Errorf("give the name either as %q or as a separate argument, not both", spec)
 		}
 		spec, name = spec[:slash], spec[slash+1:]
+		if spec == "" {
+			return nil, "", fmt.Errorf("missing resource type before %q", "/"+name)
+		}
 		if name == "" {
 			return nil, "", fmt.Errorf("missing resource name after %q", spec+"/")
 		}
@@ -133,20 +155,14 @@ func kindByName(kind string) kindInfo {
 	return kindInfo{Kind: kind, Plural: kindPlurals[kind]}
 }
 
-func runGet(
-	cmd *cobra.Command,
-	fetch resourceFetcher,
-	targets []kindInfo,
-	name, format, selector string,
-	noHeaders bool,
-) error {
+func runGet(cmd *cobra.Command, fetch resourceFetcher, req getRequest, format string, noHeaders bool) error {
 	ctx := cmd.Context()
 
 	switch format {
 	case "table", "wide", "":
-		return getAsTable(ctx, cmd, fetch, targets, name, selector, format == "wide", noHeaders)
+		return getAsTable(ctx, cmd, fetch, req, format == "wide", noHeaders)
 	case "json", "yaml", "name":
-		return getAsObjects(ctx, cmd, fetch, targets, name, selector, format)
+		return getAsObjects(ctx, cmd, fetch, req, format)
 	default:
 		return fmt.Errorf("unknown output format %q; supported: table, wide, json, yaml, name", format)
 	}
@@ -156,17 +172,19 @@ func getAsTable(
 	ctx context.Context,
 	cmd *cobra.Command,
 	fetch resourceFetcher,
-	targets []kindInfo,
-	name, selector string,
+	req getRequest,
 	wide, noHeaders bool,
 ) error {
+	targets := req.targets
+	fails := kindFailures{}
+	defer fails.print(cmd.ErrOrStderr(), req.namespace)
 	printed := 0
 	for _, target := range targets {
-		raw, err := fetch(ctx, target.Plural, name, tableAccept, selector)
+		raw, err := fetch(ctx, target.Plural, req.namespace, req.name, tableAccept, req.selector)
 		if err != nil {
 			// Asking for "all" should not fail because one kind is off limits.
 			if len(targets) > 1 {
-				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not list %s: %v\n", target.Kind, err)
+				fails.add(target.Kind, err)
 				continue
 			}
 			return err
@@ -185,21 +203,62 @@ func getAsTable(
 		if len(targets) > 1 {
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s:\n", target.Kind)
 		}
-		printTable(cmd.OutOrStdout(), table, wide, noHeaders)
+		printTable(cmd.OutOrStdout(), table, wide, noHeaders, req.namespace == "")
 		printed++
 	}
 
 	if printed == 0 {
-		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "No resources found.")
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), noResources(req.namespace))
 	}
 	return nil
 }
 
+// kindFailures collects the kinds "get all" could not list, so that RBAC ending
+// short of them costs one warning line rather than one per kind.
+type kindFailures struct {
+	forbidden []string
+	other     []string
+}
+
+func (f *kindFailures) add(kind string, err error) {
+	if apierrors.IsForbidden(err) {
+		f.forbidden = append(f.forbidden, kind)
+		return
+	}
+	f.other = append(f.other, fmt.Sprintf("could not list %s: %v", kind, err))
+}
+
+func (f *kindFailures) print(w io.Writer, namespace string) {
+	if len(f.forbidden) > 0 {
+		where := "across all namespaces"
+		if namespace != "" {
+			where = "in namespace " + namespace
+		}
+		_, _ = fmt.Fprintf(w, "warning: not allowed to list %s %s\n", strings.Join(f.forbidden, ", "), where)
+	}
+	for _, msg := range f.other {
+		_, _ = fmt.Fprintf(w, "warning: %s\n", msg)
+	}
+}
+
+// noResources is kubectl's wording, which names the namespace it looked in.
+func noResources(namespace string) string {
+	if namespace == "" {
+		return "No resources found."
+	}
+	return fmt.Sprintf("No resources found in %s namespace.", namespace)
+}
+
 // printTable renders a server-side Table. Columns carrying a priority above
-// zero are the ones kubectl hides unless -o wide is given.
-func printTable(w io.Writer, table metav1.Table, wide, noHeaders bool) {
+// zero are the ones kubectl hides unless -o wide is given. Across namespaces a
+// NAMESPACE column leads, taken from the object metadata each row carries, as
+// kubectl does: the CRDs' printer columns do not include it.
+func printTable(w io.Writer, table metav1.Table, wide, noHeaders, withNamespace bool) {
 	keep := make([]int, 0, len(table.ColumnDefinitions))
-	headers := make([]string, 0, len(table.ColumnDefinitions))
+	headers := make([]string, 0, len(table.ColumnDefinitions)+1)
+	if withNamespace {
+		headers = append(headers, "NAMESPACE")
+	}
 	for i, col := range table.ColumnDefinitions {
 		if col.Priority != 0 && !wide {
 			continue
@@ -215,7 +274,10 @@ func printTable(w io.Writer, table metav1.Table, wide, noHeaders bool) {
 		_, _ = fmt.Fprintln(tw, strings.Join(headers, "\t"))
 	}
 	for _, row := range table.Rows {
-		cells := make([]string, 0, len(keep))
+		cells := make([]string, 0, len(keep)+1)
+		if withNamespace {
+			cells = append(cells, renderCell(rowNamespace(row)))
+		}
 		for _, i := range keep {
 			if i >= len(row.Cells) {
 				cells = append(cells, "<none>")
@@ -225,6 +287,23 @@ func printTable(w io.Writer, table metav1.Table, wide, noHeaders bool) {
 		}
 		_, _ = fmt.Fprintln(tw, strings.Join(cells, "\t"))
 	}
+}
+
+// rowNamespace reads the namespace from the partial object metadata the API
+// server attaches to every Table row by default.
+func rowNamespace(row metav1.TableRow) string {
+	if len(row.Object.Raw) == 0 {
+		return ""
+	}
+	var meta struct {
+		Metadata struct {
+			Namespace string `json:"namespace"`
+		} `json:"metadata"`
+	}
+	if err := json.Unmarshal(row.Object.Raw, &meta); err != nil {
+		return ""
+	}
+	return meta.Metadata.Namespace
 }
 
 func renderCell(v any) string {
@@ -242,17 +321,20 @@ func getAsObjects(
 	ctx context.Context,
 	cmd *cobra.Command,
 	fetch resourceFetcher,
-	targets []kindInfo,
-	name, selector, format string,
+	req getRequest,
+	format string,
 ) error {
+	targets, name := req.targets, req.name
+	fails := kindFailures{}
+	defer fails.print(cmd.ErrOrStderr(), req.namespace)
 	var items []json.RawMessage
 	var single json.RawMessage
 
 	for _, target := range targets {
-		raw, err := fetch(ctx, target.Plural, name, jsonAccept, selector)
+		raw, err := fetch(ctx, target.Plural, req.namespace, name, jsonAccept, req.selector)
 		if err != nil {
 			if len(targets) > 1 {
-				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not list %s: %v\n", target.Kind, err)
+				fails.add(target.Kind, err)
 				continue
 			}
 			return err
@@ -371,33 +453,32 @@ func (o *options) fetcher() (resourceFetcher, error) {
 		return nil, fmt.Errorf("connecting to the cluster: %w", err)
 	}
 
-	return func(ctx context.Context, plural, name, accept, selector string) ([]byte, error) {
+	return func(ctx context.Context, plural, namespace, name, accept, selector string) ([]byte, error) {
 		req := rc.Get().Resource(plural).SetHeader("Accept", accept)
+		if namespace != "" {
+			req = req.Namespace(namespace)
+		}
 		if name != "" {
 			req = req.Name(name)
 		}
 		if selector != "" {
 			req = req.Param("labelSelector", selector)
 		}
-		return req.DoRaw(ctx)
+		body, err := req.DoRaw(ctx)
+		if err != nil {
+			return nil, apiError(body, err)
+		}
+		return body, nil
 	}, nil
 }
 
-// completeKinds offers the resource names for shell completion.
-func completeKinds(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-	if len(args) > 0 {
-		return nil, cobra.ShellCompDirectiveNoFileComp
+// apiError recovers the API server's own message. Asked for a Table, the REST
+// client cannot decode the Status an error comes back as and reports only
+// "unknown", which hid a plain "forbidden" or "not found" behind it.
+func apiError(body []byte, err error) error {
+	var status metav1.Status
+	if json.Unmarshal(body, &status) == nil && status.Kind == "Status" && status.Message != "" {
+		return &apierrors.StatusError{ErrStatus: status}
 	}
-	out := []string{"all"}
-	for _, k := range kinds {
-		out = append(out, k.Plural)
-		out = append(out, k.Aliases...)
-	}
-	filtered := out[:0]
-	for _, candidate := range out {
-		if strings.HasPrefix(candidate, toComplete) {
-			filtered = append(filtered, candidate)
-		}
-	}
-	return filtered, cobra.ShellCompDirectiveNoFileComp
+	return err
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
 
 // stubFetcher answers with canned API responses, keyed by plural resource name.
@@ -19,7 +20,7 @@ type stubFetcher struct {
 	calls   []string
 }
 
-func (s *stubFetcher) fetch(_ context.Context, plural, name, accept, selector string) ([]byte, error) {
+func (s *stubFetcher) fetch(_ context.Context, plural, _, name, accept, selector string) ([]byte, error) {
 	s.calls = append(s.calls, fmt.Sprintf("%s/%s?l=%s", plural, name, selector))
 
 	source := s.objects
@@ -186,13 +187,13 @@ func TestGetSurfacesTheErrorForASingleKind(t *testing.T) {
 
 func TestGetSaysSoWhenNothingMatches(t *testing.T) {
 	o, _ := newGetTest(t)
-	o.fetchFn = func(context.Context, string, string, string, string) ([]byte, error) {
+	o.fetchFn = func(context.Context, string, string, string, string, string) ([]byte, error) {
 		return []byte(`{"kind":"Table","apiVersion":"meta.k8s.io/v1","columnDefinitions":[],"rows":[]}`), nil
 	}
 
 	_, errOut, err := run(t, newGetCommand(o), "orgs")
 	require.NoError(t, err)
-	assert.Contains(t, errOut, "No resources found.")
+	assert.Contains(t, errOut, "No resources found in forge-system namespace.")
 }
 
 func TestGetNameOutputMatchesKubectlsForm(t *testing.T) {
@@ -216,7 +217,7 @@ func TestGetJSONWrapsListsAndPassesSingleObjectsThrough(t *testing.T) {
 	assert.Len(t, doc["items"], 2)
 
 	o2, _ := newGetTest(t)
-	o2.fetchFn = func(_ context.Context, _, name, _, _ string) ([]byte, error) {
+	o2.fetchFn = func(_ context.Context, _, _, name, _, _ string) ([]byte, error) {
 		require.Equal(t, "bots", name)
 		return []byte(`{"apiVersion":"forgejo.metapatrol.com/v1alpha1","kind":"Organization","metadata":{"name":"bots"}}`), nil
 	}
@@ -250,4 +251,58 @@ func TestGetIsReachableAsList(t *testing.T) {
 	cmd, _, err := root.Find([]string{"list"})
 	require.NoError(t, err)
 	assert.Equal(t, "get", cmd.Name(), "muscle memory for \"list\" should land on get")
+}
+
+// get reads the namespace -n names, as kubectl does. It used to send no
+// namespace at all, so it listed every namespace and could fetch no single
+// resource by name.
+func TestGetAsksForTheNamespace(t *testing.T) {
+	var namespaces []string
+	o := &options{namespace: "forge"}
+	o.fetchFn = func(_ context.Context, _, namespace, _, _, _ string) ([]byte, error) {
+		namespaces = append(namespaces, namespace)
+		return []byte(orgTable()), nil
+	}
+	_, _, err := run(t, newGetCommand(o), "orgs")
+	require.NoError(t, err)
+
+	o.namespace, o.allNamespaces = "", true
+	_, _, err = run(t, newGetCommand(o), "orgs")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"forge", ""}, namespaces)
+
+	_, _, err = run(t, newGetCommand(o), "org", "platform")
+	assert.ErrorContains(t, err, "cannot be retrieved by name across all namespaces")
+}
+
+func TestGetAcrossNamespacesAddsANamespaceColumn(t *testing.T) {
+	o := &options{allNamespaces: true}
+	o.fetchFn = func(context.Context, string, string, string, string, string) ([]byte, error) {
+		return []byte(`{
+		  "kind": "Table", "apiVersion": "meta.k8s.io/v1",
+		  "columnDefinitions": [{"name": "Name", "priority": 0}],
+		  "rows": [
+		    {"cells": ["platform"], "object": {"kind": "PartialObjectMetadata", "metadata": {"name": "platform", "namespace": "forge"}}},
+		    {"cells": ["platform"], "object": {"kind": "PartialObjectMetadata", "metadata": {"name": "platform", "namespace": "other"}}}
+		  ]
+		}`), nil
+	}
+	out, _, err := run(t, newGetCommand(o), "orgs")
+	require.NoError(t, err)
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	require.Len(t, lines, 3)
+	assert.Equal(t, []string{"NAMESPACE", "NAME"}, strings.Fields(lines[0]))
+	assert.Equal(t, []string{"forge", "platform"}, strings.Fields(lines[1]))
+	assert.Equal(t, []string{"other", "platform"}, strings.Fields(lines[2]))
+}
+
+// Asked for a Table, the REST client cannot decode an error Status and says
+// "unknown"; the API server's own message has to come through instead.
+func TestAPIErrorRecoversTheServersMessage(t *testing.T) {
+	body := []byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","message":"organizations.forgejo.metapatrol.com is forbidden: User \"x\" cannot list","reason":"Forbidden","code":403}`)
+	err := apiError(body, fmt.Errorf("unknown"))
+	assert.True(t, apierrors.IsForbidden(err))
+	assert.Contains(t, err.Error(), "is forbidden")
+
+	assert.EqualError(t, apiError([]byte("not json"), fmt.Errorf("dial tcp: refused")), "dial tcp: refused")
 }

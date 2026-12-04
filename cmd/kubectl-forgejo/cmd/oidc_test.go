@@ -161,7 +161,7 @@ func TestOIDCReportsAnUnknownApplication(t *testing.T) {
 	o, _ := newTestOptions()
 
 	_, _, err := run(t, newOIDCCommand(o), "nope")
-	assert.ErrorContains(t, err, `OAuthApplication "nope" not found`)
+	assert.EqualError(t, err, "OAuthApplication/nope not found in namespace forge-system")
 }
 
 func TestOIDCJSONOmitsTheSecretUnlessAsked(t *testing.T) {

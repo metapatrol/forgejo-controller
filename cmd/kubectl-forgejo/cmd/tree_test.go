@@ -224,7 +224,16 @@ func TestParseResourceArgAcceptsAliasesAndBothForms(t *testing.T) {
 	assert.ErrorContains(t, err, "unknown kind")
 
 	_, _, err = parseResourceArg([]string{"forgejo"})
+	assert.EqualError(t, err, "missing resource name: forgejo/<name>")
+
+	_, _, err = parseResourceArg([]string{"nothing"})
 	assert.ErrorContains(t, err, "expected kind/name")
+
+	_, _, err = parseResourceArg([]string{"org/platform", "extra"})
+	assert.ErrorContains(t, err, "not both")
+
+	_, _, err = parseResourceArg([]string{"/platform"})
+	assert.EqualError(t, err, `missing kind before "/platform"`)
 }
 
 func TestBuildTreeHangsASystemWebhookFromItsForgejo(t *testing.T) {

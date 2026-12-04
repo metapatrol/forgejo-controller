@@ -69,7 +69,7 @@ warning instead of failing the command.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return o.withClient(cmd.Context(), func(ctx context.Context, c client.Client) error {
-				snap, err := fetchSnapshot(ctx, c, o.spanNamespaces())
+				snap, err := o.readSnapshot(ctx, c, o.spanNamespaces())
 				if err != nil {
 					return err
 				}
@@ -96,6 +96,7 @@ warning instead of failing the command.`,
 	cmd.Flags().StringVarP(&format, "output", "o", "table", "Output format: table, json, yaml")
 	cmd.Flags().BoolVar(&problems, "problems", false, "List only resources that are not Ready")
 	cmd.Flags().BoolVar(&exitCode, "exit-code", false, "Exit 1 when any resource is not Ready")
+	completeFormats(cmd, "table", "json", "yaml")
 	return cmd
 }
 
@@ -105,8 +106,10 @@ func buildStatusReport(snap *snapshot, problemsOnly bool) statusReport {
 	report := statusReport{Warnings: snap.Warnings, Namespaces: snap.namespaces()}
 	seenKinds := map[string]bool{}
 	instances := map[instanceKey]bool{}
+	phases := map[instanceKey]string{}
 	for i := range snap.Forgejos {
 		instances[keyOf(&snap.Forgejos[i])] = true
+		phases[keyOf(&snap.Forgejos[i])] = snap.Forgejos[i].Status.Phase
 	}
 
 	for _, kind := range kindOrder {
@@ -122,13 +125,18 @@ func buildStatusReport(snap *snapshot, problemsOnly bool) statusReport {
 			if problemsOnly && st.ready() {
 				continue
 			}
-			forgejo := ""
+			forgejo, message := "", st.Message
 			if b, ok := obj.(boundObject); ok {
 				inst := snap.instanceOf(b)
 				if inst.Name != "" {
 					instances[inst] = true
 				}
 				forgejo = inst.String()
+				// A resource the controller has not reconciled says nothing of its
+				// own. When its instance is the reason, that is the message.
+				if st.Phase == "" && message == "" && inst.Name != "" {
+					message = waitingOn(inst, phases)
+				}
 			}
 			report.Resources = append(report.Resources, statusEntry{
 				Kind:      st.Kind,
@@ -137,14 +145,14 @@ func buildStatusReport(snap *snapshot, problemsOnly bool) statusReport {
 				Forgejo:   forgejo,
 				Phase:     st.Phase,
 				Age:       humanAge(st.Created),
-				Message:   st.Message,
+				Message:   message,
 			})
 		}
 	}
 
 	report.Instances = len(instances)
 	report.Summary.Kinds = len(seenKinds)
-	report.Summary.Skipped = len(snap.Warnings)
+	report.Summary.Skipped = snap.Unreadable
 	return report
 }
 
@@ -182,11 +190,26 @@ func printStatusTable(cmd *cobra.Command, report statusReport, problemsOnly bool
 			rows[i] = append(row, dash(e.Phase), e.Age, truncate(e.Message, 60))
 		}
 		formatter.PrintTable(out, headers, rows)
-		_, _ = fmt.Fprintf(out, "\n%d resources across %d kinds — %d Ready, %d not Ready.\n",
-			report.Summary.Total, report.Summary.Kinds, report.Summary.Ready, report.Summary.NotYet)
+		_, _ = fmt.Fprintf(out, "\n%s across %s — %d Ready, %d not Ready.\n",
+			plural(report.Summary.Total, "resource"), plural(report.Summary.Kinds, "kind"),
+			report.Summary.Ready, report.Summary.NotYet)
 	}
 
 	for _, w := range report.Warnings {
-		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not list %s\n", w)
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
+	}
+}
+
+// waitingOn explains an unreconciled resource by its instance, if the instance
+// is the likely cause.
+func waitingOn(inst instanceKey, phases map[instanceKey]string) string {
+	phase, known := phases[inst]
+	switch {
+	case !known:
+		return fmt.Sprintf("Forgejo %s not found", inst)
+	case phase != "Ready":
+		return fmt.Sprintf("Forgejo %s is %s", inst, dash(phase))
+	default:
+		return ""
 	}
 }

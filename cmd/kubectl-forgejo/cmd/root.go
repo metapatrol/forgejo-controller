@@ -9,6 +9,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -43,9 +44,38 @@ type options struct {
 	resolvedNS string
 }
 
-// Execute builds the command tree and runs it.
+// Execute builds the command tree and runs it, printing any error itself.
+//
+// cobra's own error output names the root command, which is "forgejo": its
+// suggestion to run "forgejo --help" sent a kubectl user to a command that does
+// not exist. Printing here lets the hint carry the kubectl prefix.
 func Execute() error {
-	return NewRootCommand().Execute()
+	root := NewRootCommand()
+	cmd, err := root.ExecuteC()
+	if err == nil || errors.Is(err, errNotHealthy) {
+		return err
+	}
+	_, _ = fmt.Fprintln(root.ErrOrStderr(), "Error: "+err.Error())
+	if isUsageError(err) {
+		path := cmd.CommandPath()
+		if _, viaKubectl := invocation(); viaKubectl {
+			path = "kubectl " + path
+		}
+		_, _ = fmt.Fprintf(root.ErrOrStderr(), "Run '%s --help' for usage.\n", path)
+	}
+	return err
+}
+
+// isUsageError tells a mistyped command line from a failure to do the work. Only
+// the former earns a pointer to --help.
+func isUsageError(err error) bool {
+	msg := err.Error()
+	for _, prefix := range []string{"unknown command", "unknown flag", "unknown shorthand flag", "flag needs an argument", "invalid argument", "accepts ", "requires "} {
+		if strings.HasPrefix(msg, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // NewRootCommand assembles the plugin's command tree.
@@ -69,10 +99,18 @@ covers a single kind:
   status     health of every forge resource in one table
   tree       the reference graph, from the Forgejo down to its leaves
   describe   one resource with its conditions, relatives and referenced Secrets
-  oidc       a OAuthApplication's client configuration, ready to paste
+  oidc       an OAuthApplication's client configuration, ready to paste
   rotate     force a credential rotation the way the controller supports it`,
 		SilenceUsage:  true,
-		SilenceErrors: false,
+		SilenceErrors: true,
+		PersistentPreRunE: func(*cobra.Command, []string) error {
+			// kubectl lets -A win silently; here a listing that quietly ignores
+			// the namespace it was given looks like a bug, so say it instead.
+			if o.allNamespaces && o.namespace != "" {
+				return errors.New("--all-namespaces and --namespace cannot be combined")
+			}
+			return nil
+		},
 	}
 
 	root.PersistentFlags().StringVar(&o.kubeconfig, "kubeconfig", "",
@@ -83,6 +121,8 @@ covers a single kind:
 		"Namespace to work in (default: the kubeconfig's current namespace; status and tree span all namespaces)")
 	root.PersistentFlags().BoolVarP(&o.allNamespaces, "all-namespaces", "A", false,
 		"Work across every namespace the caller may read")
+
+	o.registerNamespaceCompletion(root)
 
 	if viaKubectl {
 		// cobra builds a subcommand's path from the root's name, so naming the
@@ -195,16 +235,16 @@ func (o *options) namespaceOrDefault() string {
 	return o.resolvedNS
 }
 
-// spanNamespaces is what the views spanning resources (status, tree) list: the
-// namespace -n names, otherwise every namespace. They do not fall back to the
-// kubeconfig's namespace the way single-resource commands do, because the
-// resources of one instance need not share a namespace, and a view of half of
-// them would look complete.
-func (o *options) spanNamespaces() client.ListOption {
+// spanNamespaces is the namespace the views spanning resources (status, tree)
+// list: the one -n names, otherwise every namespace (""). They do not fall back
+// to the kubeconfig's namespace the way single-resource commands do, because
+// the resources of one instance need not share a namespace, and a view of half
+// of them would look complete.
+func (o *options) spanNamespaces() string {
 	if o.allNamespaces {
-		return client.InNamespace("")
+		return ""
 	}
-	return client.InNamespace(o.namespace)
+	return o.namespace
 }
 
 // withClient runs fn with a ready API client.
