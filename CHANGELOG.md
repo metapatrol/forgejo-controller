@@ -1,3 +1,10 @@
+## [0.17.4](https://github.com/metapatrol/forgejo-controller/compare/v0.17.3...v0.17.4) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** update go dependencies ([80893ed](https://github.com/metapatrol/forgejo-controller/commit/80893ed743a7c350fb930c67b0e9fd07da198609))
+
 ## [0.17.3](https://github.com/metapatrol/forgejo-controller/compare/v0.17.2...v0.17.3) (2026-12-04)
 
 

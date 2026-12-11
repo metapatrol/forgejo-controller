@@ -6,8 +6,8 @@ Kubernetes controller that manages Forgejo resources.
 
 | Field | Value |
 |---|---|
-| Version | `0.17.3` |
-| App Version | `0.17.3` |
+| Version | `0.17.4` |
+| App Version | `0.17.4` |
 | Type | `application` |
 
 ## Values

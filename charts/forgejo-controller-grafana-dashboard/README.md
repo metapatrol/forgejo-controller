@@ -6,8 +6,8 @@ Grafana dashboard for the forgejo-controller (deployed as a ConfigMap for the Gr
 
 | Field | Value |
 |---|---|
-| Version | `0.17.3` |
-| App Version | `0.17.3` |
+| Version | `0.17.4` |
+| App Version | `0.17.4` |
 | Type | `application` |
 
 ## Usage

@@ -2,8 +2,8 @@ apiVersion: v2
 name: forgejo-controller
 description: Kubernetes controller that manages Forgejo resources.
 type: application
-version: 0.17.3
-appVersion: "0.17.3"
+version: 0.17.4
+appVersion: "0.17.4"
 keywords:
   - kubernetes
   - controller
